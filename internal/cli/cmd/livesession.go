@@ -7,7 +7,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/statusread"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -30,7 +30,7 @@ func notAsked(name string, l live) string {
 // resumes the conversation that ran, and status and the plan read the
 // session that runs: l's id, its process and when that started.
 // The binding's folder is kept.
-func rebind(ctx context.Context, d paths.Dirs, f *formation.Formation, name string, l live, now time.Time) error {
+func rebind(ctx context.Context, d paths.Dirs, f *roster.Formation, name string, l live, now time.Time) error {
 	b, err := bound.Read(ctx, d, f.Project, name)
 	if err != nil {
 		return err

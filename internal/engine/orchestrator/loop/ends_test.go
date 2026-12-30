@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -129,7 +129,7 @@ func TestACrashIsReadFromTheSessionEndsUntilItIsKnown(t *testing.T) { //nolint:p
 		asked = nil
 		w := plan.World{Observed: map[string]plan.Observed{"hub": {Dead: true}, "builder": {Dead: true}}}
 		// a crew of its own each time, as after a restart
-		c := &Crew{Roster: &formation.Formation{Project: "acme"}, Dirs: d, Watching: watching, Now: func() time.Time { return at }}
+		c := &Crew{Roster: &roster.Formation{Project: "acme"}, Dirs: d, Watching: watching, Now: func() time.Time { return at }}
 		c.keepEnds(c.observeCrash(&w, rebooted{ran: ran, boot: now.Add(-time.Hour)}))
 		if hub, builder := w.Observed["hub"].EndSeen, w.Observed["builder"].EndSeen; hub != spec.Yes || builder != spec.No {
 			t.Errorf("at %s: the hub's end reads %v and the builder's %v, want seen and not", at, hub, builder)

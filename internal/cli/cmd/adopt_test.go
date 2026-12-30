@@ -16,8 +16,8 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/rostertree"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -475,7 +475,7 @@ func TestTheMachinesLifecycleReadsAndRefusesToAct(t *testing.T) {
 // every other agent's worktree hangs off, on its default branch.
 func TestAdoptRefusesThePersonsClone(t *testing.T) {
 	clone := t.TempDir()
-	f := &formation.Formation{Project: "acme", Home: t.TempDir(), Clones: map[string]string{"me/acme": clone}}
+	f := &domainroster.Formation{Project: "acme", Home: t.TempDir(), Clones: map[string]string{"me/acme": clone}}
 	for _, dir := range []bool{false, true} {
 		got, why := adoptDir(f, AdoptOptions{As: "builder", Dir: dir}, clone)
 		if got != "" || !strings.Contains(why, "your clone of me/acme, which no agent works in") {

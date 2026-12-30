@@ -14,9 +14,9 @@ import (
 
 	"github.com/birdtable/skein/internal/domain/guard"
 	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/domain/words"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -147,7 +147,7 @@ func TestTheTypedAnswersAreThePages(t *testing.T) { //nolint:paralleltest // ser
 		}
 		fl := &crew{}
 		fl.Dirs, fl.Now = envDirs(t), func() time.Time { return now }
-		fl.Roster = &formation.Formation{Project: "acme"}
+		fl.Roster = &roster.Formation{Project: "acme"}
 		fl.Agents = []plan.Agent{{Name: "hub"}, {Name: "api-lead", Parent: "hub"}, {Name: "steward", Parent: "hub"}, {Name: "e2e", Parent: "hub"}}
 		fl.World.Observed = map[string]plan.Observed{"e2e": idle(40 * time.Minute), "steward": idle(2 * time.Hour)}
 		full := guardcontract.Verdict{Guard: guard.NameCap, Refused: true}.At(6, 6)

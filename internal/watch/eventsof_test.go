@@ -2,17 +2,17 @@ package watch
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// eventsOf answers what a filter of every event answers, whether its own
-// are a run at the end, handed back with no copy, or are spread among
-// another session's and the events before its start.
-func TestEventsOfAnswersWhatAFilterAnswers(t *testing.T) {
-	t.Parallel()
+// eventsOf answers what a filter of every event answers, oldest first and
+// newest first, whether its own are a run at the end or are spread among
+// another session's and the events before its start, and copies no row.
+func TestEventsOfAnswersWhatAFilterAnswers(t *testing.T) { //nolint:paralleltest // it counts allocations
 	t0 := time.Date(2026, 12, 14, 1, 0, 0, 0, time.UTC)
 	ev := func(id, session string, at int) spec.SpoolEvent {
 		return spec.SpoolEvent{ID: id, Agent: "hub", Session: session, TS: t0.Add(time.Duration(at) * time.Minute)}
@@ -39,13 +39,26 @@ func TestEventsOfAnswersWhatAFilterAnswers(t *testing.T) {
 		"none its own":                {Agent{Name: "hub", Session: "s9"}, []spec.SpoolEvent{ev("1", "s1", 1)}, true},
 		"every one its own":           {Agent{Name: "hub"}, []spec.SpoolEvent{ev("1", "s1", 1), ev("2", "s2", 2)}, true},
 	} {
-		got := eventsOf(c.a, c.events)
-		if want := filter(c.a, c.events); !reflect.DeepEqual(idsOfSlice(got), idsOfSlice(want)) {
-			t.Errorf("%s: %v, want %v", name, idsOfSlice(got), idsOfSlice(want))
+		mine := eventsOf(c.a, c.events)
+		if mine.run != c.run {
+			t.Errorf("%s: read as a run %v, want %v", name, mine.run, c.run)
 		}
-		shared := len(got) > 0 && &got[0] == &c.events[len(c.events)-len(got)]
-		if c.run && len(got) > 0 && (!shared || cap(got) != len(got)) {
-			t.Errorf("%s: its own run is a copy, or takes an append", name)
+		var got, back []string
+		for e := range mine.all() {
+			got = append(got, e.ID)
+		}
+		for e := range mine.latest() {
+			back = append(back, e.ID)
+		}
+		slices.Reverse(back)
+		if want := idsOfSlice(filter(c.a, c.events)); !reflect.DeepEqual(got, want) || !reflect.DeepEqual(back, want) {
+			t.Errorf("%s: %v, and newest first %v; want %v", name, got, back, want)
+		}
+		if n := testing.AllocsPerRun(10, func() {
+			for range eventsOf(c.a, c.events).all() {
+			}
+		}); n > 1 {
+			t.Errorf("%s: a read of its own allocates %v times, want its one view at most", name, n)
 		}
 	}
 }

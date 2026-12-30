@@ -6,7 +6,6 @@ package watch
 
 import (
 	"encoding/json"
-	"slices"
 	"strings"
 	"time"
 
@@ -29,8 +28,7 @@ func refusedFindings(a Agent, events []spec.SpoolEvent) []Finding {
 	if !a.State.Running() {
 		return nil
 	}
-	mine := eventsOf(a, events)
-	for _, e := range slices.Backward(mine) {
+	for e := range eventsOf(a, events).latest() {
 		switch e.Kind {
 		case spec.SpoolToolBefore, spec.SpoolToolAfter, spec.SpoolToolFailed, spec.SpoolTurnStart:
 			return nil

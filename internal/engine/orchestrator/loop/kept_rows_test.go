@@ -11,7 +11,6 @@ import (
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/guard/contract"
 	"github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 )
@@ -83,7 +82,7 @@ func TestALaunchReadsTheRoomAgainWhateverTheKeptStateSaid(t *testing.T) {
 		return l
 	}
 	crew := func(l *fakelauncher.Launcher) *Crew {
-		return &Crew{Roster: &formation.Formation{Project: "acme"}, Launcher: l, Agents: agents}
+		return &Crew{Roster: &roster.Formation{Project: "acme"}, Launcher: l, Agents: agents}
 	}
 
 	l := full()
@@ -149,7 +148,7 @@ func TestALaunchCountsTheRoomAsARoundDoes(t *testing.T) {
 	gone := l.Hold("acme", "gone")
 	l.Exit("acme", "gone", 1)
 	again := l.Hold("acme", "restarted")
-	c := &Crew{Roster: &formation.Formation{Project: "acme"}, Launcher: l, Agents: agents}
+	c := &Crew{Roster: &roster.Formation{Project: "acme"}, Launcher: l, Agents: agents}
 	c.World.Observed = map[string]plan.Observed{"gone": {Handle: gone, Dead: true}, "restarted": {Handle: again, Dead: true}, "hub": {Handle: l.Hold("acme", "hub"), Held: true}}
 	l.Calls = nil
 	f, err := c.liveFleet(ctx, "builder-2")

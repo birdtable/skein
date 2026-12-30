@@ -1,0 +1,4 @@
+shop  a team of acme
+  lead     shop-lead
+  agents   shop-lead, builder-2, web
+  share    50% of the cap: 2 of the 4 agents that may run at once

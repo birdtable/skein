@@ -15,7 +15,6 @@ import (
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
@@ -30,7 +29,7 @@ import (
 // never stopped: past bootGrace it is at a dialog Claude shows before a
 // session, which only a person answers. A launcher that can't be asked
 // leaves the agent unknown.
-func markPanes(ctx context.Context, f *formation.Formation, r *StatusReport) {
+func markPanes(ctx context.Context, f *roster.Formation, r *StatusReport) {
 	at := panesToRead(r)
 	if len(at) == 0 {
 		return
@@ -55,7 +54,7 @@ func markPanes(ctx context.Context, f *formation.Formation, r *StatusReport) {
 }
 
 // statusLaunchers is f's config and the launcher its agents run in.
-func statusLaunchers(f *formation.Formation, d paths.Dirs) (*roster.Tree, spec.Launcher, error) {
+func statusLaunchers(f *roster.Formation, d paths.Dirs) (*roster.Tree, spec.Launcher, error) {
 	mf, _ := machine.ConfigPath(d) //nolint:errcheck // no machine.toml is no machine level
 	t, err := rostertree.LoadKept(rostertree.Paths{Roster: f.Path(), Machine: mf, Dirs: d})
 	if err != nil {
@@ -68,7 +67,7 @@ func statusLaunchers(f *formation.Formation, d paths.Dirs) (*roster.Tree, spec.L
 // markOrca says on r that Orca is not running, for a fleet with an agent in
 // it: an agent's state is Claude's own word (R5), and reads idle all the same.
 // Only a fleet that uses Orca asks it anything.
-func markOrca(ctx context.Context, d paths.Dirs, f *formation.Formation, r *StatusReport) {
+func markOrca(ctx context.Context, d paths.Dirs, f *roster.Formation, r *StatusReport) {
 	r.OrcaDown = ""
 	t, l, err := statusLaunchers(f, d)
 	if err == nil && slices.Contains(t.Launchers().Names, "orca") {
@@ -135,7 +134,7 @@ func markPane(a *AgentStatus, hold spec.Holding, err error) {
 
 // markDrift sets each running agent's Config from its binding's hash and
 // the roster's now. A tree that won't load leaves every mark unread.
-func markDrift(ctx context.Context, f *formation.Formation, r *StatusReport) {
+func markDrift(ctx context.Context, f *roster.Formation, r *StatusReport) {
 	mf, _ := machine.ConfigPath(r.dirs) //nolint:errcheck // no machine.toml is no machine level
 	t, terr := rostertree.LoadKept(rostertree.Paths{Roster: f.Path(), Machine: mf, Dirs: r.dirs})
 	for i := range r.Agents {

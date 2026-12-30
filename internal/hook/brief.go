@@ -7,8 +7,8 @@ import (
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/domain/brief"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/runlog"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -38,7 +38,7 @@ func briefReads(d hooks.Deps) hooks.Deps {
 	}
 	if d.RunLog == nil && d.Runs != nil {
 		reads := d
-		d.RunLog = func(ctx context.Context, f *formation.Formation, r formation.Runs, team, agent string) hooks.RunLog {
+		d.RunLog = func(ctx context.Context, f *roster.Formation, r roster.Runs, team, agent string) hooks.RunLog {
 			return runLog(ctx, reads, f, r, team, agent)
 		}
 	}
@@ -47,7 +47,7 @@ func briefReads(d hooks.Deps) hooks.Deps {
 
 // runLog is what the brief says of agent's run log: the newest of team's
 // logs at r, read through d.Runs from the default branch, and its NOW line.
-func runLog(ctx context.Context, d hooks.Deps, f *formation.Formation, r formation.Runs, team, agent string) hooks.RunLog {
+func runLog(ctx context.Context, d hooks.Deps, f *roster.Formation, r roster.Runs, team, agent string) hooks.RunLog {
 	var l hooks.RunLog
 	src, err := d.Runs(f, r)
 	if err != nil {

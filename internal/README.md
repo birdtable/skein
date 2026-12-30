@@ -38,7 +38,6 @@ If you're looking for something, start here.
                  budget, the ask through a restart, and an unanswered ask handed to skein
     facts/       the architecture design's L2: the stores of what happened, each the one place its file
                  is read and written (below)
-    formation/   domain/roster's names, forwarded until their last reader takes them there
     app/rostertree/  machine.toml, skein.toml, kinds/ and agents/ read from disk, each file once,
                  for domain/roster to merge into one effective config
     domain/state/  the eleven states, derived from what the runtime read (the architecture design, L3)
@@ -162,8 +161,6 @@ same session.
 
 ## The rest
 
-    formation/   forward.go: domain/roster's names, as formation named them, until their last reader
-                 takes them there
     domain/roster/  build.go (the roster of a Doc), roster.go (the file's shape and Validate), starter.go (what init writes),
                  machine.go and machine_*.go (machine.toml's tables; BuildMachine makes them of a Doc),
                  keys.go (the settings' table), tree.go (config's files as one tree, each key checked),

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/talk"
@@ -57,7 +57,7 @@ func (fl *crew) talkRefuses(ctx context.Context, verb string, targets ...string)
 // the roster's default focus length, which the note carries as its hold.
 func (fl *crew) holdFor(name, from string) (talk.State, time.Duration) {
 	win, ok := fl.Roster.TalkWindow()
-	if !ok || from == formation.Operator || from == name {
+	if !ok || from == roster.Operator || from == name {
 		return talk.State{}, 0
 	}
 	now := fleetNow()

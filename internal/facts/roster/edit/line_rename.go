@@ -31,7 +31,7 @@ func RenameAgent(src []byte, old, to string) ([]byte, error) {
 	for _, under := range [][]string{{agentsTable}, {teamsTable}} {
 		key := "reports_to"
 		if under[0] == teamsTable {
-			key = "lead"
+			key = leadKey
 		}
 		for _, name := range children(renamed, under[0]) {
 			path := []string{under[0], name, key}

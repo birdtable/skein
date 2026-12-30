@@ -22,7 +22,6 @@ import (
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/app/httphook"
 	"github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -120,7 +119,7 @@ func carriedVars() []string {
 }
 
 // rosterPath is f's file by its full path, as registerFor writes it.
-func rosterPath(f *formation.Formation) string {
+func rosterPath(f *roster.Formation) string {
 	abs, _ := filepath.Abs(f.Path())
 	if r, err := filepath.EvalSymlinks(abs); err == nil {
 		return r

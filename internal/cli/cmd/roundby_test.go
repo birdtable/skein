@@ -4,10 +4,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/plan"
 )
 
@@ -22,7 +22,7 @@ import (
 func TestARoundsLedgerLinesNameSkein(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment
 	p := newProject(t, keepsRoster)
 	dryRun(t, false)
-	if got := caller(); got != formation.Operator {
+	if got := caller(); got != roster.Operator {
 		t.Fatalf("caller() is %q, not the operator: the case reads nothing", got)
 	}
 	d := envDirs(t)
@@ -47,7 +47,7 @@ func TestARoundsLedgerLinesNameSkein(t *testing.T) { //nolint:paralleltest // se
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]string{"builder-1 " + ledger.Dropped: plan.BySkein, "builder-1 " + ledger.Requested: plan.BySkein, "builder-2 " + ledger.Requested: formation.Operator}
+	want := map[string]string{"builder-1 " + ledger.Dropped: plan.BySkein, "builder-1 " + ledger.Requested: plan.BySkein, "builder-2 " + ledger.Requested: roster.Operator}
 	for _, l := range ls {
 		key := l.Agent + " " + l.Action
 		if by, ok := want[key]; ok {

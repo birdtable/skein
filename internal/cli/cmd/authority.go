@@ -14,7 +14,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/skein/internal/adapters/account"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -150,16 +150,16 @@ func parents(fl *crew) map[string]string {
 }
 
 // top is whether name is a top agent: one with no reports_to, whose parent
-// is so the operator (formation.Agent.Parent). The one test of it.
+// is so the operator (roster.Agent.Parent). The one test of it.
 func top(parent map[string]string, name string) bool {
 	p, ok := parent[name]
-	return ok && p == formation.Operator
+	return ok && p == roster.Operator
 }
 
 // under is whether t reports to lead, at any depth.
 func under(parent map[string]string, t, lead string) bool {
 	seen := map[string]bool{}
-	for p := parent[t]; p != "" && p != formation.Operator && !seen[p]; p = parent[p] {
+	for p := parent[t]; p != "" && p != roster.Operator && !seen[p]; p = parent[p] {
 		if p == lead {
 			return true
 		}
@@ -173,7 +173,7 @@ func under(parent map[string]string, t, lead string) bool {
 func mayList(parent map[string]string, t string) string {
 	var who []string
 	seen := map[string]bool{}
-	for p := parent[t]; p != "" && p != formation.Operator && !seen[p]; p = parent[p] {
+	for p := parent[t]; p != "" && p != roster.Operator && !seen[p]; p = parent[p] {
 		if !top(parent, p) {
 			who = append(who, p)
 		}

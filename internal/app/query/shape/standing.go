@@ -1,8 +1,8 @@
 package api //nolint:revive,nolintlint // the contract's package, named before this file; revive names it on one file of the package, and which one moves with GOOS
 
 import (
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/formation"
 )
 
 // Standing is where an agent stands for a start, read from its state word.
@@ -38,7 +38,7 @@ func (a Agent) Standing() Standing {
 
 // Lead is who a reports to, "" where it reports to the operator.
 func (a Agent) Lead() string {
-	if a.ReportsTo == formation.Operator {
+	if a.ReportsTo == roster.Operator {
 		return ""
 	}
 	return a.ReportsTo

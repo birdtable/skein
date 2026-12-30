@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -60,7 +60,7 @@ func TestAClosedSeatsScheduledCheckIsSentAtItsTime(t *testing.T) { //nolint:para
 			for range 2 {
 				var g fleet
 				g.gatherChecks("builder", tc.mine, now)
-				sendChecks(t.Context(), &formation.Formation{Project: "acme"}, envDirs(t), g.checks, now)
+				sendChecks(t.Context(), &roster.Formation{Project: "acme"}, envDirs(t), g.checks, now)
 				notes, mark, err := inbox.Held(envDirs(t), "acme", "builder")
 				if err != nil {
 					t.Fatal(err)

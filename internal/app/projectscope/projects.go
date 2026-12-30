@@ -12,8 +12,8 @@ import (
 	"sort"
 
 	"github.com/birdtable/skein/internal/app/rostertree"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/registry"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -30,7 +30,7 @@ const (
 
 // A Project is one project as the overview shows it: its entry, its roster
 // where the file reads, and its status.
-type Project = spec.OpenedProject[*formation.Formation]
+type Project = spec.OpenedProject[*domainroster.Formation]
 
 // Open is e as the overview shows it: ok, missing, renamed or unreadable.
 func Open(d paths.Dirs, e registry.Entry) Project {
@@ -94,5 +94,5 @@ func Projects(d paths.Dirs) ([]Project, error) {
 
 // Wire wires Projects as the build's spec.ProjectOpener.
 func Wire() func() {
-	return spec.RegisterProjectOpener(spec.ProjectOpener[*formation.Formation](Projects))
+	return spec.RegisterProjectOpener(spec.ProjectOpener[*domainroster.Formation](Projects))
 }

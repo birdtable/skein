@@ -69,7 +69,7 @@ func flagMeanings() map[string]flagMeaning {
 		"hosted":      {"bool", "the forge's proof", []string{names.Proven}},
 		"keep":        {"int", "how many to keep", []string{names.Backup}},
 		"kind":        {"string", "an agent's kind", []string{names.Add, names.Adopt}},
-		"lead":        {"string", "a team's lead", []string{names.Promote}},
+		"lead":        {"string", "who leads: a team, or an agent", []string{names.Promote, names.Update}},
 		"machine":     {"string", "a machine's name", []string{names.History}},
 		"machine-db":  {"bool", "the machine's own database", []string{names.Restore}},
 		"model":       {"string", "an agent's model", []string{names.Add}},

@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/rostertree"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/registry"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -41,7 +41,7 @@ builder-a    = { kind = "builder", reports_to = "lead-b", repo = "me/shop" }
 
 // machineOf registers acme, shop and broken in a state folder of the
 // test's own, and is acme's roster as read.
-func machineOf(t *testing.T) (paths.Dirs, map[string]string, *formation.Formation) {
+func machineOf(t *testing.T) (paths.Dirs, map[string]string, *roster.Formation) {
 	t.Helper()
 	d := paths.Dirs{State: isolate.TempDir(t), Config: isolate.TempDir(t), Data: isolate.TempDir(t)}
 	files := map[string]string{}
@@ -79,7 +79,7 @@ func TestAnAgentOfAnyProjectReadsWithItsLeadAndRoster(t *testing.T) {
 	}{
 		{"shop", "builder-a", Owner{Project: "shop", Agent: "builder-a", Lead: "shop/lead-b", Roster: files["shop"]}, ""},
 		{"acme", "builder-2", Owner{Project: "acme", Agent: "builder-2", Lead: "acme/hub", Roster: files["acme"]}, ""},
-		{"shop", "lead-b", Owner{Project: "shop", Agent: "lead-b", Lead: formation.Operator, Roster: files["shop"]}, ""},
+		{"shop", "lead-b", Owner{Project: "shop", Agent: "lead-b", Lead: roster.Operator, Roster: files["shop"]}, ""},
 		{"shop", "builder-z", Owner{}, files["shop"] + " declares no agent called builder-z"},
 		{"gone", "builder-a", Owner{}, "no fleet called gone is registered on this machine"},
 		{"broken", "builder-a", Owner{}, files["broken"] + " does not load"},
@@ -115,7 +115,7 @@ func TestASendToAnotherProjectNamesItsLeadAndYours(t *testing.T) {
 	}{
 		{"shop/builder-a", "builder-2", []string{"acme declares no agent called shop/builder-a", "shop/builder-a is shop's agent, whose lead is shop/lead-b (" + files["shop"] + ")", "scope rule's: send it from here with skein agent send --fleet shop builder-a \"<text>\" --apply"}},
 		{"builder-a", "builder-2", []string{"acme declares no agent called builder-a", "shop/builder-a is shop's agent, whose lead is shop/lead-b", "skein agent send --fleet shop builder-a \"<text>\" --apply"}},
-		{"shop/builder-a", formation.Operator, []string{"whose lead is shop/lead-b", "skein agent send --fleet shop builder-a"}},
+		{"shop/builder-a", roster.Operator, []string{"whose lead is shop/lead-b", "skein agent send --fleet shop builder-a"}},
 		{"gone/builder-a", "builder-2", []string{"gone/builder-a is gone's agent, whose lead is unread: no fleet called gone is registered on this machine", "ask your own lead, hub"}},
 		{"builder-z", "builder-2", nil},
 		{"acme/builder-9", "builder-2", nil},

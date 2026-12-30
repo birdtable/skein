@@ -10,7 +10,7 @@ import (
 
 	gitwrite "github.com/birdtable/skein/internal/adapters/git"
 	"github.com/birdtable/skein/internal/app/rostertree"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -48,7 +48,7 @@ builder = { kind = "builder", repo = "me/tidy" }
 
 // sharedRoster is body parsed as the roster at file, its repos' clones
 // mapped as machine.toml's [clones] maps them.
-func sharedRoster(t *testing.T, file, body string, clones map[string]string) *formation.Formation {
+func sharedRoster(t *testing.T, file, body string, clones map[string]string) *roster.Formation {
 	t.Helper()
 	f, err := rostertree.ParseRoster(file, []byte(body))
 	if err != nil {
@@ -91,7 +91,7 @@ func TestTheRoundFastForwardsARosterCloneSharedByProjects(t *testing.T) {
 	ft, fs := sharedRoster(t, top, sharedTop, clones), sharedRoster(t, sub, sharedSub, clones)
 
 	gitAs(t, clone, "fetch", "-q", "origin")
-	for name, f := range map[string]*formation.Formation{"the top roster": ft, "the sub-folder roster": fs} {
+	for name, f := range map[string]*roster.Formation{"the top roster": ft, "the sub-folder roster": fs} {
 		line, unread := rosterBehind(ctx, d, f, f.Path(), false)
 		if unread != "" || !strings.Contains(line, "roster is 1 commit behind origin/main, not applied: its checkout is clean, and the watch fast-forwards it at its next round") {
 			t.Errorf("%s's status, the clone clean and behind: %q %q", name, line, unread)

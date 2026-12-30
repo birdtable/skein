@@ -25,7 +25,7 @@ var httpHookFrom = []int{2, 1, 295} //nolint:gochecknoglobals // a constant list
 // too, or a setting that limits which http hooks run or what they carry. A
 // settings file that is there and can't be read is one of those: what it
 // says is not known.
-func (Plugin) AsksOverHTTP(version, system, home, dir string) error {
+func (Plugin) AsksOverHTTP(version, home, dir string) error {
 	if !fromVersion(version, httpHookFrom) {
 		return fmt.Errorf("an http hook needs Claude Code 2.1.295 or later, and this one says %q", version)
 	}
@@ -36,7 +36,7 @@ func (Plugin) AsksOverHTTP(version, system, home, dir string) error {
 	if dir != "" {
 		files = append(files, filepath.Join(dir, ".claude", "settings.json"), filepath.Join(dir, ".claude", "settings.local.json"))
 	}
-	if p := ManagedPath(system); p != "" {
+	if p := managedHere(); p != "" {
 		files = append(files, p)
 	}
 	for _, f := range files {

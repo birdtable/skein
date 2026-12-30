@@ -87,9 +87,19 @@ anywhere with --fleet <name> or SKEIN_FLEET.
 	}, initCmd(), upCmd(), downCmd(), overviewCmd(), checkCmd(), reportCmd(), usageCmd(), historyCmd(), forgetCmd())
 }
 
-func teamsCmd() *cobra.Command {
+// listing is c, which takes no argument and lists what list prints, as JSON
+// where --json asks.
+func listing(c *cobra.Command, list func(d paths.Dirs, asJSON bool) int) *cobra.Command {
 	var asJSON bool
-	c := &cobra.Command{
+	c.RunE = func(*cobra.Command, []string) error {
+		return withDirs(func(d paths.Dirs) int { return list(d, asJSON) })
+	}
+	ownJSON(c, &asJSON)
+	return c
+}
+
+func teamsCmd() *cobra.Command {
+	return noun(listing(&cobra.Command{
 		Use:   names.Team,
 		Short: "The fleet's teams, each with its lead and its agents",
 		Long: names.Expand(`Each team of the roster: its lead, its share of the cap and the agents on it.
@@ -97,17 +107,30 @@ It only reads.
 
   skein team
   skein {team} core --lead hub`),
-		RunE: func(*cobra.Command, []string) error {
-			return withDirs(func(d paths.Dirs) int { return cmd.Teams(d, listed(), asJSON) })
+	}, func(d paths.Dirs, asJSON bool) int { return cmd.Teams(d, listed(), asJSON) }), teamShowCmd(), promoteCmd())
+}
+
+func teamShowCmd() *cobra.Command {
+	var asJSON bool
+	c := &cobra.Command{
+		Use:   names.Last(names.TeamShow) + " <team>",
+		Short: "One team: its lead, its agents and its share",
+		Long: names.Expand(`The team as skein.toml has it: its lead, the agents on it, and its share of the
+cap, which is how many of them may run at once. It only reads.
+
+  skein {teamshow} core
+  skein {teamshow} core --json`),
+		Args: cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, a []string) error {
+			return withDirs(func(d paths.Dirs) int { return cmd.ShowTeam(d, listed(), a[0], asJSON) })
 		},
 	}
 	ownJSON(c, &asJSON)
-	return noun(c, promoteCmd())
+	return c
 }
 
 func kindsCmd() *cobra.Command {
-	var asJSON bool
-	c := &cobra.Command{
+	return noun(listing(&cobra.Command{
 		Use:   names.Kind,
 		Short: "The kinds of agent, and where each is declared",
 		Long: names.Expand(`Each kind an agent can be of: the fleet's own, a file under kinds, and skein's
@@ -115,12 +138,7 @@ starters. It only reads.
 
   skein kind
   skein {kindshow} builder`),
-		RunE: func(*cobra.Command, []string) error {
-			return withDirs(func(d paths.Dirs) int { return cmd.Kinds(d, listed(), asJSON) })
-		},
-	}
-	ownJSON(c, &asJSON)
-	return noun(c, showCmd(true))
+	}, func(d paths.Dirs, asJSON bool) int { return cmd.Kinds(d, listed(), asJSON) }), showCmd(true))
 }
 
 func agentsCmd() *cobra.Command {
@@ -160,7 +178,7 @@ It only reads.
 		return run(c, a)
 	}
 	return noun(c, startCmd(), stopCmd(), parkCmd(), openCmd(), sendCmd(), runCmd(),
-		addCmd(), adoptCmd(), removeCmd(), renameCmd(), showCmd(false), diffCmd(), floorCmd())
+		addCmd(), adoptCmd(), updateCmd(), removeCmd(), renameCmd(), showCmd(false), diffCmd(), floorCmd())
 }
 
 // flagAllFleets has skein agent read every fleet, so no roster is looked for.

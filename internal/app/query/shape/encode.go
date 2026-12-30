@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 )
 
 // Encode writes v as the server answers it: indented JSON and a newline,
@@ -68,7 +68,7 @@ func Unhome(home string, b []byte) []byte {
 // teams and every declared agent, each unknown until a reader fills its
 // state in. It is the one part of the contract built from what skein reads
 // today.
-func Roster(f *formation.Formation) Snapshot {
+func Roster(f *roster.Formation) Snapshot {
 	s := Snapshot{Schema: Schema, Project: f.Project, Teams: []Team{}, Agents: []Agent{}, Outside: []Outside{},
 		NeedsYou: []NeedsYou{}, Events: []Event{}, MCP: []MCPServer{}, Sources: []Source{FromRoster},
 		Unread: []Unread{{What: "every agent's state", Source: FromHook, Why: "the roster says none: the hook events, the list and the records do"}}}

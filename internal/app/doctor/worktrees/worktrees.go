@@ -13,13 +13,12 @@ import (
 
 	"github.com/birdtable/skein/internal/app/doctor/location"
 	"github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
 // Agents are the roster's agents in f, each with the folder it works in
 // under d.
-func Agents(f *formation.Formation, d paths.Dirs) []location.Agent {
+func Agents(f *roster.Formation, d paths.Dirs) []location.Agent {
 	var out []location.Agent
 	for _, a := range f.Agents {
 		if dir, err := f.AgentDir(d, a); err == nil {

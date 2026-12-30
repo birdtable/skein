@@ -81,7 +81,7 @@ check among it, under `plan`. `agent diff` says `same` or `differs`, with each c
 
 A line skein can't read, ending on usage, answers with no agents.
 
-An agent has one entry. Its result is one of: planned, started, resumed, queued, stopped, parked, sent, held, not_started, not_stopped, refused, same, differs, added, imported, removed, renamed, assigned.
+An agent has one entry. Its result is one of: planned, started, resumed, queued, stopped, parked, sent, held, not_started, not_stopped, refused, same, differs, added, imported, removed, renamed, updated, assigned.
 Its reason and retry, and the run's, are the tokens above, or null.
 
 ## Any other command in `--json`

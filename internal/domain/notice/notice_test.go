@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/notice/fake"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -36,7 +36,7 @@ type fleet struct {
 func newFleet() *fleet { return &fleet{store: fake.New()} }
 
 // round runs one round at now with notify and asks.
-func (f *fleet) round(t *testing.T, n *formation.Notify, now time.Time, asks ...Ask) Result {
+func (f *fleet) round(t *testing.T, n *roster.Notify, now time.Time, asks ...Ask) Result {
 	t.Helper()
 	r := Round{Project: "acme", Notify: n, Now: now, Asks: asks, Store: f.store, Keep: f.keep, Unattended: f.unattended, Tell: f.tell, Send: func(_ context.Context, b []spec.Notice, text string) error {
 		if f.fail {
@@ -53,18 +53,18 @@ func (f *fleet) round(t *testing.T, n *formation.Notify, now time.Time, asks ...
 }
 
 // toOperator routes kinds to the operator's push channel.
-func toOperator(escalate string, kinds ...string) formation.NotifyRoute {
-	return formation.NotifyRoute{Kinds: kinds, To: formation.ToOperator, Channels: []string{formation.ChannelPush}, Escalate: escalate}
+func toOperator(escalate string, kinds ...string) roster.NotifyRoute {
+	return roster.NotifyRoute{Kinds: kinds, To: roster.ToOperator, Channels: []string{roster.ChannelPush}, Escalate: escalate}
 }
 
 // toLead routes kinds to the agent's lead's inbox.
-func toLead(kinds ...string) formation.NotifyRoute {
-	return formation.NotifyRoute{Kinds: kinds, To: formation.ToLead, Channels: []string{formation.ChannelInbox}}
+func toLead(kinds ...string) roster.NotifyRoute {
+	return roster.NotifyRoute{Kinds: kinds, To: roster.ToLead, Channels: []string{roster.ChannelInbox}}
 }
 
 // waiting is an ask: builder-2 waits on a person.
 func waiting() Ask {
-	return Ask{Key: "builder-2|waiting|12:00", Agent: "builder-2", Lead: "shop-lead", Kind: formation.NoticeAsk, Text: "builder-2 is waiting on a person"}
+	return Ask{Key: "builder-2|waiting|12:00", Agent: "builder-2", Lead: "shop-lead", Kind: roster.NoticeAsk, Text: "builder-2 is waiting on a person"}
 }
 
 // The same ask raised in two rounds is one row and one send.
@@ -74,10 +74,10 @@ func waiting() Ask {
 func TestAnAskInTwoRoundsIsOneRowAndOneSend(t *testing.T) {
 	t.Parallel()
 	f := newFleet()
-	n := &formation.Notify{Routes: []formation.NotifyRoute{toOperator("", formation.NoticeAsk)}}
+	n := &roster.Notify{Routes: []roster.NotifyRoute{toOperator("", roster.NoticeAsk)}}
 	f.round(t, n, noon(), waiting())
 	f.round(t, n, noon().Add(time.Minute), waiting())
-	if rows := f.store.All(); len(rows) != 1 || rows[0].State != spec.NoticeSent || rows[0].To != formation.ToOperator {
+	if rows := f.store.All(); len(rows) != 1 || rows[0].State != spec.NoticeSent || rows[0].To != roster.ToOperator {
 		t.Errorf("rows: %+v", rows)
 	}
 	if len(f.sends) != 1 || f.sends[0].text != waiting().Text {
@@ -94,22 +94,22 @@ func TestNoRouteSendsNothingAndARouteIsOneRowPerChannel(t *testing.T) {
 	t.Parallel()
 	none := newFleet()
 	none.round(t, nil, noon(), waiting())
-	none.round(t, &formation.Notify{Routes: []formation.NotifyRoute{toLead(formation.NoticeInfo)}}, noon(), waiting())
+	none.round(t, &roster.Notify{Routes: []roster.NotifyRoute{toLead(roster.NoticeInfo)}}, noon(), waiting())
 	if len(none.store.All()) != 0 || len(none.sends) != 0 {
 		t.Errorf("no route for the kind: %+v, %+v", none.store.All(), none.sends)
 	}
 	two := newFleet()
 	// The decision takes any channel the roster's check let through; the
 	// second stands for one a later adapter adds.
-	route := toOperator("", formation.NoticeAsk)
-	route.Channels = []string{formation.ChannelPush, "desktop"}
-	res := two.round(t, &formation.Notify{Routes: []formation.NotifyRoute{route, toLead(formation.NoticeAsk)}}, noon(), waiting())
+	route := toOperator("", roster.NoticeAsk)
+	route.Channels = []string{roster.ChannelPush, "desktop"}
+	res := two.round(t, &roster.Notify{Routes: []roster.NotifyRoute{route, toLead(roster.NoticeAsk)}}, noon(), waiting())
 	if res.Added != 2 || len(two.sends) != 2 || two.sends[0].channel == two.sends[1].channel {
 		t.Errorf("one route, two channels: %+v, %+v", res, two.sends)
 	}
 	lead := newFleet()
-	lead.round(t, &formation.Notify{Routes: []formation.NotifyRoute{toLead(formation.NoticeAsk)}}, noon(), waiting())
-	if len(lead.sends) != 1 || lead.sends[0].to != "shop-lead" || lead.sends[0].channel != formation.ChannelInbox {
+	lead.round(t, &roster.Notify{Routes: []roster.NotifyRoute{toLead(roster.NoticeAsk)}}, noon(), waiting())
+	if len(lead.sends) != 1 || lead.sends[0].to != "shop-lead" || lead.sends[0].channel != roster.ChannelInbox {
 		t.Errorf("to lead: %+v", lead.sends)
 	}
 }
@@ -122,9 +122,9 @@ func TestNoRouteSendsNothingAndARouteIsOneRowPerChannel(t *testing.T) {
 func TestInfoIsHeldForTheDigestAndSentOnceAsOne(t *testing.T) {
 	t.Parallel()
 	f := newFleet()
-	n := &formation.Notify{Digest: "30m", Routes: []formation.NotifyRoute{toOperator("", formation.NoticeInfo, formation.NoticeAsk)}}
-	one := Ask{Key: "a|idle", Agent: "builder-2", Kind: formation.NoticeInfo, Text: "builder-2 is idle"}
-	two := Ask{Key: "b|idle", Agent: "web-builder", Kind: formation.NoticeInfo, Text: "web-builder is idle"}
+	n := &roster.Notify{Digest: "30m", Routes: []roster.NotifyRoute{toOperator("", roster.NoticeInfo, roster.NoticeAsk)}}
+	one := Ask{Key: "a|idle", Agent: "builder-2", Kind: roster.NoticeInfo, Text: "builder-2 is idle"}
+	two := Ask{Key: "b|idle", Agent: "web-builder", Kind: roster.NoticeInfo, Text: "web-builder is idle"}
 	f.round(t, n, noon().Add(5*time.Minute), one, waiting())
 	if len(f.sends) != 1 || f.sends[0].text != waiting().Text {
 		t.Fatalf("the ask goes at once, the info waits: %+v", f.sends)
@@ -150,8 +150,8 @@ func TestQuietHoldsAllButTheUrgentKinds(t *testing.T) {
 	t.Parallel()
 	night := time.Date(2026, 12, 7, 23, 0, 0, 0, time.UTC)
 	f := newFleet()
-	n := &formation.Notify{Quiet: "22:00-07:00", Urgent: []string{formation.NoticeAsk}, Routes: []formation.NotifyRoute{toOperator("", formation.NoticeInfo, formation.NoticeAsk)}}
-	idle := Ask{Key: "a|idle", Agent: "builder-2", Kind: formation.NoticeInfo, Text: "builder-2 is idle"}
+	n := &roster.Notify{Quiet: "22:00-07:00", Urgent: []string{roster.NoticeAsk}, Routes: []roster.NotifyRoute{toOperator("", roster.NoticeInfo, roster.NoticeAsk)}}
+	idle := Ask{Key: "a|idle", Agent: "builder-2", Kind: roster.NoticeInfo, Text: "builder-2 is idle"}
 	f.round(t, n, night, idle, waiting())
 	if len(f.sends) != 1 || f.sends[0].text != waiting().Text {
 		t.Fatalf("at 23:00: %+v", f.sends)
@@ -178,10 +178,10 @@ func TestQuietHoldsAllButTheUrgentKinds(t *testing.T) {
 func TestEscalationAddsTheNextStepAndAnAnswerClosesEveryRow(t *testing.T) {
 	t.Parallel()
 	f := newFleet()
-	n := &formation.Notify{Routes: []formation.NotifyRoute{
-		{Kinds: []string{formation.NoticeAsk}, To: formation.ToLead, Channels: []string{formation.ChannelInbox}, Escalate: "20m"},
-		toOperator("20m", formation.NoticeAsk),
-		toOperator("", formation.NoticeAsk), // a third step, never reached
+	n := &roster.Notify{Routes: []roster.NotifyRoute{
+		{Kinds: []string{roster.NoticeAsk}, To: roster.ToLead, Channels: []string{roster.ChannelInbox}, Escalate: "20m"},
+		toOperator("20m", roster.NoticeAsk),
+		toOperator("", roster.NoticeAsk), // a third step, never reached
 	}}
 	f.round(t, n, noon(), waiting())
 	f.round(t, n, noon().Add(19*time.Minute), waiting())
@@ -190,7 +190,7 @@ func TestEscalationAddsTheNextStepAndAnAnswerClosesEveryRow(t *testing.T) {
 	}
 	f.round(t, n, noon().Add(20*time.Minute), waiting())
 	f.round(t, n, noon().Add(21*time.Minute), waiting())
-	if len(f.sends) != 2 || f.sends[1].to != formation.ToOperator {
+	if len(f.sends) != 2 || f.sends[1].to != roster.ToOperator {
 		t.Fatalf("after escalate: %+v", f.sends)
 	}
 	res := f.round(t, n, noon().Add(22*time.Minute)) // answered: the ask is no longer open
@@ -213,7 +213,7 @@ func TestEscalationAddsTheNextStepAndAnAnswerClosesEveryRow(t *testing.T) {
 func TestAFailedSendIsTriedAgainAfterAWait(t *testing.T) {
 	t.Parallel()
 	f := newFleet()
-	n := &formation.Notify{Routes: []formation.NotifyRoute{toOperator("", formation.NoticeAsk)}}
+	n := &roster.Notify{Routes: []roster.NotifyRoute{toOperator("", roster.NoticeAsk)}}
 	f.fail = true
 	if res := f.round(t, n, noon(), waiting()); len(res.Errs) != 1 || f.store.All()[0].State != spec.NoticeFailed {
 		t.Fatalf("a failed send: %+v %+v", res, f.store.All())
@@ -236,7 +236,7 @@ func TestAFailedSendIsTriedAgainAfterAWait(t *testing.T) {
 // what the roster said it must not.
 func TestAChannelCarriesWhatItsContentAllows(t *testing.T) {
 	t.Parallel()
-	ask := Ask{Key: "a", Agent: "builder-2", Kind: formation.NoticeAsk, Text: "builder-2 asks about the secret ghp_" + strings.Repeat("a", 36)}
+	ask := Ask{Key: "a", Agent: "builder-2", Kind: roster.NoticeAsk, Text: "builder-2 asks about the secret ghp_" + strings.Repeat("a", 36)}
 	for class, want := range map[string]func(string) bool{
 		"":     func(s string) bool { return s == ask.Text },
 		"full": func(s string) bool { return s == ask.Text },
@@ -249,13 +249,13 @@ func TestAChannelCarriesWhatItsContentAllows(t *testing.T) {
 		"pointer": func(s string) bool { return s == "a notice about builder-2: skein agent says more" },
 	} {
 		f := newFleet()
-		n := &formation.Notify{Routes: []formation.NotifyRoute{toOperator("", formation.NoticeAsk)}, Channels: map[string]formation.NotifyChannel{formation.ChannelPush: {Content: class}}}
+		n := &roster.Notify{Routes: []roster.NotifyRoute{toOperator("", roster.NoticeAsk)}, Channels: map[string]roster.NotifyChannel{roster.ChannelPush: {Content: class}}}
 		f.round(t, n, noon(), ask)
 		if len(f.sends) != 1 || !want(f.sends[0].text) {
 			t.Errorf("content %q: %+v", class, f.sends)
 		}
 	}
-	bad := &formation.Notify{Routes: []formation.NotifyRoute{toOperator("", formation.NoticeAsk)}, Channels: map[string]formation.NotifyChannel{formation.ChannelPush: {Content: "redact"}}}
+	bad := &roster.Notify{Routes: []roster.NotifyRoute{toOperator("", roster.NoticeAsk)}, Channels: map[string]roster.NotifyChannel{roster.ChannelPush: {Content: "redact"}}}
 	if errs := Check(bad); len(errs) != 1 || !strings.Contains(errs[0].Error(), "Did you mean redacted?") {
 		t.Errorf("Check: %v", errs)
 	}
@@ -275,13 +275,13 @@ func TestAChannelCarriesWhatItsContentAllows(t *testing.T) {
 func TestUnreadRowsSendNothing(t *testing.T) {
 	t.Parallel()
 	sends := 0
-	r := Round{Project: "acme", Notify: &formation.Notify{Routes: []formation.NotifyRoute{toOperator("", formation.NoticeAsk)}}, Now: noon(), Asks: []Ask{waiting()},
+	r := Round{Project: "acme", Notify: &roster.Notify{Routes: []roster.NotifyRoute{toOperator("", roster.NoticeAsk)}}, Now: noon(), Asks: []Ask{waiting()},
 		Store: unreadable{}, Send: func(context.Context, []spec.Notice, string) error { sends++; return nil }}
 	if _, err := r.Run(context.Background()); err == nil || sends != 0 {
 		t.Errorf("err %v, sends %d", err, sends)
 	}
-	if !slices.Equal(formation.DefaultUrgent(), []string{formation.NoticeAsk, formation.NoticeApproval}) {
-		t.Errorf("default urgent: %v", formation.DefaultUrgent())
+	if !slices.Equal(roster.DefaultUrgent(), []string{roster.NoticeAsk, roster.NoticeApproval}) {
+		t.Errorf("default urgent: %v", roster.DefaultUrgent())
 	}
 }
 
@@ -315,7 +315,7 @@ func TestAnAsksAgentsAreToldOnceWhateverTheRoutes(t *testing.T) {
 	res := f.round(t, nil, noon().Add(2*time.Minute))
 	f.keep = nil
 	again := f.round(t, nil, noon().Add(3*time.Minute), held())
-	want := []sent{{"shop-lead", formation.ChannelInbox, waiting().Text}, {"builder-3", formation.ChannelInbox, waiting().Text}, {ChannelRecord, ChannelRecord, waiting().Text}}
+	want := []sent{{"shop-lead", roster.ChannelInbox, waiting().Text}, {"builder-3", roster.ChannelInbox, waiting().Text}, {ChannelRecord, ChannelRecord, waiting().Text}}
 	if !slices.Equal(f.sends, want) {
 		t.Errorf("sent %+v, want %+v", f.sends, want)
 	}
@@ -334,14 +334,14 @@ func TestAnAsksAgentsAreToldOnceWhateverTheRoutes(t *testing.T) {
 func TestAnAskThatComesBackOrGrowsUrgentIsToldAgain(t *testing.T) {
 	t.Parallel()
 	f := newFleet()
-	n := &formation.Notify{Routes: []formation.NotifyRoute{toLead(formation.NoticeInfo, formation.NoticeAsk), toOperator("", formation.NoticeAsk)}}
+	n := &roster.Notify{Routes: []roster.NotifyRoute{toLead(roster.NoticeInfo, roster.NoticeAsk), toOperator("", roster.NoticeAsk)}}
 	n.Routes[0].Escalate = "1m"
 	info := waiting()
-	info.Kind = formation.NoticeInfo
+	info.Kind = roster.NoticeInfo
 	f.round(t, n, noon(), info)
 	f.round(t, n, noon().Add(time.Minute), waiting())
 	f.round(t, n, noon().Add(2*time.Minute), waiting())
-	want := []sent{{"shop-lead", formation.ChannelInbox, info.Text}, {formation.ToOperator, formation.ChannelPush, info.Text}}
+	want := []sent{{"shop-lead", roster.ChannelInbox, info.Text}, {roster.ToOperator, roster.ChannelPush, info.Text}}
 	if !slices.Equal(f.sends, want) {
 		t.Errorf("info then ask: sent %+v, want %+v", f.sends, want)
 	}
@@ -352,12 +352,12 @@ func TestAnAskThatComesBackOrGrowsUrgentIsToldAgain(t *testing.T) {
 	}
 }
 
-// spec names the operator's To without importing formation; the two are
+// spec names the operator's To without importing the roster; the two are
 // one word.
 func TestTheNoticeRowsOperatorIsTheRoutesOperator(t *testing.T) {
 	t.Parallel()
-	if spec.NoticeToOperator != formation.ToOperator {
-		t.Fatalf("spec.NoticeToOperator %q, formation.ToOperator %q", spec.NoticeToOperator, formation.ToOperator)
+	if spec.NoticeToOperator != roster.ToOperator {
+		t.Fatalf("spec.NoticeToOperator %q, roster.ToOperator %q", spec.NoticeToOperator, roster.ToOperator)
 	}
 }
 
@@ -369,7 +369,7 @@ func TestTheNoticeRowsOperatorIsTheRoutesOperator(t *testing.T) {
 func TestAClosedAskKeepsItsFailedNoticeToTheOperatorUntilOneGoesThrough(t *testing.T) {
 	t.Parallel()
 	f := newFleet()
-	n := &formation.Notify{Routes: []formation.NotifyRoute{toOperator("", formation.NoticeAsk)}}
+	n := &roster.Notify{Routes: []roster.NotifyRoute{toOperator("", roster.NoticeAsk)}}
 	f.fail = true
 	f.round(t, n, noon(), waiting())
 	f.round(t, n, noon().Add(time.Minute))
@@ -386,7 +386,7 @@ func TestAClosedAskKeepsItsFailedNoticeToTheOperatorUntilOneGoesThrough(t *testi
 	if len(f.sends) != 0 {
 		t.Fatalf("a closed ask's notice was sent again: %+v", f.sends)
 	}
-	other := Ask{Key: "builder-3|waiting|12:03", Agent: "builder-3", Kind: formation.NoticeAsk, Text: "builder-3 is waiting on a person"}
+	other := Ask{Key: "builder-3|waiting|12:03", Agent: "builder-3", Kind: roster.NoticeAsk, Text: "builder-3 is waiting on a person"}
 	f.round(t, n, noon().Add(3*time.Minute), other)
 	open, err = f.store.OpenNotices(context.Background(), "acme")
 	if err != nil {

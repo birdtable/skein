@@ -31,16 +31,16 @@ func Limited(a Agent) bool { return strings.HasPrefix(a.Note, contract.LimitPref
 // one to its lead, dated from the run's first. The run is counted from the
 // events, so a restarted Engine does not count it again, and a continue
 // already posted is in the notice rows, so it is not posted twice.
-func turnFindings(a Agent, mine []spec.SpoolEvent, now time.Time, th Thresholds, lead string) []Finding {
+func turnFindings(a Agent, mine *own, now time.Time, th Thresholds, lead string) []Finding {
 	var run []spec.SpoolEvent
-	for _, e := range mine {
+	for e := range mine.all() {
 		switch e.Kind {
 		case spec.SpoolTurnError:
 			if e.Str("why") == contract.TurnLimit {
 				run = nil
 				continue
 			}
-			run = append(run, e)
+			run = append(run, *e)
 		case spec.SpoolTurnEnd, spec.SpoolSessionStart:
 			run = nil
 		}
@@ -49,7 +49,7 @@ func turnFindings(a Agent, mine []spec.SpoolEvent, now time.Time, th Thresholds,
 		return nil
 	}
 	last := run[len(run)-1]
-	for _, e := range mine {
+	for e := range mine.all() {
 		if e.TS.After(last.TS) && e.Kind == spec.SpoolTurnStart {
 			return nil // continued: the turn it began has not ended yet
 		}

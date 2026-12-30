@@ -99,7 +99,7 @@
 4 internal/adapters/proc/table_test.go
 2 internal/adapters/proc/table_windows_test.go
 1 internal/adapters/runtime/claude/accept_test.go
-8 internal/adapters/runtime/claude/floor_test.go
+4 internal/adapters/runtime/claude/floor_test.go
 2 internal/adapters/runtime/claude/nowait_test.go
 1 internal/adapters/runtime/claude/plugin/manifest_test.go
 4 internal/adapters/runtime/claude/plugin_test.go
@@ -161,7 +161,6 @@
 1 internal/cli/cmd/confine_test.go
 8 internal/cli/cmd/dirs_test.go
 4 internal/cli/cmd/doctor_engines_test.go
-3 internal/cli/cmd/doctor_floor_test.go
 7 internal/cli/cmd/doctor_hooks_test.go
 2 internal/cli/cmd/doctor_host_test.go
 4 internal/cli/cmd/doctor_test.go
@@ -197,7 +196,7 @@
 3 internal/cli/cmd/status_held_test.go
 8 internal/cli/cmd/status_homes_test.go
 6 internal/cli/cmd/stillheld_test.go
-4 internal/cli/cmd/takenname_test.go
+3 internal/cli/cmd/takenname_test.go
 11 internal/cli/cmd/watchhost_test.go
 2 internal/cli/cmd/withyou_test.go
 8 internal/cli/cmd/workspace_test.go

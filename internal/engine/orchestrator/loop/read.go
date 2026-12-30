@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 )
@@ -174,7 +174,7 @@ func (c *Crew) begin(ctx context.Context, h Host) (plan.World, map[string]string
 			break
 		}
 		parent := a.ReportsTo
-		if parent == formation.Operator {
+		if parent == domainroster.Operator {
 			parent = ""
 		}
 		team[a.Name] = a.Team

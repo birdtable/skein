@@ -11,8 +11,8 @@ import (
 	"github.com/birdtable/skein/internal/adapters/anchor/receipts"
 	"github.com/birdtable/skein/internal/adapters/anchor/tsa"
 	"github.com/birdtable/skein/internal/adapters/anchor/tsa/testdata"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/engine/orchestrator/anchoring"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -63,7 +63,7 @@ func TestTheWiredTimeStampServiceAnchorsAFleet(t *testing.T) { //nolint:parallel
 
 	state, now := isolate.TempDir(t), time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 	fleet := anchoring.Fleet{
-		Setting: anchoring.Setting{Kind: formation.AnchorService, To: srv.URL, Every: formation.DefaultAnchorEvery}, Project: "acme", Machine: "box", State: state,
+		Setting: anchoring.Setting{Kind: roster.AnchorService, To: srv.URL, Every: roster.DefaultAnchorEvery}, Project: "acme", Machine: "box", State: state,
 		Now: func() time.Time { return now },
 	}
 	if err := fleet.Run(t.Context()); err != nil {
@@ -71,7 +71,7 @@ func TestTheWiredTimeStampServiceAnchorsAFleet(t *testing.T) { //nolint:parallel
 	}
 	service.Mode = testdata.ServerError
 	door.head = spec.Head{Seq: 2, Hash: strings.Repeat("b", 64)}
-	now = now.Add(formation.DefaultAnchorEvery)
+	now = now.Add(roster.DefaultAnchorEvery)
 	if err := fleet.Run(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestTheWiredTimeStampServiceAnchorsAFleet(t *testing.T) { //nolint:parallel
 		t.Fatalf("rows: %+v, want an anchor and a gap", door.rows)
 	}
 	got, gap := door.rows[0], door.rows[1]
-	if got.Kind != formation.AnchorService || got.Reason != "" {
+	if got.Kind != roster.AnchorService || got.Reason != "" {
 		t.Fatalf("the first row is %+v, want a receipt from the service", got)
 	}
 	kept, err := receipts.Folder(filepath.Join(state, "anchors", "acme")).Read(got.Receipt)

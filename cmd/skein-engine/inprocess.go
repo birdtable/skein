@@ -51,10 +51,11 @@ func (r *ownRows) rows(ctx context.Context, fleet string, write bool) (door.Rows
 }
 
 var (
-	_ spec.LedgerRecorder = (*ownRows)(nil)
-	_ spec.EngineLedger   = (*ownRows)(nil)
-	_ spec.EnginePicker   = (*ownRows)(nil)
-	_ spec.EventSource    = (*ownRows)(nil)
+	_ spec.LedgerRecorder   = (*ownRows)(nil)
+	_ spec.EngineLedger     = (*ownRows)(nil)
+	_ spec.EnginePicker     = (*ownRows)(nil)
+	_ spec.EventSource      = (*ownRows)(nil)
+	_ statusread.WindowRows = (*ownRows)(nil) // a round's window is kept, not read again
 )
 
 // RecordLine seals line onto its machine's chain in project's ledger.
@@ -117,6 +118,62 @@ func (r *ownRows) OfKind(project, kind string, from, to time.Time) (spec.SpoolRe
 		return spec.SpoolRead{Unread: []string{"skein-engine's event rows: " + err.Error()}}, nil
 	}
 	return spec.SpoolRead{Events: got}, nil
+}
+
+// EventsEach hands each the events of kind of project from from to to, a page
+// at a time, oldest first.
+func (r *ownRows) EventsEach(ctx context.Context, project, kind string, from, to time.Time, each func(page []spec.SpoolEvent) error) error {
+	rows, err := r.rows(ctx, project, false)
+	if err != nil || rows == nil {
+		return err
+	}
+	return pagesPast(nil, func(after *spec.EventCursor) ([]spec.SpoolEvent, bool, error) {
+		return rows.EventPage(ctx, project, kind, from, to, after)
+	}, each)
+}
+
+// EventsAfter is project's events of kind from from to to past after, and how
+// many it holds from from to after. They are counted once the rows past it are
+// read, so one that lands behind after meanwhile is in the count; counted is
+// false where the database counts none.
+func (r *ownRows) EventsAfter(ctx context.Context, project, kind string, from, to time.Time, after spec.EventCursor) (past []spec.SpoolEvent, held int, counted bool, err error) {
+	rows, err := r.rows(ctx, project, false)
+	if err != nil || rows == nil {
+		return nil, 0, err == nil, err
+	}
+	counts, ok := rows.(interface {
+		EventsHeld(ctx context.Context, project, kind string, from, to time.Time, after spec.EventCursor) (int, error)
+	})
+	if !ok {
+		return nil, 0, false, nil
+	}
+	err = pagesPast(&after, func(after *spec.EventCursor) ([]spec.SpoolEvent, bool, error) {
+		return rows.EventPage(ctx, project, kind, from, to, after)
+	}, func(page []spec.SpoolEvent) error {
+		past = append(past, page...)
+		return nil
+	})
+	if err != nil {
+		return nil, 0, false, err
+	}
+	held, err = counts.EventsHeld(ctx, project, kind, from, to, after)
+	return past, held, err == nil, err
+}
+
+// pagesPast hands each every page read gives past after, from the first
+// where it is nil.
+func pagesPast(after *spec.EventCursor, read func(after *spec.EventCursor) ([]spec.SpoolEvent, bool, error), each func(page []spec.SpoolEvent) error) error {
+	for {
+		page, more, err := read(after)
+		if err != nil {
+			return err
+		}
+		if err := each(page); err != nil || !more {
+			return err
+		}
+		last := page[len(page)-1]
+		after = &spec.EventCursor{At: last.TS, ID: last.ID}
+	}
 }
 
 // wireSeams has this process's own code reach the ledger and the events of

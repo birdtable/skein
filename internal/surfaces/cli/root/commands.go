@@ -14,7 +14,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/birdtable/skein/internal/cli/cmd"
-	"github.com/birdtable/skein/internal/formation"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -130,17 +130,17 @@ The folder is <folder>, or the one --file or --fleet names, or this one.
 // fleet only the environment or the registry names is not one: init is of
 // the folder it runs in.
 func initAt(c *cobra.Command, a []string) (roster string, there bool, err error) {
-	roster = formation.FileName
+	roster = domainroster.FileName
 	named := c.Flags().Changed("file") || c.Flags().Changed(flagFleet)
 	switch {
 	case len(a) == 1 && named:
 		return "", false, errors.New("give the folder, or --file or --fleet, and not both")
 	case named:
 		roster = rosterFile
-	case len(a) == 1 && filepath.Base(a[0]) == formation.FileName:
+	case len(a) == 1 && filepath.Base(a[0]) == domainroster.FileName:
 		roster = a[0]
 	case len(a) == 1:
-		roster = filepath.Join(a[0], formation.FileName)
+		roster = filepath.Join(a[0], domainroster.FileName)
 	}
 	switch _, err := os.Stat(roster); {
 	case err == nil:
@@ -185,25 +185,38 @@ skein {up} does.
 
 func promoteCmd() *cobra.Command {
 	var o cmd.TeamOptions
-	c := acts(&cobra.Command{ //nolint:dupl // a command of one argument, as two others are: its words and flags are its own
+	c := acts(&cobra.Command{
 		Use:   names.Last(names.Promote) + " <team>",
-		Short: "Make the agents on no team a team, under a new lead",
-		Long: names.Expand(`Promotes a small fleet: writes [teams.<team>] in skein.toml, adds a lead of
-skein's starter kind lead, and puts every agent on no team on the team, under
-the lead. Each keeps its name, its worktree and its session, and its config
-hash: team and reports_to are not in it, so the move restarts nothing. A new --cap changes
-every agent's config, and it then restarts each running one, after its
-stand-down, on the session it had. skein {add} --team grows the team after.
+		Short: "Make a team, or change its lead, share or cap",
+		Long: names.Expand(`For a new team it promotes a small fleet: writes [teams.<team>] in skein.toml,
+adds a lead of skein's starter kind lead, and puts every agent on no team on the
+team, under the lead. skein {add} --team grows the team after.
+
+For a team that is there, --lead names one of its agents, or one on no team, to
+lead it. The new lead reports to whoever the old one did, and the old one and
+the agents under it report to the new one. --share sets the team's share.
+
+Each agent keeps its name, its worktree and its session, and its config hash:
+team and reports_to are not in it, so the move restarts nothing. A new --cap
+changes every agent's config, and it then restarts each running one, after its
+stand-down, on the session it had.
 
   skein {team} core
-  skein {team} core --lead shop-lead --cap 3`),
+  skein {team} core --lead shop-lead --cap 3
+  skein {team} core --lead builder-2`),
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, a []string) error {
 			o.File, o.Team = file(c), a[0]
-			return exitErr(cmd.Team(o))
+			if !c.Flags().Changed("lead") { // a new team's lead is called lead, and one that is there keeps its own
+				o.Lead = ""
+			}
+			if !c.Flags().Changed("share") {
+				o.Share = 0
+			}
+			return exitErr(cmd.Team(c.Context(), o))
 		},
 	})
-	c.Flags().StringVar(&o.Lead, "lead", "lead", "The new lead's name")
+	c.Flags().StringVar(&o.Lead, "lead", "lead", "Who leads the team")
 	c.Flags().Float64Var(&o.Share, "share", 1.0, "The team's share of the cap, above 0 and at most 1")
 	c.Flags().IntVar(&o.Cap, "cap", 0, "The fleet's new cap (default: as it is)")
 	return c
@@ -310,6 +323,29 @@ open pull requests; new work is on skein/<new-name>.
 			return exitErr(cmd.Rename(cmd.RenameOptions{File: file(c), Old: a[0], New: a[1]}))
 		},
 	})
+}
+
+func updateCmd() *cobra.Command {
+	var o cmd.UpdateOptions
+	c := acts(&cobra.Command{
+		Use:   names.Last(names.Update) + " <name> --lead <agent>",
+		Short: "Change who an agent reports to",
+		Long: names.Expand(`Writes the agent's reports_to in skein.toml. --lead operator has it report to
+nobody but you. A lead that is under the agent already is refused, since each
+would report to the other. The agent keeps its team, its worktree and its
+session, and nothing restarts: it reads who it reports to at its next start.
+
+  skein {update} builder-2 --lead shop-lead --dry-run
+  skein {update} builder-2 --lead shop-lead`),
+		Args: cobra.ExactArgs(1),
+		RunE: func(c *cobra.Command, a []string) error {
+			o.File, o.Name = file(c), a[0]
+			return withDirs(func(d paths.Dirs) int { return cmd.Update(c.Context(), d, o) })
+		},
+	})
+	c.Flags().StringVar(&o.Lead, "lead", "", "Who the agent reports to")
+	_ = c.MarkFlagRequired("lead") //nolint:errcheck // it fails for a flag the command lacks, and the line above adds it
+	return c
 }
 
 func upCmd() *cobra.Command {
@@ -722,7 +758,9 @@ says when and by whom it was proven and exits 0. --again runs it anyway.
 A run that may outlast the call that starts it, as a gate longer than a tool's
 own time limit does, takes --detach: it runs in a session of its own, waits
 for its slot and holds it there, and its id is printed at once. skein {job}
-wait <id> reads how it ended from any later call.
+wait <id> reads how it ended from any later call. On Windows a program of such
+a run may leave it by asking to, as a session host does, and then runs on after
+the run's end or its stop: end it by its own stop.
 
   skein {job}
   skein {job} heavy-test -- ./run-tests
@@ -834,7 +872,8 @@ an agent's session that agent's own, another's refused, naming whose it is,
 and from a terminal whoever's they are. --dry-run lists what it would stop.
 A run is found by the slot it holds
 and ended by the process tree skein job made for it, never by a pid or a
-pattern.
+pattern. On Windows a program that left a detached run is not in that tree once
+the one that started it has exited: it runs on until its own stop.
 A job is not a session: a session id is refused.
 
   skein {job} stop

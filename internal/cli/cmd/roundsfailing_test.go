@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/engine"
-	"github.com/birdtable/skein/internal/formation"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -112,8 +112,8 @@ func TestFailingRoundsAreToldToTheTopAgentsOnceASpell(t *testing.T) { //nolint:p
 	fl.Now = func() time.Time { return at }
 	ctx := context.Background()
 	notices := engineNotices(envDirs(t).State)
-	other := spec.Notice{Project: "acme", Ask: "solo|stalled|2026-12-15T13:00:00Z", Step: 1, Channel: formation.ChannelInbox,
-		Kind: formation.NoticeInfo, To: "hub", Agent: "solo", Text: "solo stalled", State: spec.NoticeSent, Created: at}
+	other := spec.Notice{Project: "acme", Ask: "solo|stalled|2026-12-15T13:00:00Z", Step: 1, Channel: domainroster.ChannelInbox,
+		Kind: domainroster.NoticeInfo, To: "hub", Agent: "solo", Text: "solo stalled", State: spec.NoticeSent, Created: at}
 	if err := notices.AddNotice(ctx, other); err != nil {
 		t.Fatal(err)
 	}

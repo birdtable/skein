@@ -14,8 +14,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/starterfile"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -76,7 +76,7 @@ type wrote struct {
 // a person had there is told from what setup makes only now.
 func (m Maker) before(ctx context.Context, p Plan) (Made, error) {
 	made := Made{Dir: p.Dir, Agents: p.Names, AsksTrust: p.AsksTrust,
-		files: []wrote{{formation.FileName, p.Body}}}
+		files: []wrote{{roster.FileName, p.Body}}}
 	for _, name := range slices.Sorted(maps.Keys(p.Kinds)) {
 		made.files = append(made.files, wrote{kindsDir + "/" + name, p.Kinds[name]})
 	}
@@ -164,7 +164,7 @@ func (d Made) What() string {
 			runs = true
 		}
 	}
-	takes := []string{formation.FileName}
+	takes := []string{roster.FileName}
 	switch {
 	case kinds == 1:
 		takes = append(takes, "1 file in "+kindsDir+"/")
@@ -185,7 +185,7 @@ func (d Made) What() string {
 // not every shell joins them. They name each path twice, so what else is staged
 // stays out of the commit.
 func (d Made) Typed() []string {
-	what := formation.FileName
+	what := roster.FileName
 	if len(d.files) > 0 {
 		what = strings.Join(d.paths(), " ")
 	}

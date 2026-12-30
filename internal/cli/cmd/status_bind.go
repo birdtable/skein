@@ -7,8 +7,8 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/observe"
 	observed "github.com/birdtable/skein/internal/app/observe/contract"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -17,7 +17,7 @@ import (
 // clones and agents' folders are, and every agent's own folder, which may
 // be outside it (adopt --dir). A record whose folder can't be read is
 // counted here, never hidden (R5).
-func projectFolders(d paths.Dirs, f *formation.Formation) []string {
+func projectFolders(d paths.Dirs, f *roster.Formation) []string {
 	var dirs []string
 	if home, err := f.HomeDir(d); err == nil {
 		dirs = append(dirs, home)
@@ -45,7 +45,7 @@ var untrusted = func(ctx context.Context, d paths.Dirs, dir string) string { //n
 
 // candidates are f's agents as state.Match takes them, each with its folder
 // and binding, and the agents whose binding could not be read, with why.
-func candidates(ctx context.Context, d paths.Dirs, f *formation.Formation) ([]contract.Candidate, map[string]string) {
+func candidates(ctx context.Context, d paths.Dirs, f *roster.Formation) ([]contract.Candidate, map[string]string) {
 	members := make([]observed.Member, 0, len(f.Agents))
 	for _, a := range f.Agents {
 		m := observed.Member{Name: a.Name}

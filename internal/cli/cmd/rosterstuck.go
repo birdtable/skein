@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/watch"
 )
 
@@ -29,7 +29,7 @@ type stuckRoster struct {
 // round, so each cause is told once (watch.Finding.Key) and a new one
 // again. A step that moved the clone, or had nothing to move, ends the
 // count; a reading that failed tried nothing and leaves it as it was.
-func (k *stuckRoster) note(s rosterStep, f *formation.Formation, now time.Time) []watch.Finding {
+func (k *stuckRoster) note(s rosterStep, f *roster.Formation, now time.Time) []watch.Finding {
 	switch {
 	case s.Why == "" && s.Unread != "":
 		return nil
@@ -48,10 +48,10 @@ func (k *stuckRoster) note(s rosterStep, f *formation.Formation, now time.Time) 
 }
 
 // topAgents are f's agents with no reports_to, in the roster's order.
-func topAgents(f *formation.Formation) []string {
+func topAgents(f *roster.Formation) []string {
 	var out []string
 	for _, a := range f.Agents {
-		if a.Parent() == formation.Operator {
+		if a.Parent() == roster.Operator {
 			out = append(out, a.Name)
 		}
 	}

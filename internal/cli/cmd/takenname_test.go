@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/initfleet"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/registry"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
@@ -23,7 +23,7 @@ import (
 // and is that roster.
 func otherAcme(t *testing.T, d paths.Dirs) string {
 	t.Helper()
-	other := filepath.Join(isolate.TempDir(t), formation.FileName)
+	other := filepath.Join(isolate.TempDir(t), roster.FileName)
 	if err := os.WriteFile(other, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +144,7 @@ func TestInitWithNoEnginesProgramWritesTheRoster(t *testing.T) { //nolint:parall
 
 	Runnable = func(string) bool { return true }
 	rows.Down = nil
-	fl, code := startFleet(t.Context(), filepath.Join(dir, formation.FileName))
+	fl, code := startFleet(t.Context(), filepath.Join(dir, roster.FileName))
 	if code != 0 {
 		t.Fatalf("the fleet init wrote does not load: exit %d", code)
 	}
@@ -238,10 +238,9 @@ func TestAStartRefusedForItsNameLeavesTheOldUnit(t *testing.T) { //nolint:parall
 //
 // What it costs when this fails: a person on a second machine, who never runs
 // init, is not told the floor is missing.
-func TestAStartsDryRunSaysTheFloorAsInitDoes(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment, and it swaps the system and the dry run
+func TestAStartsDryRunSaysTheFloorAsInitDoes(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment, and it swaps the Engine's host and the dry run
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	swap(t, &loginServiceHere, true)
-	swap(t, &systemdHere, false)
 	swap(t, &launchd, func() spec.Service { return &oldUnits{} })
 	fl, code := startFleet(t.Context(), p.file)
 	if code != 0 {

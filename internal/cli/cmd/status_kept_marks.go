@@ -8,8 +8,8 @@ import (
 	"github.com/birdtable/skein/internal/app/bareclone"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/step"
@@ -21,7 +21,7 @@ import (
 // the agents' Engine rows among them: the reading holds the worker's build,
 // not each agent's row as the Engine holds it now. The git checks are apart
 // (markKeptGit), as the last.
-func markKept(ctx context.Context, d paths.Dirs, f *formation.Formation, r *StatusReport) {
+func markKept(ctx context.Context, d paths.Dirs, f *roster.Formation, r *StatusReport) {
 	sr := statusRead{dirs: d}
 	statusStep("the Engine's rows", func() {
 		r.Unread = append(r.Unread, r.withHooks(sr.markEngine(ctx, f, sr.channel(len(f.Agents)+len(f.Kinds), f.Notify.TellsNoPerson()), r))...)
@@ -64,7 +64,7 @@ func statusStep(what string, run func()) {
 // markHeld has each agent's note say the notes held for it now, in place of
 // those the round that built the reading found (statusread's report says them
 // as it is built): one is held, and one delivered, between two rounds.
-func markHeld(f *formation.Formation, r *StatusReport) {
+func markHeld(f *roster.Formation, r *StatusReport) {
 	now := fleetNow()
 	for i := range r.Agents {
 		a := &r.Agents[i]
@@ -83,7 +83,7 @@ var keptGitWithin = 1500 * time.Millisecond //nolint:gochecknoglobals // a test'
 // markKeptGit notes the roster's lag and each clone whose pushes miss the
 // armed hooks, both at once. A check keptGitWithin cuts off is unread, never
 // in step or armed (R5).
-func markKeptGit(ctx context.Context, d paths.Dirs, f *formation.Formation, r *StatusReport) {
+func markKeptGit(ctx context.Context, d paths.Dirs, f *roster.Formation, r *StatusReport) {
 	within := keptGitWithin
 	if by, ok := ctx.Deadline(); ok {
 		within = max(0, min(within, time.Until(by).Round(100*time.Millisecond)))

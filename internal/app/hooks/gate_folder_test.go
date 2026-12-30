@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/rostertree"
-	"github.com/birdtable/skein/internal/formation"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/retired"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/fixtures"
@@ -146,18 +146,18 @@ func TestAPushInASkeinJobIsHeld(t *testing.T) {
 	w.d.Load = func(name string) (*Project, error) {
 		p, err := load(name)
 		if err == nil {
-			p.Tree.Formation.Gate = &formation.Gate{LandRequires: formation.LandVerdict}
+			p.Tree.Formation.Gate = &domainroster.Gate{LandRequires: domainroster.LandVerdict}
 		}
 		return p, err
 	}
 	w.d.Default = func(context.Context, string) (string, error) { return "main", nil }
-	w.d.Runs = func(*formation.Formation, formation.Runs) (spec.RunSource, error) {
+	w.d.Runs = func(*domainroster.Formation, domainroster.Runs) (spec.RunSource, error) {
 		return nil, errors.New("not read here")
 	}
 	w.d.Recent = func(context.Context, string, string, int) ([]spec.Commit, error) {
 		return []spec.Commit{{SHA: "c3c3c3c3c3c3c3", Tree: "3333333333"}}, nil
 	}
-	w.d.Proofs = func(context.Context, *formation.Formation, time.Time, func(*formation.Formation, formation.Runs) (spec.RunSource, error)) (func(string) bool, []string) {
+	w.d.Proofs = func(context.Context, *domainroster.Formation, time.Time, func(*domainroster.Formation, domainroster.Runs) (spec.RunSource, error)) (func(string) bool, []string) {
 		return func(string) bool { return false }, nil
 	}
 	if r := Gate(bashEvent("skein job tests -- git push origin HEAD:main"), nil, w.d); r.Deny == "" {
@@ -264,7 +264,7 @@ func TestAPushFromAFolderNotThereYetIsHeld(t *testing.T) {
 				w.d.Load = func(project string) (*Project, error) {
 					p, err := load(project)
 					if err == nil {
-						p.Tree.Formation.Gate = &formation.Gate{LandRequires: formation.LandVerdict}
+						p.Tree.Formation.Gate = &domainroster.Gate{LandRequires: domainroster.LandVerdict}
 					}
 					return p, err
 				}
@@ -325,12 +325,12 @@ func TestALandingIsReadInTheFolderThePushRunsIn(t *testing.T) {
 			w.d.Load = func(name string) (*Project, error) {
 				p, err := load(name)
 				if err == nil {
-					p.Tree.Formation.Gate = &formation.Gate{LandRequires: formation.LandVerdict}
+					p.Tree.Formation.Gate = &domainroster.Gate{LandRequires: domainroster.LandVerdict}
 				}
 				return p, err
 			}
 			w.d.Default = func(context.Context, string) (string, error) { return "main", nil }
-			w.d.Runs = func(*formation.Formation, formation.Runs) (spec.RunSource, error) {
+			w.d.Runs = func(*domainroster.Formation, domainroster.Runs) (spec.RunSource, error) {
 				return nil, errors.New("not read here")
 			}
 			w.d.Recent = func(_ context.Context, dir, _ string, _ int) ([]spec.Commit, error) {
@@ -339,7 +339,7 @@ func TestALandingIsReadInTheFolderThePushRunsIn(t *testing.T) {
 				}
 				return []spec.Commit{{SHA: "c2c2c2c2c2c2c2", Tree: "2222222222"}}, nil
 			}
-			w.d.Proofs = func(context.Context, *formation.Formation, time.Time, func(*formation.Formation, formation.Runs) (spec.RunSource, error)) (func(string) bool, []string) {
+			w.d.Proofs = func(context.Context, *domainroster.Formation, time.Time, func(*domainroster.Formation, domainroster.Runs) (spec.RunSource, error)) (func(string) bool, []string) {
 				return func(tree string) bool { return tree == "2222222222" }, nil
 			}
 			if r := Gate(bashEvent(driven(c.line)), nil, w.d); (r.Deny != "") != c.denied {
@@ -411,14 +411,14 @@ func TestAPushFromAFolderThatIsNoRepoIsHeld(t *testing.T) {
 			w.d.Load = func(project string) (*Project, error) {
 				p, err := load(project)
 				if err == nil && name == "land_requires" {
-					p.Tree.Formation.Gate = &formation.Gate{LandRequires: formation.LandVerdict}
+					p.Tree.Formation.Gate = &domainroster.Gate{LandRequires: domainroster.LandVerdict}
 				}
 				return p, err
 			}
 			w.d.Remote = func(context.Context, string) (string, error) { return "", none }
 			w.d.Default = func(context.Context, string) (string, error) { return "", none }
 			w.d.Recent = func(context.Context, string, string, int) ([]spec.Commit, error) { return nil, none }
-			w.d.Runs = func(*formation.Formation, formation.Runs) (spec.RunSource, error) { return nil, none }
+			w.d.Runs = func(*domainroster.Formation, domainroster.Runs) (spec.RunSource, error) { return nil, none }
 			if r := Gate(spec.Event{Kind: EvPreToolUse, Tool: ToolBash, Command: line, Cwd: whole("/work/me")}, nil, w.d); !strings.Contains(r.Deny, none.Error()) {
 				t.Errorf("%s: %q: %q, want it refused for %v", name, line, r.Deny, none)
 			}

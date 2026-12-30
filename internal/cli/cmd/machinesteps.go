@@ -20,7 +20,6 @@ import (
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/registry"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -28,13 +27,17 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
+// rosterPolicy is plan.RosterFloor, which the README's picture swaps to
+// name the managed file where a Linux has it on every system.
+var rosterPolicy = plan.RosterFloor //nolint:gochecknoglobals // a test's seam
+
 // readyMachine takes each step the machine still needs for t's fleet, a line
 // each, and only says them in a dry run. It returns what is left for a person.
 func readyMachine(d paths.Dirs, t *roster.Tree) ([]string, error) {
 	if err := ensurePlugin(d); err != nil {
 		return nil, fmt.Errorf("could not write skein's plugin: %w", err)
 	}
-	floor := func() []string { return floorSteps(plan.RosterFloor(t, floorSystem(), writesFloor(d))) } // it prints, so after the register line
+	floor := func() []string { return floorSteps(rosterPolicy(t, writesFloor(d))) } // it prints, so after the register line
 	if at := noEngineAt(d); at != "" {
 		return append([]string{fmt.Sprintf("put a release's %s at %s: %s is not there, so %s is not registered yet, and %s does it then",
 			engine.Program, ui.Name(at), engine.Program, t.Formation.Project, names.Expand(names.Tool+" {up}"))}, floor()...), nil
@@ -73,7 +76,7 @@ func readyForStart(ctx context.Context, fl *crew) error {
 		return fmt.Errorf("could not register %s: %w", fl.Roster.Project, err)
 	}
 	dropOldUnit(ctx, fl.Roster.Project)
-	f := plan.RosterFloor(fl.Tree, floorSystem(), writesFloor(fl.Dirs))
+	f := rosterPolicy(fl.Tree, writesFloor(fl.Dirs))
 	if f == nil || !f.Writes && !con.DryRun() { // it writes none, and init, doctor and a dry run say so: not each start
 		return nil
 	}
@@ -110,7 +113,7 @@ func nameFree(d paths.Dirs, project, file string) error {
 // hook reads it through, so a session skein starts is briefed: a Change, so
 // a dry run says it would, and says a refusal the real run would make. The
 // name is always the one f's own file holds.
-func registerFor(d paths.Dirs, f *formation.Formation) error {
+func registerFor(d paths.Dirs, f *roster.Formation) error {
 	abs, unread := rosterPath(f), ""
 	switch e, ok, err := registry.Lookup(d, f.Project); {
 	case err != nil && con.DryRun() && errors.Is(err, spec.ErrEngineDown):

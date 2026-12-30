@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -35,7 +35,7 @@ func deafFinding(a Agent, events []spec.SpoolEvent, now time.Time) []Finding {
 		return nil
 	}
 	lead := a.Parent
-	if lead == formation.Operator {
+	if lead == roster.Operator {
 		lead = ""
 	}
 	what := "1 note waits"
@@ -55,7 +55,7 @@ func deafDue(a Agent, events []spec.SpoolEvent, now time.Time) (start, due time.
 		return time.Time{}, time.Time{}
 	}
 	heard := false
-	for _, e := range eventsOf(a, events) {
+	for e := range eventsOf(a, events).all() {
 		switch {
 		case e.Session != a.Session:
 			continue

@@ -13,7 +13,6 @@ import (
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/event"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -61,19 +60,19 @@ type Deps struct {
 	Load func(project string) (*Project, error)
 	// Redaction is what f's roster clears from a tool's output (RedactionOf):
 	// nil clears nothing, and an error leaves the output as the tool gave it.
-	Redaction func(f *formation.Formation) (Redaction, error)
+	Redaction func(f *roster.Formation) (Redaction, error)
 	// PushedRoster is whether dir is a clone of the repo holding project's
 	// roster, and then why the roster at src does not load; commits is that
 	// the line commits before it pushes. A read that gave no answer is
 	// ErrRosterUnread, which the gate refuses (R9).
 	PushedRoster func(ctx context.Context, project, dir, src string, commits bool) (bool, error)
 	// Phase is the project's phase file, and Runs the run logs at r, the
-	// agent's team's or the project's (formation.RunsFor).
-	Phase func(f *formation.Formation) (observe.PhaseSource, error)
-	Runs  func(f *formation.Formation, r formation.Runs) (spec.RunSource, error)
+	// agent's team's or the project's (roster.RunsFor).
+	Phase func(f *roster.Formation) (observe.PhaseSource, error)
+	Runs  func(f *roster.Formation, r roster.Runs) (spec.RunSource, error)
 	// Proofs reads the run logs Runs opens since once and answers whether a tree has an
 	// e2e verdict that proved it; errs are the places it could not read.
-	Proofs func(ctx context.Context, f *formation.Formation, since time.Time, runs func(*formation.Formation, formation.Runs) (spec.RunSource, error)) (proven func(tree string) bool, errs []string)
+	Proofs func(ctx context.Context, f *roster.Formation, since time.Time, runs func(*roster.Formation, roster.Runs) (spec.RunSource, error)) (proven func(tree string) bool, errs []string)
 	// Outgoing are the paths a push from dir carries; Remote is dir's
 	// origin as owner/name; Branch is dir's branch.
 	Outgoing func(ctx context.Context, dir string) ([]string, error)
@@ -120,7 +119,7 @@ type Deps struct {
 	ReadFile func(path string) ([]byte, error)
 	// RunLog is what the brief says of agent's run log in team's logs at r,
 	// read from the default branch; nil reads none.
-	RunLog func(ctx context.Context, f *formation.Formation, r formation.Runs, team, agent string) RunLog
+	RunLog func(ctx context.Context, f *roster.Formation, r roster.Runs, team, agent string) RunLog
 	// FetchFailed is the brief's line for a clone whose last fetch failed,
 	// and whether it failed; nil says none did.
 	FetchFailed func(clone string) (string, bool)

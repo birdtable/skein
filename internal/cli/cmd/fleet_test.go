@@ -23,12 +23,12 @@ import (
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/app/startconfig"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/facts/marks"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -930,13 +930,13 @@ builder = { kind = "builder", repo = "me/acme" }
 	}
 	roster, _ := os.ReadFile(p.file)
 	_ = os.WriteFile(p.file, append(roster, []byte("\n[phase]\nrepo = \"me/fleet\"\nfile = \"phase.json\"\n\n[states.paused]\nroles = [\"lead\"]\n\n[states.building]\nroles = [\"*\"]\n")...), 0o600)
-	swap(t, &phaseSource, func(paths.Dirs, *formation.Formation) (observe.PhaseSource, error) {
+	swap(t, &phaseSource, func(paths.Dirs, *domainroster.Formation) (observe.PhaseSource, error) {
 		return &observe.FakePhase{Err: errors.New("404")}, nil
 	})
 	if out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); code != 0 || !strings.Contains(out, "the phase could not be read") {
 		t.Errorf("phase unread: exit %d\n%s", code, out)
 	}
-	swap(t, &phaseSource, func(paths.Dirs, *formation.Formation) (observe.PhaseSource, error) {
+	swap(t, &phaseSource, func(paths.Dirs, *domainroster.Formation) (observe.PhaseSource, error) {
 		return &observe.FakePhase{Body: []byte(`{"phase": "paused", "decision": "ruling 12"}`)}, nil
 	})
 	if out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); code != 0 || !strings.Contains(out, "phase paused (ruling 12) allows no builder") {
@@ -944,7 +944,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	}
 	// Plan read paused and cached it. With the remote unread, plan falls back to that
 	// young cache, and its hold says the phase is a cached one, with its age.
-	swap(t, &phaseSource, func(paths.Dirs, *formation.Formation) (observe.PhaseSource, error) {
+	swap(t, &phaseSource, func(paths.Dirs, *domainroster.Formation) (observe.PhaseSource, error) {
 		return &observe.FakePhase{Err: errors.New("timeout")}, nil
 	})
 	if out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); !strings.Contains(out, "phase paused (ruling 12), as cached under a minute ago, allows no builder") {
@@ -952,7 +952,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	}
 	// The remote flips to building while the paused cache is young: plan reads the source
 	// first, so the builder is no longer held by the phase.
-	swap(t, &phaseSource, func(paths.Dirs, *formation.Formation) (observe.PhaseSource, error) {
+	swap(t, &phaseSource, func(paths.Dirs, *domainroster.Formation) (observe.PhaseSource, error) {
 		return &observe.FakePhase{Body: []byte(`{"phase": "building", "decision": "ruling 13"}`)}, nil
 	})
 	if out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); strings.Contains(out, "allows no builder") {
@@ -1582,7 +1582,7 @@ builder = { kind = "builder", repo = "me/acme" }
 //
 // What it costs when this fails: the Superset launcher misses an agent started before folders were kept, or invents a folder for a name the roster does not hold (B-650).
 func TestRosterFolderIsTheFolderAStartOfThatAgentRunsIn(t *testing.T) {
-	f := &formation.Formation{Project: "acme", Home: "/h/acme", Agents: []formation.Agent{{Name: "hub"}, {Name: "e2e", Dir: "/w/e2e"}}}
+	f := &domainroster.Formation{Project: "acme", Home: "/h/acme", Agents: []domainroster.Agent{{Name: "hub"}, {Name: "e2e", Dir: "/w/e2e"}}}
 	got := rosterFolder(envDirs(t), f)
 	for agent, want := range map[string]string{"hub": "/h/acme/agents/hub", "e2e": "/w/e2e", "ghost": ""} {
 		if d := got(agent); d != filepath.FromSlash(want) {

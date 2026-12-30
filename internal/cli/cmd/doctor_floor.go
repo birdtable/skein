@@ -17,7 +17,7 @@ type DoctorFloor = plan.PolicyFloor
 // nil with no roster or a runtime that keeps no managed file.
 func rosterFloor(d paths.Dirs, file string) *DoctorFloor {
 	if t := loadedRoster(d, file); t != nil {
-		return plan.RosterFloor(t, floorSystem(), writesFloor(d))
+		return plan.RosterFloor(t, writesFloor(d))
 	}
 	return nil
 }
@@ -48,19 +48,6 @@ func floorSteps(f *DoctorFloor) []string {
 		return []string{"install the policy floor as admin: " + err.Error()}
 	}
 	return nil
-}
-
-// floorSystem is the system the managed file's path is named for, read
-// from the login service doctor already knows of: launchd is macOS's,
-// systemd Linux's. "" elsewhere.
-func floorSystem() string {
-	switch {
-	case systemdHere:
-		return "linux"
-	case loginServiceHere:
-		return "darwin"
-	}
-	return ""
 }
 
 // printFloor is the floor's line: where the managed file goes, who writes

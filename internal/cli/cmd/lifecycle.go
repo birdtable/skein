@@ -19,9 +19,9 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/observe"
 	observed "github.com/birdtable/skein/internal/app/observe/contract"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -45,8 +45,8 @@ type Lifecycle interface {
 type Target struct {
 	// Dirs is skein's folders, read once at the command's start.
 	Dirs      paths.Dirs
-	Formation *formation.Formation
-	Agent     formation.Agent
+	Formation *roster.Formation
+	Agent     roster.Agent
 	// Dir is its worktree.
 	Dir string
 	// Session is its binding's session id, "" when it has none.
@@ -142,7 +142,7 @@ func readRunning(ctx context.Context, d paths.Dirs, agent string, cands []contra
 // (as status's blind marks every agent unknown then). Holding is the safe
 // side, so a move or an archive waits for a list that reads. So is a session
 // not the agent's that works in its folder or below it (besideIn).
-func (sr statusRead) sessionAlive(f *formation.Formation) func(ctx context.Context, agent, dir string) (bool, string) {
+func (sr statusRead) sessionAlive(f *roster.Formation) func(ctx context.Context, agent, dir string) (bool, string) {
 	return func(ctx context.Context, agent, dir string) (bool, string) {
 		return sr.aliveBut(ctx, f, agent, dir, closedSession{})
 	}
@@ -158,7 +158,7 @@ type closedSession struct {
 // aliveBut is sessionAlive's reading without the session closed names, which
 // the list may still hold as its process exits. Another process in the same
 // conversation, resumed by hand, still counts.
-func (sr statusRead) aliveBut(ctx context.Context, f *formation.Formation, agent, dir string, closed closedSession) (bool, string) {
+func (sr statusRead) aliveBut(ctx context.Context, f *roster.Formation, agent, dir string, closed closedSession) (bool, string) {
 	reads, unread, noList, err := readListing(ctx, sr.dirs)
 	if err != nil {
 		return false, noHomes + err.Error()
@@ -246,7 +246,7 @@ func unsaved(ctx context.Context, dir string) ([]string, string) {
 
 // target is a's Target in f, under the folders d: its worktree and its
 // binding's session.
-func target(ctx context.Context, d paths.Dirs, f *formation.Formation, a formation.Agent) Target {
+func target(ctx context.Context, d paths.Dirs, f *roster.Formation, a roster.Agent) Target {
 	t := Target{Dirs: d, Formation: f, Agent: a}
 	t.Dir, _ = f.AgentDir(d, a) //nolint:errcheck // no folder is the target's empty Dir, as on main (the line only takes the run's Dirs)
 	if b, err := bound.Read(ctx, d, f.Project, a.Name); err == nil {
@@ -256,7 +256,7 @@ func target(ctx context.Context, d paths.Dirs, f *formation.Formation, a formati
 }
 
 // sessionLine says which session an agent keeps, as a plan prints it.
-func sessionLine(d paths.Dirs, f *formation.Formation, name string) string {
+func sessionLine(d paths.Dirs, f *roster.Formation, name string) string {
 	b, err := bound.Read(rootCtx(), d, f.Project, name)
 	switch {
 	case errors.Is(err, bound.ErrNone):

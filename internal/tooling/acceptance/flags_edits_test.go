@@ -3,6 +3,7 @@ package acceptance
 import (
 	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -104,6 +105,23 @@ var editsFlagRows = []flagRow{
 		code: ending.Code(ending.Usage), stderr: []string{"Bad_Name is not a name"}},
 }
 
+// updateFlagRows are agent update's rows, a slice of their own since every
+// flag of it is owed a row, as the other editing commands' are not yet.
+var updateFlagRows = []flagRow{ //nolint:gochecknoglobals // a fixed list the tests read
+	{name: "agent update --lead says who it would report to and writes nothing", args: []string{"agent", "update", "builder", "--lead", "boss", "--dry-run"}, flags: []string{"--lead"},
+		files: map[string]string{"skein.toml": teamRoster}, stdout: []string{"builder in skein.toml  reports to operator → boss", "nothing written"}},
+	{name: "agent update --lead writes its reports_to", args: []string{"agent", "update", "builder", "--lead", "boss"}, flags: []string{"--lead"},
+		files: map[string]string{"skein.toml": teamRoster}, stdout: []string{"builder reports to boss"}, wrote: []string{"skein.toml"}},
+	{name: "agent update --lead operator has it report to nobody", args: []string{"agent", "update", "maker", "--lead", "operator"}, flags: []string{"--lead"},
+		files: map[string]string{"skein.toml": teamRoster}, stdout: []string{"reports to boss → operator"}, wrote: []string{"skein.toml"}},
+	{name: "agent update --lead of no agent ends usage", args: []string{"agent", "update", "builder", "--lead", "ghost"}, flags: []string{"--lead"}, files: roster(),
+		code: ending.Code(ending.Usage), stdout: []string{"tidy has no agent called ghost to report to"}},
+	{name: "agent update --lead of one under it ends usage", args: []string{"agent", "update", "boss", "--lead", "maker"}, flags: []string{"--lead"},
+		files: map[string]string{"skein.toml": teamRoster}, code: ending.Code(ending.Usage), stdout: []string{"maker is under boss already, so each would report to the other"}},
+	{name: "agent update without --lead is usage", args: []string{"agent", "update", "builder", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
+		code: ending.Code(ending.Usage), stderr: []string{`required flag(s) "lead" not set`}},
+}
+
 // adoptFlagRows are adopt's rows, each run with claude's config home in its
 // own folder, where adoptFiles lays out the session it lists.
 var adoptFlagRows = []flagRow{
@@ -193,6 +211,6 @@ func editsEnvRows() []flagRow {
 // another file or nothing, under a flag whose help still says what it did.
 func TestTheEditingCommandsFlagsHoldAsRowsSay(t *testing.T) {
 	t.Parallel()
-	runFlagRows(t, append(append([]flagRow{}, editsFlagRows...), editsEnvRows()...))
+	runFlagRows(t, slices.Concat(editsFlagRows, updateFlagRows, editsEnvRows()))
 	runAdoptRows(t, adoptFlagRows)
 }

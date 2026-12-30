@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/runlog"
-	"github.com/birdtable/skein/internal/formation"
 )
 
 // landFixture is the building phase (it lets every push reach any repo), a
@@ -23,11 +23,11 @@ func landFixture(t *testing.T, strict bool, runs map[string]string) *fixture {
 	x.d.Load = func(p string) (*Project, error) {
 		pr, err := load(p)
 		if err == nil && strict {
-			pr.Tree.Formation.Gate = &formation.Gate{LandRequires: formation.LandVerdict}
+			pr.Tree.Formation.Gate = &roster.Gate{LandRequires: roster.LandVerdict}
 		}
 		return pr, err
 	}
-	x.d.Runs = func(*formation.Formation, formation.Runs) (runlog.Source, error) { return runlog.Fake{Logs: runs}, nil }
+	x.d.Runs = func(*roster.Formation, roster.Runs) (runlog.Source, error) { return runlog.Fake{Logs: runs}, nil }
 	x.d.Default = func(context.Context, string) (string, error) { return "main", nil }
 	x.d.Recent = func(_ context.Context, _, ref string, _ int) ([]gitread.Commit, error) {
 		if ref == "nope" {
@@ -108,7 +108,7 @@ func TestALandingTheGateCannotReadIsHeldWhenTheRosterAsks(t *testing.T) {
 		}
 	}
 	x := landFixture(t, true, landRuns)
-	x.d.Runs = func(*formation.Formation, formation.Runs) (runlog.Source, error) {
+	x.d.Runs = func(*roster.Formation, roster.Runs) (runlog.Source, error) {
 		return nil, errors.New("git fetch failed")
 	}
 	if x.run("PreToolUse", GuardGate, bash("git push origin HEAD:main")); !strings.Contains(denied(t, x), "run logs could not be read") {

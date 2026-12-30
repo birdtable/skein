@@ -22,9 +22,6 @@ internal/adapters/launcher/superset/status.go path-dev 1 - stays: words for a pe
 internal/adapters/launcher/tmux/tmuxexec.go code-separator 1 - asked of platform 24 Dec: go-proc to start a child with a narrower umask and say whether it was kept
 internal/adapters/machine/screen.go prog-ioreg 1 - asked of platform 23 Dec: go-proc to say whether a person is at the screen
 internal/adapters/runtime/claude/floor.go code-drive 1 - stays: Claude Code's documented managed settings folders
-internal/adapters/runtime/claude/floor.go name-darwin 1 - asked of platform 24 Dec: go-files' appdirs to pick this system's path out of one given for each
-internal/adapters/runtime/claude/floor.go name-linux 1 - asked of platform 24 Dec: go-files' appdirs to pick this system's path out of one given for each
-internal/adapters/runtime/claude/floor.go name-windows 1 - asked of platform 24 Dec: go-files' appdirs to pick this system's path out of one given for each
 internal/adapters/runtime/claude/floor.go path-etc 1 - stays: Claude Code's documented managed settings folders
 internal/adapters/runtime/claude/floor.go path-library 1 - stays: Claude Code's documented managed settings folders
 internal/adapters/runtime/claude/trustwrite.go code-mode 1 - stays: asks whether it is a link
@@ -37,10 +34,6 @@ internal/app/hooks/gate.go code-drive 1 - stays: words for a person about one sy
 internal/app/install/hookbinary.go code-octal 2 - stays: a permission the writer handed in is given
 internal/app/lifecycle/agentdirs.go code-octal 1 - stays: a permission the mkdir handed in is given
 internal/app/nowline/nowline.go code-drive 1 - stays: a regular expression's text, no drive
-internal/cli/cmd/doctor_floor.go name-darwin 1 - asked of platform 24 Dec: go-files' appdirs to pick this system's path out of one given for each
-internal/cli/cmd/doctor_floor.go name-linux 1 - asked of platform 24 Dec: go-files' appdirs to pick this system's path out of one given for each
-internal/cli/cmd/doctor_floor.go value-answer 1 - asked of platform 24 Dec: go-files' appdirs to pick this system's path out of one given for each
-internal/cli/cmd/launchd.go value-ManagerSystemd 1 - goes with doctor_floor.go's rows, the one place that asks which manager it is; Ways() answers the rest
 internal/cli/cmd/send_several.go code-mode 1 - stays: asks whether it is a terminal
 internal/domain/gate/dir/dir.go value-SystemWindows 1 - asked of platform 24 Dec: go-shell to give the folder a cd, a cd -P or a git -C comes to
 internal/domain/gate/dir/dir.go value-answer 2 - asked of platform 24 Dec: go-shell to give the folder a cd, a cd -P or a git -C comes to

@@ -26,10 +26,10 @@ import (
 
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -108,7 +108,7 @@ func heldFor(ctx context.Context, in spec.Event, s spec.Send, d Deps) (string, e
 // another process, a pid used again, is not that agent's, and the next
 // binding naming the pid is read; an ended pid that several bindings name
 // is the newest binding's.
-func receiver(f *formation.Formation, to string, d Deps) (string, error) {
+func receiver(f *roster.Formation, to string, d Deps) (string, error) {
 	if _, ok := f.Agent(to); ok {
 		return to, nil
 	}
