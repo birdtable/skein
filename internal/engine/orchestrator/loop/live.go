@@ -7,6 +7,7 @@ package loop
 
 import (
 	"context"
+	"maps"
 	"slices"
 
 	"github.com/birdtable/skein/internal/plan"
@@ -34,11 +35,16 @@ func (c *Crew) observeLive(ctx context.Context, w *plan.World, h Host) {
 	if len(down) == 0 {
 		return
 	}
-	// the folders read longest ago, those never read first, have the round's
-	// reads (live_kept.go)
+	// the folders read longest ago, those never read first, have this
+	// read's turns (live_kept.go)
+	dirs := map[string]string{}
 	if c.Stand != nil {
+		for _, a := range down {
+			dirs[a.Name] = c.Stand.Dir(a)
+		}
+		at := c.Lived.readAt(slices.Collect(maps.Values(dirs)))
 		slices.SortStableFunc(down, func(a, b plan.Agent) int {
-			return c.Lived[c.Stand.Dir(a)].at.Compare(c.Lived[c.Stand.Dir(b)].at)
+			return at[dirs[a.Name]].Compare(at[dirs[b.Name]])
 		})
 	}
 	left := liveAnew
@@ -47,10 +53,8 @@ func (c *Crew) observeLive(ctx context.Context, w *plan.World, h Host) {
 		if o.RanAt.IsZero() {
 			o.RanAt = log.Runs(a.Name).Last
 		}
-		if c.Stand != nil {
-			if dir := c.Stand.Dir(a); dir != "" {
-				o.Live = c.liveIn(ctx, dir, o.RanAt, &left)
-			}
+		if dir := dirs[a.Name]; dir != "" {
+			o.Live = c.liveIn(ctx, dir, o.RanAt, &left)
 		}
 		w.Observed[a.Name] = o
 	}
