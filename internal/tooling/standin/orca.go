@@ -283,15 +283,20 @@ func (c orcaCall) restart() (int, bool) {
 				return failed(c.sys, err)
 			}
 		}
-		if c.env("SKEIN_FAKE_ORCA_BARE") != "" {
-			if err := os.WriteFile(filepath.Join(fresh, "shellless"), nil, 0o600); err != nil {
-				return failed(c.sys, err)
-			}
-		} else if _, err := begin(c.sys, fresh); err != nil {
+		if err := c.reopen(fresh); err != nil {
 			return failed(c.sys, err)
 		}
 	}
 	return c.answer(map[string]any{})
+}
+
+// reopen is the tab in t after a restart: a new shell in it, or none.
+func (c orcaCall) reopen(t string) error {
+	if c.env("SKEIN_FAKE_ORCA_BARE") != "" {
+		return os.WriteFile(filepath.Join(t, "shellless"), nil, 0o600)
+	}
+	_, err := begin(c.sys, t)
+	return err
 }
 
 func pidOr(s string) int {

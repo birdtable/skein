@@ -136,7 +136,7 @@ func TestAClosedTabIsNotNamed(t *testing.T) { //nolint:paralleltest // serial: i
 //
 // What it costs when this fails: after a restart of the machine no agent
 // starts until a person closes its tab.
-func TestATabBackWithNoShellIsClosed(t *testing.T) { //nolint:paralleltest // serial: it sets the fake's folder in the environment
+func TestATabBackWithNoShellIsClosed(t *testing.T) {
 	t.Setenv("SKEIN_FAKE_ORCA_BARE", "1")
 	l, dir := restarted(t)
 	if _, err := l.Start(t.Context(), "acme", "builder-2", command()); err != nil {
