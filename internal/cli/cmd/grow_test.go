@@ -116,7 +116,7 @@ func TestGoldenTeamPromotesTheSoloAgentAndKeepsItsConfig(t *testing.T) {
 	before := hashOf(t, roster, "builder")
 
 	dryRun(t, true)
-	out, code := capture(t, func() int { return Team(TeamOptions{File: roster, Team: "core"}) })
+	out, code := capture(t, func() int { return Team(t.Context(), TeamOptions{File: roster, Team: "core"}) })
 	if b, _ := os.ReadFile(roster); code != 0 || string(b) != soloRoster {
 		t.Fatalf("a dry run wrote, or failed (exit %d):\n%s", code, out)
 	}
@@ -124,7 +124,7 @@ func TestGoldenTeamPromotesTheSoloAgentAndKeepsItsConfig(t *testing.T) {
 	says(t, "team", out, "keeps its name", "its session 11111111", "config "+before+" unchanged")
 
 	con.SetDryRun(false)
-	if out, code := capture(t, func() int { return Team(TeamOptions{File: roster, Team: "core"}) }); code != 0 {
+	if out, code := capture(t, func() int { return Team(t.Context(), TeamOptions{File: roster, Team: "core"}) }); code != 0 {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
 	b, _ := os.ReadFile(roster)
@@ -159,17 +159,19 @@ func TestTeamRefusesWhatItCannotPromote(t *testing.T) {
 		{TeamOptions{Team: "core", Lead: "builder"}, "--lead names the new lead"},
 	} {
 		c.o.File = roster
-		out, code := capture(t, func() int { return Team(c.o) })
+		out, code := capture(t, func() int { return Team(t.Context(), c.o) })
 		if code != ending.Code(ending.Usage) || !strings.Contains(out, c.want) {
 			t.Errorf("%+v: exit %d, want %q:\n%s", c.o, code, c.want, out)
 		}
 	}
-	out, code := capture(t, func() int { return Team(TeamOptions{File: roster, Team: "core", Lead: "boss", Share: 0.5, Cap: 2}) })
+	out, code := capture(t, func() int {
+		return Team(t.Context(), TeamOptions{File: roster, Team: "core", Lead: "boss", Share: 0.5, Cap: 2})
+	})
 	if code != 0 || !strings.Contains(out, "cap in skein.toml  1 → 2") {
 		t.Errorf("the dry run: exit %d:\n%s", code, out)
 	}
 	con.SetDryRun(false)
-	if _, code := capture(t, func() int { return Team(TeamOptions{File: roster, Team: "core"}) }); code != 0 {
+	if _, code := capture(t, func() int { return Team(t.Context(), TeamOptions{File: roster, Team: "core"}) }); code != 0 {
 		t.Fatal("the promote failed")
 	}
 	for _, c := range []struct {
@@ -181,7 +183,7 @@ func TestTeamRefusesWhatItCannotPromote(t *testing.T) {
 		{TeamOptions{Team: "shop", Lead: "lead-2"}, "every agent is on a team already"},
 	} {
 		c.o.File = roster
-		out, code := capture(t, func() int { return Team(c.o) })
+		out, code := capture(t, func() int { return Team(t.Context(), c.o) })
 		if code != ending.Code(ending.Usage) || !strings.Contains(out, c.want) {
 			t.Errorf("%+v: exit %d, want %q:\n%s", c.o, code, c.want, out)
 		}
@@ -190,7 +192,7 @@ func TestTeamRefusesWhatItCannotPromote(t *testing.T) {
 	old := filepath.Join(t.TempDir(), "skein.toml")
 	b, _ := os.ReadFile("../../app/rostertree/testdata/acme.toml")
 	_ = os.WriteFile(old, b, 0o600)
-	if out, code := capture(t, func() int { return Team(TeamOptions{File: old, Team: "x"}) }); code != ending.Code(ending.Usage) || !strings.Contains(out, "write it as an [agents] line first") {
+	if out, code := capture(t, func() int { return Team(t.Context(), TeamOptions{File: old, Team: "x"}) }); code != ending.Code(ending.Usage) || !strings.Contains(out, "write it as an [agents] line first") {
 		t.Errorf("old roster: exit %d:\n%s", code, out)
 	}
 }
@@ -208,7 +210,7 @@ func TestTeamWithANewCapRestartsARunningAgentOnItsSession(t *testing.T) {
 	bindTo(t, "tidy", "builder", session1)
 	before := hashOf(t, roster, "builder")
 	dryRun(t, false)
-	out, code := capture(t, func() int { return Team(TeamOptions{File: roster, Team: "core", Cap: 3}) })
+	out, code := capture(t, func() int { return Team(t.Context(), TeamOptions{File: roster, Team: "core", Cap: 3}) })
 	if code != 0 {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
@@ -233,7 +235,7 @@ func TestTeamWithANewCapRestartsARunningAgentOnItsSession(t *testing.T) {
 		{"start fails", &fakeLife{before: map[string]Settle{"builder": {Running: true}}, start: errors.New("no tmux")}, ending.Code(ending.Refused), "did not start again: no tmux"},
 	} {
 		roster, _ := grow(t, c.fake)
-		out, code := capture(t, func() int { return Team(TeamOptions{File: roster, Team: "core", Cap: 2}) })
+		out, code := capture(t, func() int { return Team(t.Context(), TeamOptions{File: roster, Team: "core", Cap: 2}) })
 		b, _ := os.ReadFile(roster)
 		if code != c.code || !strings.Contains(out, c.want) || !strings.Contains(string(b), "[teams.core]") {
 			t.Errorf("%s: exit %d, want %q, roster written %v:\n%s", c.name, code, c.want, strings.Contains(string(b), "[teams.core]"), out)
@@ -252,7 +254,7 @@ func TestGoldenRemoveCollapsesATeamOfTwoBackToSolo(t *testing.T) {
 	roster, _ := grow(t, fake)
 	before := hashOf(t, roster, "builder")
 	dryRun(t, false)
-	if _, code := capture(t, func() int { return Team(TeamOptions{File: roster, Team: "core"}) }); code != 0 {
+	if _, code := capture(t, func() int { return Team(t.Context(), TeamOptions{File: roster, Team: "core"}) }); code != 0 {
 		t.Fatal("promote")
 	}
 	con.SetDryRun(true)
@@ -325,7 +327,7 @@ func TestRemoveRefusesWhatWouldBreakTheTree(t *testing.T) {
 	dryRun(t, false)
 	for _, o := range []TeamOptions{{Team: "core"}} {
 		o.File = roster
-		if _, code := capture(t, func() int { return Team(o) }); code != 0 {
+		if _, code := capture(t, func() int { return Team(t.Context(), o) }); code != 0 {
 			t.Fatal("promote")
 		}
 	}

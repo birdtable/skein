@@ -24,7 +24,7 @@ func AddTeam(src []byte, team string, share float64, lead string) ([]byte, error
 		return nil, err
 	}
 	if lead != "" {
-		if err := d.Insert([]string{teamsTable, team, "lead"}, lead); err != nil {
+		if err := d.Insert([]string{teamsTable, team, leadKey}, lead); err != nil {
 			return nil, err
 		}
 	}
@@ -47,7 +47,7 @@ func SetTeam(src []byte, team string, share float64, lead string) ([]byte, error
 		}
 	}
 	if lead != "" {
-		if err := put(d, []string{teamsTable, team, "lead"}, lead); err != nil {
+		if err := put(d, []string{teamsTable, team, leadKey}, lead); err != nil {
 			return nil, err
 		}
 	}
