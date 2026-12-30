@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -43,7 +44,7 @@ func TestCompanions(t *testing.T) {
 	trusttest.Held(t)
 	trusttest.Deny(t, locked)
 	for _, c := range Companions(f) {
-		if c.Path != "kinds/lead.md" {
+		if c.Path != path.Join("kinds", "lead.md") {
 			continue
 		}
 		if !c.Unread || c.Digest != "" || c.Bytes != 0 {

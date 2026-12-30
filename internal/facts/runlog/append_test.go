@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -159,7 +160,7 @@ func TestAFullDayLogGoesOnInAFurtherFile(t *testing.T) {
 	logs := Fake{Logs: map[string]string{day: "NOW (hub): old\n", second: "NOW (hub): new\n"}}
 	files := []string{day, second}
 	got, ok, err := Now(t.Context(), logs, files, "hub")
-	if err != nil || !ok || got.File != second {
+	if err != nil || !ok || got.File != path.Join("docs", "runs", "2026-12-09_02.md") {
 		t.Errorf("the newest line: %+v, %v, %v; want it from %s", got, ok, err, second)
 	}
 	if newest := Newest(files, "docs/runs", ""); newest != second {
