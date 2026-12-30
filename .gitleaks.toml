@@ -31,18 +31,81 @@ keywords = ["\"auth\""]
 
 # A home path, as the owner's private-path check reads one: home or Users where a path starts, after a slash or a
 # backslash, or Users under a drive letter's folder (/c/Users, /mnt/c/Users), with empty and dot
-# components allowed before the name, which is letters and digits in any script. /home/you,
-# /home/user and /Users/you are the stand-ins any tree may use.
+# components allowed before the name, which is letters and digits in any script, or a <placeholder>. The
+# names let by are the hosted public-text check's (birdtable/ci, public-text/patterns.json), so a text
+# that passes here passes there: /home/someone and /Users/me are stand-ins any tree may use. The secret
+# is the name with the separator before it: gitleaks reports no secret of one character, so a one-letter name would pass.
 [[rules]]
 id = "home-folder-by-name"
-description = "A home folder by its user's name: say /home/you, /home/user or /Users/you"
-regex = '''(?m)(?:^|[^\p{L}\p{N}._~-])(?:(?:/mnt)?/[A-Za-z]/Users|[/\\]home|[/\\]Users)(?:[/\\]\.?)*[/\\]([\p{L}\p{N}._-]+)'''
+description = "A home folder by its user's name: say /home/someone or /Users/me"
+regex = '''(?m)(?:^|[^\p{L}\p{N}._~-])(?:(?:/mnt)?/[A-Za-z]/Users|[/\\]home|[/\\]Users)(?:[/\\]\.?)*([/\\](?:[\p{L}\p{N}._-]+|<[^<>/\\\s"'`:]*>))'''
 secretGroup = 1
 keywords = ["home", "users"]
 
 [[rules.allowlists]]
-description = "the stand-ins; the made-up people, hosts and projects skein's fixtures use (AGENTS.md, Workflow); and a hidden folder, which is no user"
-regexes = ['''^(?:you|user|me|someone|alex|ann|dev|ops|box|acme|claude-team)$''', '''^\.''']
+description = "the names the shared public-text check lets by"
+regexes = ['''^[/\\](?:\.+|someone|me|test|x|user|you|<user>|<name>)$''']
+
+# The stand-ins the rule let by until 22 December 2026, in the commits and merges that added them: history is
+# not rewritten for them, so these commits and merges pass those names alone, under this rule alone.
+[[rules.allowlists]]
+description = "history: the stand-ins of the older, longer list"
+condition = "AND"
+commits = [
+  # The commits that wrote them.
+  "b605471a3b5a0e95653e29590d8c68aee0a2e6df",
+  "e972d37f3d85c75a71569fa6462c4d365b0e6315",
+  "1c721396e856900c20ebc9d84b8883f8277eb199",
+  "4a0bf60772cae65ef1eecbb12bddd8f3c0367845",
+  "4009ebccbfd96502c5b67ba6a42a6c8f82c44a93",
+  "77f51ced8cef0bebefbf9dc890b45f40ed190f6c",
+  "ca7cac8060b7ebb9cd4726d155d99dbb39682cc3",
+  "0d8787bddf53924cfd6db2d88c5dd597a4bfcea7",
+  "54247d33cd21c7f4e3ac9ba8efbc3931a7d0df1d",
+  "1ba0b2721be03090eaf6cb3a19fcee683755ab98",
+  "1cffbd256ab433597863a167e298d3b2b147ca09",
+  "b086be1c4e05ac367026eb1587d44048d5887f96",
+  # The merges of main's history whose diff against the first parent, as hatch reads a merge, holds those lines again.
+  "00ad8c64640cd7c7b65085b2f9ece574a0918ee2", "0712e64951e3f85ff1def4b6583391abe7e78913", "11efea0e7f07e2195f546d13fe663b6ace3ee8e0",
+  "12ca0c1f0bdaf761f6b7caa478e04445d2c959a1", "130d0bd647c241e8bd8335ad89996a70111fd1fc", "17c3ba140c0b754d82bfea86fcbcc86a071e1f5c",
+  "18cd565ff97ea4a1be606ebcc87c7c97bed96213", "1c8ccd690d88090538874166e0351263ecf0a50f", "1ccad57d11877ce2105773715e2c5036a7e374ac",
+  "201a1706e9ce291fbf977afe1a41ea6723e6557d", "201c9ca3a4da4d2477decb38444c8addbf308824", "247ecac4947d4670af3684e48ff0ba0b979d4b6b",
+  "2c95ae82138871e5ee5ecef817a671994766f15b", "2d64f884946b90cd971e58bf9880063113dc3af1", "2f8159262e2a1f74890bf08a762bb482b6fd5147",
+  "3096f0df079df6d606c90abe636a3e75f1b68300", "3471ce3f8b6e5251a5978bd2978bc9ecb941463e", "35322f43c3e5a847a981044aec2a07cab414041c",
+  "397467c247904c6684d2b94ba23842368b3b3229", "3a90e0579cfd8e4c5be4d541a1574b8f48701d1e", "3b6da143ef97e48312e500e8de75b17bb4e97388",
+  "3c5802dc7295d54d2d4fcbace5c2b4d551a7015d", "3c80b22581ec84ac454548852bc2d9d472b1e041", "3cb19efe46f3f488a6a6231c9e4ba984385cc5d6",
+  "3f9924898ff6f7438fcb67b7cb545ca31a6a8ea8", "3fb64e13a9ca10f422c578133f0ac99d2da8d2c2", "4114877b7ddd4df885dd97a04e41531e4e0b104a",
+  "428e7f1c1bc002e5424fbbc4871d567435ccae68", "42da89d11525b92f3ee00972f4aaca4ab54ee9d6", "49f3fa206c629b760e6a23a231cc9b899792ea54",
+  "4ccd74eb97c2a9b772d65bedbfd6055659228c7c", "4d7776e67179a71405fc829a4a3690fa0b4ef2b0", "4e14bf2a66f98b37310e22066565982e0b4205b7",
+  "4e76b77cbd78142de814e9a58f5f1397454fb2d2", "52640f875ff1def3109fcf51195607b2080472e1", "52acac1194a2bf422dd615ab44c16d763c16a226",
+  "556d88f226a97d3c2475d5b3f8ad9d10b152ed33", "55b90f903fdf16197ca4c36bb92364bc5899a72d", "5b50c00484f33573fc26ba16c9bc76f56ce51923",
+  "5b93bf5a51f222ad1d42ad64cb8df6a90f0e0850", "5dc6815800432dbc6218a15370993fc8d7fe30a2", "5ea35babc9dba324dbf7cd2fa33faaccb693ec7b",
+  "5fbd4a874d4768e8e2b16e04a4fea89e5066fbb6", "63b9d9dd60c69f947d4a7b4b2a90fdc502b9c279", "644fa41434b943878bcf248080dc95e8e849535b",
+  "680f4fe966eb1c3ececa379fc65f018eccae7102", "681f1576bbda6eb96ab2fff0329b61c85ba1a305", "694e7b7d36e97b9c948b1d5cf1fd5d4211e21e8a",
+  "6b402c2be43fac06dca692b2e203dde64285fd8e", "6b7afe314c5fa6d16c6aaee65b678ce651df8409", "6fdfab27c0e2daa85d71dd3c2de36153a529aa5b",
+  "71b14cf5cd9dbe717f24c353f699ff2a309fe919", "71dfae83dcca3a5eedb1dd1e3c7253c30cc318a5", "74c6dd70c9b1d9c381b968d09ee1cc6ebccc084e",
+  "77b25d577581d296d0e1771a27eb046804605561", "79f65de6e02270204d88967ef2229691b949d130", "8002a4af9a97c7cc8b95a5db78ca17fb53d026fb",
+  "8bd69bf45e9be9e3a4c2e0592f496b319aab89da", "8c9c6642c0a97053cf50e74660f2d6f1b49fd913", "8e18209cff09d5a2a0b1cb3726dcff78049d7e2d",
+  "8ef2704431e99a13a128c57ec1252906cb3370f7", "8fd51fb2125ad2f9596a7a92d71c44703d0448f2", "9086b404a0f2ee480822c0b99534107e949c54ba",
+  "90c42d7c96922fbaf8c124fdf69236e0377840b4", "95f93f8f47f65eb5900fce3121e8eca059272c53", "96a87a278b1c029c2d2148bf281680e2e83598af",
+  "97dce48e7d174ad98c4dd43c79b17d036831e6bf", "98e61a41ec3e5e28a19bdcdb7b1ebf5892e50c44", "9c3e163f00e3942d7a07e5006a6a9dd043d0766f",
+  "a17da70017dd4ceb2156ea3b9d0587177f06324a", "a5fc4f40fd59a5fd66bf523d572467b395b96b96", "a765a73c54f0ee9c52f570d1b7dc296f2331af8f",
+  "a79e980ad4177f2205ffba54e578161a3ec6cdb8", "a8d20d05aa5e3eb959177dc8c98a8b4e21a5bdca", "a8e4c4ba69d06598d2ac3522f0644852cf5d2481",
+  "ac95767bf186a12510726c65375f3e42936ded75", "ada6b3bd9ecb1781b522c772ffaada2b14d3a800", "adf03a603cb424098852e836cde4ce043f286cf3",
+  "b5343714183e80ef9d4a7ee4af4b2e32ac4f92c1", "b64ab85b944914c3ac4ddcb17fdcc149ce68fbcc", "b79888b439dc113d7426cd33c83b9c70ecf8e1d4",
+  "b80b4029840b7948227782b041f846e447eacee0", "bb6365a1ae0dc281cae11c6aa8930e7d1e7173ed", "bcf6d1b0faa83be6975e45ab8ebc9d45c7e75f99",
+  "be330991d271e04797e88544b057e105a91b6d50", "bf4c58f824c41431e34fc9d7a5e914d388b1f35c", "c07e7abacd084899026ad78ea7c07e5eacf2fb28",
+  "c20053c5e4e1ba23335c4be145fbe07ebb3db9f8", "c21dd37667b33ab6c252bf1f94d049b96cd50de9", "c4ddfe97ec2f7ee1a99dd61f4c16bf0e1f98a735",
+  "c615a5699a951ac14e2c6de50aa014f350808c91", "cf37972f256885b6072cf54d7811b0c11c4d1bab", "d0f7f6e6b3af6bbef8b690eac8b39a07cfd4dc61",
+  "d1beb19cbf4c3e33d431100c4fd3a083d1e4806a", "d429247d565e544866f91f24f627520990da784d", "d529b691d416a8fd3debceb85bfebaa998fba9d8",
+  "d536062406ad073bfa26c1e3e64bb75e1070cb69", "d6a4e3463a74a3cee15c2d66c3bb5c4d9d5cc12c", "d94691811299442978fe1f4ce0b32b670f2803ea",
+  "db5f712ff75534440c05a190ec582bde29719689", "e17aef8b3b96d23ad3ba1876279139b43553b940", "e87fa03bbd1badd27fe79030a405c3527ae6d62b",
+  "eaa50b2108a068d414819f7782b5ec14b2e508ec", "eb9dfe54ca32b3a319d3335d45250266f1c3c6a5", "f04372b964edaa812db0789a85928cae6000e40c",
+  "f10c7727eb8a88b4b0df4c9f991582f4da487274", "f135717742175182781c4979cae8a297f2be871a", "f1a79cec4a7525f72c69558ac72ad6caefde4277",
+  "f6a74a04f0635fca9383cd1e040fd39dbc3571c6", "f820b31d23421dcfa302a6b23598e49b1bb3cb19", "f8ba4db8aaea50bbaf607f9636c59201a3a298c1",
+  "fa709d59e794c6443f31538d64db879df49c7985",
+]
+regexes = ['''^[/\\](?:alex|acme|box|a)$''']
 
 # October's test fixtures, in history only: this rule reads the whole history, and the
 # commits below hold fixtures written before it and since rewritten. History is not rewritten for
