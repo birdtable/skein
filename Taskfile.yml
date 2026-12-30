@@ -432,9 +432,9 @@ tasks:
     desc: Conflict markers in what is staged
     cmds: [{task: member, vars: {ID: markers, CMD: 'git -c core.whitespace=-blank-at-eol,-space-before-tab,-blank-at-eof diff --cached --check'}}]
   # gofmt over the tracked Go files, named one by one, as git lists them, and a file the work tree
-  # deleted left out, which gofmt cannot read (25q's proof 4): hatch fmt's gofmt -l . walked the
-  # tree, into a folder another member was rewriting, and stopped on one just removed. Its exit
-  # is hatch fmt's: red on a file it lists, or on one it cannot parse. gofmt takes the list 200
+  # deleted left out, which gofmt cannot read (25q's proof 4): gofmt -l . walks the
+  # tree, into a folder another member is rewriting, and stops on one just removed. It is
+  # red on a file gofmt lists, and on one it cannot parse (its exit 2). gofmt takes the list 200
   # files a call: in one command line it is past Windows's 32,767 characters. A call with no file
   # would read stdin, so none is made.
   fmt:
