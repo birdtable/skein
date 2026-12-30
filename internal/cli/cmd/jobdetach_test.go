@@ -26,9 +26,7 @@ import (
 // jobHome is a home of the test's own whose machine.toml is body.
 func jobHome(t *testing.T, body string) {
 	t.Helper()
-	for _, k := range []string{"XDG_CONFIG_HOME", "XDG_STATE_HOME", "LOCALAPPDATA"} { // the last is where Windows keeps skein's folders
-		t.Setenv(k, isolate.TempDir(t))
-	}
+	isolate.Folders(t)
 	writeFile(t, machineFile(t), body)
 }
 

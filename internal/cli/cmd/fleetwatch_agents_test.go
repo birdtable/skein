@@ -101,7 +101,7 @@ func eventRoundAfter(t *testing.T, p *project, gap time.Duration, event func(mov
 	if err := ensurePlugin(d); err != nil {
 		t.Fatal(err)
 	}
-	aged(t, filepath.Dir(p.file), os.Getenv("XDG_CONFIG_HOME"), os.Getenv("LOCALAPPDATA"))
+	aged(t, filepath.Dir(p.file), p.at.Config)
 	fl, code := openFleet(d, p.file)
 	if fl == nil {
 		t.Fatal(code)
@@ -217,7 +217,7 @@ func wholeRead(t *testing.T, p *project) *crew {
 	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
 	// a tree read from files changed just now is read again by the next
 	// round, which then reads the whole fleet
-	aged(t, filepath.Dir(p.file), os.Getenv("XDG_CONFIG_HOME"), os.Getenv("LOCALAPPDATA"))
+	aged(t, filepath.Dir(p.file), p.at.Config)
 	fl, code := openFleet(envDirs(t), p.file)
 	if fl == nil {
 		t.Fatal(code)

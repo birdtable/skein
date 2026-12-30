@@ -70,7 +70,7 @@ func BenchmarkAHundredNowLines(b *testing.B) {
 	const seats, lines = 17, 100
 	p := newProject(b, nowFleet(seats))
 	dryRun(b, false)
-	aged(b, filepath.Dir(p.file), os.Getenv("XDG_CONFIG_HOME"))
+	aged(b, filepath.Dir(p.file), p.at.Config)
 	swap(b, &logNowClock, func() time.Time { return time.Date(2026, 12, 9, 3, 7, 0, 0, time.UTC) })
 	var f *runlog.FakeForge
 	swap(b, &logNowForge, func() spec.Forge { return f })

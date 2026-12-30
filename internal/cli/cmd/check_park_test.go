@@ -15,8 +15,7 @@ import (
 // What it costs when this fails: an agent a roster says never stops is
 // parked at its prompt while its work runs elsewhere.
 func TestCheckWarnsNeverIdleTimeoutIsStillParked(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	isolate.Folders(t)
 	const roster = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"

@@ -19,8 +19,7 @@ import (
 // commit that writes file, with its skein.toml edited and not committed.
 func editedRoster(t *testing.T, file string) (roster, clone string) {
 	t.Helper()
-	t.Setenv("XDG_STATE_HOME", isolate.TempDir(t))
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	isolate.Folders(t)
 	swap(t, &GitWrite, workspace.GitWrite(gitwrite.Writer{}))
 	roster, clone = staleRoster(t)
 	gitAs(t, clone, "fetch", "-q", "origin")

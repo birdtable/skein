@@ -14,6 +14,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	goproc "github.com/birdtable/go-proc/proc"
+
 	gitwrite "github.com/birdtable/skein/internal/adapters/git"
 	"github.com/birdtable/skein/internal/app/observe"
 
@@ -1001,15 +1003,12 @@ builder = { kind = "builder", repo = "me/acme" }
 		}
 	}
 	// no variable names the data folder, so it is the one each system has under the home it reads
-	for _, k := range []string{"XDG_DATA_HOME", "LOCALAPPDATA"} {
-		t.Setenv(k, "")
-	}
-	t.Setenv("HOME", "/h")
-	t.Setenv("USERPROFILE", `C:\h`)
-	dirs := envDirs(t)
-	want := map[string]string{"/h": "/h/.local/share/skein/plugins/claude", `C:\h`: `C:\h\AppData\Local\skein\plugins\claude`}[dirs.Home]
-	if d, err := pluginDir(dirs); err != nil || want == "" || d != want {
-		t.Errorf("plugin dir %s, want %s: %v", d, want, err)
+	t.Setenv(isolate.FolderVars().Data, "")
+	home := isolate.TempDir(t)
+	isolate.Home(t, home)
+	d, err := pluginDir(envDirs(t))
+	if rel, relErr := filepath.Rel(home, d); err != nil || relErr != nil || !filepath.IsLocal(rel) || !strings.HasSuffix(d, filepath.Join("skein", "plugins", "claude")) {
+		t.Errorf("plugin dir %s, want skein's own under %s: %v", d, home, err)
 	}
 	if ordinal(2)+ordinal(3)+ordinal(11)+ordinal(22) != "2nd3rd11th22nd" || parentOr("") != "the operator" {
 		t.Error("words")
@@ -1626,10 +1625,12 @@ func TestAStartGivesTheAgentItsOwnTmpdir(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := p.fake.Started["hub"].Env["TMPDIR"]; got != tmp {
-		t.Errorf("the launch's TMPDIR is %q, want %q", got, tmp)
+	names, err := goproc.TempEnv(tmp)
+	if err != nil || len(names) == 0 {
+		t.Fatalf("no variable names a temp folder: %v", err)
 	}
-	for _, k := range []string{"TMP", "TEMP"} {
+	for _, kv := range names {
+		k, _, _ := strings.Cut(kv, "=")
 		if got := p.fake.Started["hub"].Env[k]; got != tmp {
 			t.Errorf("the launch's %s is %q, want %q", k, got, tmp)
 		}
