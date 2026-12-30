@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/phase"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -33,17 +33,17 @@ func TestAWatchRoundReadsWhetherNobodyWatches(t *testing.T) {
 	now := time.Date(2026, 12, 9, 2, 0, 0, 0, time.UTC)
 	for name, c := range map[string]struct {
 		f          *formation.Formation
-		src        *phase.Fake
+		src        *observe.FakePhase
 		unattended bool
 		tell       []string
 	}{
-		"unattended": {f, &phase.Fake{Body: []byte(`{"phase":"night","decision":"the operator"}`)}, true, []string{"approval"}},
-		"attended":   {f, &phase.Fake{Body: []byte(`{"phase":"day","decision":"the operator"}`)}, false, nil},
-		"unread":     {f, &phase.Fake{Err: errors.New("no origin")}, false, nil},
-		"no phase":   {&formation.Formation{Project: "acme"}, &phase.Fake{}, false, nil},
+		"unattended": {f, &observe.FakePhase{Body: []byte(`{"phase":"night","decision":"the operator"}`)}, true, []string{"approval"}},
+		"attended":   {f, &observe.FakePhase{Body: []byte(`{"phase":"day","decision":"the operator"}`)}, false, nil},
+		"unread":     {f, &observe.FakePhase{Err: errors.New("no origin")}, false, nil},
+		"no phase":   {&formation.Formation{Project: "acme"}, &observe.FakePhase{}, false, nil},
 	} {
 		dirs := paths.Dirs{State: isolate.TempDir(t), Data: isolate.TempDir(t)}
-		source := func(paths.Dirs, *formation.Formation) (phase.Source, error) { return c.src, nil }
+		source := func(paths.Dirs, *formation.Formation) (observe.PhaseSource, error) { return c.src, nil }
 		got, tell := Unattended(c.f, dirs, now, source)(t.Context())
 		if got != c.unattended || (got && !slices.Equal(tell, c.tell)) {
 			t.Errorf("%s: unattended %v, tell %q; want %v, %q", name, got, tell, c.unattended, c.tell)

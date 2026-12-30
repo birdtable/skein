@@ -102,6 +102,7 @@ func TestWhatEndsTheWaitBetweenRounds(t *testing.T) { //nolint:paralleltest // s
 		want        bool
 	}{
 		{"a0", spec.LedgerSent, true},
+		{"a0", spec.ClockUntaken, true}, // a note its hook did not take
 		{"a0", spec.SpoolTurnEnd, false},
 		{"a0", spec.SpoolAttention, false},
 		{"a0", spec.LedgerStarted, false},

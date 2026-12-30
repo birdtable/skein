@@ -14,10 +14,10 @@ import (
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/edges"
 	"github.com/birdtable/skein/internal/app/jobtake"
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/phase"
 	"github.com/birdtable/skein/internal/view/read"
 )
 
@@ -39,7 +39,7 @@ func wireGitread() {
 	}
 	spec.RegisterHooks(edges.WrapHooks(gitread.HookPort{Home: home, Path: program.Getenv("PATH")}, recorder))
 	spec.Wired.SetHookReads(gitread.ArmReads{Home: home})
-	phase.Wire() // a project's phase, read from its remote, as the view reads it
+	observe.WirePhase(gitread.DefaultBranch{}) // a project's phase, read from its remote, as the view reads it
 	read.Wired.Git, read.Wired.Branches = gitread.Read, gitread.DefaultBranch{}
 	jobtake.CleanTree = edges.WrapCleanTree(gitread.CleanTree, recorder) // the tree a job's run proves a tier of
 }

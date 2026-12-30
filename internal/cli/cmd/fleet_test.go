@@ -15,6 +15,7 @@ import (
 	"time"
 
 	gitwrite "github.com/birdtable/skein/internal/adapters/git"
+	"github.com/birdtable/skein/internal/app/observe"
 
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
@@ -33,7 +34,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 	"github.com/birdtable/skein/internal/machine"
-	"github.com/birdtable/skein/internal/phase"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -930,30 +930,30 @@ builder = { kind = "builder", repo = "me/acme" }
 	}
 	roster, _ := os.ReadFile(p.file)
 	_ = os.WriteFile(p.file, append(roster, []byte("\n[phase]\nrepo = \"me/fleet\"\nfile = \"phase.json\"\n\n[states.paused]\nroles = [\"lead\"]\n\n[states.building]\nroles = [\"*\"]\n")...), 0o600)
-	swap(t, &phaseSource, func(paths.Dirs, *formation.Formation) (phase.Source, error) {
-		return &phase.Fake{Err: errors.New("404")}, nil
+	swap(t, &phaseSource, func(paths.Dirs, *formation.Formation) (observe.PhaseSource, error) {
+		return &observe.FakePhase{Err: errors.New("404")}, nil
 	})
 	if out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); code != 0 || !strings.Contains(out, "the phase could not be read") {
 		t.Errorf("phase unread: exit %d\n%s", code, out)
 	}
-	swap(t, &phaseSource, func(paths.Dirs, *formation.Formation) (phase.Source, error) {
-		return &phase.Fake{Body: []byte(`{"phase": "paused", "decision": "ruling 12"}`)}, nil
+	swap(t, &phaseSource, func(paths.Dirs, *formation.Formation) (observe.PhaseSource, error) {
+		return &observe.FakePhase{Body: []byte(`{"phase": "paused", "decision": "ruling 12"}`)}, nil
 	})
 	if out, code := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); code != 0 || !strings.Contains(out, "phase paused (ruling 12) allows no builder") {
 		t.Errorf("phase paused: exit %d\n%s", code, out)
 	}
 	// Plan read paused and cached it. With the remote unread, plan falls back to that
 	// young cache, and its hold says the phase is a cached one, with its age.
-	swap(t, &phaseSource, func(paths.Dirs, *formation.Formation) (phase.Source, error) {
-		return &phase.Fake{Err: errors.New("timeout")}, nil
+	swap(t, &phaseSource, func(paths.Dirs, *formation.Formation) (observe.PhaseSource, error) {
+		return &observe.FakePhase{Err: errors.New("timeout")}, nil
 	})
 	if out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); !strings.Contains(out, "phase paused (ruling 12), as cached under a minute ago, allows no builder") {
 		t.Errorf("a hold on a cached phase does not say it is cached:\n%s", out)
 	}
 	// The remote flips to building while the paused cache is young: plan reads the source
 	// first, so the builder is no longer held by the phase.
-	swap(t, &phaseSource, func(paths.Dirs, *formation.Formation) (phase.Source, error) {
-		return &phase.Fake{Body: []byte(`{"phase": "building", "decision": "ruling 13"}`)}, nil
+	swap(t, &phaseSource, func(paths.Dirs, *formation.Formation) (observe.PhaseSource, error) {
+		return &observe.FakePhase{Body: []byte(`{"phase": "building", "decision": "ruling 13"}`)}, nil
 	})
 	if out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); strings.Contains(out, "allows no builder") {
 		t.Errorf("plan held the builder on the paused phase it cached, past the remote's building:\n%s", out)

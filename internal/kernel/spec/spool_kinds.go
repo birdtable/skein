@@ -50,7 +50,13 @@ const (
 	GuardRecord  = "record"
 	GuardAllow   = "allow"
 	KeyQuestion  = "question"
-	KeyUseID     = "use_id"
+	// KeyCheck and the three after it are a finished CronCreate's one-shot,
+	// its fire time in RFC 3339, and the id a finished CronDelete dropped.
+	KeyCheck        = "check"
+	KeyCheckAt      = "check_at"
+	KeyCheckPrompt  = "check_prompt"
+	KeyCheckDropped = "check_dropped"
+	KeyUseID        = "use_id"
 )
 
 // The hook's records of a tool call the Engine did not answer in time.

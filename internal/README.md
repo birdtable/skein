@@ -85,7 +85,8 @@ If you're looking for something, start here.
     hook/        what Claude runs for each event: records it, briefs, and guards (the unattended-runs design)
     domain/brief/ the brief's text, from what the hook read, under Claude's cap
     gate/        which commands a Bash line runs, read as a shell reads it
-    phase/       the phase file, its cache, and what each phase allows
+    domain/phase/ the phase file's rules and what each phase allows; app/observe's Phase reads the
+                 file off the remote, facts/phasecache keeps the last read
     talk/        whether a person has focused on an agent, from their /skein:focus in the spool (G-601, B-651)
     watch/       who waits on a person, who stalled, and telling their lead, and a person
                  where the roster's [notify] routes it, once, as the notice decision (domain/notice)

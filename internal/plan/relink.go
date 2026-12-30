@@ -39,6 +39,10 @@ const MaxRelinks = 3
 // next round resumes it.
 const RelinkHold = "to link it to Remote Control again under its full name; the next round resumes it"
 
+// atAccountDialog is why a session at the runtime's dialog on another
+// account's session is not linked: what is typed there is lost.
+const atAccountDialog = "it waits at Claude Code's dialog on a session of another account, which a person answers"
+
 // approveKeys is what a person sets to let the resume go ahead.
 const approveKeys = `[accounts] approve_moves = true in machine.toml, or account_dialog = "resume" in the roster, allows it`
 
@@ -56,11 +60,15 @@ const approveKeys = `[accounts] approve_moves = true in machine.toml, or account
 func relink(w World, a Agent, o Observed, act Action, now time.Time) Action {
 	ran := cmp.Or(o.RanOn, o.Account)
 	linked := cmp.Or(o.Relinked, ran)
-	if act.Do != Leave || !a.Effective.RemoteControl || !o.HeldIdle() || linked == "" || w.Pick == nil || w.NoRelink || a.Relinking || a.Stopped != "" {
+	if act.Do != Leave || !a.Effective.RemoteControl || !o.HeldIdle() || w.Pick == nil || w.NoRelink || a.Relinking || a.Stopped != "" {
 		return act
 	}
 	at, err := w.Pick(a.Pin())
-	if err != nil || at.Label == "" {
+	if unread := accountUnread(linked, at, err); unread != "" {
+		// Said only where the record was read and holds no link (R5).
+		if o.Version != "" && o.RemoteLink == "" {
+			act.Reason += "; not on Remote Control, and not linked again: " + unread
+		}
 		return act
 	}
 	moved := fmt.Sprintf("its home's account moved from %s to %s, which drops Remote Control", linked, at.Label)
@@ -84,6 +92,20 @@ func relink(w World, a Agent, o Observed, act Action, now time.Time) Action {
 	return named(w, a, o, act, unnamed{at: at, why: why, now: now})
 }
 
+// accountUnread is which side of a switch was not read, "" for neither:
+// linked is the account its run was linked on, at and err the pick's now.
+func accountUnread(linked string, at spec.Account, err error) string {
+	switch {
+	case linked == "":
+		return "the account its run is on is unread"
+	case err != nil:
+		return "the account a start would use now is unread: " + err.Error()
+	case at.Label == "":
+		return "the account a start would use now is unread"
+	}
+	return ""
+}
+
 // shortName and noLink are what plan and status say of an agent a move to
 // the account at left with its session's own name, or with no link, for why.
 func shortName(project, agent, at string) string {
@@ -102,6 +124,8 @@ func LinkNote(project, agent string, r Runs, version, link string) string {
 	switch {
 	case r.Unlinks > 0 && link == "" && r.Unlinks < MaxRelinks:
 		return noLink(r.UnlinkedOn, r.UnlinkWhy) + "; skein tries again while it is idle"
+	case r.Unlinks > 0 && link == "" && r.UnlinkWhy == atAccountDialog:
+		return noLink(r.UnlinkedOn, r.UnlinkWhy) + ": answer it in its session, then type " + spec.RemoteControlCommand(project, agent, version) + " there"
 	case r.Unlinks > 0 && link == "":
 		return noLink(r.UnlinkedOn, r.UnlinkWhy) + ": type " + spec.RemoteControlCommand(project, agent, version) + " in its session"
 	case r.Unlinks > 0:
@@ -334,7 +358,7 @@ func (l *linking) id(ctx context.Context) string {
 func (l *linking) answer(ctx context.Context, now spec.RemoteScreen) (over bool, why string) {
 	switch now {
 	case spec.RemoteAccount:
-		return true, "it waits at Claude Code's dialog on a session of another account, which a person answers"
+		return true, atAccountDialog
 	case spec.RemoteElsewhere:
 		return true, "its Remote Control dialog is open with the cursor on another choice, which a person answers"
 	case spec.RemoteNothing:

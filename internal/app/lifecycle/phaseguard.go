@@ -4,11 +4,12 @@ import (
 	"context"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/domain/phase"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/step"
-	"github.com/birdtable/skein/internal/phase"
 )
 
 // A PhaseAhead is the fresh phase read a releasing crew's first phase check
@@ -24,7 +25,7 @@ type PhaseAhead struct {
 }
 
 // AheadPhase begins f's fresh phase read now, nil where f names no phase.
-func AheadPhase(ctx context.Context, f *formation.Formation, dirs paths.Dirs, now func() time.Time, source func(paths.Dirs, *formation.Formation) (phase.Source, error)) *PhaseAhead {
+func AheadPhase(ctx context.Context, f *formation.Formation, dirs paths.Dirs, now func() time.Time, source func(paths.Dirs, *formation.Formation) (observe.PhaseSource, error)) *PhaseAhead {
 	if f.Phase == nil {
 		return nil
 	}
@@ -36,7 +37,7 @@ func AheadPhase(ctx context.Context, f *formation.Formation, dirs paths.Dirs, no
 			if err != nil {
 				return err
 			}
-			a.r = phase.Read(ctx, f, src, phase.Options{Fetch: true, Fresh: true, Now: now, Dirs: dirs})
+			a.r = observe.Phase(ctx, f, src, observe.PhaseOptions{Fetch: true, Fresh: true, Now: now, Dirs: dirs})
 			return nil
 		})()
 	}()
@@ -66,7 +67,7 @@ type PhaseFirst struct {
 // PhaseGuard is R4's phase check for f, none where f names no phase. A guard
 // fetches and never takes a stale read; first says how its first read is
 // made.
-func PhaseGuard(f *formation.Formation, dirs paths.Dirs, now func() time.Time, first PhaseFirst, source func(paths.Dirs, *formation.Formation) (phase.Source, error)) guard.Phase {
+func PhaseGuard(f *formation.Formation, dirs paths.Dirs, now func() time.Time, first PhaseFirst, source func(paths.Dirs, *formation.Formation) (observe.PhaseSource, error)) guard.Phase {
 	var ph guard.Phase
 	if f.Phase == nil {
 		return ph
@@ -86,7 +87,7 @@ func PhaseGuard(f *formation.Formation, dirs paths.Dirs, now func() time.Time, f
 				return guard.PhaseReading{}, err
 			}
 			*first.Read = true
-			r = phase.Read(ctx, f, src, phase.Options{Fetch: true, Fresh: fresh, Now: now, Dirs: dirs})
+			r = observe.Phase(ctx, f, src, observe.PhaseOptions{Fetch: true, Fresh: fresh, Now: now, Dirs: dirs})
 		}
 		if !r.Known() {
 			return guard.PhaseReading{}, r.Err
@@ -108,7 +109,7 @@ const unattendedFetch = 8 * time.Second
 // kinds its [states.<name>] tell still sends a person, for a watch round. A
 // phase unread, or none, is attended: whether a person may be told fails
 // open (R9), so the routes tell as they say.
-func Unattended(f *formation.Formation, dirs paths.Dirs, now time.Time, source func(paths.Dirs, *formation.Formation) (phase.Source, error)) func(context.Context) (bool, []string) {
+func Unattended(f *formation.Formation, dirs paths.Dirs, now time.Time, source func(paths.Dirs, *formation.Formation) (observe.PhaseSource, error)) func(context.Context) (bool, []string) {
 	return func(ctx context.Context) (bool, []string) {
 		if f.Phase == nil {
 			return false, nil
@@ -119,7 +120,7 @@ func Unattended(f *formation.Formation, dirs paths.Dirs, now time.Time, source f
 		}
 		ctx, cancel := context.WithTimeout(ctx, unattendedFetch)
 		defer cancel()
-		r := phase.Read(ctx, f, src, phase.Options{Fetch: true, TakeStale: true, Now: func() time.Time { return now }, Dirs: dirs})
+		r := observe.Phase(ctx, f, src, observe.PhaseOptions{Fetch: true, TakeStale: true, Now: func() time.Time { return now }, Dirs: dirs})
 		return r.Unattended(), r.Rules.Tell
 	}
 }

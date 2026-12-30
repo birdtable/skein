@@ -3,8 +3,8 @@ package hooks
 import (
 	"testing"
 
+	"github.com/birdtable/skein/internal/domain/phase"
 	"github.com/birdtable/skein/internal/formation"
-	"github.com/birdtable/skein/internal/phase"
 )
 
 // The brief says a question is recorded exactly where the ask guard records
@@ -17,9 +17,9 @@ import (
 // recorded while the guard holds it at the dialog, or the reverse.
 func TestTheBriefRecordsWhereTheGuardDoes(t *testing.T) {
 	t.Parallel()
-	night := phase.Reading{Configured: true, Rules: formation.PhaseRules{Unattended: true, Ask: []string{"hub"}}}
-	blocks := phase.Reading{Configured: true, Rules: formation.PhaseRules{Unattended: true, Ask: []string{"hub"}, AskMode: formation.AskBlock}}
-	day := phase.Reading{Configured: true, Rules: formation.PhaseRules{}}
+	night := phase.Reading{Configured: true, Rules: phase.Rules{Unattended: true, Ask: []string{"hub"}}}
+	blocks := phase.Reading{Configured: true, Rules: phase.Rules{Unattended: true, Ask: []string{"hub"}, AskMode: formation.AskBlock}}
+	day := phase.Reading{Configured: true, Rules: phase.Rules{}}
 	hub := formation.Agent{Name: "hub", Role: "lead"}
 	builder := formation.Agent{Name: "builder-2", Role: "builder", ReportsTo: "shop-lead"}
 	top := formation.Agent{Name: "builder-9", Role: "builder"}

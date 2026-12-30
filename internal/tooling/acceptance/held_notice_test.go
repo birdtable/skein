@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -48,8 +47,8 @@ func TestAHeldNoteIsToldAndListedUntilDelivered(t *testing.T) {
 	}
 
 	r := run("agent", "send", "builder-1", "ticket 43", "--apply")
-	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "held: builder-1 is stopped, delivered on its next start") {
-		t.Fatalf("a send to a stopped builder-1: exit %d, want refused and the held line:\n%s", r.Code, r.Out())
+	if r.Code != 0 || !strings.Contains(r.Out(), "held: builder-1 is stopped, delivered on its next start") {
+		t.Fatalf("a send to a stopped builder-1: exit %d, want it posted and the held line:\n%s", r.Code, r.Out())
 	}
 	m := heldID.FindStringSubmatch(r.Out())
 	if m == nil {

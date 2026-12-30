@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -100,6 +101,9 @@ func ParseEvent(raw []byte) (spec.Event, error) {
 	e.CommandRead = commandRead(p.ToolInput)
 	e.Send = sendOf(p.ToolInput)
 	e.Result = resultOf(p.ToolResponse)
+	if p.Event == eventPostToolUse {
+		e.Check = checkOf(p)
+	}
 	e.Output = outputOf(p.ToolResponse)
 	return e, nil
 }
@@ -203,6 +207,31 @@ func commandRead(in json.RawMessage) bool {
 		WS      json.RawMessage `json:"ws"`
 	}
 	return json.Unmarshal(in, &t) == nil && (t.Command != nil || len(t.WS) > 0)
+}
+
+// checkOf is a finished CronCreate's one-shot, its id and next fire time
+// from the response and its prompt from the input, or a CronDelete's id.
+func checkOf(p payload) spec.ScheduledCheck {
+	var in struct {
+		ID     string `json:"id"`
+		Prompt string `json:"prompt"`
+	}
+	var out struct {
+		ID        string `json:"id"`
+		Recurring *bool  `json:"recurring"`
+		Next      int64  `json:"nextFireAt"`
+	}
+	_ = json.Unmarshal(p.ToolInput, &in) //nolint:errcheck // an input of another shape sets no check
+	switch p.ToolName {
+	case "CronDelete":
+		return spec.ScheduledCheck{Dropped: in.ID}
+	case "CronCreate":
+		if json.Unmarshal(p.ToolResponse, &out) != nil || out.ID == "" || out.Next <= 0 || out.Recurring == nil || *out.Recurring {
+			return spec.ScheduledCheck{}
+		}
+		return spec.ScheduledCheck{ID: out.ID, Prompt: in.Prompt, At: time.UnixMilli(out.Next).UTC()}
+	}
+	return spec.ScheduledCheck{}
 }
 
 // sendOf is the tool input read as a SendMessage's.
