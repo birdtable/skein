@@ -3,20 +3,28 @@ package repo
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// hatchModule is hatch names at its pin. The pin moves to
-// tools/hatch.mod; until then it is held here.
-const hatchModule = "github.com/birdtable/hatch/cmd/hatch@v0.10.0"
+// hatchPin is the version tools/hatch.mod pins, the one hatch the gate runs.
+var hatchPin = regexp.MustCompile(`(?m)^\s*(?:require\s+)?github\.com/birdtable/hatch (v\S+)`)
 
 // hatch is the pinned hatch, installed once per run outside the clone.
 func hatch(t *testing.T) string {
 	t.Helper()
-	return isolate.Tool(t, "hatch", hatchModule)
+	mod, err := os.ReadFile(filepath.Join(root(t), "tools", "hatch.mod"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := hatchPin.FindSubmatch(mod)
+	if m == nil {
+		t.Fatal("tools/hatch.mod pins no github.com/birdtable/hatch")
+	}
+	return isolate.Tool(t, "hatch", "github.com/birdtable/hatch/cmd/hatch@"+string(m[1]))
 }
 
 // hatchNames runs hatch names in dir over the list lines, written to a file
