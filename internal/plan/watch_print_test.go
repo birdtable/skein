@@ -85,7 +85,7 @@ type file struct{ size int64 }
 
 func (f file) Name() string       { return "f" }
 func (f file) Size() int64        { return f.size }
-func (f file) Mode() fs.FileMode  { return 0o600 }
+func (f file) Mode() fs.FileMode  { return 0 }
 func (f file) ModTime() time.Time { return time.Time{} }
 func (f file) IsDir() bool        { return false }
 func (f file) Sys() any           { return nil }

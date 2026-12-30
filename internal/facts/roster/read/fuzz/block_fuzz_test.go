@@ -12,7 +12,7 @@ import (
 )
 
 // show is the name the reader gives the file in what it says.
-const show = "kinds/builder.toml"
+const show = "builder.toml"
 
 // atLine is an error that names the file and a line in it.
 var atLine = regexp.MustCompile(`^` + regexp.QuoteMeta(show) + `:[1-9][0-9]*: `)

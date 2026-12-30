@@ -2,6 +2,7 @@ package read
 
 import (
 	"os"
+	"path"
 	"path/filepath"
 	"testing"
 
@@ -45,12 +46,12 @@ func FuzzReadProject(f *testing.F) {
 				t.Fatal(err)
 			}
 		}
-		path := filepath.Join(dir, "skein.toml")
-		files, finds, err := ProjectFiles(Paths{Roster: path, Source: append([]byte{}, roster...)})
+		file := filepath.Join(dir, "skein.toml")
+		files, finds, err := ProjectFiles(Paths{Roster: file, Source: append([]byte{}, roster...)})
 		if len(finds) != 0 {
 			t.Fatalf("findings on well-named files: %v", finds)
 		}
-		if cs := Companions(files); len(cs) != 1 || cs[0].Path != "kinds/orchestrator.md" || cs[0].Bytes != 1 {
+		if cs := Companions(files); len(cs) != 1 || cs[0].Path != path.Join("kinds", "orchestrator.md") || cs[0].Bytes != 1 {
 			t.Fatalf("companions %+v, want kinds/orchestrator.md of 1 byte", cs)
 		}
 		if err != nil {
@@ -60,16 +61,16 @@ func FuzzReadProject(f *testing.F) {
 		for _, d := range files.Docs {
 			levels = append(levels, d.Level)
 		}
-		if len(levels) != 3 || levels[0] != Project || levels[1] != Kind || levels[2] != Agent || files.Docs[0].Path != path {
+		if len(levels) != 3 || levels[0] != Project || levels[1] != Kind || levels[2] != Agent || files.Docs[0].Path != file {
 			t.Fatalf("docs %v (first %s), want project, kind, agent with the roster's path first", levels, files.Docs[0].Path)
 		}
 	})
 }
 
 // seed is a seed file's bytes.
-func seed(f *testing.F, path string) []byte {
+func seed(f *testing.F, file string) []byte {
 	f.Helper()
-	b, err := os.ReadFile(path)
+	b, err := os.ReadFile(file)
 	if err != nil {
 		f.Fatal(err)
 	}

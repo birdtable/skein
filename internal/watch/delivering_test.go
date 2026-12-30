@@ -28,7 +28,7 @@ func (p *postedInbox) Pending(string, string, string) (int, error) { return 0, n
 // agent, or the report finds no notice a round sent.
 func TestDeliveringGoesThroughWhatTheBuildWired(t *testing.T) { //nolint:paralleltest // serial: it wires the build's inbox and spool
 	d := Delivering(t.Context(), nil, Deps{})
-	dirs := paths.Dirs{State: "/var/lib/skein"}
+	dirs := paths.Dirs{State: "/box/state"}
 	restoreIn, restoreSpool := spec.RegisterInbox(nil), spec.RegisterSpoolAppend(nil)
 	if err := d.Post(t.Context(), dirs, "acme", "hub", spec.InboxNote{Text: "x"}); !errors.Is(err, spec.ErrNotRegistered) {
 		t.Errorf("a post with no inbox wired: %v, want it refused by name", err)
@@ -56,7 +56,7 @@ func TestDeliveringGoesThroughWhatTheBuildWired(t *testing.T) { //nolint:paralle
 	if n := in.posted["hub"]; len(n) != 1 || n[0].ID != "n1" || n[0].Text != "builder-2 is stalled" {
 		t.Errorf("hub's inbox: %+v", in.posted)
 	}
-	if len(recorded) != 1 || recorded[0] != "/var/lib/skein "+spec.SpoolNotified {
+	if len(recorded) != 1 || recorded[0] != "/box/state "+spec.SpoolNotified {
 		t.Errorf("recorded %q, want the notice under the round's state folder", recorded)
 	}
 }

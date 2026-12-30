@@ -189,13 +189,13 @@ func TestAnOutsideSessionShowsWhatTheListSaysOfIt(t *testing.T) {
 		return spec.SessionRead{Record: spec.Session{PID: pid, Name: name, Status: status, Cwd: cwd}, Source: spec.SourceList}
 	}
 	p := &project{f: acme, w: &world{
-		r:        &Reader{cfg: Config{ClaudeHome: filepath.FromSlash("/srv/you/.claude"), Observe: observe.Port{}}},
+		r:        &Reader{cfg: Config{ClaudeHome: filepath.FromSlash("/box/you/.claude"), Observe: observe.Port{}}},
 		table:    proc.Table{7: {PID: 7, PPID: 1, Name: "claude"}, 8: {PID: 8, PPID: 1, Name: "claude"}},
 		projects: []projectscope.Project{{Name: "tidy", Status: projectscope.OK, Formation: tidy}},
 		records: []spec.SessionRead{
-			rec(7, "reviewer", spec.StatusIdle, filepath.FromSlash("/srv/you/repos/tidy")), // as the system writes a folder
-			rec(8, "scratch", spec.StatusBusy, "/srv/other"),
-			rec(9, "gone", spec.StatusIdle, "/srv/you/gone"), // not in the table: not alive
+			rec(7, "reviewer", spec.StatusIdle, filepath.FromSlash("/box/you/repos/tidy")), // as the system writes a folder
+			rec(8, "scratch", spec.StatusBusy, "/box/other"),
+			rec(9, "gone", spec.StatusIdle, "/box/you/gone"), // not in the table: not alive
 		},
 	}}
 	o := p.resolveOutside("reviewer")
@@ -203,7 +203,7 @@ func TestAnOutsideSessionShowsWhatTheListSaysOfIt(t *testing.T) {
 		t.Errorf("a declared agent of another project: %+v", o)
 	}
 	o = p.resolveOutside("scratch")
-	if o.State != string(contract.Working) || o.Description != "a session in no roster" || o.Dir == nil || *o.Dir != "/srv/other" {
+	if o.State != string(contract.Working) || o.Description != "a session in no roster" || o.Dir == nil || *o.Dir != "/box/other" {
 		t.Errorf("a session in no roster: %+v", o)
 	}
 	o = p.resolveOutside("gone")

@@ -199,14 +199,7 @@
 1 internal/domain/state/match_test.go
 3 internal/domain/words/reasons_test.go
 1 internal/engine/host/door/door_test.go
-2 internal/facts/inbox/inbox_test.go
-2 internal/facts/ledger/withyou_test.go
-1 internal/facts/roster/read/companions_test.go
-1 internal/facts/roster/read/fuzz/block_fuzz_test.go
 6 internal/facts/roster/read/machine_test.go
-1 internal/facts/roster/read/project_fuzz_test.go
-1 internal/facts/runlog/append_test.go
-3 internal/facts/warmed/warmed_test.go
 7 internal/hook/bashdir_test.go
 1 internal/hook/brief_test.go
 1 internal/hook/events_test.go
@@ -253,10 +246,7 @@
 3 internal/kernel/spec/slots_sat_test.go
 2 internal/kernel/spec/umask_test.go
 4 internal/kernel/workspace/names_test.go
-5 internal/machine/install_test.go
-1 internal/plan/hooknotice_test.go
-1 internal/plan/watch_print_test.go
-1 internal/plan/worktree_test.go
+4 internal/machine/install_test.go
 3 internal/surfaces/api/socket/listen_test.go
 3 internal/surfaces/cli/root/agentjson_test.go
 4 internal/surfaces/cli/root/app_test.go
@@ -412,7 +402,3 @@
 1 internal/tooling/standin/hosts_test.go
 4 internal/tooling/standin/ported_test.go
 3 internal/tooling/standin/standin_test.go
-6 internal/view/read/internal_test.go
-2 internal/view/read/machinefile_test.go
-5 internal/view/read/work_test.go
-2 internal/watch/delivering_test.go

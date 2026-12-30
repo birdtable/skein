@@ -2,6 +2,7 @@ package plan
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -17,7 +18,7 @@ import (
 type hooked struct{}
 
 func (hooked) HookFindings(_ context.Context, dir, _ string) ([]spec.HookFinding, error) {
-	if dir != "/w/b1" {
+	if filepath.ToSlash(dir) != "/w/b1" {
 		return nil, nil
 	}
 	return []spec.HookFinding{{Hook: "pre-commit", Path: ".git/hooks/pre-commit", Kind: spec.HookNeedsProgram, Need: "lefthook"}}, nil
