@@ -53,7 +53,7 @@ func TestALoopInTheEngineReadsAKilledAgentAtOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute) // the Engine's own life; each round has its own
 	defer cancel()
 	p, err := b.Env("SKEIN_GH=/nonexistent/gh", "SKEIN_CSWAP_DIR="+filepath.Join(home, "no-switcher")).Start(ctx)
 	if err != nil {
@@ -70,11 +70,15 @@ func TestALoopInTheEngineReadsAKilledAgentAtOnce(t *testing.T) {
 		PID: &pid, PIDStart: start, Source: "startup", At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
-	// whys is what woke each round, once one of them holds what
+	// whys is what woke each round, once one of them holds what. Each wait has a
+	// minute of its own: a loop waits up to half a minute after a round
+	// (spec.GapAfter), and a slow runner's rounds took 20 s apart before the kill
 	whys := func(what string) {
 		t.Helper()
 		var got []string
-		for {
+		wait, done := context.WithTimeout(ctx, time.Minute)
+		defer done()
+		for began := time.Now(); ; {
 			if own, err := client.OwnRun(ctx); err == nil {
 				got = nil
 				for _, q := range own.Processes {
@@ -87,11 +91,11 @@ func TestALoopInTheEngineReadsAKilledAgentAtOnce(t *testing.T) {
 				return
 			}
 			select {
-			case <-ctx.Done():
+			case <-wait.Done():
 				log, _ := os.ReadFile(filepath.Join(state, "acme", watchLog)) // none where no round was made
 				var lines strings.Builder
 				_ = client.Ledger(context.WithoutCancel(ctx), "acme", event.LocalMachine(), &lines) // for the message alone
-				t.Fatalf("no round for %q, only for %q; acme's log:\n%s\nits ledger:\n%s", what, got, log, lines.String())
+				t.Fatalf("no round for %q in %s, only for %q; acme's log:\n%s\nits ledger:\n%s", what, time.Since(began).Round(time.Second), got, log, lines.String())
 			case <-time.After(50 * time.Millisecond):
 			}
 		}
