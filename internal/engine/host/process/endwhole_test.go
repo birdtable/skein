@@ -26,17 +26,17 @@ func TestAnEndingEngineLeavesWhatDoesNotReturn(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name  string
-		held  func(c *Config, let <-chan struct{})
+		held  func(c *Config, begun func(), let <-chan struct{})
 		waits string
 	}{
-		{name: "a side job", waits: "the hooks' port", held: func(c *Config, let <-chan struct{}) {
+		{name: "a side job", waits: "the hooks' port", held: func(c *Config, begun func(), let <-chan struct{}) {
 			c.HookPort = func(context.Context) func(context.Context, door.Decider) {
-				return func(context.Context, door.Decider) { <-let }
+				return func(context.Context, door.Decider) { begun(); <-let }
 			}
 		}},
-		{name: "a fleet's loop", waits: "the fleets' loops", held: func(c *Config, let <-chan struct{}) {
+		{name: "a fleet's loop", waits: "the fleets' loops", held: func(c *Config, begun func(), let <-chan struct{}) {
 			c.Workers = spec.Workers{
-				Loop:  func(context.Context, spec.Fleet) error { <-let; return nil },
+				Loop:  func(context.Context, spec.Fleet) error { begun(); <-let; return nil },
 				Env:   func(spec.Fleet) []string { return nil },
 				Every: time.Hour, Again: time.Hour, Grace: time.Minute,
 			}
@@ -47,6 +47,7 @@ func TestAnEndingEngineLeavesWhatDoesNotReturn(t *testing.T) {
 			let := make(chan struct{})
 			release := sync.OnceFunc(func() { close(let) })
 			t.Cleanup(release)
+			begun := make(chan struct{})
 			var (
 				mu        sync.Mutex
 				said      []string
@@ -79,9 +80,16 @@ func TestAnEndingEngineLeavesWhatDoesNotReturn(t *testing.T) {
 					release() // the process would end here
 				},
 			}
-			tc.held(&c, let)
+			tc.held(&c, sync.OnceFunc(func() { close(begun) }), let)
 			addr, stop := engine(t, c)
 			owns(t, addr, "acme", roster(t, "skein.toml"))
+			// Owning a fleet answers before its loop's goroutine has run, and an
+			// end that comes first finds no loop to wait for.
+			select {
+			case <-begun:
+			case <-time.After(20 * time.Second):
+				t.Fatal("what was to hold the end had not begun after 20 s")
+			}
 			ended := make(chan struct{})
 			go func() {
 				defer close(ended)
