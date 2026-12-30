@@ -27,11 +27,9 @@ func TestAJobRunWritesOneTakeLine(t *testing.T) {
 	t.Setenv("SKEIN_PROJECT", "acme")
 	t.Setenv("SKEIN_AGENT", "builder-2")
 	d := envDirs(t)
-	began := time.Now()
 	out, code := capture(t, func() int {
 		return Job(d, JobOptions{Name: "check", Argv: []string{"env", "GITHUB_TOKEN=" + fakeToken, "true"}})
 	})
-	whole := int64(time.Since(began) / time.Second)
 	if code != 0 {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
@@ -46,10 +44,10 @@ func TestAJobRunWritesOneTakeLine(t *testing.T) {
 	if k := *l.Take; k.Job != "check" || strings.Contains(k.Command, fakeToken) || !strings.HasSuffix(k.Command, " true") || k.Start.IsZero() || k.End.Before(k.Start) || k.Unconfined == "" || !strings.Contains(out, k.Unconfined) {
 		t.Errorf("take = %+v", k)
 	}
-	// the slot is free, so the wait is under a second, but on a machine that
-	// stalls the call itself takes longer, and the wait is a part of the call
-	if w := l.Take.WaitedS; w < 0 || w > whole {
-		t.Errorf("the line says a wait of %d s, in a call that took %d s", w, whole)
+	// how long is jobtake's to count, and its test sets both times: here it is
+	// the machine's own speed
+	if w := l.Take.WaitedS; w < 0 {
+		t.Errorf("the line says a wait of %d s", w)
 	}
 }
 
