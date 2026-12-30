@@ -333,6 +333,31 @@ its wrapper holds. Where no `own` names the command, that run says which line to
 30 days after, or until the line is there; before such a run nothing can tell. `quick_packages`, the count of packages a `go test` might name, is still read in v0.6
 where `quick` is unset, with a warning from `check` and `doctor`, and is refused from v0.7.
 
+## A job's memory, and its caller
+
+A free slot does not mean there is room in memory. A run also waits while less memory is free than
+it needs, and says so in one line: `waits for memory: 3.1 GB free, needs 5.0`. What a run needs is the most
+memory the job's last five runs of the past week used on this machine, or the size you give:
+
+```
+# ~/.config/skein/machine.toml
+[jobs.heavy-test]
+slots  = 2
+memory = "5G"   # what a run needs free before it starts; unset, what its last runs used
+```
+
+A job with no size and no runs kept does not wait on memory. Nor does a run started inside another
+job's run, a `quick` run, or any run while no other holds a slot of any job, so one always goes. A run
+that took its slot in the last 2 minutes counts at its whole need, since it has not used it yet. Runs
+that wait for memory go in turn, so small ones do not keep a big one waiting. Free memory is what the
+system says is available, and on macOS, while its memory pressure is normal, the inactive memory it
+takes back first. Where it can't be read, the run goes and `skein job` says so.
+
+A run ends with the process that started it. When a shell or an agent's background task that started
+`skein job` is gone, the command and everything it started are ended within a few seconds, and
+the slot is free. `skein job NAME --detach -- CMD` starts a run that goes on without its caller. A
+`skein job` that is itself killed outright (`kill -9`) can't end its command, which then runs on.
+
 ## A job's signals
 
 On macOS and Linux a command run by `skein job`, and everything it starts, can signal only the

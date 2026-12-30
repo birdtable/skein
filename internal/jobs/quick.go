@@ -42,13 +42,13 @@ type QuickRun struct {
 
 // RunQuick runs argv, a quick run of the job named name (Quick), at once and
 // holding no slot: it starts beside whatever holds the queue. Its TMPDIR and cores are the job's, as a held run's are. stop hands
-// the command the signals.
+// the command the signals, and ctx's end ends it.
 func RunQuick(ctx context.Context, stop func(), q QuickRun) int {
 	name, j, argv, out, host := q.Name, q.Job, q.Argv, q.Out, q.Host
 	say := func(format string, a ...any) { _, _ = fmt.Fprintf(out, format, a...) } //nolint:errcheck // a stderr that fails has no one to tell
 	say("skein: %s runs at once, no slot: machine.toml says it is a quick run\n", name)
 	stop()
-	code, err := Hold(context.WithoutCancel(ctx), host, Run{Job: name, Argv: argv, Out: out, Cores: j.Cores, Env: j.Env, Shell: q.Shell, Signals: q.Signals})
+	code, err := Hold(ctx, host, Run{Job: name, Argv: argv, Out: out, Cores: j.Cores, Env: j.Env, Shell: q.Shell, Signals: q.Signals})
 	if err != nil {
 		say("skein: %v\n", err)
 	}

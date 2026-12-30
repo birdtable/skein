@@ -83,7 +83,13 @@ func jobRun(d paths.Dirs, o JobOptions) int {
 	if err != nil {
 		return ending.As(ending.Refused, ui.End(ui.Refused(err.Error())))
 	}
-	ctx, stop := proc.StopContext(context.Background()) //nolint:forbidigo // the command has no context of its own: this is its root, as signal.NotifyContext was on main
+	called, unwatch := context.Background(), func() {} //nolint:forbidigo // the command has no context of its own: this is its root, as signal.NotifyContext was on main
+	if o.RunID == "" {
+		// a detached run outlives the call that started it
+		called, unwatch = jobs.WhileCalled(called)
+	}
+	defer unwatch()
+	ctx, stop := proc.StopContext(called)
 	defer stop()
 	project, agent, kind := jobs.Identity(d, os.Getenv, os.Getwd) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
 	// a slot file is read by every agent on the machine, so it holds the command masked
@@ -97,7 +103,7 @@ func jobRun(d paths.Dirs, o JobOptions) int {
 		tellf("skein: %s\n", jobs.MaskedNote(masked))
 	}
 	if jobs.Quick(j, o.Argv) {
-		return passed(jobs.RunQuick(ctx, stop, jobs.QuickRun{Name: o.Name, Job: j, Argv: o.Argv, Out: errOut, Host: spec.Wired.HoldJob, Shell: shell, Signals: signals}))
+		return passed(jobs.RunQuick(called, stop, jobs.QuickRun{Name: o.Name, Job: j, Argv: o.Argv, Out: errOut, Host: spec.Wired.HoldJob, Shell: shell, Signals: signals}))
 	}
 	h, said := jobs.Nested(d, all, o.Name, os.Getenv(spec.EnvJob), time.Now()) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
 	if h != nil {
@@ -112,14 +118,15 @@ func jobRun(d paths.Dirs, o JobOptions) int {
 		return 0
 	}
 	if h == nil {
-		h, err = jobs.AcquireClocked(ctx, s, os.Getenv, jobs.Floor(d, errOut), func(why string) { tellf("skein: %s\n", why) }) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment, and hatch's hang clock pauses while it waits
+		room := jobs.Room{Dirs: d, Jobs: all, Name: o.Name, Needs: memoryNeeds(ctx, d, all), Mark: os.Getenv(spec.EnvJob), Out: errOut}      //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
+		h, err = jobs.AcquireClocked(ctx, s, os.Getenv, jobs.Floor(d, errOut), room.Short(), func(why string) { tellf("skein: %s\n", why) }) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment, and hatch's hang clock pauses while it waits
 	}
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("no %s slot: %v", o.Name, err))
 	}
 	take.Taken(ctx, h.Slot, tellf)
-	stop() // the command gets the signals now, through HoldJob
-	code, err := jobs.Hold(context.WithoutCancel(ctx), spec.Wired.HoldJob, jobs.Run{Job: o.Name, Argv: o.Argv, Out: errOut, Held: h, Cores: j.Cores, Env: j.Env, Shell: shell, Signals: signals}, h.RecordTree)
+	stop() // the command gets the signals now, through HoldJob, and ends with its caller
+	code, err := jobs.Hold(called, spec.Wired.HoldJob, jobs.Run{Job: o.Name, Argv: o.Argv, Out: errOut, Held: h, Cores: j.Cores, Env: j.Env, Shell: shell, Signals: signals}, h.RecordTree)
 	take.Unconfined(signals.Open)
 	take.Release(context.WithoutCancel(ctx), h.Release, code, tellf)
 	if err != nil {
