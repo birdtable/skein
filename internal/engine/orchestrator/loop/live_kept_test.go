@@ -3,11 +3,16 @@ package loop
 import (
 	"context"
 	"fmt"
+	"io/fs"
+	"sync"
 	"testing"
+	"testing/fstest"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/fingerprint"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // countStand is a Stand that counts each read of a folder and says what
@@ -18,7 +23,8 @@ type countStand struct {
 	dirty map[string]*int
 }
 
-func (countStand) Dir(a plan.Agent) string { return "/agents/" + a.Name }
+func (countStand) Dir(a plan.Agent) string        { return "/agents/" + a.Name }
+func (countStand) Stamp(string) fingerprint.Print { return fingerprint.Print{} }
 func (s countStand) Unsaved(_ context.Context, dir string, _ bool) (string, spec.Settled) {
 	s.reads[dir]++
 	d := s.dirty[dir]
@@ -49,7 +55,7 @@ func TestADownAgentsFolderIsReadOncePerRunAndKeptAWhile(t *testing.T) {
 	zero, one := 0, 1
 	s := countStand{reads: map[string]int{}, dirty: map[string]*int{"/agents/clean": &zero, "/agents/dirty": &one}}
 	agents := []plan.Agent{{Name: "clean", OnDemand: true}, {Name: "dirty", OnDemand: true}, {Name: "unread", OnDemand: true}}
-	c := &Crew{Agents: agents, Stand: s, Lived: LiveKept{}, Now: func() time.Time { return now }}
+	c := &Crew{Agents: agents, Stand: s, Lived: &LiveKept{}, Now: func() time.Time { return now }}
 	round := func(last time.Time) plan.World {
 		w := plan.World{Sweep: plan.Sweep{Restart: true}, Observed: map[string]plan.Observed{}}
 		c.observeLive(t.Context(), &w, liveHost{log: liveLog{at: last}})
@@ -99,7 +105,7 @@ func TestARoundReadsAFewFoldersAnewThoughGitAnswersNone(t *testing.T) {
 	for i := range 80 {
 		agents = append(agents, plan.Agent{Name: fmt.Sprintf("a%02d", i), OnDemand: true})
 	}
-	c := &Crew{Agents: agents, Stand: s, Lived: LiveKept{}, Now: func() time.Time { return now }}
+	c := &Crew{Agents: agents, Stand: s, Lived: &LiveKept{}, Now: func() time.Time { return now }}
 	total := func() (n int) {
 		for _, r := range s.reads {
 			n += r
@@ -150,8 +156,8 @@ func (stopStand) Refuse(context.Context, string, Request)          {}
 
 // What a round keeps of a folder is for the revive alone. A stop, and the
 // stand-down that closes through it, reads the folder again, so one kept as
-// unread, or as clean, never closes a session on that. A served reading
-// beside the round keeps nothing and reads all 80: the limit is a round's.
+// unread, or as clean, never closes a session on that. A command in a
+// process of its own keeps nothing and reads all 80.
 //
 // What it costs when this fails: a session is closed over unsaved work that
 // git was too slow to show a round.
@@ -164,7 +170,7 @@ func TestAStopReadsTheFolderAgainWhateverARoundKept(t *testing.T) {
 	for i := range 80 {
 		agents = append(agents, plan.Agent{Name: fmt.Sprintf("a%02d", i), OnDemand: true})
 	}
-	c := &Crew{Agents: agents, Stand: stopStand{s}, Lived: LiveKept{}, Now: func() time.Time { return at }}
+	c := &Crew{Agents: agents, Stand: stopStand{s}, Lived: &LiveKept{}, Now: func() time.Time { return at }}
 	read := func(by *Crew) {
 		w := plan.World{Sweep: plan.Sweep{Restart: true}, Observed: map[string]plan.Observed{}}
 		by.observeLive(t.Context(), &w, liveHost{log: liveLog{at: at}})
@@ -174,7 +180,7 @@ func TestAStopReadsTheFolderAgainWhateverARoundKept(t *testing.T) {
 	served.Lived = nil
 	read(&served)
 	if s.reads["/agents/a00"] != 2 || s.reads["/agents/a79"] != 1 {
-		t.Fatalf("a round and a served reading read %v", s.reads)
+		t.Fatalf("a round and a command's own reading read %v", s.reads)
 	}
 
 	stop := Stopping{Name: "a00", Dir: "/agents/a00"}
@@ -182,11 +188,118 @@ func TestAStopReadsTheFolderAgainWhateverARoundKept(t *testing.T) {
 	if s.reads["/agents/a00"] != 3 || !out.Unsaved || !out.Unchecked {
 		t.Errorf("a stop of an unread folder kept by a round: %d reads, %+v", s.reads["/agents/a00"], out)
 	}
-	c.Lived["/agents/a00"] = liveSeen{ran: at, at: at} // as a clean reading is kept
+	c.Lived.put("/agents/a00", liveSeen{ran: at, at: at, clean: true})
 	one := 1
 	s.dirty["/agents/a00"], s.dirty["/agents/a01"] = &one, &zero
 	out = c.CloseStopped(t.Context(), stop)
 	if s.reads["/agents/a00"] != 4 || !out.Unsaved || out.Unchecked {
 		t.Errorf("a stop of a folder kept clean and changed since: %d reads, %+v", s.reads["/agents/a00"], out)
+	}
+}
+
+// stampStand is countStand whose folders' git files last moved at moved.
+type stampStand struct {
+	countStand
+	moved map[string]time.Time
+}
+
+func (s stampStand) Stamp(dir string) fingerprint.Print {
+	stat := func(string) (fs.FileInfo, error) {
+		return fs.Stat(fstest.MapFS{"HEAD": {ModTime: s.moved[dir]}}, "HEAD")
+	}
+	return fingerprint.Take(stat, s.moved[dir].Add(time.Hour), []string{dir})
+}
+
+// Only a clean reading outlives liveKeptFor, and only while its git files
+// stand and cleanKeptFor has not passed: one with live work, or unread, or
+// whose stamp could not be taken, is read again after 5 minutes (B-752).
+//
+// What it costs when this fails: a restart acts on work long since pushed,
+// or a fleet with many agents down asks git about them in every round.
+func TestOnlyACleanReadingOutlivesFiveMinutes(t *testing.T) {
+	t.Parallel()
+	at := time.Unix(1_800_000_000, 0)
+	now := at
+	zero, one := 0, 1
+	s := stampStand{countStand{reads: map[string]int{}, dirty: map[string]*int{
+		"/agents/clean": &zero, "/agents/moved": &zero, "/agents/dirty": &one,
+	}}, map[string]time.Time{"/agents/clean": at, "/agents/moved": at, "/agents/dirty": at, "/agents/unread": at}}
+	c := &Crew{Agents: []plan.Agent{{Name: "clean", OnDemand: true}, {Name: "moved", OnDemand: true}, {Name: "dirty", OnDemand: true}, {Name: "unread", OnDemand: true}}, Stand: s, Lived: &LiveKept{}, Now: func() time.Time { return now }}
+	want := func(when string, clean, moved, dirty, unread int) {
+		t.Helper()
+		w := plan.World{Sweep: plan.Sweep{Restart: true}, Observed: map[string]plan.Observed{}}
+		c.observeLive(t.Context(), &w, liveHost{log: liveLog{at: at}})
+		for name, n := range map[string]int{"clean": clean, "moved": moved, "dirty": dirty, "unread": unread} {
+			if got := s.reads["/agents/"+name]; got != n {
+				t.Errorf("%s: %s was read %d times, want %d", when, name, got, n)
+			}
+		}
+	}
+	want("at first", 1, 1, 1, 1)
+	s.moved["/agents/moved"] = at.Add(time.Minute)
+	now = at.Add(liveKeptFor - time.Second)
+	want("within 5 minutes", 1, 1, 1, 1)
+	now = at.Add(liveKeptFor)
+	want("after 5 minutes", 1, 2, 2, 2)
+	now = at.Add(cleanKeptFor - time.Second)
+	want("within 30 minutes", 1, 2, 3, 3)
+	now = at.Add(cleanKeptFor)
+	want("after 30 minutes", 2, 2, 3, 3)
+}
+
+// lockedStand is a Stand several reads of the fleet may ask at once. A
+// folder's reading waits for gate.
+type lockedStand struct {
+	Stand
+	mu    sync.Mutex
+	reads map[string]int
+	gate  chan struct{}
+}
+
+func (*lockedStand) Dir(a plan.Agent) string        { return "/agents/" + a.Name }
+func (*lockedStand) Stamp(string) fingerprint.Print { return fingerprint.Print{} }
+func (s *lockedStand) Unsaved(_ context.Context, dir string, _ bool) (string, spec.Settled) {
+	s.mu.Lock()
+	s.reads[dir]++
+	s.mu.Unlock()
+	<-s.gate
+	zero := 0
+	return "", spec.Settled{Dirty: &zero, Unpushed: &zero}
+}
+
+// A round and a Command served beside it read the fleet at once from one
+// record: each reads at most its 8, and no folder is read by both. The race
+// detector reads the record's lock here (B-752).
+//
+// What it costs when this fails: the Engine stops on a map written twice at
+// once, or each Command reads every down agent's folder again.
+func TestARoundAndACommandAtOnceReadNoFolderTwice(t *testing.T) {
+	t.Parallel()
+	at := time.Unix(1_800_000_000, 0)
+	s := &lockedStand{reads: map[string]int{}, gate: make(chan struct{})}
+	var agents []plan.Agent
+	for i := range 40 {
+		agents = append(agents, plan.Agent{Name: fmt.Sprintf("a%02d", i), OnDemand: true})
+	}
+	state := isolate.TempDir(t)
+	var both sync.WaitGroup
+	for range 2 {
+		both.Go(func() {
+			c := &Crew{Agents: agents, Stand: s, Lived: LiveOf(state, "acme"), Now: func() time.Time { return at }}
+			for range 2 {
+				w := plan.World{Sweep: plan.Sweep{Restart: true}, Observed: map[string]plan.Observed{}}
+				c.observeLive(t.Context(), &w, liveHost{log: liveLog{at: at}})
+			}
+		})
+	}
+	close(s.gate)
+	both.Wait()
+	if len(s.reads) != 32 {
+		t.Errorf("two reads each of two crews read %d folders, want 8 each, 32", len(s.reads))
+	}
+	for dir, n := range s.reads {
+		if n != 1 {
+			t.Errorf("%s was read %d times", dir, n)
+		}
 	}
 }

@@ -1,6 +1,7 @@
 package perf
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -40,5 +41,42 @@ func TestAPlantIsRedOnlyOverItsLimitAndByItsOwnSize(t *testing.T) {
 	}
 	if got := CheckPlanted(measured, limits, plants); strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("the plants let through:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// The planted Engine is over the CPU limit of each model silent.json lists,
+// read as the lowest the plant can: what the model's limit was set from, and
+// what the plant adds. On a model with no limit the plant is not red for
+// that, and one that moved the figure by less than it adds still is.
+//
+// What it costs when this fails: a limit of one model is raised past what a
+// planted regression reads, or a new kind of runner reds every planted run.
+func TestThePlantIsRedOnEachListedCPU(t *testing.T) {
+	t.Parallel()
+	limits, err := ReadSilentLimits()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const adds = 0.5
+	plants := []Plant{{SilentCPU, "engine", adds}}
+	at := func(v float64) []Figure { return []Figure{{Name: SilentCPU, Of: "engine", Value: v, Read: true}} }
+	for cpu, most := range limits[SilentCPU]["engine"].ByCPU {
+		if got := CheckPlanted(at(most/1.25+adds), limits.On(cpu), plants); len(got) != 0 {
+			t.Errorf("%s: %q", cpu, got)
+		}
+		want := fmt.Sprintf("engine cpu_core_pct: the plant is not red: %s is within its limit of %s", figureNum(most), figureNum(most))
+		if got := CheckPlanted(at(most), limits.On(cpu), plants); len(got) != 1 || got[0] != want {
+			t.Errorf("%s: a plant within the limit: %q, want %q", cpu, got, want)
+		}
+	}
+	other := limits.On("Acme Two")
+	if got := CheckPlanted(at(adds+0.1), other, plants); len(got) != 0 {
+		t.Errorf("on a CPU with no limit: %q", got)
+	}
+	if got := CheckPlanted(at(adds-0.1), other, plants); len(got) != 1 || !strings.Contains(got[0], "is less than the plant adds, 0.5") {
+		t.Errorf("a plant that moved nothing, on a CPU with no limit: %q", got)
+	}
+	if got := CheckPlanted(at(3), limits.On(""), plants); len(got) != 1 || !strings.Contains(got[0], "no limit holds it") {
+		t.Errorf("a CPU not read: %q", got)
 	}
 }

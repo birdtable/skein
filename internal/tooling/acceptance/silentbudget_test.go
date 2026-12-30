@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -38,6 +39,8 @@ const silentAgents = 9
 // and the design's target. With SKEIN_BUDGET_SCALE=1 the window is ten
 // minutes and a figure over its limit fails; without it the window is a
 // minute, which prints the table and holds none, as the figures are rates.
+// The CPU's limit is the runner's model's; on a model with none the table
+// says the figure is not held, and the run is not red for it.
 // That the limits go red on a regression is
 // TestTheSilentBudgetRedsAPlantedRegression, and that each judge does is
 // perf's TestEachSilentFigureRedsItsPlantedRegression.
@@ -77,6 +80,7 @@ func TestTheSilentBudgetHoldsAQuietFleet(t *testing.T) {
 		t.Fatal(err)
 	}
 	figs = append(figs, calls...)
+	limits = limits.On(runnerCPU(t))
 	t.Log("\n" + perf.SilentTable(fmt.Sprintf("%d agents at their prompt, a window of %s", silentAgents, window), figs, limits))
 	t.Log("silent budget   calls: the live part counts the entries the plugin runs and each real answer, not a child inside the hook process; those are held by the planted controls")
 	if !scale {
@@ -86,6 +90,24 @@ func TestTheSilentBudgetHoldsAQuietFleet(t *testing.T) {
 	for _, broken := range perf.CheckSilent(figs, limits) {
 		t.Error(broken)
 	}
+}
+
+// runnerCPU is this machine's CPU model, read as the hosted run's own "runner
+// CPU:" line reads it, "" where the program that says it is not here or
+// names none.
+func runnerCPU(t *testing.T) string {
+	t.Helper()
+	lscpu, err := exec.LookPath("lscpu")
+	if err != nil {
+		t.Logf("silent budget   the CPU's model is not read: %v", err)
+		return ""
+	}
+	out, code := isolate.Exec(t, "", nil, "", lscpu)
+	if code != 0 {
+		t.Logf("silent budget   the CPU's model is not read: exit %d:\n%s", code, out)
+		return ""
+	}
+	return perf.RunnerCPU(out)
 }
 
 // plantedWindow is how long the planted run is watched: every figure in it is
@@ -135,6 +157,7 @@ func TestTheSilentBudgetRedsAPlantedRegression(t *testing.T) {
 	defer cancel()
 	figs := fleet.atRest(ctx, t, plantedWindow)
 	figs = append(figs, fleet.rowsGained(ctx, t)...)
+	limits = limits.On(runnerCPU(t))
 	t.Log("\n" + perf.SilentTable(fmt.Sprintf("a planted regression, %d agents at their prompt, a window of %s", silentAgents, plantedWindow), figs, limits))
 	for _, through := range perf.CheckPlanted(figs, limits, silentPlants()) {
 		t.Error(through)

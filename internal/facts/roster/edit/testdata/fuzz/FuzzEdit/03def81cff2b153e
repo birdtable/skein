@@ -1,0 +1,4 @@
+go test fuzz v1
+[]byte("#\n\n[teams.0]")
+byte('\'')
+byte('W')

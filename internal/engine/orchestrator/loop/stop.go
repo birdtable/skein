@@ -8,6 +8,7 @@ import (
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/fingerprint"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/step"
@@ -68,6 +69,10 @@ type Closing interface {
 	// Unsaved is why the worktree at dir may not be closed over, "" where
 	// it is clean and pushed, with what was counted.
 	Unsaved(ctx context.Context, dir string, made bool) (string, spec.Settled)
+	// Stamp is how the git files a clean reading of dir rests on stat now,
+	// with no program started: a print that has moved where they can't be
+	// read.
+	Stamp(dir string) fingerprint.Print
 	// Retire takes away what the launcher made for a closed session, and
 	// Prune its old scratch, s being the session as it was closed.
 	Retire(ctx context.Context, h spec.Handle, s spec.Settled) error

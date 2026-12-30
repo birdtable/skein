@@ -2,6 +2,7 @@ package plan
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 
@@ -56,8 +57,10 @@ func TestTheStopsHoldAgentsDown(t *testing.T) {
 	if out, err := holds.ReleaseStopped(t.Context(), nil); err != nil || out != nil {
 		t.Errorf("nothing held: %v %v", out, err)
 	}
-	if _, err := HoldsAt(t.TempDir(), "acme").ReadStopped(); err == nil {
-		t.Error("holds no build wired held nothing, and said nothing")
+	// holdfake.Wire, in another test, stays for the whole binary.
+	t.Cleanup(spec.RegisterHolds(nil))
+	if _, err := HoldsAt(t.TempDir(), "acme").ReadStopped(); !errors.Is(err, spec.ErrNotRegistered) {
+		t.Errorf("holds no build wired: %v, want %v", err, spec.ErrNotRegistered)
 	}
 }
 
