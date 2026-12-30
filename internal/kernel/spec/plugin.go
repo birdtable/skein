@@ -58,11 +58,11 @@ type PluginWriter interface {
 	// config home home and the folder dir on system, a GOOS name, can ask
 	// its tool calls over http and be refused where no answer comes, and
 	// else why it can't.
-	AsksOverHTTP(version, system, home, dir string) error
+	AsksOverHTTP(version, home, dir string) error
 }
 
 // AsksOverHTTP is never, with the stand-in's error.
-func (m missingRuntime) AsksOverHTTP(string, string, string, string) error { return m.err }
+func (m missingRuntime) AsksOverHTTP(string, string, string) error { return m.err }
 
 // PluginFiles writes nothing and fails with the stand-in's error.
 func (m missingRuntime) PluginFiles(PluginSpec) (map[string][]byte, error) { return nil, m.err }

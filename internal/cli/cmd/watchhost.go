@@ -12,10 +12,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// systemdHere is whether the Engine's host here is systemd's user manager
-// (UseService), which the managed file's path is read from (floorSystem).
-var systemdHere bool //nolint:gochecknoglobals // the machine's login service, which a test swaps
-
 // serviceWays is how the Engine's host here works (UseService).
 var serviceWays spec.ServiceWays //nolint:gochecknoglobals // the machine's login service, which a test swaps
 

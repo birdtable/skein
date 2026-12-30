@@ -62,19 +62,21 @@ func TestManagedSettings(t *testing.T) {
 	}
 }
 
-// ManagedPath is Claude's admin location on each system it names one for,
-// and "" elsewhere, never a guess.
+// The managed file has Claude's admin location for each system it names one
+// for, Windows among them, and ManagedPath is this system's.
 func TestManagedPath(t *testing.T) {
 	t.Parallel()
-	for goos, want := range map[string]string{
-		"darwin":  "/Library/Application Support/ClaudeCode/managed-settings.json",
-		"linux":   "/etc/claude-code/managed-settings.json",
-		"windows": `C:\Program Files\ClaudeCode\managed-settings.json`,
-		"freebsd": "",
+	for got, want := range map[string]string{
+		managed.Darwin:  "/Library/Application Support/ClaudeCode/managed-settings.json",
+		managed.Linux:   "/etc/claude-code/managed-settings.json",
+		managed.Windows: `C:\Program Files\ClaudeCode\managed-settings.json`,
 	} {
-		if got := ManagedPath(goos); got != want {
-			t.Errorf("ManagedPath(%q) = %q, want %q", goos, got, want)
+		if got != want {
+			t.Errorf("the managed file's path is %q, want %q", got, want)
 		}
+	}
+	if here, ok := managed.Here(); !ok || ManagedPath() != here {
+		t.Errorf("ManagedPath() = %q, want this system's %q", ManagedPath(), here)
 	}
 }
 
@@ -141,8 +143,9 @@ func TestFloorWrite(t *testing.T) {
 }
 
 // The writer runs nothing: floor.go imports no package but the renderer's,
-// the error words and go-files' write, so no command, no runner and no
-// change of a folder's rights is in reach, and it names no sudo. A refused
+// the error words, go-files' write and its appdirs, for the table of one
+// path a system, so no command, no runner and no change of a folder's
+// rights is in reach, and it names no sudo. A refused
 // write is ErrUnwritable for a person to act on, never a raise (R6).
 //
 // What it costs when this fails: skein runs a command, or asks for root,
@@ -154,7 +157,7 @@ func TestFloorWriteRunsNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	allowed := map[string]bool{"encoding/json": true, "errors": true, "fmt": true, "io/fs": true, "path/filepath": true,
-		"github.com/birdtable/go-files/write": true, "github.com/birdtable/skein/internal/kernel/spec": true,
+		"github.com/birdtable/go-files/write": true, "github.com/birdtable/go-files/appdirs": true, "github.com/birdtable/skein/internal/kernel/spec": true,
 		"github.com/birdtable/skein/internal/kernel/spec/floor": true}
 	for _, im := range f.Imports {
 		p, _ := strconv.Unquote(im.Path.Value)

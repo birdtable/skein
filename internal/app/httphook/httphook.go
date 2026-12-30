@@ -75,7 +75,6 @@ type Start struct {
 	Caller    spec.HookCaller
 	Remote    bool
 	Home, Dir string
-	System    string
 	Plugin    string
 	Spec      spec.PluginSpec
 	Writer    spec.PluginWriter
@@ -105,7 +104,7 @@ func Session(s Start) (folder string, env map[string]string, err error) {
 	if err != nil {
 		return "", nil, err
 	}
-	if err := s.Writer.AsksOverHTTP(version, s.System, s.Home, s.Dir); err != nil {
+	if err := s.Writer.AsksOverHTTP(version, s.Home, s.Dir); err != nil {
 		return "", nil, err
 	}
 	folder = Folder(s.Plugin)

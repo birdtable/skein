@@ -23,9 +23,9 @@ var ErrUnwritable = errors.New("unwritable")
 type FloorRenderer interface {
 	// ManagedFile is the file's bytes for the floor's values.
 	ManagedFile(v floor.Values) []byte
-	// ManagedAt is where the runtime reads the file on goos (a GOOS name),
-	// "" on a system it names no admin location for.
-	ManagedAt(goos string) string
+	// ManagedAt is where the runtime reads the file on the system skein runs
+	// on, "" on a system it names no admin location for.
+	ManagedAt() string
 	// WriteManaged writes b at path, whole or not at all, or returns
 	// ErrUnwritable where its folder is not the person's to write.
 	WriteManaged(path string, b []byte) error

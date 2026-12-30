@@ -16,7 +16,9 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/screens"
 )
@@ -153,9 +155,17 @@ func TestTheREADMEsScreensAreWhatTheCommandsPrint(t *testing.T) {
 		{"init", "skein fleet init", true, func(t *testing.T) func() int {
 			t.Helper()
 			dryRun(t, true)
-			// a systemd machine's, so every system draws one picture
-			swap(t, &systemdHere, true)
 			swap(t, &loginServiceHere, true)
+			// the floor's file is where a Linux has it, so every system draws one
+			// picture: macOS's path has a space, and wraps on it
+			here := rosterPolicy
+			swap(t, &rosterPolicy, func(tree *roster.Tree, writes bool) *plan.PolicyFloor {
+				f := here(tree, writes)
+				if f != nil {
+					f.Path = "/etc/claude-code/managed-settings.json"
+				}
+				return f
+			})
 			// and a release's, with skein-engine beside skein, so the fleet is registered
 			swap(t, &Runnable, func(string) bool { return true })
 			fresh = [2]string{freshMachine(t), isolate.TempDir(t)}

@@ -14,7 +14,8 @@ import (
 // runs in bypassPermissions, as Class reads its mode.
 func FloorValues(allowBypass bool) floor.Values { return contract.FloorOf(allowBypass).Values }
 
-// A PolicyFloor is a roster's policy floor on one system (D7), as doctor shows it and setup writes it: the admin location of its
+// A PolicyFloor is a roster's policy floor on this system, as doctor shows
+// it and setup writes it: the admin location of its
 // runtime's managed file, "" where the runtime names none there; the agents
 // in bypassPermissions, which keep bypass allowed; the file; whether
 // machine.toml's [floor] write lets setup write it (operator, 6 Dec: off
@@ -28,11 +29,11 @@ type PolicyFloor struct {
 	Writer  spec.FloorRenderer `json:"-"`
 }
 
-// RosterFloor is t's floor on goos (a GOOS name), writes being machine.toml's
+// RosterFloor is t's floor, writes being machine.toml's
 // [floor] write, or nil where its runtime, the first an agent of t names,
 // keeps no managed file. An agent whose config can't be resolved names no
 // runtime and keeps nothing allowed.
-func RosterFloor(t *roster.Tree, goos string, writes bool) *PolicyFloor {
+func RosterFloor(t *roster.Tree, writes bool) *PolicyFloor {
 	f, runtime := &PolicyFloor{Writes: writes}, ""
 	for _, a := range t.Agents() {
 		if e, err := t.Resolve(a); err == nil {
@@ -46,7 +47,7 @@ func RosterFloor(t *roster.Tree, goos string, writes bool) *PolicyFloor {
 	if r == nil {
 		return nil
 	}
-	f.Path, f.Content, f.Writer = r.ManagedAt(goos), string(r.ManagedFile(FloorValues(len(f.Bypass) > 0))), r
+	f.Path, f.Content, f.Writer = r.ManagedAt(), string(r.ManagedFile(FloorValues(len(f.Bypass) > 0))), r
 	return f
 }
 
