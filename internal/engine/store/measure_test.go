@@ -74,6 +74,7 @@ type measureReply struct {
 	Main   time.Time
 	Open   time.Duration
 	Listen time.Duration
+	Phases [4]time.Duration // the machine's connect and steps, the fleet's connect and steps
 	N      int
 	Mem    int64
 	Err    string
@@ -98,16 +99,25 @@ func measureServe() error {
 	go func() { _, _ = io.Copy(io.Discard, os.Stdin); stop() }()
 	d := paths.Dirs{State: measured["STATE"]}
 	var w, m *Writer
+	var phases [4]time.Duration
 	if measured["STORE"] != "no" {
 		share, err := measureShare(d)
 		if err != nil {
 			return err
 		}
-		if m, err = OpenMachineWriter(ctx, d); err != nil {
+		mp, err := d.MachineDatabase()
+		if err != nil {
+			return err
+		}
+		if m, err = measureOpen(ctx, mp, spec.MachineShare(), machineScope, phases[:2]); err != nil {
 			return err
 		}
 		defer func() { _ = m.Close() }()
-		if w, err = OpenFleetWriterOn(ctx, d, "acme", share); err != nil {
+		fp, err := d.FleetDatabase("acme")
+		if err != nil {
+			return err
+		}
+		if w, err = measureOpen(ctx, fp, share, fleetScope, phases[2:]); err != nil {
 			return err
 		}
 		defer func() { _ = w.Close() }()
@@ -137,7 +147,7 @@ func measureServe() error {
 		return err
 	}
 	l.Listener = peer.Listener(l.Listener, peer.Principals(me), nil)
-	up := measureReply{Main: main, Open: opened.Sub(main), Listen: time.Since(opened)}
+	up := measureReply{Main: main, Open: opened.Sub(main), Listen: time.Since(opened), Phases: phases}
 	h := http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		var q measureAsk
 		out := up
@@ -156,6 +166,28 @@ func measureServe() error {
 		}
 	})
 	return golisten.Serve(ctx, []*golisten.Listener{l}, golisten.Same(h), golisten.Options{Grace: 5 * time.Second, ReadHeaderTimeout: 10 * time.Second, KeepAlive: time.Minute})
+}
+
+// measureOpen is OpenFleetWriterOn or OpenMachineWriterOn in its two parts,
+// each timed: the first connection, and the steps to the record's version.
+func measureOpen(ctx context.Context, path string, share spec.DatabaseShare, sc scope, took []time.Duration) (*Writer, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return nil, err
+	}
+	from := time.Now()
+	db, hot, err := connectHot(ctx, path, share)
+	if err != nil {
+		return nil, err
+	}
+	if err := db.PingContext(ctx); err != nil {
+		return nil, errors.Join(err, db.Close())
+	}
+	took[0], from = time.Since(from), time.Now()
+	if err := makeLive(ctx, db, sc); err != nil {
+		return nil, errors.Join(err, db.Close())
+	}
+	took[1] = time.Since(from)
+	return start(ctx, &Store{db: db, hot: hot}), nil
 }
 
 type measureAsk struct {
@@ -408,7 +440,8 @@ func measureSizes(t *testing.T, state string) string {
 // first answer took; cold drops the system's file cache first.
 func measureStarts(t *testing.T, name, state, socket, storeIs string, n int, cold, fresh bool) {
 	t.Helper()
-	var total, process, opened, listening, ask []time.Duration
+	var total, process, opened, listening, ask, cpu []time.Duration
+	var phases [4][]time.Duration
 	do := "binding"
 	if storeIs == "no" {
 		do = "ping"
@@ -437,12 +470,54 @@ func measureStarts(t *testing.T, name, state, socket, storeIs string, n int, col
 		r, took := c.first(t, do)
 		total, process, opened = append(total, took), append(process, r.Main.Sub(c.since)), append(opened, r.Open)
 		listening, ask = append(listening, r.Listen), append(ask, r.Took)
+		for k, p := range r.Phases {
+			phases[k] = append(phases[k], p)
+		}
 		c.end(t)
+		cpu = append(cpu, c.cmd.ProcessState.UserTime()+c.cmd.ProcessState.SystemTime())
 		if fresh {
 			_ = os.RemoveAll(use)
 		}
 	}
 	say("start %s: %s | to main %s | open %s | listen %s | first question %s", name, spread(total), spread(process), spread(opened), spread(listening), spread(ask))
+	say("opening %s: machine connect %s | machine steps %s | fleet connect %s | fleet steps %s | cpu of the whole run, its close too %s", name,
+		spread(phases[0]), spread(phases[1]), spread(phases[2]), spread(phases[3]), spread(cpu))
+	say("in order %s: open %s | cpu %s", name, measureInOrder(opened), measureInOrder(cpu))
+}
+
+func measureInOrder(ds []time.Duration) string {
+	var out []string
+	for _, d := range ds {
+		out = append(out, strconv.FormatInt(d.Milliseconds(), 10))
+	}
+	return strings.Join(out, " ")
+}
+
+// measureGrow writes events from eight callers until the fleet's log holds
+// size bytes, or most has passed.
+func measureGrow(t *testing.T, c *measureChild, state, key string, size int64, most time.Duration) {
+	t.Helper()
+	p, err := paths.Dirs{State: state}.FleetDatabase("acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	by := time.Now().Add(most)
+	var full atomic.Bool
+	var wg sync.WaitGroup
+	for k := range 8 {
+		wg.Go(func() {
+			for i := 0; !full.Load() && time.Now().Before(by); i++ {
+				if _, err := c.ask(t.Context(), measureAsk{Do: "event", I: i, Key: fmt.Sprintf("%s-%d", key, k), At: time.Now()}); err != nil {
+					t.Errorf("grow the log: %v", err)
+					return
+				}
+				if _, wal, err := FileSizes(p); err == nil && wal >= size {
+					full.Store(true)
+				}
+			}
+		})
+	}
+	wg.Wait()
 }
 
 // calls makes n of do one after another, or as many as fit in most, and
@@ -571,55 +646,73 @@ func TestMeasureDatabaseProgram(t *testing.T) {
 	}
 	say("database %s, seeded in %s, opened on %d threads and %d MiB", measureSizes(t, state), time.Since(from).Round(time.Second), share.Threads, share.Memory>>20)
 
-	measureStarts(t, "warm", state, socket, "yes", 10, false, false)
-	measureStarts(t, "warm, no database opened", state, socket, "no", 10, false, false)
-	if measured["COLD"] == "" {
-		say("start cold: not measured, no line to drop the file cache")
-	} else {
-		measureStarts(t, "cold", state, socket, "yes", 5, true, false)
+	part := func(name string) bool { return measured["PART"] == "" || measured["PART"] == name }
+	if part("starts") {
+		measureStarts(t, "warm", state, socket, "yes", 20, false, false)
+		measureStarts(t, "warm, no database opened", state, socket, "no", 10, false, false)
+		if measured["COLD"] == "" {
+			say("start cold: not measured, no line to drop the file cache")
+		} else {
+			measureStarts(t, "cold", state, socket, "yes", 5, true, false)
+		}
+		stop := measureSpin(t)
+		measureStarts(t, "warm, every core busy", state, socket, "yes", 10, false, false)
+		stop()
+		// Killed with its log unmerged: the next start replays it.
+		for _, mb := range []int64{2, 12} {
+			killed := filepath.Join(base, "killed")
+			measureCopy(t, state, killed)
+			c := measureStart(t, "serve", killed, socket, "yes")
+			c.first(t, "binding")
+			measureGrow(t, c, killed, fmt.Sprintf("grow%d", mb), mb<<20, 40*time.Second)
+			_ = c.cmd.Process.Kill()
+			_ = c.cmd.Wait()
+			say("killed %s", measureSizes(t, killed))
+			measureStarts(t, fmt.Sprintf("warm, after a kill with a log of about %d MB", mb), killed, socket, "yes", 3, false, true)
+		}
 	}
-
-	c = measureStart(t, "serve", state, socket, "no")
-	c.first(t, "ping")
-	footprint(t, "the program, no database opened, just started", c)
-	if _, _, err := calls(t.Context(), n, 10*time.Second, func(i int) (time.Duration, error) {
-		r, err := c.ask(t.Context(), measureAsk{Do: "ping"})
-		return r.Took, err
-	}); err != nil {
-		t.Fatal(err)
+	if part("calls") {
+		c := measureStart(t, "serve", state, socket, "no")
+		c.first(t, "ping")
+		footprint(t, "the program, no database opened, just started", c)
+		if _, _, err := calls(t.Context(), n, 10*time.Second, func(int) (time.Duration, error) {
+			r, err := c.ask(t.Context(), measureAsk{Do: "ping"})
+			return r.Took, err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		footprint(t, "the program, no database opened, after its calls", c)
+		c.end(t)
+		c = measureStart(t, "serve", state, socket, "yes")
+		c.first(t, "binding")
+		footprint(t, "the program, databases open, just started", c)
+		over := func(q measureAsk) (time.Duration, error) { r, err := c.ask(t.Context(), q); return r.Took, err }
+		measureCalls(t, "socket, quiet", n, over)
+		footprint(t, "the program, after the quiet calls", c)
+		stop := measureSpin(t)
+		measureCalls(t, "socket, every core busy", n, over)
+		stop()
+		c.end(t)
+		measureInside(t, d, share, n)
 	}
-	footprint(t, "the program, no database opened, after its calls", c)
-	c.end(t)
-
-	c = measureStart(t, "serve", state, socket, "yes")
-	c.first(t, "binding")
-	footprint(t, "the program, databases open, just started", c)
-	over := func(q measureAsk) (time.Duration, error) { r, err := c.ask(t.Context(), q); return r.Took, err }
-	measureCalls(t, "socket, quiet", n, over)
-	footprint(t, "the program, after the quiet calls", c)
-	stop := measureSpin(t)
-	measureCalls(t, "socket, every core busy", n, over)
-	stop()
-	backups := filepath.Join(base, "backups")
-	measureBeside(t, "quiet, no long question", c, backups, length/2, false)
-	measureBeside(t, "quiet, usage and backup", c, backups, length, true)
-	stop = measureSpin(t)
-	measureBeside(t, "every core busy, no long question", c, backups, length/2, false)
-	measureBeside(t, "every core busy, usage and backup", c, backups, length, true)
-	measureStartsBusy := func() {
-		measureStarts(t, "warm, every core busy", filepath.Join(base, "busy"), socket+"2", "yes", 5, false, false)
+	if part("beside") {
+		c := measureStart(t, "serve", state, socket, "yes")
+		c.first(t, "binding")
+		backups := filepath.Join(base, "backups")
+		measureBeside(t, "quiet, no long question", c, backups, length/2, false)
+		measureBeside(t, "quiet, usage and backup", c, backups, length, true)
+		stop := measureSpin(t)
+		measureBeside(t, "every core busy, no long question", c, backups, length/2, false)
+		measureBeside(t, "every core busy, usage and backup", c, backups, length, true)
+		stop()
+		footprint(t, "the program, after usage and backups", c)
+		say("database after %s", measureSizes(t, state))
+		c.end(t)
 	}
-	footprint(t, "the program, after usage and backups", c)
-	say("database after %s", measureSizes(t, state))
-	// Killed with its log unmerged: the next start replays it.
-	_ = c.cmd.Process.Kill()
-	_ = c.cmd.Wait()
-	measureCopy(t, state, filepath.Join(base, "busy"))
-	measureStartsBusy()
-	stop()
-	say("killed %s", measureSizes(t, state))
-	measureStarts(t, "warm, after a kill", state, socket, "yes", 5, false, true)
+}
 
+func measureInside(t *testing.T, d paths.Dirs, share spec.DatabaseShare, n int) {
+	t.Helper()
 	w, err := OpenFleetWriterOn(t.Context(), d, "acme", share)
 	if err != nil {
 		t.Fatal(err)
@@ -634,7 +727,7 @@ func TestMeasureDatabaseProgram(t *testing.T) {
 		return time.Since(start), err
 	}
 	measureCalls(t, "one program, quiet", n, inside)
-	stop = measureSpin(t)
+	stop := measureSpin(t)
 	measureCalls(t, "one program, every core busy", n, inside)
 	stop()
 	if err := errors.Join(w.Close(), m.Close()); err != nil {

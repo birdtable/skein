@@ -34,6 +34,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        part: [starts, calls, beside]
         include:
           - os: ubuntu-latest
             cold: sync && echo 3 | sudo -n tee /proc/sys/vm/drop_caches
@@ -43,6 +45,7 @@ jobs:
             cold: >-
               for f in "$@"; do powershell -NoProfile -Command "\$ErrorActionPreference='Stop';
               [IO.FileStream]::new('$f','Open','Read','ReadWrite',4096,[Enum]::ToObject([IO.FileOptions],0x20000000)).Dispose()" || exit 1; done
+    name: ${{ matrix.part }} ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     defaults:
@@ -52,6 +55,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
       - name: build
         env:
           GOPROXY: https://proxy.golang.org
@@ -62,8 +69,10 @@ jobs:
           MEASURE_RUN: '1'
           MEASURE_COLD: ${{ matrix.cold }}
           MEASURE_SESSIONS: ${{ inputs.sessions }}
+          MEASURE_PART: ${{ matrix.part }}
         run: |
-          mkdir -m 700 "$HOME/m"
+          mkdir "$HOME/m"
+          [ "$RUNNER_OS" = Windows ] || chmod 700 "$HOME/m"
           MEASURE_FOLDER="$HOME/m"
           if command -v cygpath >/dev/null; then MEASURE_FOLDER=$(cygpath -w "$HOME/m"); fi
           export MEASURE_FOLDER
