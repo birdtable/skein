@@ -1,0 +1,3 @@
+body: |-
+  - Fixed: a `skein fleet start` run while the Engine's own round started the same agents said "nothing was started". It now says which agents were started while it was planned.
+time: 2026-12-30T14:25:00.000000Z

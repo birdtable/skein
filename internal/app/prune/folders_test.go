@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/facts/registry"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/registry"
 )
 
 // acmeRoster is a roster of one agent, builder, and a kind, scout.

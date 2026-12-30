@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/registry"
+	"github.com/birdtable/skein/internal/facts/registry"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/tooling/ask"
 	"github.com/birdtable/skein/internal/tooling/isolate"

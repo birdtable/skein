@@ -6,7 +6,7 @@ package wire
 
 import (
 	"github.com/birdtable/skein/internal/app/projectscope"
-	"github.com/birdtable/skein/internal/registry"
+	"github.com/birdtable/skein/internal/facts/registry"
 )
 
 func wireRegistry() {

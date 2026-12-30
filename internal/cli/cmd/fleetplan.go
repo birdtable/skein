@@ -29,6 +29,8 @@ type PlanOptions struct {
 	// Account puts the agents up's rounds start on this account, a label or
 	// auto, in place of the roster's pin.
 	Account string
+	// meant is crew.meant, carried to the plan made once more.
+	meant []string
 }
 
 // runningMark opens the plan's reason for leaving an agent that runs.

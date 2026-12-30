@@ -36,6 +36,7 @@ import (
 	"time"
 
 	look "github.com/birdtable/go-console/ui"
+	goproc "github.com/birdtable/go-proc/proc"
 	goversion "github.com/birdtable/go-run/version"
 
 	"github.com/birdtable/skein/cmd/internal/wire"
@@ -63,8 +64,8 @@ import (
 	kredact "github.com/birdtable/skein/internal/kernel/redact"
 	skeinui "github.com/birdtable/skein/internal/surfaces/cli/ui"
 
+	"github.com/birdtable/skein/internal/facts/registry"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/registry"
 )
 
 // name is the program's name, as a person types it.
@@ -99,6 +100,7 @@ func versionLine(stamped, commit string) string {
 }
 
 func main() {
+	goproc.NarrowUmask() // first: a service manager may start the Engine under a umask of 0002
 	engineclient.NameSelf(name)
 	os.Exit(look.MainFunc(name, func(ctx context.Context, args []string) int {
 		if len(args) == 1 && args[0] == "--version" {

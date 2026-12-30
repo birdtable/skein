@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/birdtable/skein/internal/app/engine"
@@ -155,7 +156,7 @@ var commandRuns = map[string]func(ctx context.Context, file string, args map[str
 	},
 	names.VerbUp: func(ctx context.Context, file string, args map[string]string) int {
 		past, _ := strconv.ParseBool(args[argPastLimit]) //nolint:errcheck // absent is false
-		return upIn(ctx, PlanOptions{File: file, PastLimit: past, Account: args[accountKey]})
+		return upIn(ctx, PlanOptions{File: file, PastLimit: past, Account: args[accountKey], meant: strings.Fields(args[argMeant])})
 	},
 	names.VerbRun: runFromArgs, names.VerbPark: parkFromArgs, logNowCommand: logNowFromArgs, names.VerbStop: stopFromArgs, lifeLift: liftFromArgs,
 	lifeStandDown: func(ctx context.Context, file string, args map[string]string) int {
@@ -175,7 +176,7 @@ func startArgs(o StartOptions) map[string]string {
 // upArgs is one up round's Command args; its --json is a dry run's, which
 // hands nothing on.
 func upArgs(o PlanOptions) map[string]string {
-	return map[string]string{argPastLimit: strconv.FormatBool(o.PastLimit), accountKey: o.Account}
+	return map[string]string{argPastLimit: strconv.FormatBool(o.PastLimit), accountKey: o.Account, argMeant: strings.Join(o.meant, " ")}
 }
 
 // withCommands is the work of fl's worker, the roster at file: its Commands

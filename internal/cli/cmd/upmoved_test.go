@@ -64,6 +64,30 @@ func TestAFleetStartPlansOnceMoreWhenTheFleetMoved(t *testing.T) { //nolint:para
 	says(t, "fleet start", out, "the fleet moved since this plan, so nothing of it was applied; planned once more:")
 }
 
+// Where the round the fleet moved under started everyone the start meant to,
+// the start says who and ends well.
+//
+// What it costs when this fails: a person who types skein fleet start as the
+// Engine's round starts the same agents reads that nothing was started.
+func TestAFleetStartSaysWhoWasStartedWhileItWasPlanned(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	p, door := enginedOver(t, fmt.Sprintf(twoAgents, 2), nil)
+	p.worktree(t, "hub")
+	t.Cleanup(derived.Register())
+	keptRound(t, p, new(atomic.Bool))
+	beforeUp(door, func(n int) {
+		if n == 1 {
+			p.fake.Hold("acme", "hub")
+			p.fake.Hold("acme", "builder")
+			p.session(t, map[string]string{"hub": "idle", "builder": "idle"})
+		}
+	})
+	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
+	if started := p.starts(); code != 0 || len(started) != 0 {
+		t.Errorf("exit %d, started %v, want done and none\n%s", code, started, out)
+	}
+	says(t, "fleet start", out, "hub was started while this was planned; the roster runs")
+}
+
 // A fleet that moves under the second plan too is refused as any other
 // command's is, with nothing started, and never planned a third time.
 //

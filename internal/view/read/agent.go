@@ -17,7 +17,6 @@ import (
 	"github.com/birdtable/skein/internal/app/startconfig"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -312,7 +311,7 @@ func (p *project) effective(name string) (roster.Effective, bool) {
 // onDemand reads start as plan, up and status do: from the config tree,
 // where a kind's file or the agent's own sets it too, else the
 // roster's line the view was handed.
-func (p *project) onDemand(a formation.Agent) bool {
+func (p *project) onDemand(a roster.Agent) bool {
 	if t, err := p.config(); err == nil {
 		if r, ok := t.Formation.Agent(a.Name); ok {
 			return r.OnDemand()
@@ -323,7 +322,7 @@ func (p *project) onDemand(a formation.Agent) bool {
 
 // limit is the context name compacts at: its own line's, or the level
 // that sets it, as the start passes --autocompact. 0 is unread.
-func (p *project) limit(a formation.Agent) int {
+func (p *project) limit(a roster.Agent) int {
 	if a.Context > 0 {
 		return a.Context
 	}

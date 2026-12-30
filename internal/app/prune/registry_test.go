@@ -2,8 +2,8 @@ package prune
 
 import (
 	"github.com/birdtable/skein/internal/app/projectscope"
+	"github.com/birdtable/skein/internal/facts/registry"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/registry"
 )
 
 // registered is the real registry as the port reads it, as the commands hand it in.

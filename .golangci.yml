@@ -809,14 +809,13 @@ linters:
             - github.com/birdtable/skein/schema
         layer-facts:
           list-mode: lax
-          files: ["**/internal/facts/**", "**/internal/registry/*.go", "!$test"]
+          files: ["**/internal/facts/**", "!$test"]
           deny:
             - pkg: github.com/birdtable/skein
               desc: "L2 facts: a store imports the kernel, the record schema and other stores"
           allow:
             - github.com/birdtable/skein/internal/facts
             - github.com/birdtable/skein/internal/kernel
-            - github.com/birdtable/skein/internal/registry$
             - github.com/birdtable/skein/schema
         layer-domain:
           list-mode: lax
@@ -856,7 +855,6 @@ linters:
             - github.com/birdtable/skein/internal/jobs$
             - github.com/birdtable/skein/internal/kernel
             - github.com/birdtable/skein/internal/plan$
-            - github.com/birdtable/skein/internal/registry$
             - github.com/birdtable/skein/internal/report$
             - github.com/birdtable/skein/internal/standdown$
             - github.com/birdtable/skein/internal/talk$
@@ -1483,10 +1481,10 @@ linters:
       - path: (^|/)internal/cli/cmd/[^/]+\.go$
         linters: [depguard]
         text: github\.com/birdtable/skein/internal/machine' is not allowed
-      # cli/cmd -> registry
+      # cli/cmd -> facts/registry
       - path: (^|/)internal/cli/cmd/[^/]+\.go$
         linters: [depguard]
-        text: github\.com/birdtable/skein/internal/registry' is not allowed
+        text: github\.com/birdtable/skein/internal/facts/registry' is not allowed
       # hook -> adapters/gitread
       - path: (^|/)internal/hook/[^/]+\.go$
         linters: [depguard]
@@ -1511,10 +1509,10 @@ linters:
       - path: (^|/)internal/hook/[^/]+\.go$
         linters: [depguard]
         text: github\.com/birdtable/skein/internal/machine' is not allowed
-      # hook -> registry
+      # hook -> facts/registry
       - path: (^|/)internal/hook/[^/]+\.go$
         linters: [depguard]
-        text: github\.com/birdtable/skein/internal/registry' is not allowed
+        text: github\.com/birdtable/skein/internal/facts/registry' is not allowed
       # standdown -> adapters/gitread
       - path: (^|/)internal/standdown/[^/]+\.go$
         linters: [depguard]

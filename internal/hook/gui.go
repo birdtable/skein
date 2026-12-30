@@ -10,7 +10,6 @@ import (
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // measured is the decision the spool records for a call measure mode let
@@ -96,12 +95,12 @@ func defaultGUI() guard.GUIRule {
 // guiRule is machine.toml's [guards.gui] as the guard reads it: off when
 // the file or the table is not there.
 func guiRule(d Deps) (guard.GUIRule, error) {
-	p, err := machine.ConfigPath(d.Dirs)
+	p, err := d.Dirs.MachineFile()
 	if err != nil {
 		return guard.GUIRule{}, err
 	}
 	c, err := rostertree.ReadMachine(p)
-	if errors.Is(err, machine.ErrNoConfig) {
+	if errors.Is(err, spec.ErrNoMachineFile) {
 		return guard.GUIRule{}, nil
 	}
 	if err != nil {

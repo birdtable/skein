@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-testkit"
 
@@ -247,7 +248,17 @@ func includeFolders(t *testing.T) (clone, dir string) {
 	gitIn(t, clone, "add", ".gitignore")
 	gitIn(t, clone, "commit", "-q", "-m", "ignore")
 	dir = filepath.Join(t.TempDir(), "agents", "b")
-	if err := (Writer{}).WorktreeAdd(context.Background(), clone, dir, "skein/b", workspace.Ref{Name: "main"}, true); err != nil {
+	// go-gitrun gives its version and config reads 10 s, which a hosted
+	// runner has outrun. That stops the add before it writes, so it is tried
+	// again, within a minute.
+	add := func() error {
+		return (Writer{}).WorktreeAdd(context.Background(), clone, dir, "skein/b", workspace.Ref{Name: "main"}, true)
+	}
+	err := add()
+	for by := time.Now().Add(time.Minute); err != nil && strings.Contains(err.Error(), "before the deadline") && time.Now().Before(by); {
+		err = add()
+	}
+	if err != nil {
 		t.Fatal(err)
 	}
 	return clone, dir
