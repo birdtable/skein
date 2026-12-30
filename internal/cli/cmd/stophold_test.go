@@ -65,7 +65,7 @@ func TestAParkOfAStoppedAgentKeepsItDownWhateverIsSent(t *testing.T) {
 	}
 
 	out, code := capture(t, func() int { return Park(t.Context(), ParkOptions{File: p.file, Name: "builder"}) })
-	if code != 0 || p.closes() != 1 || !strings.Contains(out, "builder is paused, and still held down by skein fleet stop at") ||
+	if code != 0 || p.closes() != 1 || !strings.Contains(out, "builder is paused, and still stopped by skein fleet stop at") ||
 		strings.Contains(out, "or a note sent to it") {
 		t.Fatalf("park: exit %d closes %d\n%s", code, p.closes(), out)
 	}
@@ -75,11 +75,11 @@ func TestAParkOfAStoppedAgentKeepsItDownWhateverIsSent(t *testing.T) {
 	p.gone(t)
 
 	out, code = capture(t, func() int { return Send(SendOptions{File: p.file, Name: "builder", Text: "B-1 is yours"}) })
-	if code != 0 || !strings.Contains(out, "builder is not woken: held down by skein fleet stop") || len(p.starts()) != 1 {
+	if code != 0 || !strings.Contains(out, "builder is not woken: stopped by skein fleet stop") || len(p.starts()) != 1 {
 		t.Fatalf("send: exit %d starts %v\n%s", code, p.starts(), out)
 	}
 	for range 2 {
-		if out := heldRound(t, p); len(p.starts()) != 1 || !strings.Contains(out, "held down by skein fleet stop") {
+		if out := heldRound(t, p); len(p.starts()) != 1 || !strings.Contains(out, "stopped by skein fleet stop") {
 			t.Fatalf("a watch round started it: starts %v\n%s", p.starts(), out)
 		}
 	}
@@ -88,7 +88,7 @@ func TestAParkOfAStoppedAgentKeepsItDownWhateverIsSent(t *testing.T) {
 	if code != 0 || len(rep.Agents) != 1 {
 		t.Fatalf("status: exit %d %+v", code, rep.Agents)
 	}
-	if note := rep.Agents[0].Note; !strings.Contains(note, "held down by skein fleet stop at") ||
+	if note := rep.Agents[0].Note; !strings.Contains(note, "stopped by skein fleet stop at") ||
 		!strings.Contains(note, "nothing wakes it, and its notes wait until skein agent start builder") || !strings.Contains(note, "held: send-") {
 		t.Errorf("status's note: %q", note)
 	}

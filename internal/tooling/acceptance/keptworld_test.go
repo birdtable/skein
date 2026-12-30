@@ -66,7 +66,7 @@ func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 	// past the 2 minutes the Engine's agent rows can vouch for a world
 	// (loop.KeptStill), however long the case took to get here
 	stale(t, kept, 3*time.Minute)
-	const held = "held down by skein fleet stop" // the stop's, which the world kept before it lacks
+	const held = "stopped by skein fleet stop" // the stop's, which the world kept before it lacks
 	if strings.Contains(fromKept, held) {
 		t.Fatalf("the plan from the kept world already says %q:\n%s", held, fromKept)
 	}

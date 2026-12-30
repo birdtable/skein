@@ -59,7 +59,7 @@ leaves no agent running or queued takes the fleet off the list; one agent left u
 too, keeps it there. An agent's start that puts a fleet on the list leaves the agents nobody asked
 for off, and `skein agent` says why; `skein fleet start` starts them.
 It also starts the agents `skein engine stop --pause-first` paused, on demand or not. An agent
-paused for anything else stays down until its own start or a note.
+paused for anything else stays off until its own start or a note.
 
 The unit runs the `skein-engine` in the folder `skein` is in, and never looks for it on
 `PATH`; where it is not there, `skein fleet init` and `skein fleet start` say so by name.
@@ -268,7 +268,7 @@ in the Engine's figure. A loop has its last 20 `rounds`, each
 measured from its start to its rows sent, with no timer of its own: when it ended and why it ran,
 its wall time and CPU time, what its heap was given, its collector's CPU, each step's wall time
 (`repairs`, `reading`, the roster read again among it, `turn`, `apply`, `feed`, `skein fleet report`, `rows`;
-a step run twice in a round counts once with both times), and its asks of the Engine for the ledger and the lines they
+a step run twice in a round counts once with both times), and its asks of the Engine for the history and the lines they
 handed back. The times and steps are the loop's own; the CPU, the allocations, the asks and the
 processes started are the whole Engine's over the round, other fleets' and the tool calls' among them. A CPU time this build does not read is null, with why in
 `unread`. `skein agent` reads its fleet's loop's rounds from here and says them in one line,
@@ -358,14 +358,14 @@ round failed. As it stops, a call that comes waits while it looks once more, so 
 that moment keeps it up; a call it no longer takes finds it down, and an Engine started then waits
 for the old one to close. An agent paused or stopped with nothing to come does not keep it up.
 
-Each fleet's ledger gets a `rested` line, and the next command that needs the Engine starts it. A
+Each fleet's history gets a `rested` line, and the next command that needs the Engine starts it. A
 tool call never does: one that comes after such a stop is refused with `engine_rested`. `skein
 engine` says whether start at login is on. It and `skein agent` say how a running Engine was
 started (at login or by hand) and what keeps it up or when it will stop, or how it last stopped.
 
 The start after such a stop reads no fleet at once: nothing of any was alive, no start waited and no
 timer was set. Each fleet is read at its first event, or at its safety round. It is read at once
-where something moved while the Engine was down (its config, a line of its ledger, a session), where
+where something moved while the Engine was down (its config, a line of its history, a session), where
 any of that can't be read, and after every other end of the Engine: a person's stop, a crash, or an
 upgrade.
 
@@ -399,7 +399,7 @@ by the line and not by the file's mtime.
 | the machine's database | `_machine/machine.duckdb` in the state folder |
 | a fleet's database | `<fleet>/fleet.duckdb` in the state folder, one per fleet |
 | an agent's scratch | `<fleet>/agents/<agent>/scratch` in the state folder |
-| what the Engine measures again on each pass | `<fleet>/` in skein's cache folder, `~/.cache/skein` (`$XDG_CACHE_HOME/skein` where that is set): the agents' folders' weight, `agents-disk.json`, and the world a watch's round read, `observed.json`, with what the ledger answered that round of each agent, which send, start and a `skein fleet start` the Engine applies plan from while it is a few seconds old and the ledger has moved no further, asking the Engine only for the lines past it; and how far its history is taken in, `intake.json`, which `status --json` carries; a file lost there reads as not measured until the next pass writes it again |
+| what the Engine measures again on each pass | `<fleet>/` in skein's cache folder, `~/.cache/skein` (`$XDG_CACHE_HOME/skein` where that is set): the agents' folders' weight, `agents-disk.json`, and the world a watch's round read, `observed.json`, with what the history answered that round of each agent, which send, start and a `skein fleet start` the Engine applies plan from while it is a few seconds old and the history has moved no further, asking the Engine only for the lines past it; and how far its history is taken in, `intake.json`, which `status --json` carries; a file lost there reads as not measured until the next pass writes it again |
 | an agent's worktree | `~/.local/share/skein/<fleet>/agents/<agent>`, unless the roster names another folder |
 | the Engine's socket | in the run folder (`$XDG_RUNTIME_DIR`), else a temp folder of skein's own; its path is written in `engine/socket` in the state folder, where every command reads it |
 | the Engine's log | `engine/engine.log` in the state folder, and `engine/engine-panic.log` for what it printed before its log took over or a crash |

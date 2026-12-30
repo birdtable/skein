@@ -64,9 +64,9 @@ func Words() []Word {
 		{"ledger", OffHelp},
 		{"the watch", OffHelp},
 		{"a watch", OffHelp},
-		{"held down", OffHelp},
-		{"held off", OffHelp},
-		{"stays down", OffHelp},
+		{"held down", Retired},
+		{"held off", Retired},
+		{"stays down", Retired},
 	}
 }
 

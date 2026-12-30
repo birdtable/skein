@@ -346,7 +346,7 @@ func TestAWatchClosesAStopHeldAgentThatSettlesClean(t *testing.T) {
 	git(t, dir, "-c", "user.email=a@example.com", "-c", "user.name=a", "commit", "-q", "-m", "wip")
 	git(t, dir, "push", "-q")
 	settle()
-	if out := round(); !strings.Contains(out, "held down by a stop that was refused") || p.closes() != 1 {
+	if out := round(); !strings.Contains(out, "its stop was refused over unsaved work") || p.closes() != 1 {
 		t.Fatalf("settled clean and pushed: closes %d\n%s", p.closes(), out)
 	}
 	if !strings.Contains(strings.Join(lines(t), "\n"), "closed builder: closed: stood down clean") {

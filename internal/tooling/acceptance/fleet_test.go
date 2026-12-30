@@ -455,7 +455,7 @@ func TestASupersetFleetStartsAndStops(t *testing.T) {
 		t.Errorf("the close:\n%s", c)
 	}
 	// the dry run counts it as the start up will make (#341)
-	if r := run("fleet", "start", "-n"); r.Code != 0 || !strings.Contains(r.Out(), "1 to start") || !strings.Contains(r.Out(), "held down by skein agent stop") {
+	if r := run("fleet", "start", "-n"); r.Code != 0 || !strings.Contains(r.Out(), "1 to start") || !strings.Contains(r.Out(), "stopped by skein agent stop") {
 		t.Errorf("after the stop: exit %d:\n%s", r.Code, r.Out())
 	}
 	// Live on Superset 1.38: its terminals create mostly opens no

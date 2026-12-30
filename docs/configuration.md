@@ -964,9 +964,9 @@ Neither its ticket nor an open pull request is live work: a loop's rounds
 make no call of the forge, so they read no ticket's state, no pull request and
 no CI run (B-722).
 
-An agent stays down when a person or a lead stopped it, paused it or asked it to stand down
+An agent stays off when a person or a lead stopped it, paused it or asked it to stand down
 since its last start: the next round never undoes a pause. An agent whose live
-work could not be read stays down too, and `skein fleet start -n` says why. An always-on agent
+work could not be read stays off too, and `skein fleet start -n` says why. An always-on agent
 was already started again whenever it went down. `[sweep]` adds only the
 on-demand ones.
 

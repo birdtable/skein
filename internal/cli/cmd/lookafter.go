@@ -148,7 +148,7 @@ func ownsWith(ctx context.Context, fl *crew, by askedFor) (owning, int) {
 	}
 	off, err := fl.notAsked(ctx, by.of)
 	if err != nil {
-		return owning{}, ending.As(ending.Failed, ui.Die("could not read who is held down: %v", err))
+		return owning{}, ending.As(ending.Failed, ui.Die("could not read who is stopped: %v", err))
 	}
 	said := slices.DeleteFunc(slices.Clone(off), func(n string) bool { return slices.Contains(by.run, n) })
 	if len(said) > 0 {

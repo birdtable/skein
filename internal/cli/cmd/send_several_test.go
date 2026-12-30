@@ -245,7 +245,7 @@ func TestADryHeldListsEveryNoteAndMarksTheCallersOwn(t *testing.T) {
 	}
 	dryRun(t, true)
 	out, code := held()
-	says(t, "the list", out, "from hub, yours to --withdraw from hub", "from builder-3, yours to --withdraw from builder-3", "from operator from operator", "3 notes held for builder-1, 2 of which hub may withdraw", "held down by skein agent stop builder-1", "fleet start starts it again")
+	says(t, "the list", out, "from hub, yours to --withdraw from hub", "from builder-3, yours to --withdraw from builder-3", "from operator from operator", "3 notes held for builder-1, 2 of which hub may withdraw", "stopped by skein agent stop builder-1", "fleet start starts it again")
 	if code != 0 || strings.Index(out, "send-000hub") > strings.Index(out, "send-000builder-3") {
 		t.Errorf("the list: exit %d, want 0 with the oldest first:\n%s", code, out)
 	}

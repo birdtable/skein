@@ -36,7 +36,7 @@ func liftHolds(ctx context.Context, fl *crew, agents []string, back bool) int {
 	}
 	held, err := holdsOf(fl.Dirs, fl.Roster.Project).Liftable(agents) //nolint:contextcheck // the holds' calls bound their own wait
 	if err != nil {
-		return ending.As(ending.Failed, ui.Die("could not read the stops that hold agents down: %v", err))
+		return ending.As(ending.Failed, ui.Die("could not read the stops that keep agents off: %v", err))
 	}
 	if len(held) == 0 {
 		return 0
@@ -53,7 +53,7 @@ func liftHolds(ctx context.Context, fl *crew, agents []string, back bool) int {
 		Args: map[string]string{argAgents: strings.Join(agents, ","), argBack: strconv.FormatBool(back), argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(ctx, fl.Dirs.Home)}}
 	done, handed, err := handUp(ctx, fl, door, c, 1)
 	if handed != enginecmd.Done {
-		return undone(handed, err, "the Engine took the release of the stop holds and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows who is held")
+		return undone(handed, err, "the Engine took the release of the stop holds and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows who is stopped")
 	}
 	if done.Code != 0 {
 		return applied(done)
@@ -72,7 +72,7 @@ func liftTree(ctx context.Context, fl *crew) int {
 	}
 	held, err := holdsOf(fl.Dirs, fl.Roster.Project).Liftable(nil) //nolint:contextcheck // the holds' calls bound their own wait
 	if err != nil {
-		return ending.As(ending.Failed, ui.Die("could not read the stops that hold agents down: %v", err))
+		return ending.As(ending.Failed, ui.Die("could not read the stops that keep agents off: %v", err))
 	}
 	held = slices.DeleteFunc(held, func(name string) bool { return !fl.tree.of(name) })
 	if len(held) == 0 {

@@ -112,7 +112,7 @@ func TestASendSaysWhatItsNoteWaitsOn(t *testing.T) { //nolint:paralleltest // se
 			if err := holdsOf(envDirs(t), "acme").HoldStopped(t.Context(), []string{"builder"}, "stop --all", fleetNow()); err != nil {
 				t.Fatal(err)
 			}
-		}, "needs you", "waits in builder's inbox; builder is not woken: held down by skein fleet stop"},
+		}, "needs you", "waits in builder's inbox; builder is not woken: stopped by skein fleet stop"},
 		{"it is paused", engineReads{rows: builderRow(spec.AgentParked)}, func(t *testing.T) {
 			t.Helper()
 			if err := holdsOf(envDirs(t), "acme").HoldParked(t.Context(), "builder", "hub", "", fleetNow()); err != nil {

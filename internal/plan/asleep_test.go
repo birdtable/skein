@@ -162,7 +162,7 @@ func TestADeadPaneOfAnOnDemandAgentIsClosedNotRestarted(t *testing.T) {
 			a := agent("builder-1", "builder", "", "", 0, 0)
 			a.OnDemand, a.Asleep = true, asleep
 			p := Make(ctx, World{Project: "acme", Agents: []Agent{a}, Observed: map[string]Observed{a.Name: o}}, guards(9), t0)
-			if got := actions(p); got != "sleep builder-1" || !strings.Contains(p.Actions[0].Reason, "leaves it down") {
+			if got := actions(p); got != "sleep builder-1" || !strings.Contains(p.Actions[0].Reason, "leaves it off") {
 				t.Errorf("exit %d, asleep %v: %s %q", *o.Exit, asleep, got, p.Actions[0].Reason)
 			}
 			a.OnDemand, a.Asleep = false, false // skein agent start
@@ -232,15 +232,15 @@ func TestADeadPaneAfterAHostRebootIsARestartNotASleep(t *testing.T) {
 		{name: "rebooted after its last start", boot: ranAt.Add(4 * time.Minute), o: func(o Observed) Observed { return o },
 			want: "restart lead-1", why: "the host rebooted at 22:04Z after its last start at 22:00Z, with no end recorded: a crash", wantThen: Resume},
 		{name: "no reboot since", boot: ranAt.Add(-time.Hour), o: func(o Observed) Observed { return o },
-			want: "sleep lead-1", why: "leaves it down", notWanting: "crash"},
+			want: "sleep lead-1", why: "leaves it off", notWanting: "crash"},
 		{name: "boot time unread", unread: "kern.boottime: not read", o: func(o Observed) Observed { return o },
 			want: "sleep lead-1", why: "boot time unread", notWanting: "a crash,"},
 		{name: "the runtime saw it end", boot: ranAt.Add(4 * time.Minute), o: func(o Observed) Observed { o.EndSeen = spec.Yes; return o },
-			want: "sleep lead-1", why: "leaves it down", notWanting: "a crash,"},
+			want: "sleep lead-1", why: "leaves it off", notWanting: "a crash,"},
 		{name: "the spool unread", boot: ranAt.Add(4 * time.Minute), o: func(o Observed) Observed { o.EndSeen = spec.Unread; return o },
-			want: "sleep lead-1", why: "leaves it down", notWanting: "a crash,"},
+			want: "sleep lead-1", why: "leaves it off", notWanting: "a crash,"},
 		{name: "stopped by a line of skein's", boot: ranAt.Add(4 * time.Minute), o: func(o Observed) Observed { o.RanAt = time.Time{}; return o },
-			want: "sleep lead-1", why: "leaves it down", notWanting: "a crash,"},
+			want: "sleep lead-1", why: "leaves it off", notWanting: "a crash,"},
 	} {
 		a := agent("lead-1", "lead", "", "", 0, 0)
 		a.OnDemand = true

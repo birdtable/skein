@@ -310,12 +310,12 @@ func (c *Crew) Sleep(ctx context.Context, a plan.Agent, act plan.Action, o plan.
 			if err := c.Launcher.Close(ctx, o.Handle, time.Second); err != nil {
 				return err
 			}
-			c.Stand.Log(ctx, a.Name, Closed, "closed: its process had exited; left down until skein agent start", o.Exit)
+			c.Stand.Log(ctx, a.Name, Closed, "closed: its process had exited; left off until skein agent start", o.Exit)
 			return nil
 		}); err != nil {
 			return "", fmt.Errorf("closing its pane: %w", err)
 		}
-		return "closed its pane, left down", nil
+		return "closed its pane, left off", nil
 	case a.Stopped != "":
 		// A stop's close, refused once, tried again now it has settled:
 		// a refusal leaves it running and held down, as the stop's
@@ -326,7 +326,7 @@ func (c *Crew) Sleep(ctx context.Context, a plan.Agent, act plan.Action, o plan.
 		case err != nil:
 			return "", err
 		case out.Closed:
-			return out.Said() + ", closed, held down", nil
+			return out.Said() + ", closed, left off", nil
 		case out.Code == ending.Code(ending.Refused):
 			return "left running: " + out.Why + " (R3)", nil
 		}
@@ -339,7 +339,7 @@ func (c *Crew) Sleep(ctx context.Context, a plan.Agent, act plan.Action, o plan.
 		if err := c.askAsleep(ctx, a.Name, session, act.Reason); err != nil {
 			return "", err
 		}
-		return "asked to stand down, held off until a note or a start wakes it", nil
+		return "asked to stand down, left off until a note or a start wakes it", nil
 	}
 	out, err := c.closeAsked(ctx, a)
 	switch {

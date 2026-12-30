@@ -914,7 +914,7 @@ builder = { kind = "builder", repo = "me/acme" }
 		t.Errorf("a dead pane's stop: exit %d\n%s", code, out)
 	}
 	// G-200: the stop holds it down until up releases it
-	if out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); !strings.Contains(out, "held down by skein agent stop at") {
+	if out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); !strings.Contains(out, "stopped by skein agent stop at") {
 		t.Errorf("a stopped agent is not held:\n%s", out)
 	}
 	held := holdsOf(envDirs(t), "acme")

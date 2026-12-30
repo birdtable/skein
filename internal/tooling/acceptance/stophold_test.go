@@ -83,7 +83,7 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	// the start of one releases its hold and brings the fleet back, and the
 	// rounds that follow leave the other two down
 	was := len(log())
-	if r := run("agent", "start", "lead"); r.Code != 0 || !strings.Contains(r.Out(), "lead, held down by a stop") {
+	if r := run("agent", "start", "lead"); r.Code != 0 || !strings.Contains(r.Out(), "lead, stopped") {
 		t.Fatalf("start lead: exit %d:\n%s", r.Code, r.Out())
 	}
 	since := func() string { return log()[was:] }
@@ -99,7 +99,7 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	}
 	// a person releases the holds while the rounds go on: the fleet's one
 	// worker takes the Commands and its rounds in turn, so none is started twice
-	if r := run("fleet", "start"); r.Code != 0 || !strings.Contains(r.Out(), "builder-1, e2e, held down by a stop") {
+	if r := run("fleet", "start"); r.Code != 0 || !strings.Contains(r.Out(), "builder-1, e2e, stopped") {
 		t.Fatalf("up: exit %d:\n%s", r.Code, r.Out())
 	}
 	until("the two others' starts", func() bool { return starts() >= 6 })
