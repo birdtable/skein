@@ -151,6 +151,8 @@ jobs:
       allowed-skips: >-
         [{"package":"github.com/birdtable/skein/cmd/internal/wire","test":"TestARealLoginServiceRunsRestartsAndStopsTheEngine","system":"darwin","why":"it runs a unit under the account's own login service, so it runs only in the flake-hunt workflow"},
         {"package":"github.com/birdtable/skein/cmd/internal/wire","test":"TestARealLoginServiceRunsRestartsAndStopsTheEngine","system":"linux","why":"it runs a unit under the account's own login service, so it runs only in the flake-hunt workflow"},
+        {"package":"github.com/birdtable/skein/internal/tooling/acceptance","test":"TestAnUpdateFromTheReleaseBeforeKeepsTheFleet","system":"darwin","why":"it fetches and builds the release before, so it runs only in the flake-hunt workflow"},
+        {"package":"github.com/birdtable/skein/internal/tooling/acceptance","test":"TestAnUpdateFromTheReleaseBeforeKeepsTheFleet","system":"linux","why":"it fetches and builds the release before, so it runs only in the flake-hunt workflow"},
         {"package":"github.com/birdtable/skein/internal/adapters/launcher/claudebg","test":"TestContract/close","system":"darwin","why":"the claude launcher is a stub: its Runner refuses every start, so it hosts no session for this row to read"},
         {"package":"github.com/birdtable/skein/internal/adapters/launcher/claudebg","test":"TestContract/close","system":"linux","why":"the claude launcher is a stub: its Runner refuses every start, so it hosts no session for this row to read"},
         {"package":"github.com/birdtable/skein/internal/adapters/launcher/claudebg","test":"TestContract/list","system":"darwin","why":"the claude launcher is a stub: its Runner refuses every start, so it hosts no session for this row to read"},
