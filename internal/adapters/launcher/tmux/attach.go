@@ -86,7 +86,13 @@ func (l *Launcher) Attach(ctx context.Context, h spec.Handle, t spec.Terminal) e
 	if inside(ctx) {
 		verb = "switch-client"
 	}
-	c := exec.CommandContext(context.WithoutCancel(ctx), path, verb, "-t", exact(h.Key)) //nolint:forbidigo,gosec // cli.process.1: tmux alone, by the path tmuxPath found, in the terminal's own process group, which the runner leaves
+	args := []string{verb, "-t", exact(h.Key)}
+	// An attach covers what was said before it at once, so the client is
+	// given the way back in the session's status line, in the same call.
+	if verb == "attach-session" && l.chains(ctx) {
+		args = append(append(args, ";"), l.wayBack(ctx, h)...)
+	}
+	c := exec.CommandContext(context.WithoutCancel(ctx), path, args...) //nolint:forbidigo,gosec // cli.process.1: tmux alone, by the path tmuxPath found, in the terminal's own process group, which the runner leaves
 	c.Dir, c.Env = e.Dir(), environLess(e, nil)
 	c.Stdin, c.Stdout, c.Stderr = t.In, t.Out, t.Err
 	defer runcost.Trace("tmux " + verb)()
@@ -102,7 +108,22 @@ func (l *Launcher) Attach(ctx context.Context, h spec.Handle, t spec.Terminal) e
 		// What was said before the switch is covered at once, so the way back
 		// is said again in the session's status line. A tmux that can't show it
 		// has still switched.
-		_, _ = l.Run(ctx, []string{tmuxProgram, "display-message", "-d", "10000", l.Back(ctx, h) + " goes back"}) //nolint:errcheck // the switch stands
+		_, _ = l.Run(ctx, append([]string{tmuxProgram}, l.wayBack(ctx, h)...)) //nolint:errcheck // the switch stands
 	}
 	return nil
+}
+
+// wayBack is the tmux command that shows the keys that go back, for 10
+// seconds, in the status line of the client that runs it.
+func (l *Launcher) wayBack(ctx context.Context, h spec.Handle) []string {
+	return []string{"display-message", "-d", "10000", l.Back(ctx, h) + " goes back"}
+}
+
+// chains is whether this tmux takes a second command after ";" in one call.
+// Only tmux itself is known to: psmux, which says "tmux v3.4.0", is not tried,
+// since a refused line would refuse the attach with it.
+func (l *Launcher) chains(ctx context.Context) bool {
+	out, err := l.Run(ctx, []string{tmuxProgram, "-V"})
+	said := string(out)
+	return err == nil && strings.HasPrefix(said, "tmux ") && !strings.HasPrefix(said, "tmux v")
 }
