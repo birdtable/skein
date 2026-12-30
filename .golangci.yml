@@ -820,7 +820,7 @@ linters:
             - github.com/birdtable/skein/schema
         layer-domain:
           list-mode: lax
-          files: ["**/internal/domain/**", "**/internal/formation/*.go", "**/internal/phase/*.go", "**/internal/standdown/*.go", "!$test"]
+          files: ["**/internal/domain/**", "**/internal/formation/*.go", "**/internal/standdown/*.go", "!$test"]
           deny:
             - pkg: github.com/birdtable/skein
               desc: "L3 domain: it imports the kernel, the record schema and itself; a fact comes in as a value"
@@ -828,7 +828,6 @@ linters:
             - github.com/birdtable/skein/internal/domain
             - github.com/birdtable/skein/internal/formation$
             - github.com/birdtable/skein/internal/kernel
-            - github.com/birdtable/skein/internal/phase$
             - github.com/birdtable/skein/internal/standdown$
             - github.com/birdtable/skein/schema
         # The domain's rules read no file and no environment: what they judge comes in as a value.
@@ -856,7 +855,6 @@ linters:
             - github.com/birdtable/skein/internal/formation$
             - github.com/birdtable/skein/internal/jobs$
             - github.com/birdtable/skein/internal/kernel
-            - github.com/birdtable/skein/internal/phase$
             - github.com/birdtable/skein/internal/plan$
             - github.com/birdtable/skein/internal/registry$
             - github.com/birdtable/skein/internal/report$
@@ -881,7 +879,6 @@ linters:
             - github.com/birdtable/skein/internal/hook$
             - github.com/birdtable/skein/internal/jobs$
             - github.com/birdtable/skein/internal/kernel
-            - github.com/birdtable/skein/internal/phase$
             - github.com/birdtable/skein/internal/plan$
             - github.com/birdtable/skein/internal/report$
             - github.com/birdtable/skein/internal/standdown$
@@ -1518,10 +1515,6 @@ linters:
       - path: (^|/)internal/hook/[^/]+\.go$
         linters: [depguard]
         text: github\.com/birdtable/skein/internal/registry' is not allowed
-      # phase -> adapters/gitread
-      - path: (^|/)internal/phase/[^/]+\.go$
-        linters: [depguard]
-        text: github\.com/birdtable/skein/internal/adapters/gitread' is not allowed
       # standdown -> adapters/gitread
       - path: (^|/)internal/standdown/[^/]+\.go$
         linters: [depguard]

@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/phase"
 )
 
 // A panic in a hook fails the way its kind of hook fails: a recording entry
@@ -54,7 +54,7 @@ func TestAPanicFailsAsR9Says(t *testing.T) {
 	})
 	t.Run("the gate", func(t *testing.T) {
 		x := newFixture(t, "builder-2", "building")
-		x.d.Phase = func(*formation.Formation) (phase.Source, error) { panic("phase exploded") }
+		x.d.Phase = func(*formation.Formation) (observe.PhaseSource, error) { panic("phase exploded") }
 		x.run("PreToolUse", GuardGate, `{"tool_name":"Bash","tool_input":{"command":"git push origin main"}}`)
 		if !strings.Contains(x.out.String(), "skein: the guard failed: phase exploded") {
 			t.Errorf("the deny does not name the guard's failure: %q", x.out.String())
