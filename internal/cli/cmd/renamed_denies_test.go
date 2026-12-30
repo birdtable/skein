@@ -81,7 +81,7 @@ func TestADenyOnARetiredNameHoldsItsNewOnes(t *testing.T) {
 			}
 			lines = append(lines, "skein "+named.Replace(now))
 			if strings.Contains(now, " ") { // a noun alone lists, and applies nothing
-				lines = append(lines, "skein "+named.Replace(now)+" --apply")
+				lines = append(lines, "skein "+named.Replace(now))
 			}
 		}
 		for _, l := range lines {
@@ -110,18 +110,18 @@ func TestADenyOnARetiredNameHoldsNoMoreThanItsOwn(t *testing.T) {
 		rule         string
 		denied, runs []string
 	}{
-		{"skein up*", []string{"skein fleet start", "skein fleet start --fleet acme --apply"}, []string{"skein agent start web", "skein fleet show"}},
-		{"skein stop*", []string{"skein agent stop web --now", "skein fleet stop --apply"}, []string{"skein agent pause web", "skein agent start web"}},
+		{"skein up*", []string{"skein fleet start", "skein fleet start --fleet acme"}, []string{"skein agent start web", "skein fleet show"}},
+		{"skein stop*", []string{"skein agent stop web --now", "skein fleet stop"}, []string{"skein agent pause web", "skein agent start web"}},
 		{"skein stop:*", []string{"skein agent stop web", "skein fleet stop"}, []string{"skein agent"}},
-		{"skein stop --all*", []string{"skein fleet stop", "skein fleet stop --apply"}, []string{"skein agent stop web"}},
-		{"skein stop web*", []string{"skein agent stop web --apply"}, []string{"skein agent stop api", "skein fleet stop"}},
-		{"skein stop * --all*", []string{"skein fleet stop --apply"}, []string{"skein agent stop web"}},
+		{"skein stop --all*", []string{"skein fleet stop", "skein fleet stop --fleet acme"}, []string{"skein agent stop web"}},
+		{"skein stop web*", []string{"skein agent stop web"}, []string{"skein agent stop api", "skein fleet stop"}},
+		{"skein stop * --all*", []string{"skein fleet stop"}, []string{"skein agent stop web"}},
 		{"skein --project acme stop*", []string{"skein --fleet acme agent stop web"}, []string{"skein agent stop web"}},
 		{"skein doctor --project*", []string{"skein doctor --fleet acme"}, []string{"skein doctor"}},
 		{"SKEIN_PROJECT=* skein up*", []string{"SKEIN_FLEET=acme skein fleet start"}, []string{"skein fleet start"}},
 		{"skein status*", []string{"skein agent", "skein agent --json", "skein agent list", "skein fleet show"}, []string{"skein agent send web hi", "skein agent stop web"}},
 		{"skein release*", []string{"skein agent send --held", "skein agent send web --held"}, []string{"skein agent send web hi"}},
-		{"skein plan*", []string{"skein fleet start -n", "skein fleet start --fleet acme --dry-run", "skein doctor --capacity"}, []string{"skein fleet start --apply", "skein doctor"}},
+		{"skein plan*", []string{"skein fleet start -n", "skein fleet start --fleet acme --dry-run", "skein doctor --capacity"}, []string{"skein fleet start", "skein doctor"}},
 		{"*skein park*", []string{"cd x && skein agent pause web"}, []string{"skein agent stop web"}},
 		{"skein.exe stop*", []string{"skein.exe agent stop web"}, nil},
 		{"skein st*", []string{"skein agent stop web", "skein fleet start", "skein agent"}, []string{"skein agent send web hi"}},

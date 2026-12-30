@@ -60,7 +60,7 @@ func TestTheGUIGuardHoldsAScreenThatIsNotFree(t *testing.T) {
 // or machine.toml unread passes too, recorded. A call the rule does not
 // name, or no rule, passes unrecorded.
 //
-// What it costs when this fails: a Linux box, where neither is read, holds
+// What it costs when this fails: a machine whose lock nothing here reads holds
 // every screen tool forever, or a locked Mac reads as a free one.
 func TestTheGUIGuardLetsThroughWhatItCannotRead(t *testing.T) {
 	t.Parallel()

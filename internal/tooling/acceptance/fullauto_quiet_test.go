@@ -24,7 +24,7 @@ func fullAutoQuiet(t *testing.T) {
 	dir, env, run := unkeptFleetMachine(t)
 	posts := ntfyFake(t)
 	enginetest.Start(t, dir, env)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	notifyAt(t, env, posts.url)
@@ -37,11 +37,11 @@ func fullAutoQuiet(t *testing.T) {
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "builder-1"))
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
-		t.Fatalf("start --apply: exit %d:\n%s", r.Code, r.Out())
+	if r := run("agent", "start", "builder-1"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+		t.Fatalf("start: exit %d:\n%s", r.Code, r.Out())
 	}
 	// The started agent has no hook event, which the fleet's first round tells the operator.
 	engine := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
@@ -66,10 +66,10 @@ func fullAutoQuiet(t *testing.T) {
 		}
 	}
 	done := clitest.ClaudeHooks(t, env, "tidy")
-	r := run("fleet", "stop", "--apply", "--wait", "20s")
+	r := run("fleet", "stop", "--wait", "20s")
 	done()
 	if r.Code != 0 {
-		t.Fatalf("stop --apply: exit %d:\n%s", r.Code, r.Out())
+		t.Fatalf("stop: exit %d:\n%s", r.Code, r.Out())
 	}
 	if len(held) == 0 {
 		t.Fatalf("no notice to the operator about builder-1 in 30s, so this checked nothing")

@@ -42,7 +42,7 @@ func (r flagRow) problems() []string {
 	if len(r.args) == 0 {
 		out = append(out, "the row has no args")
 	}
-	if len(r.flags) == 0 {
+	if len(r.flags) == 0 && !r.acts {
 		out = append(out, "the row names no flags, so it holds none")
 	}
 	for _, f := range r.flags {
@@ -180,7 +180,7 @@ func TestTheFlagMatrixHolds(t *testing.T) {
 
 // The runner itself: a row written wrong reds before it runs, naming itself,
 // and a row that runs and differs reds naming what differs. Rows that hold
-// run clean, a dry run writes nothing and an --apply row's wrote list is the
+// run clean, a dry run writes nothing and an acting row's wrote list is the
 // files it left.
 func TestTheFlagRunnerRedsWhatIsWrong(t *testing.T) {
 	t.Parallel()
@@ -215,7 +215,7 @@ func TestTheFlagRunnerRedsWhatIsWrong(t *testing.T) {
 		{"a wrong code", flagRow{name: "wrong code", args: []string{"version", "--json"}, flags: []string{"--json"}, code: ending.Code(ending.Usage)}, "exit 0, want 2"},
 		{"missing stdout words", flagRow{name: "words", args: []string{"version", "--json"}, flags: []string{"--json"}, stdout: []string{"no such words"}}, "stdout lacks"},
 		{"missing stderr words", flagRow{name: "stderr", args: []string{"version", "--json"}, flags: []string{"--json"}, stderr: []string{"no such words"}}, "stderr lacks"},
-		{"a dry run that writes", flagRow{name: "init with apply but no wrote", args: []string{"fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"}, flags: []string{"--apply"}}, "wrote ["},
+		{"an init whose files the row leaves out", flagRow{name: "init with no wrote", args: []string{"fleet", "init", "--name", "tidy", "--repo", "me/tidy"}, acts: true}, "wrote ["},
 	}
 	for _, c := range differ {
 		t.Run(c.name, func(t *testing.T) {

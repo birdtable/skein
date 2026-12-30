@@ -106,7 +106,7 @@ func TestABrokenFormationIsRefusedWithWhatIsWrong(t *testing.T) {
 	cases := []struct {
 		name, toml, want string
 	}{
-		{"not toml", "project = ", "skein.toml:1:"},
+		{"not toml", "fleet = ", "skein.toml:1:"},
 		{"no project", strings.Replace(base, `fleet    = "acme"`, "", 1) + builder, "fleet, the fleet's name, is not set"},
 		{"unknown launcher", strings.Replace(base, `"tmux"`, `"screen"`, 1) + builder, `launcher "screen" is not one of tmux, superset, orca, claude`},
 		{"no cap", strings.Replace(base, "cap      = 2", "cap = 0", 1) + builder, "cap is 0"},

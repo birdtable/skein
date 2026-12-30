@@ -56,7 +56,7 @@ func ungrown(t *testing.T) (dir string, env map[string]string, run func(args ...
 func TestASoloProjectBecomesATeamOfThreeAndGoesBack(t *testing.T) {
 	t.Parallel()
 	dir, _, run := grown(t)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
@@ -86,11 +86,11 @@ func TestASoloProjectBecomesATeamOfThreeAndGoesBack(t *testing.T) {
 	}
 
 	unchanged("team", "update", "core", "--dry-run")
-	if r := run("team", "update", "core", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "config "+hash+" unchanged, so nothing restarts") {
+	if r := run("team", "update", "core"); r.Code != 0 || !strings.Contains(r.Out(), "config "+hash+" unchanged, so nothing restarts") {
 		t.Fatalf("team: exit %d:\n%s", r.Code, r.Out())
 	}
 	same("team update")
-	if r := run("agent", "add", "e2e", "--kind", "e2e", "--team", "core", "--apply"); r.Code != 0 {
+	if r := run("agent", "add", "e2e", "--kind", "e2e", "--team", "core"); r.Code != 0 {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())
 	}
 	same("agent add")
@@ -132,8 +132,8 @@ func TestASoloProjectBecomesATeamOfThreeAndGoesBack(t *testing.T) {
 func TestRemoveRefusesAWorktreeWithUnsavedWork(t *testing.T) {
 	t.Parallel()
 	dir, env, run := grown(t)
-	run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply")
-	run("agent", "add", "e2e", "--kind", "e2e", "--apply")
+	run("fleet", "init", "--name", "tidy", "--repo", "me/tidy")
+	run("agent", "add", "e2e", "--kind", "e2e")
 	wt := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "e2e")
 	gitDir(t, wt)
 	if err := os.WriteFile(filepath.Join(wt, "notes.txt"), []byte("not saved"), 0o600); err != nil {
@@ -176,7 +176,7 @@ func gitDir(t *testing.T, dir string) {
 func TestAdoptTakesASessionFromEitherHome(t *testing.T) {
 	t.Parallel()
 	dir, env, run := grown(t)
-	run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply")
+	run("fleet", "init", "--name", "tidy", "--repo", "me/tidy")
 	home := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy")
 	work, outside := t.TempDir(), t.TempDir()
 	if err := os.MkdirAll(filepath.Join(home, "agents", "poc"), 0o700); err != nil {
@@ -199,7 +199,7 @@ func TestAdoptTakesASessionFromEitherHome(t *testing.T) {
 	if r := run("agent", "import", "poc", "--as", "poc", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "in the work home") {
 		t.Fatalf("adopt dry run: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "import", "poc", "--as", "poc", "--apply"); r.Code != 0 {
+	if r := run("agent", "import", "poc", "--as", "poc"); r.Code != 0 {
 		t.Fatalf("adopt: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("fleet", "show", "--json"); r.Code != 0 || !strings.Contains(r.Stdout, `"session": "bbbbbbbb-1111-4111-8111-111111111111"`) {
@@ -208,13 +208,13 @@ func TestAdoptTakesASessionFromEitherHome(t *testing.T) {
 	if r := run("agent", "show", "poc"); r.Code != 0 || !strings.Contains(r.Stdout, "agents/poc.toml:2") {
 		t.Errorf("poc's account: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "import", "aaaaaaaa-1111-4111-8111-111111111111", "--as", "spike", "--apply"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "outside the fleet's home") {
+	if r := run("agent", "import", "aaaaaaaa-1111-4111-8111-111111111111", "--as", "spike"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "outside the fleet's home") {
 		t.Errorf("outside: exit %d:\n%s", r.Code, r.Out())
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "skein.toml")); strings.Contains(string(b), "spike") {
 		t.Error("a refused adopt wrote the roster")
 	}
-	if r := run("agent", "import", "spike", "--as", "spike", "--dir", "--apply"); r.Code != 0 {
+	if r := run("agent", "import", "spike", "--as", "spike", "--dir"); r.Code != 0 {
 		t.Errorf("--dir: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("fleet", "check"); r.Code != 0 || !strings.Contains(r.Stdout, "ok  3 agents") {
@@ -233,7 +233,7 @@ func TestAdoptTakesASessionFromEitherHome(t *testing.T) {
 func TestASessionOutsideTheLauncherIsLeftAndRefused(t *testing.T) {
 	t.Parallel()
 	dir, env, run := grown(t)
-	run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply")
+	run("fleet", "init", "--name", "tidy", "--repo", "me/tidy")
 	home := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy")
 	if err := os.MkdirAll(filepath.Join(home, "agents", "poc"), 0o700); err != nil {
 		t.Fatal(err)
@@ -245,7 +245,7 @@ func TestASessionOutsideTheLauncherIsLeftAndRefused(t *testing.T) {
 	if err := os.WriteFile(p, []byte(list), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("agent", "import", "poc", "--as", "poc", "--apply"); r.Code != 0 {
+	if r := run("agent", "import", "poc", "--as", "poc"); r.Code != 0 {
 		t.Fatalf("adopt: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("fleet", "start", "-n"); strings.Contains(r.Out(), "start      poc") || strings.Contains(r.Out(), "resume     poc") ||
@@ -263,11 +263,11 @@ func TestASessionOutsideTheLauncherIsLeftAndRefused(t *testing.T) {
 	if r := run("fleet", "start", "-n"); !strings.Contains(r.Out(), "queued 1st   builder-1           cap 1 reached (1 running)") {
 		t.Errorf("plan under cap 1: exit %d:\n%s", r.Code, r.Out())
 	}
-	r := run("agent", "stop", "poc", "--apply")
+	r := run("agent", "stop", "poc")
 	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "poc runs outside skein's launcher (idle)") || strings.Contains(r.Out(), "is not running") {
 		t.Errorf("stop: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("fleet", "stop", "--apply", "--wait", "1s"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "0 stood down clean, 1 refused") {
+	if r := run("fleet", "stop", "--wait", "1s"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "0 stood down clean, 1 refused") {
 		t.Errorf("stop --all: exit %d:\n%s", r.Code, r.Out())
 	}
 }
@@ -284,7 +284,7 @@ func TestASessionOutsideTheLauncherIsLeftAndRefused(t *testing.T) {
 func TestAnAdoptedHubRunsItsTeamWithItsGuardsOff(t *testing.T) {
 	t.Parallel()
 	dir, env, run := grown(t)
-	run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply")
+	run("fleet", "init", "--name", "tidy", "--repo", "me/tidy")
 	roster := filepath.Join(dir, "skein.toml")
 	b, err := os.ReadFile(roster)
 	if err != nil {
@@ -308,7 +308,7 @@ func TestAnAdoptedHubRunsItsTeamWithItsGuardsOff(t *testing.T) {
 	if r := run("fleet", "start", "-n"); !strings.Contains(r.Out(), "builder             waits for its parent hub to be at its prompt") {
 		t.Errorf("plan before adopt: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "import", "ops", "--as", "hub", "--dir", "--apply"); r.Code != 0 {
+	if r := run("agent", "import", "ops", "--as", "hub", "--dir"); r.Code != 0 {
 		t.Fatalf("adopt: exit %d:\n%s", r.Code, r.Out())
 	}
 	// builder's folder is there, so its start needs no worktree
@@ -335,11 +335,11 @@ func TestAnAdoptedHubRunsItsTeamWithItsGuardsOff(t *testing.T) {
 //
 // What it costs when this fails: status says "hub unknown, 2 sessions
 // match this agent", the plan says "would start hub declared, not running",
-// and up --apply starts a second hub beside the operator's own session.
+// and up starts a second hub beside the operator's own session.
 func TestABoundHubBesideAnotherSessionInItsFolderIsTheHub(t *testing.T) {
 	t.Parallel()
 	dir, env, run := grown(t)
-	run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply")
+	run("fleet", "init", "--name", "tidy", "--repo", "me/tidy")
 	roster := filepath.Join(dir, "skein.toml")
 	b, err := os.ReadFile(roster)
 	if err != nil {
@@ -358,7 +358,7 @@ func TestABoundHubBesideAnotherSessionInItsFolderIsTheHub(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(env["CLAUDE_CONFIG_DIR"], "fake-agents.json"), []byte(list), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("agent", "import", "cccccccc-1111-4111-8111-111111111111", "--as", "hub", "--dir", "--apply"); r.Code != 0 {
+	if r := run("agent", "import", "cccccccc-1111-4111-8111-111111111111", "--as", "hub", "--dir"); r.Code != 0 {
 		t.Fatalf("adopt: exit %d:\n%s", r.Code, r.Out())
 	}
 	var st struct {

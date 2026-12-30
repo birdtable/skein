@@ -100,7 +100,7 @@ func TestTwoBuildsOfAnotherDoorNumberRefuseEachOther(t *testing.T) {
 				t.Errorf("skein engine start: exit %d, want %d with %q:\n%s", r.Code, ending.Code(ending.Failed), sentence, r.Out())
 			}
 
-			agent := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1", "CLAUDE_PID": ""} // builder's session, as skein starts it
+			agent := map[string]string{"SKEIN_FLEET": "tidy", "SKEIN_AGENT": "builder-1", "CLAUDE_PID": ""} // builder's session, as skein starts it
 			maps.Copy(agent, env)
 			tool := `{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","tool_name":"Bash","tool_input":{"command":"ls"}}`
 			push := `{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","tool_name":"Bash","tool_input":{"command":"git push origin HEAD"}}`
@@ -159,7 +159,7 @@ func TestAPersonsRestartEndsAnEngineOfAnotherDoor(t *testing.T) {
 			defer cancel()
 			p, _ := engineAnswering(ctx, t, engine, dir, env, spec.ErrDoorMismatch)
 
-			r := clitest.RunAt(t, skein, dir, env, "engine", "restart", "--apply")
+			r := clitest.RunAt(t, skein, dir, env, "engine", "restart")
 			stopsTheEngines(t, r.Out())
 			if r.Code != 0 || !strings.Contains(r.Out(), "the Engine is up") {
 				p.Stop()
@@ -168,7 +168,7 @@ func TestAPersonsRestartEndsAnEngineOfAnotherDoor(t *testing.T) {
 			if was := p.Wait(); was.Code != 0 || !strings.Contains(was.Stdout, "stopped") {
 				t.Errorf("the Engine that ran before: code %d, want a clean stop:\n%s", was.Code, was.Out())
 			}
-			if r := clitest.RunAt(t, skein, dir, env, "engine", "stop", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "the Engine is stopped") {
+			if r := clitest.RunAt(t, skein, dir, env, "engine", "stop"); r.Code != 0 || !strings.Contains(r.Out(), "the Engine is stopped") {
 				t.Errorf("skein engine stop after it: exit %d, want this release's own Engine stopped:\n%s", r.Code, r.Out())
 			}
 		})

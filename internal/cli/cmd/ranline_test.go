@@ -14,7 +14,7 @@ func TestTheSuggestedLinesAreTheCommandAsTyped(t *testing.T) {
 		with, bare string
 	}{
 		{nil, "fleet show --fleet acme", "fleet show"},
-		{[]string{"agent", "pause", "boss", "--apply"}, "agent pause boss --apply --fleet acme", "agent pause boss --apply"},
+		{[]string{"agent", "pause", "boss"}, "agent pause boss --fleet acme", "agent pause boss"},
 		{[]string{"agent", "send", "boss", "hello there"}, "agent send boss 'hello there' --fleet acme", "agent send boss 'hello there'"},
 		{[]string{"agent", "send", "boss", "--", "--odd"}, "agent send boss --fleet acme -- --odd", "agent send boss -- --odd"},
 	} {

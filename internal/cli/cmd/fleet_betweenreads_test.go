@@ -47,7 +47,7 @@ func (l *startsAfterListing) List(ctx context.Context, project string) ([]spec.H
 // What it costs when this fails: an agent skein started is said to be
 // another's (B-736), or stays down when its session ends.
 func TestAnAgentThatComesUpBetweenTheTwoReadsIsStartedAgainWhenItFalls(t *testing.T) { //nolint:paralleltest // serial: it swaps the package's seams
-	p := newProject(t, "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[agents]\nbuilder = { kind = \"builder\", repo = \"me/acme\" }\n")
+	p := newProject(t, "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[agents]\nbuilder = { kind = \"builder\", repo = \"me/acme\" }\n")
 	p.worktree(t, "builder")
 	between := &startsAfterListing{Launcher: p.fake}
 	swap(t, &launcherFor, func(string, spec.LauncherOptions) (spec.Launcher, error) { return between, nil })

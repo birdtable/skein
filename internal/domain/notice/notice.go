@@ -259,7 +259,7 @@ func (r Round) messages(ctx context.Context, a Ask, rows []spec.Notice) ([]spec.
 // watches is to answer it with: the answer goes to agent as a note and is
 // kept as the ask's decision.
 func DecideLine(agent, key string) string {
-	return fmt.Sprintf("No person is asked: decide it with %s %s %s \"<answer>\" --decides %q --apply (add --opinion <agent> if one gave it).",
+	return fmt.Sprintf("No person is asked: decide it with %s %s %s \"<answer>\" --decides %q (add --opinion <agent> if one gave it).",
 		names.Tool, names.Send, agent, key)
 }
 

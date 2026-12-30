@@ -31,7 +31,7 @@ func (r *retiring) Retire(_ context.Context, _ string, _ spec.Handle, s spec.Set
 	return nil
 }
 
-const oneBuilder = `project = "acme"
+const oneBuilder = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2

@@ -13,7 +13,7 @@ import (
 
 // agentRoster is a tree of five: hub is a top agent, lead and other report to
 // it, builder to lead. A leaf is builder, and lead has one report.
-const agentRoster = `project  = "tidy"
+const agentRoster = `fleet    = "tidy"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 5
@@ -35,7 +35,7 @@ func asAgent(t *testing.T, who string, args ...string) clitest.Result {
 		t.Fatal(err)
 	}
 	if who != "" {
-		env["SKEIN_AGENT"], env["SKEIN_PROJECT"] = who, "tidy"
+		env["SKEIN_AGENT"], env["SKEIN_FLEET"] = who, "tidy"
 	}
 	return run(args...)
 }

@@ -23,7 +23,7 @@ import (
 func TestTheMachinesLauncherIsOverTheRosters(t *testing.T) {
 	t.Parallel()
 	files := map[string]string{
-		"skein.toml":            "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"superset\"\ncap = 4\n\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\nbuilder-2 = { kind = \"builder\", reports_to = \"hub\", repo = \"acme/shop\" }\nbuilder-3 = { kind = \"builder\", reports_to = \"hub\", repo = \"acme/shop\" }\n",
+		"skein.toml":            "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"superset\"\ncap = 4\n\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\nbuilder-2 = { kind = \"builder\", reports_to = \"hub\", repo = \"acme/shop\" }\nbuilder-3 = { kind = \"builder\", reports_to = \"hub\", repo = \"acme/shop\" }\n",
 		"kinds/builder.toml":    "launcher = \"claude\"\n",
 		"agents/builder-3.toml": "launcher = \"superset\"\n",
 	}

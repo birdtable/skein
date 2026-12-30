@@ -22,7 +22,7 @@ func (fakeCI) Runs(Cursor) ([]Proof, Cursor, error) { return nil, "", fmt.Errorf
 
 type fakeTemplate struct{}
 
-func (fakeTemplate) Fetch(string, string) (Folder, error) { return Folder{Path: "/tmp/t"}, nil }
+func (fakeTemplate) Fetch(string, string) (Folder, error) { return Folder{Path: "acme-template"}, nil }
 func (fakeTemplate) Verify(Folder, string) error          { return nil }
 func (fakeTemplate) Diff(_, _ Folder) ([]Drift, error)    { return nil, nil }
 
@@ -52,7 +52,7 @@ func TestTheTrackerCITemplateAndAccountsSlotsAreDeclared(t *testing.T) {
 	if _, _, err := (fakeCI{}).Runs(""); !errors.Is(err, ErrUnread) {
 		t.Errorf("an unreadable CI is %v, not ErrUnread", err)
 	}
-	if f, _ := (fakeTemplate{}).Fetch("x", "v1"); f.Path != "/tmp/t" {
+	if f, _ := (fakeTemplate{}).Fetch("x", "v1"); f.Path != "acme-template" {
 		t.Errorf("Fetch folder = %q", f.Path)
 	}
 	if q, err := (fakeAccounts{}).Reading("a"); err != nil || !q.None {

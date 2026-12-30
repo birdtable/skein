@@ -27,11 +27,12 @@ func TestThePlistRunsTheWatchAndKeepsItAlive(t *testing.T) {
 		t.Errorf("the Engine's label: %s", got)
 	}
 	drives(t, spec.ManagerLaunchd)
-	b := Host{}.Unit(spec.ServiceUnit{Label: "dev.skein.engine", Skein: "/usr/local/bin/skein-engine", Dir: "/s/a&b/engine",
+	golden := filepath.Join("testdata", "launchd.plist")
+	b := Host{}.Unit(spec.ServiceUnit{Label: "dev.skein.engine", Skein: "/box/bin/skein-engine", Dir: "/s/a&b/engine",
 		Log: "/s/a&b/engine/engine.log", Args: []string{},
-		Env: map[string]string{"PATH": "/usr/local/bin:/usr/bin", "XDG_STATE_HOME": "/s/a&b"}})
+		Env: map[string]string{"PATH": "/box/bin:/box/tools", "STATE_HOME": "/s/a&b"}})
 	if os.Getenv("SKEIN_GOLDEN") == "write" {
-		if err := os.WriteFile(filepath.Join("testdata", "launchd.plist"), b, 0o600); err != nil {
+		if err := os.WriteFile(golden, b, 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -48,7 +49,7 @@ func TestThePlistRunsTheWatchAndKeepsItAlive(t *testing.T) {
 			t.Fatalf("%v\n%s", err, b)
 		}
 	}
-	want, err := os.ReadFile(filepath.Join("testdata", "launchd.plist"))
+	want, err := os.ReadFile(golden)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,9 +64,7 @@ func TestTheLaunchdPathReachesTheTools(t *testing.T) {
 	t.Parallel()
 	tm, cl, bare := t.TempDir(), t.TempDir(), t.TempDir()
 	for _, f := range []string{filepath.Join(tm, proc.LocalFileName("tmux")), filepath.Join(cl, proc.LocalFileName("claude"))} {
-		if err := os.WriteFile(f, []byte("#!/bin/sh\n"), 0o700); err != nil {
-			t.Fatal(err)
-		}
+		isolate.Script(t, f, "")
 	}
 	_ = os.WriteFile(filepath.Join(bare, "claude"), nil, 0o600)
 	path := strings.Join([]string{bare, "relative", cl, tm}, string(filepath.ListSeparator))

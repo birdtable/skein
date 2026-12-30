@@ -13,7 +13,7 @@ import (
 
 // Wake on message, through the binary against the fake tmux: an
 // on-demand builder is left by plan until a note is sent to it; a dry send
-// posts and starts nothing; send --apply posts, logs a sent line and
+// posts and starts nothing; send posts, logs a sent line and
 // starts it with the note as its first prompt, taken once it launched; a
 // second send to it running nudges its hook, whose silence parks it for the
 // next round, which resumes it with the note; and a stop
@@ -24,7 +24,7 @@ import (
 func TestANoteSentToASleepingAgentWakesIt(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
@@ -38,7 +38,7 @@ func TestANoteSentToASleepingAgentWakesIt(t *testing.T) {
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "builder-1"))
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("fleet", "start", "-n"); r.Code != 0 || !strings.Contains(r.Out(), "a note sent to it") {
@@ -54,8 +54,8 @@ func TestANoteSentToASleepingAgentWakesIt(t *testing.T) {
 		t.Fatalf("a dry send changed something:\n%s", calls(t, env))
 	}
 
-	if r := run("agent", "send", "builder-1", "ticket 41 is yours: https://github.com/me/tidy/issues/41", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
-		t.Fatalf("send --apply: exit %d:\n%s", r.Code, r.Out())
+	if r := run("agent", "send", "builder-1", "ticket 41 is yours: https://github.com/me/tidy/issues/41"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+		t.Fatalf("send: exit %d:\n%s", r.Code, r.Out())
 	}
 	if c := calls(t, env); strings.Count(c, "new-session -d -s tidy_builder-1") != 1 || !strings.Contains(c, "ticket 41 is yours") {
 		t.Errorf("the woken start does not carry the note:\n%s", c)
@@ -70,14 +70,14 @@ func TestANoteSentToASleepingAgentWakesIt(t *testing.T) {
 	// its prompt, it is parked, and the next round resumes it with the note:
 	// nobody runs a second command for it.
 	env["SKEIN_SEND_WAIT"] = "300ms"
-	if r := run("agent", "send", "builder-1", "and ticket 42", "--apply"); r.Code != 0 || !parkedForTheNote(r.Out()) {
+	if r := run("agent", "send", "builder-1", "and ticket 42"); r.Code != 0 || !parkedForTheNote(r.Out()) {
 		t.Fatalf("a send to it running, whose hook takes nothing: exit %d:\n%s", r.Code, r.Out())
 	}
 	delete(env, "SKEIN_SEND_WAIT")
 	if c := calls(t, env); strings.Count(c, "new-session -d -s tidy_builder-1") != 1 {
 		t.Errorf("a send to a running agent started it again at once:\n%s", c)
 	}
-	if r := run("fleet", "start", "--apply"); r.Code != 0 {
+	if r := run("fleet", "start"); r.Code != 0 {
 		t.Fatalf("the next round: exit %d:\n%s", r.Code, r.Out())
 	}
 	if c := calls(t, env); strings.Count(c, "new-session -d -s tidy_builder-1") != 2 || !strings.Contains(c[strings.LastIndex(c, "new-session -d -s tidy_builder-1"):], "and ticket 42") {
@@ -86,16 +86,16 @@ func TestANoteSentToASleepingAgentWakesIt(t *testing.T) {
 
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
-	if r := run("agent", "stop", "builder-1", "--apply", "--wait", "20s"); r.Code != 0 {
+	if r := run("agent", "stop", "builder-1", "--wait", "20s"); r.Code != 0 {
 		t.Fatalf("stop: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "send", "builder-1", "ticket 43", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "not woken") || !strings.Contains(r.Out(), "waits in builder-1's inbox") {
+	if r := run("agent", "send", "builder-1", "ticket 43"); r.Code != 0 || !strings.Contains(r.Out(), "not woken") || !strings.Contains(r.Out(), "waits in builder-1's inbox") {
 		t.Fatalf("a send to a stopped agent: exit %d:\n%s", r.Code, r.Out())
 	}
 	if c := calls(t, env); strings.Count(c, "new-session -d -s tidy_builder-1") != 2 {
 		t.Errorf("a message woke what a stop held down:\n%s", c)
 	}
-	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 {
+	if r := run("agent", "start", "builder-1"); r.Code != 0 {
 		t.Fatalf("start: exit %d:\n%s", r.Code, r.Out())
 	}
 	if c := calls(t, env); strings.Count(c, "new-session -d -s tidy_builder-1") != 3 || !strings.Contains(c, "ticket 43") {
@@ -121,7 +121,7 @@ func wokenLedger(t *testing.T, env map[string]string) {
 // Through the binary against the fake tmux: a lead's SendMessage to
 // an on-demand builder that is not running is denied by skein's PreToolUse
 // hook, held in the builder's inbox with a sent line, and the next up
-// --apply starts the builder with it as its first prompt.
+// the send starts the builder with it as its first prompt.
 //
 // What it costs when this fails: agents talk with SendMessage, which
 // reaches only a session that runs, so a ticket sent to an asleep builder
@@ -129,7 +129,7 @@ func wokenLedger(t *testing.T, env map[string]string) {
 func TestALeadsSendMessageToAnAsleepBuilderStartsItWithTheMessage(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
@@ -139,11 +139,11 @@ func TestALeadsSendMessageToAnAsleepBuilderStartsItWithTheMessage(t *testing.T) 
 		t.Fatal(err)
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 
-	lead := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "hub"}
+	lead := map[string]string{"SKEIN_FLEET": "tidy", "SKEIN_AGENT": "hub"}
 	for k, v := range env {
 		if _, ok := lead[k]; !ok {
 			lead[k] = v
@@ -160,8 +160,8 @@ func TestALeadsSendMessageToAnAsleepBuilderStartsItWithTheMessage(t *testing.T) 
 		t.Fatalf("the hook started something:\n%s", c)
 	}
 
-	if r := run("fleet", "start", "--apply"); r.Code != 0 {
-		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
+	if r := run("fleet", "start"); r.Code != 0 {
+		t.Fatalf("up: exit %d:\n%s", r.Code, r.Out())
 	}
 	if c := calls(t, env); strings.Count(c, "new-session -d -s tidy_builder-1") != 1 || !strings.Contains(c, "ticket 41 is yours") {
 		t.Errorf("the start does not carry the held message:\n%s", c)

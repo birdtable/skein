@@ -17,7 +17,7 @@ import (
 // Launcher methods alone.
 type plain struct{ spec.Launcher }
 
-// A start's setup step runs as skein warm --apply in the new worktree,
+// A start's setup step runs as skein warm in the new worktree,
 // beside the agent's session on the launcher the router picks, and is
 // marked under way first, so the agent's brief says it runs. A launcher
 // that runs nothing beside a session says what to run by hand and marks
@@ -43,13 +43,13 @@ func TestASetupStepRunsBesideTheSessionMarkedUnderWay(t *testing.T) {
 		t.Fatal(err)
 	}
 	last := tm.Calls[len(tm.Calls)-1]
-	if last != "beside builder-2 in /w/builder-2: /box/skein warm --apply --again" {
+	if last != "beside builder-2 in /w/builder-2: /box/skein warm --again" {
 		t.Errorf("the run beside: %q", last)
 	}
 	if strings.Join(marks, "; ") != "mark builder-2 acme/shop" {
 		t.Errorf("marks: %q", marks)
 	}
-	if err := lifecycle.SetupBeside(plain{tm}, "/box/skein", mark)(t.Context(), h, s); err == nil || !strings.Contains(err.Error(), "runs nothing beside a session: run skein warm --apply in /w/builder-2") {
+	if err := lifecycle.SetupBeside(plain{tm}, "/box/skein", mark)(t.Context(), h, s); err == nil || !strings.Contains(err.Error(), "runs nothing beside a session: run skein warm in /w/builder-2") {
 		t.Errorf("a launcher with no Beside: %v", err)
 	}
 	tm.Fail["beside"] = errors.New("no server")

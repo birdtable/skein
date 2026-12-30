@@ -20,11 +20,11 @@ var initFlagRows = []flagRow{
 		code: 0, stdout: []string{"would write      skein.toml", "dry run, nothing written"}},
 	{name: "init --agents 3 dry run says the team and writes nothing", args: []string{"fleet", "init", "--name", "tidy", "--agents", "3", "--dry-run"}, flags: []string{"--name", "--agents"},
 		code: 0, stdout: []string{"3 agents (a lead, a builder and e2e)", "dry run, nothing written"}},
-	{name: "init --name is refused over a skein.toml", args: []string{"fleet", "init", "--name", "tidy", "--apply"}, flags: []string{"--name", "--apply"},
+	{name: "init --name is refused over a skein.toml", args: []string{"fleet", "init", "--name", "tidy"}, flags: []string{"--name"},
 		files: map[string]string{"skein.toml": "kept\n"}, code: ending.Code(ending.Usage), stderr: []string{"skein.toml is there already, and --name is for a new one: leave it out"}},
-	{name: "init --name with capitals is refused by the check", args: []string{"fleet", "init", "--name", "Tidy", "--apply"}, flags: []string{"--name"},
+	{name: "init --name with capitals is refused by the check", args: []string{"fleet", "init", "--name", "Tidy"}, flags: []string{"--name"},
 		code: ending.Code(ending.Usage), stderr: []string{`fleet "Tidy" is not a name: lower case letters, digits and -`}}, // what init's check refuses is the person's flags, a usage error
-	{name: "init --agents 99 is a usage error", args: []string{"fleet", "init", "--agents", "99", "--apply"}, flags: []string{"--agents"},
+	{name: "init --agents 99 is a usage error", args: []string{"fleet", "init", "--agents", "99"}, flags: []string{"--agents"},
 		code: ending.Code(ending.Usage), stderr: []string{"--agents 99: a team here is 1 to 6 agents"}},
 }
 
@@ -37,7 +37,7 @@ func TestInitsFlagsAreRefusedAsRowsSay(t *testing.T) {
 	runFlagRows(t, initFlagRows)
 }
 
-// initApplied runs init --apply with args in a new folder called name and
+// initApplied runs init with args in a new folder called name and
 // returns the skein.toml it wrote.
 func initApplied(t *testing.T, name string, args ...string) string {
 	t.Helper()
@@ -45,7 +45,7 @@ func initApplied(t *testing.T, name string, args ...string) string {
 	if err := os.Mkdir(dir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if r := clitest.RunIn(t, dir, nil, append([]string{"fleet", "init", "--apply"}, args...)...); r.Code != 0 {
+	if r := clitest.RunIn(t, dir, nil, append([]string{"fleet", "init"}, args...)...); r.Code != 0 {
 		t.Fatalf("init %v: exit %d:\n%s", args, r.Code, r.Out())
 	}
 	b, err := os.ReadFile(filepath.Join(dir, "skein.toml"))

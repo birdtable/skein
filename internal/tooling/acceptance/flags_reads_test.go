@@ -188,7 +188,7 @@ func TestCheckReadsTheRostersVariables(t *testing.T) {
 func TestStatusDrawsNoTreeAndListsNoOthersUnlessAsked(t *testing.T) {
 	t.Parallel()
 	_, run, _ := startMachine(t)
-	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 { // a fleet at rest has no table
+	if r := run("agent", "start", "builder-1"); r.Code != 0 { // a fleet at rest has no table
 		t.Fatalf("start builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
 	r := run("fleet", "show")

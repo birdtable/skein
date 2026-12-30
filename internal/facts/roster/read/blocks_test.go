@@ -98,7 +98,7 @@ func TestRuntimeBlockClash(t *testing.T) {
 			t.Errorf("%s: %v, %+v\nwant %v", c.name, finds, r, want)
 		}
 	}
-	if r := runtimeOf(t, "project", "skein.toml", []byte("project = \"acme\"\nruntime = \"claude\"\n")); r.Use != "claude" || r.UseAt.Line != 2 {
+	if r := runtimeOf(t, "project", "skein.toml", []byte("fleet = \"acme\"\nruntime = \"claude\"\n")); r.Use != "claude" || r.UseAt.Line != 2 {
 		t.Errorf("the old plain runtime alone: %+v", r)
 	}
 	if r := runtimeOf(t, "project", "skein.toml", []byte("[agents.hub]\nruntime = \"claude\"\n\n[runtime.claude]\nchrome = true\n")); len(r.Blocks) != 1 {
@@ -124,7 +124,7 @@ func lineOfPlain(src []byte) int {
 // What it costs when this fails: a Codex project runs as a Claude one, or
 // "use" reaches Claude's CheckBlock as an unknown key of its own.
 func TestRuntimeUse(t *testing.T) {
-	src := []byte("project = \"acme\"\n\n[runtime]\nuse = \"codex\"\n\n[runtime.codex]\napproval_mode = \"never\"\nsandbox = \"workspace-write\"\n")
+	src := []byte("fleet = \"acme\"\n\n[runtime]\nuse = \"codex\"\n\n[runtime.codex]\napproval_mode = \"never\"\nsandbox = \"workspace-write\"\n")
 	r := runtimeOf(t, "project", "skein.toml", src)
 	p := func(line int) Source { return Source{Level: "project", File: "skein.toml", Line: line} }
 	want := Runtime{Use: "codex", UseAt: p(4), Blocks: map[string]Block{"codex": {

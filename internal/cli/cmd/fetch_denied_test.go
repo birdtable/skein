@@ -66,7 +66,7 @@ func (o *gitOrigin) let(allow bool) {
 // What it costs when this fails: a plan starts an agent whose login has
 // gone, and its first fetch or push fails partway through its ticket.
 func TestAFetchTheRemoteRefusesIsTheAccessFindingAndTheStartIsBlocked(t *testing.T) {
-	p := newProject(t, `project = "acme"
+	p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2

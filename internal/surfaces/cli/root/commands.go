@@ -19,6 +19,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/retired"
 )
 
 // addCommands is a function so the tests can build the real tree.
@@ -41,7 +42,6 @@ func addCommands(root *cobra.Command, version, commit string) {
 		c.Hidden = true
 		root.AddCommand(c)
 	}
-	addRetired(root)
 }
 
 // stub is a command this build declares and does not do.
@@ -481,7 +481,7 @@ refused, naming the file.
 
 It also reads the cards, skills and allow and deny rules for a name 0.6
 retired, and says each with its file, line and today's name (exit 1). A deny
-rule on an old name denies nothing.
+rule on an old name holds today's name too, and check says what to write.
 
   skein {check}
   skein {check} --file ../fleet/skein.toml`),
@@ -716,7 +716,7 @@ line's text is then not said back, and the same limits hold.
 }
 
 func warmCmd() *cobra.Command {
-	var again bool
+	var again, old bool
 	c := acts(&cobra.Command{
 		Use:    names.Warm,
 		Hidden: true, // an agent runs it where a repo's setup is due, never a person
@@ -731,11 +731,19 @@ due here and why, runs it and records the run; with --dry-run it only says so.
   skein {warm} --again`),
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
+			if c.Flags().Changed(strings.TrimPrefix(retired.Apply, "--")) && (!old || !again || is(c, flagDryRun)) {
+				return applyGone(c)
+			}
 			f := file(c)
 			return withDirs(func(d paths.Dirs) int { return cmd.Warm(c.Context(), d, f, again) })
 		},
 	})
 	c.Flags().BoolVar(&again, "again", false, "Run the step whether it is due or not")
+	// A 0.6 Engine still up as skein is replaced runs warm --apply --again beside a session it starts, its
+	// mark that the step runs already made. Refused, the mark stays and the agent waits on a step nobody runs.
+	oldFlag := strings.TrimPrefix(retired.Apply, "--")
+	c.Flags().BoolVar(&old, oldFlag, false, "Taken with --again alone, as a 0.6 Engine types it")
+	_ = c.Flags().MarkHidden(oldFlag) //nolint:errcheck // it is defined on the line above
 	return c
 }
 
@@ -1215,8 +1223,6 @@ func engineCmd() *cobra.Command {
 	var o cmd.EngineStopOptions
 	stop := engineVerb(names.EngineStop, "Stop the Engine until started; refused while agents run", func(ctx context.Context, d paths.Dirs) int { return stopEngine(ctx, d, o) })
 	stop.Flags().BoolVar(&o.Park, "pause-first", false, "Pause each agent idle at its prompt before the Engine stops; one that can't be paused stops nothing")
-	stop.Flags().Bool(flagParkFirst, false, "The old name of --pause-first")
-	_ = stop.Flags().MarkHidden(flagParkFirst) //nolint:errcheck // the line above made it
 	stop.Flags().BoolVar(&o.WithAgents, "with-agents", false, "Stand every running agent down first, after the word stop is typed")
 	stop.PreRunE = func(c *cobra.Command, _ []string) error { o.Yes = is(c, flagYes); return nil }
 	c.AddCommand(stop)

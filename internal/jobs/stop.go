@@ -21,7 +21,7 @@ import (
 	"github.com/birdtable/go-proc/proc"
 )
 
-// An Owner is who asks to stop: a project's agent, as SKEIN_PROJECT and
+// An Owner is who asks to stop: a project's agent, as SKEIN_FLEET and
 // SKEIN_AGENT name it, or a person at a terminal, with no agent.
 type Owner struct {
 	Project string

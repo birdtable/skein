@@ -37,7 +37,7 @@ func fullAutoSend(t *testing.T) {
 	for i, text := range []string{"the first", "the second"} {
 		wg.Go(func() {
 			start := time.Now()
-			got[i] = run("agent", "send", "builder-1", text, "--apply")
+			got[i] = run("agent", "send", "builder-1", text)
 			took[i] = time.Since(start)
 		})
 	}

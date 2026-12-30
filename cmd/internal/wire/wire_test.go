@@ -330,7 +330,7 @@ func TestOnlyAnAppliedRunOrTheHookRecords(t *testing.T) { //nolint:paralleltest 
 		{[]string{"agent", "stop", "builder-2"}, true, false},
 		{[]string{"fleet", "show", "--json"}, true, false},
 		{nil, true, false},
-		{[]string{"fleet", "start", "--apply"}, false, true},
+		{[]string{"fleet", "start"}, false, true},
 		{[]string{"hook", "claude", "PreToolUse"}, true, true},
 		{[]string{"--json", "hook", "claude", "Stop"}, true, true},
 	} {

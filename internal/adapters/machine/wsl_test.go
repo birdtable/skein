@@ -23,7 +23,7 @@ func TestWSL(t *testing.T) {
 		want spec.Tri
 		why  string
 	}{
-		{"WSL", func() (bool, error) { return true, nil }, spec.Yes, ""},
+		{"a WSL kernel", func() (bool, error) { return true, nil }, spec.Yes, ""},
 		{"not WSL", func() (bool, error) { return false, nil }, spec.No, ""},
 		{"unreadable", func() (bool, error) { return false, errors.New("permission denied") }, spec.Unread, "WSL: permission denied"},
 	}

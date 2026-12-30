@@ -229,7 +229,7 @@ func found(t *testing.T, list []string, text string) bool {
 // is found when planted, at its own splits. A missing roster fails.
 func TestARosterOutsideTheRepoGivesTheWords(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "skein.toml")
-	body := "project = \"zzproj\"\n[phase]\nrepo = \"zzowner/fleet\"\n[[agent]]\nname = \"hub\"\nrepo = \"zzowner/zz-repo\"\n[r7]\nwords = [\"Zz-Person\", \"hub\"]\n"
+	body := "fleet = \"zzproj\"\n[phase]\nrepo = \"zzowner/fleet\"\n[[agent]]\nname = \"hub\"\nrepo = \"zzowner/zz-repo\"\n[r7]\nwords = [\"Zz-Person\", \"hub\"]\n"
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -270,7 +270,7 @@ func TestARosterOutsideTheRepoGivesTheWords(t *testing.T) {
 // the engine is built in, named by a roster's `repos`, is left out.
 func TestARosterNamesRepoWordsWhereverItWritesThem(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "skein.toml")
-	body := `project = "acme"
+	body := `fleet = "acme"
 [kinds.builder]
 repo = "zzowner/zz-web"
 [team.shop]

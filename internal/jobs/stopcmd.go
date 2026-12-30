@@ -47,10 +47,10 @@ func Machine(d paths.Dirs) (map[string]roster.Job, error) {
 }
 
 // Caller is who runs skein job stop, through get (os.Getenv): an agent's
-// session names itself in SKEIN_PROJECT and SKEIN_AGENT; anything else is
+// session names itself in SKEIN_FLEET and SKEIN_AGENT; anything else is
 // a person's terminal.
 func Caller(get func(string) string) Owner {
-	return Owner{Project: get("SKEIN_PROJECT"), Agent: get("SKEIN_AGENT")}
+	return Owner{Project: get("SKEIN_FLEET"), Agent: get("SKEIN_AGENT")}
 }
 
 // StopRuns stops, or without apply plans to stop, the runs of name's job, or

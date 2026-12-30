@@ -124,7 +124,7 @@ func opensAcme(t *testing.T, sub string) {
 		if err := os.MkdirAll(filepath.Dir(at), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(at, []byte("project = \""+name+"\"\n"), 0o600); err != nil {
+		if err := os.WriteFile(at, []byte("fleet = \""+name+"\"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		projectfake.Add(t, d.State, name, at)

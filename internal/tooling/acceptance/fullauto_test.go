@@ -71,7 +71,7 @@ func fullAutoQuestions(t *testing.T) {
 	engine := map[string]string{}
 	enginetest.Start(t, isolate.TempDir(t), engine)
 	state, fleet := engine["XDG_STATE_HOME"], isolate.TempDir(t)
-	roster := "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 3\n[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n" +
+	roster := "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 3\n[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n" +
 		"[states.night]\nunattended = true\n" +
 		"[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n" +
 		"lead-1 = { kind = \"lead\", repo = \"acme/hq\", reports_to = \"hub\" }\n" +
@@ -96,7 +96,7 @@ func fullAutoQuestions(t *testing.T) {
 	asked := time.Now()
 	for _, agent := range []string{"builder-2", "lead-1", "hub"} {
 		env := map[string]string{"XDG_STATE_HOME": state, "XDG_DATA_HOME": isolate.TempDir(t), "XDG_CONFIG_HOME": engine["XDG_CONFIG_HOME"],
-			"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "SKEIN_PROJECT": "acme", "SKEIN_AGENT": agent}
+			"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "SKEIN_FLEET": "acme", "SKEIN_AGENT": agent}
 		r := clitest.RunStdin(t, isolate.TempDir(t), env, ask, "hook", "claude", "PreToolUse", "ask")
 		says, want := brief.Unattended, "refused and sent up the chain"
 		if agent == "hub" {
@@ -136,7 +136,7 @@ func fullAutoDialogs(t *testing.T) {
 	// Claude's home is the case's own across its runs, so the start's write can be read back
 	home := clitest.SignedIn(t, isolate.TempDir(t))
 	env["CLAUDE_CONFIG_DIR"] = home
-	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 {
+	if r := run("agent", "start", "builder-1"); r.Code != 0 {
 		t.Fatalf("start builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
 	b, err := os.ReadFile(filepath.Join(home, ".claude.json"))

@@ -41,12 +41,12 @@ func TestTheHookImportsNoNetwork(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, imp := range f.Imports {
-				path, _ := strconv.Unquote(imp.Path.Value)
+				imported, _ := strconv.Unquote(imp.Path.Value)
 				switch {
-				case path == "net" || path == "net/http" || strings.HasPrefix(path, module+"internal/adapters/notify"):
-					t.Errorf("%s/%s imports %s", pkg, e.Name(), path)
-				case strings.HasPrefix(path, module+"internal/"):
-					walk(path)
+				case imported == "net" || imported == "net/http" || strings.HasPrefix(imported, module+"internal/adapters/notify"):
+					t.Errorf("%s/%s imports %s", pkg, e.Name(), imported)
+				case strings.HasPrefix(imported, module+"internal/"):
+					walk(imported)
 				}
 			}
 		}

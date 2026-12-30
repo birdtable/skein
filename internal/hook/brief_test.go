@@ -109,7 +109,7 @@ func TestTheBriefSaysTheLadderTheChainAndThePhase(t *testing.T) {
 func TestALongBriefIsCutAtTheInstructionsAndSaysWhere(t *testing.T) {
 	in := brief.Input{Agent: "builder-2", Kind: "builder", Chain: []string{"shop-lead", "hub", "operator"}, MayAsk: true, Lead: "shop-lead",
 		Instructions: []brief.Instruction{
-			{Level: "machine", Path: "machine.md", File: "/c/machine.md", Text: "short\n"},
+			{Level: "machine", Path: "machine.md", File: "/f/machine.md", Text: "short\n"},
 			{Level: "kind", Path: "kinds/builder.md", File: "/f/kinds/builder.md", Text: strings.Repeat("é long line of rules\n", 900)},
 			{Level: "agent", Path: "agents/builder-2.md", File: "/f/agents/builder-2.md", Text: "never shown"},
 		}}
@@ -410,7 +410,7 @@ func TestABriefSaysAPhaseCloneCannotFetch(t *testing.T) {
 func TestSessionStartBindsTheAccountAndAClearKeepsIt(t *testing.T) {
 	x := newFixture(t, "builder-2", "building")
 	x.d.Env = EnvFrom(func(k string) string {
-		return map[string]string{"SKEIN_PROJECT": "acme", "SKEIN_AGENT": "builder-2", "SKEIN_HOME": "work", "SKEIN_ACCOUNT": "work", "SKEIN_ACCOUNT_BY": "command"}[k]
+		return map[string]string{"SKEIN_FLEET": "acme", "SKEIN_AGENT": "builder-2", "SKEIN_HOME": "work", "SKEIN_ACCOUNT": "work", "SKEIN_ACCOUNT_BY": "command"}[k]
 	})
 	x.run("SessionStart", "", `{"session_id":"s1","cwd":"/w","source":"startup"}`)
 	x.run("SessionStart", "", `{"session_id":"s2","cwd":"/w","source":"clear"}`)

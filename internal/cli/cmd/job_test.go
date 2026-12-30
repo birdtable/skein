@@ -24,12 +24,9 @@ import (
 // What it costs when this fails: a stop meant for a session reads as a
 // job's, or a session id is looked up and a session is touched.
 func TestJobStopRefusesASessionID(t *testing.T) {
-	state := t.TempDir()
-	t.Setenv("XDG_STATE_HOME", state)
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	state := isolate.Folders(t).State
 	for _, agent := range []string{"builder-2", ""} {
-		t.Setenv("SKEIN_PROJECT", "acme")
+		t.Setenv("SKEIN_FLEET", "acme")
 		t.Setenv("SKEIN_AGENT", agent)
 		out, code := capture(t, func() int { return JobStop(envDirs(t), "0f1e2d3c-4b5a-4968-8776-655443322110", true) })
 		if code != ending.Code(ending.Usage) || !strings.Contains(out, "0f1e2d3c-4b5a-4968-8776-655443322110: a job is not a session") || strings.Count(strings.TrimSpace(out), "\n") > 1 {
@@ -92,7 +89,7 @@ func TestJobNamesAHoldersLeadAndRoster(t *testing.T) {
 	isolatedDirs(t)
 	d := envDirs(t)
 	shop := filepath.Join(isolate.TempDir(t), "skein.toml") // past its links, as registry.Register holds it
-	if err := os.WriteFile(shop, []byte("project = \"shop\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[agents]\n"+
+	if err := os.WriteFile(shop, []byte("fleet = \"shop\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[agents]\n"+
 		"lead-b = { kind = \"lead\", repo = \"me/shop\" }\nbuilder-a = { kind = \"builder\", reports_to = \"lead-b\", repo = \"me/shop\" }\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

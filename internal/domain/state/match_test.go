@@ -249,7 +249,10 @@ func TestAnotherSpellingIsTheFileSystemsToSettle(t *testing.T) {
 func TestEveryFolderIsInsideItsRoot(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)
-	root := filepath.VolumeName(dir) + string(filepath.Separator)
+	root := dir
+	for up := filepath.Dir(root); up != root; up = filepath.Dir(root) {
+		root = up
+	}
 	for _, p := range []string{root, dir} {
 		if got := Inside(p, root, nil); got != spec.Yes {
 			t.Errorf("%s inside %s: %v", p, root, got)

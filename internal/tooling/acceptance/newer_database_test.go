@@ -41,7 +41,7 @@ func TestAFleetDatabaseANewerSkeinWroteReadsAsUnread(t *testing.T) {
 	t.Parallel()
 	dir, env, run := ungrown(t)
 	stop := enginetest.Start(t, dir, env)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	ops := isolate.TempDir(t) // builder-1's session, adopted, so status reads its hook events
@@ -49,7 +49,7 @@ func TestAFleetDatabaseANewerSkeinWroteReadsAsUnread(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(env["CLAUDE_CONFIG_DIR"], "fake-agents.json"), []byte("["+session+"]"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("agent", "import", "ops", "--as", "builder-1", "--dir", "--apply"); r.Code != 0 {
+	if r := run("agent", "import", "ops", "--as", "builder-1", "--dir"); r.Code != 0 {
 		t.Fatalf("adopt: exit %d:\n%s", r.Code, r.Out())
 	}
 	newer := newerFleetDatabase(t, dir, env)

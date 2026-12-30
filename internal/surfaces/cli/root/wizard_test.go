@@ -128,10 +128,10 @@ func TestInitAsksWhatNoFlagGave(t *testing.T) {
 
 	t.Setenv("SKEIN_AGENT", "builder")
 	dir = t.TempDir()
-	if qs := wizard(t, dir, answers, "fleet", "init"); len(qs) != 0 {
+	if qs := wizard(t, dir, answers, "fleet", "init", "--name", "acme"); len(qs) != 0 {
 		t.Errorf("in an agent's session: asked %v", qs)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "skein.toml")); err == nil {
-		t.Error("in an agent's session init wrote skein.toml without --apply")
+	if _, err := os.Stat(filepath.Join(dir, "skein.toml")); err != nil {
+		t.Errorf("in an agent's session init wrote no skein.toml: %v", err)
 	}
 }

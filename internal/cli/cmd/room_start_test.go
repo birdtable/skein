@@ -20,7 +20,7 @@ import (
 // away mid-drain, each one a resume later, and the agent it was for is still
 // not running when the call returns.
 func TestAStartAtTheCapParksOneAndStarts(t *testing.T) { //nolint:paralleltest // serial: it sets the dry run and swaps proc.StartOf
-	roster := "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 13\n\n" +
+	roster := "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 13\n\n" +
 		"[[agent]]\nname = \"hub\"\nrole = \"lead\"\nrepo = \"me/acme\"\nworktree = \"hub\"\n"
 	var idle []string
 	for i := range 12 {

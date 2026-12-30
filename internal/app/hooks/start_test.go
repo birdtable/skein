@@ -169,7 +169,7 @@ func startBindsTheAccount(t *testing.T) {
 	t.Parallel()
 	s := newStart("builder-2")
 	s.d.Env = EnvFrom(func(k string) string {
-		return map[string]string{"SKEIN_PROJECT": "acme", "SKEIN_AGENT": "builder-2", "SKEIN_HOME": "work", "SKEIN_ACCOUNT": "work", "SKEIN_ACCOUNT_BY": "command"}[k]
+		return map[string]string{"SKEIN_FLEET": "acme", "SKEIN_AGENT": "builder-2", "SKEIN_HOME": "work", "SKEIN_ACCOUNT": "work", "SKEIN_ACCOUNT_BY": "command"}[k]
 	})
 	for _, src := range []string{"startup", "clear"} {
 		s.run(spec.Event{Session: "s-" + src, Cwd: "/w", Source: src})

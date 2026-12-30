@@ -20,7 +20,7 @@ func TestSettingsFromABlockRoster(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	for name, body := range map[string]string{
-		"skein.toml": `project  = "acme"
+		"skein.toml": `fleet    = "acme"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 1

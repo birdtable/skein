@@ -24,7 +24,7 @@ import (
 // slot, so a light run in the heavy-test slot goes unseen.
 func TestAJobRunWritesOneTakeLine(t *testing.T) {
 	jobHome(t, "[jobs.check]\nslots = 1\ncommands = [\"Bash(make check*)\"]\n")
-	t.Setenv("SKEIN_PROJECT", "acme")
+	t.Setenv("SKEIN_FLEET", "acme")
 	t.Setenv("SKEIN_AGENT", "builder-2")
 	d := envDirs(t)
 	out, code := capture(t, func() int {

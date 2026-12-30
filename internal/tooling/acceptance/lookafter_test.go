@@ -34,20 +34,20 @@ func TestTheEngineLooksAfterAFleetUntilItsLastStop(t *testing.T) {
 	dir, env, run := unkeptFleetMachine(t)
 	env["SKEIN_WATCH_POLL"] = "250ms" // the worker's rounds come soon after a change
 	enginetest.Start(t, dir, env)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--agents", "3", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--agents", "3"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
 	for _, a := range []string{"lead", "builder-1", "e2e"} {
 		pushed(t, filepath.Join(agents, a))
 	}
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	starts := func() int { return strings.Count(calls(t, env), "new-session") }
 	log := func() string { return readFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "watch.log")) }
 
-	r := run("agent", "start", "lead", "--apply")
+	r := run("agent", "start", "lead")
 	if r.Code != 0 || !strings.Contains(r.Out(), "only lead was asked for; left off: ") || !ownsTidy(t, env) {
 		t.Fatalf("agent start lead: exit %d, the Engine's list %+v:\n%s", r.Code, engineFleets(t, env), r.Out())
 	}
@@ -62,7 +62,7 @@ func TestTheEngineLooksAfterAFleetUntilItsLastStop(t *testing.T) {
 		t.Errorf("status does not say why builder-1 and e2e are off:\n%s", s.Out())
 	}
 
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || strings.Count(r.Out(), "start at login: ") != 1 {
+	if r := run("fleet", "start"); r.Code != 0 || strings.Count(r.Out(), "start at login: ") != 1 {
 		t.Fatalf("fleet start: exit %d, want one line on start at login:\n%s", r.Code, r.Out())
 	}
 	for end := time.Now().Add(time.Minute); starts() < 3 && time.Now().Before(end); {
@@ -73,20 +73,20 @@ func TestTheEngineLooksAfterAFleetUntilItsLastStop(t *testing.T) {
 	}
 
 	defer clitest.ClaudeHooks(t, env, "tidy")()
-	if r := run("agent", "stop", "builder-1", "--apply", "--wait", "20s"); r.Code != 0 || !ownsTidy(t, env) {
+	if r := run("agent", "stop", "builder-1", "--wait", "20s"); r.Code != 0 || !ownsTidy(t, env) {
 		t.Fatalf("agent stop builder-1: exit %d, the Engine's list %+v, want tidy still on it:\n%s", r.Code, engineFleets(t, env), r.Out())
 	}
 
 	unsaved := filepath.Join(agents, "e2e", "unsaved.txt")
 	writeFile(t, unsaved, "not committed")
-	r = run("fleet", "stop", "--apply", "--wait", "20s")
+	r = run("fleet", "stop", "--wait", "20s")
 	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Stderr, "reason: unsaved_work") || !strings.Contains(r.Out(), "unsaved work") || !ownsTidy(t, env) {
 		t.Fatalf("fleet stop with unsaved work: exit %d, the Engine's list %+v, want 5 and tidy still on it:\n%s", r.Code, engineFleets(t, env), r.Out())
 	}
 	if err := os.Remove(unsaved); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("fleet", "stop", "--apply", "--wait", "20s"); r.Code != 0 || ownsTidy(t, env) {
+	if r := run("fleet", "stop", "--wait", "20s"); r.Code != 0 || ownsTidy(t, env) {
 		t.Fatalf("fleet stop: exit %d, the Engine's list %+v, want none:\n%s", r.Code, engineFleets(t, env), r.Out())
 	}
 	if n := starts(); n != 3 {
@@ -102,13 +102,13 @@ func TestTheEngineLooksAfterAFleetUntilItsLastStop(t *testing.T) {
 func TestThePauseOfTheLastAgentLetsTheFleetGo(t *testing.T) {
 	t.Parallel()
 	_, env, run := oneBuilder(t)
-	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 || !ownsTidy(t, env) {
+	if r := run("agent", "start", "builder-1"); r.Code != 0 || !ownsTidy(t, env) {
 		t.Fatalf("agent start: exit %d, the Engine's list %+v:\n%s", r.Code, engineFleets(t, env), r.Out())
 	}
-	if r := run("agent", "pause", "builder-1", "--apply", "--wait", "1m"); r.Code != 0 || ownsTidy(t, env) {
+	if r := run("agent", "pause", "builder-1", "--wait", "1m"); r.Code != 0 || ownsTidy(t, env) {
 		t.Fatalf("agent pause: exit %d, the Engine's list %+v, want none:\n%s", r.Code, engineFleets(t, env), r.Out())
 	}
-	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 || !ownsTidy(t, env) {
+	if r := run("agent", "start", "builder-1"); r.Code != 0 || !ownsTidy(t, env) {
 		t.Errorf("the paused agent's start: exit %d, the Engine's list %+v:\n%s", r.Code, engineFleets(t, env), r.Out())
 	}
 }

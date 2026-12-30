@@ -26,10 +26,10 @@ func autonomyOf(t *testing.T, level, show, src string) Autonomy {
 // at the builders' trusted level, or a roster that never chose a level is
 // read as trusting more than the base level.
 func TestAutonomy(t *testing.T) {
-	project := autonomyOf(t, "project", "skein.toml", "project = \"acme\"\nautonomy = \"trusted\"\n")
+	project := autonomyOf(t, "project", "skein.toml", "fleet = \"acme\"\nautonomy = \"trusted\"\n")
 	reviewer := autonomyOf(t, "kind", "kinds/reviewer.toml", "model = \"opus\"\n\nautonomy = \"supervised\"\n")
 	builder := autonomyOf(t, "kind", "kinds/builder.toml", "model = \"sonnet\"\n")
-	none := autonomyOf(t, "project", "skein.toml", "project = \"acme\"\n")
+	none := autonomyOf(t, "project", "skein.toml", "fleet = \"acme\"\n")
 
 	base := Autonomy{Level: BaseLevel, Base: true}
 	for _, c := range []struct {

@@ -1,5 +1,5 @@
 # A made-up fleet whose teams keep their run logs in their leads' repos (G-141, R7).
-project  = "acme"
+fleet    = "acme"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 6

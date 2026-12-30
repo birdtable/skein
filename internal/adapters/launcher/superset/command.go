@@ -15,7 +15,7 @@ import (
 // The command form: Superset's agent preset passes no flags and no
 // environment, so a start hands --command the whole session as one shell
 // line, which carries the runtime's own flags (--settings, --plugin-dir) and
-// every variable of the command (SKEIN_PROJECT, SKEIN_AGENT and the rest), so a
+// every variable of the command (SKEIN_FLEET, SKEIN_AGENT and the rest), so a
 // Superset agent has its hooks and its binding as a tmux one does.
 
 // inherited are the variables a session takes from the environment its start

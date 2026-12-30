@@ -11,7 +11,7 @@ func TestAPushInASkeinJobIsGated(t *testing.T) {
 	t.Parallel()
 	for _, line := range []string{
 		"skein job push -- git push origin x",
-		"/usr/local/bin/skein job push -- git push origin x",
+		"/box/bin/skein job push -- git push origin x",
 		"skein.exe job push -- git push",
 		"skein job push --shell -- git -C ../o push origin x",
 		"skein job push -- sh -c 'git push origin x'",

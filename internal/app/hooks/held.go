@@ -84,8 +84,8 @@ func heldFor(ctx context.Context, in spec.Event, s spec.Send, d Deps) (string, e
 		return "", err
 	}
 	n := len(s.Message)
-	start := names.Expand(names.Tool + " {start} " + agent + " --apply")
-	why := "held for " + agent + "; skein wakes it and delivers this as its first prompt. Nothing more to do: a round of the Engine's wakes it, and where the Engine doesn't look after the fleet, " + names.Expand(names.Tool+" {send} "+agent+" --held --apply") + " does"
+	start := names.Expand(names.Tool + " {start} " + agent)
+	why := "held for " + agent + "; skein wakes it and delivers this as its first prompt. Nothing more to do: a round of the Engine's wakes it, and where the Engine doesn't look after the fleet, " + names.Expand(names.Tool+" {send} "+agent+" --held") + " does"
 	if h, ok := holds[agent]; ok && !plan.Wakes(h.Reason) {
 		why = "held for " + agent + ", which a person stopped (" + names.Tool + " " + names.FromVerb(h.By) + ", " + clock.HM(h.At) +
 			"): nothing wakes it, and the message waits in its inbox until " + start + ", which its lead or the operator runs"
@@ -93,7 +93,7 @@ func heldFor(ctx context.Context, in spec.Event, s spec.Send, d Deps) (string, e
 	if with.With {
 		why = "held for " + agent + ": " + with.Reason() + ", and the operator's focus is not cut by an agent's message. skein delivers this when the focus ends, and nothing is dropped"
 	}
-	why += ". It is " + id + ": " + names.Expand(names.Tool+" {send} "+agent+" --withdraw "+id+" --apply") + " takes it back while it is held, and it is dropped if its ticket closes or moves"
+	why += ". It is " + id + ": " + names.Expand(names.Tool+" {send} "+agent+" --withdraw "+id) + " takes it back while it is held, and it is dropped if its ticket closes or moves"
 	if kept != "" {
 		why += fmt.Sprintf(". The message is %d bytes, over a note's %d: it was kept whole in %s, and the agent is sent a pointer to it", n, inbox.MaxText, kept)
 	}

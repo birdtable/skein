@@ -47,8 +47,8 @@ func endUnsaved(name string, out stopOutcome) int {
 	ui.Ended.Store(&e) // the run log's word: the lines below are the ending's
 	sayUnder(name, con.Bad("not stopped:")+" "+unsavedWords(out)+". Nothing was touched.")
 	con.Log("")
-	con.Info("%s%s", con.Column("keep it all, close it", 23), con.Action(nextLine(names.Tool+" "+names.Park+" "+name)))
-	con.Info("%s%s", con.Column("or let it finish", 23), con.Action(nextLine(names.Tool+" "+names.Send+" "+name+` "push and stand down"`)))
+	con.Info("%s%s", con.Column("keep it all, close it", 23), con.Action(names.Tool+" "+names.Park+" "+name))
+	con.Info("%s%s", con.Column("or let it finish", 23), con.Action(names.Tool+" "+names.Send+" "+name+` "push and stand down"`))
 	return ending.Code(ending.Refused)
 }
 
@@ -68,13 +68,4 @@ func unsavedWords(out stopOutcome) string {
 		return "unsaved work"
 	}
 	return strings.Join(says, "; ")
-}
-
-// nextLine is line, one that acts, as whoever runs this types it: an agent's
-// says --apply, since without it an agent's command is refused until v0.7.
-func nextLine(line string) string {
-	if agentEnv() != "" {
-		return line + " --apply"
-	}
-	return line
 }

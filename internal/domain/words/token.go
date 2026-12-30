@@ -55,7 +55,7 @@ func Tokens() map[reasons.Token]TokenSays {
 		reasons.CauseQueued:        {RetryNo, "a guard holds the start, and it waits its turn: the lines above say what for"},
 		reasons.CauseUnsavedWork:   {RetryNo, "the agent's work is not committed or not pushed, or could not be read, so it was not stopped or removed (R3)"},
 		reasons.CauseNoName:        {RetryNo, "the command needs an agent's name, and none was given"},
-		reasons.CauseRenamed:       {RetryNo, "what was typed has a new name, which the line above gives"},
+		reasons.CauseRenamed:       {RetryNo, "what was typed is gone, and the line above says what to type"},
 		reasons.CauseNeedsYes:      {RetryNo, "the command asks before it acts, and there was no terminal to ask at and no yes given"},
 		reasons.CauseAgentsRunning: {RetryNo, "an agent has to be stopped or paused first, and it still runs"},
 		reasons.CauseNotIdle:       {RetrySafe, "the agent is not idle at its prompt, and only an idle one is paused"},

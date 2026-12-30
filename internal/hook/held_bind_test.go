@@ -68,7 +68,7 @@ func TestHeldUntilBind(t *testing.T) {
 // first, within the brief's budget, and wakes nothing; the bind's has the
 // brief's budget and time to look after it.
 func TestHeldUntilBindEntry(t *testing.T) {
-	s := Plugin("/usr/local/bin/skein")
+	s := Plugin(skeinAt)
 	if w, ok := s.Rewake[EvSessionStart]; !ok || w != WakeAtBind {
 		t.Fatalf("SessionStart wakes by %q (%v)", w, ok)
 	}

@@ -170,7 +170,7 @@ func TestATreesRowSaysTheFactThatMatters(t *testing.T) { //nolint:paralleltest /
 }
 
 // teamsRoster is twoAgents' fleet in two teams.
-const teamsRoster = `project = "acme"
+const teamsRoster = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 3

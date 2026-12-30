@@ -74,7 +74,8 @@ func asker(ctx context.Context) (project, agent string, err error) {
 	if environ.Several() {
 		return "", "", errNoCaller
 	}
-	return projectEnv(), agentEnv(), nil
+	project, err = callersFleet(ctx)
+	return project, agentEnv(), err
 }
 
 // logNowCaller is who writes a NOW line, with the Command's acting where the

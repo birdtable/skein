@@ -23,15 +23,15 @@ func downMachine(t *testing.T) (map[string]string, func(args ...string) string, 
 	engineBesideSkein(t, env)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"] = t.TempDir()
 	env["XDG_STATE_HOME"], env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t), testkit.ShortDir(t) // the Engine's socket, held to a socket path's length
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	launchdsEngine(t, dir, env)
-	if r := run("fleet", "start", "--apply"); r.Code != 0 {
+	if r := run("fleet", "start"); r.Code != 0 {
 		t.Fatalf("fleet start: exit %d:\n%s", r.Code, r.Out())
 	}
 	plist := atLogin(t, env, run, os.Getpid())
@@ -87,7 +87,7 @@ func TestADryFleetStopLeavesTheEngineItsFleet(t *testing.T) {
 	}
 }
 
-// fleet stop --apply stands the agents down and leaves the Engine and its
+// fleet stop stands the agents down and leaves the Engine and its
 // plist: one whose stand-down no hook answers is left running, refused, and
 // the Engine goes on with its fleet. A second one, its hooks answering,
 // closes it clean, and the Engine lets the fleet go.
@@ -110,9 +110,9 @@ func TestAFleetStopLeavesTheEngineAndASessionItCannotSettle(t *testing.T) {
 		t.Fatalf("the start started no session, so there is nothing to stand down:\n%s", sessions)
 	}
 
-	out := run("fleet", "stop", "--apply", "--wait", "1s")
+	out := run("fleet", "stop", "--wait", "1s")
 	if !strings.HasPrefix(out, "5|") || !strings.Contains(out, "0 stood down clean, 1 refused") {
-		t.Errorf("fleet stop --apply with no hook: want refused:\n%s", out)
+		t.Errorf("fleet stop with no hook: want refused:\n%s", out)
 	}
 	if owned := engineFleets(t, env); len(owned) != 1 || owned[0].Name != "tidy" {
 		t.Errorf("a stop that left builder-1 up took tidy off the Engine's list: %+v", owned)
@@ -122,20 +122,20 @@ func TestAFleetStopLeavesTheEngineAndASessionItCannotSettle(t *testing.T) {
 	}
 
 	done := clitest.ClaudeHooks(t, env, "tidy")
-	again := run("fleet", "stop", "--apply", "--wait", "20s")
+	again := run("fleet", "stop", "--wait", "20s")
 	done()
 	if !strings.HasPrefix(again, "0|") || !strings.Contains(again, "1 stood down clean, 0 refused") {
-		t.Errorf("a second fleet stop --apply, its hooks answering: want exit 0 and builder-1 closed:\n%s", again)
+		t.Errorf("a second fleet stop, its hooks answering: want exit 0 and builder-1 closed:\n%s", again)
 	}
 	if owned := engineFleets(t, env); len(owned) != 0 {
 		t.Errorf("fleet stop left tidy on the Engine's list: %+v", owned)
 	}
 	if _, err := os.Stat(plist); err != nil {
-		t.Errorf("fleet stop --apply took the Engine's plist: %v", err)
+		t.Errorf("fleet stop took the Engine's plist: %v", err)
 	}
 	b, _ := os.ReadFile(launchctl)
 	if since := strings.TrimPrefix(string(b), string(loaded)); strings.Contains(since, "bootout") {
-		t.Errorf("fleet stop --apply booted the Engine out:\n%s", since)
+		t.Errorf("fleet stop booted the Engine out:\n%s", since)
 	}
 }
 
@@ -147,12 +147,12 @@ func TestAFleetStopLeavesTheEngineAndASessionItCannotSettle(t *testing.T) {
 func TestAFleetStopWithNothingRunningIsDone(t *testing.T) {
 	t.Parallel()
 	_, env, run := unkeptFleetMachine(t)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	r := run("fleet", "stop", "--apply")
+	r := run("fleet", "stop")
 	if r.Code != 0 || !strings.Contains(r.Out(), "not running") {
-		t.Errorf("fleet stop --apply with nothing running: exit %d:\n%s", r.Code, r.Out())
+		t.Errorf("fleet stop with nothing running: exit %d:\n%s", r.Code, r.Out())
 	}
 	if strings.Contains(calls(t, env), "kill-session") {
 		t.Errorf("it closed a session:\n%s", calls(t, env))

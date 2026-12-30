@@ -163,7 +163,7 @@ func fileMissingIsADoc(t *testing.T) {
 // The case: a syntax error names the file and the line.
 func fileSyntaxErrorNamesLine(t *testing.T) {
 	t.Parallel()
-	p := writeFile(t, isolate.TempDir(t), "skein.toml", "project = \"acme\"\ncap = 12\nlauncher = \n")
+	p := writeFile(t, isolate.TempDir(t), "skein.toml", "fleet = \"acme\"\ncap = 12\nlauncher = \n")
 	_, err := File(p, Project)
 	if err == nil || !strings.HasPrefix(err.Error(), p+":3: ") {
 		t.Errorf("error %v, want it to begin %s:3:", err, p)

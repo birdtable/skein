@@ -19,7 +19,7 @@ import (
 // profile the shell it was started from happened to have, or a linter's
 // cache in the worktree is wiped by every install.
 func TestAFleetsEnvReachesTheSettingsFileAndConfigShowNamesItsFile(t *testing.T) {
-	roster := `project = "acme"
+	roster := `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2

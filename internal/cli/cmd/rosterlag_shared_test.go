@@ -18,7 +18,7 @@ import (
 // sharedTop is the roster at the top of a shared roster clone: its phase
 // and its run logs are in the clone's own repo, and its planner works in
 // that repo too, from a worktree of its own.
-const sharedTop = `project  = "acme"
+const sharedTop = `fleet    = "acme"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 1
@@ -33,7 +33,7 @@ planner = { kind = "planner", repo = "acme/fleet" }
 
 // sharedSub is a second project's roster in a sub-folder of the same clone,
 // its run logs in the clone's repo.
-const sharedSub = `project  = "tidy"
+const sharedSub = `fleet    = "tidy"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 1
@@ -73,8 +73,7 @@ func sharedRoster(t *testing.T, file, body string, clones map[string]string) *ro
 // projects say nothing, and a roster change pushed for one of them waits
 // until a person pulls the clone by hand.
 func TestTheRoundFastForwardsARosterCloneSharedByProjects(t *testing.T) {
-	t.Setenv("XDG_STATE_HOME", isolate.TempDir(t))
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	isolate.Folders(t)
 	swap(t, &GitWrite, workspace.GitWrite(gitwrite.Writer{}))
 	ctx := context.Background()
 	d := envDirs(t)

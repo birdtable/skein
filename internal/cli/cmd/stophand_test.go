@@ -10,7 +10,7 @@ import (
 )
 
 // stopRoster is acme with one builder.
-const stopRoster = `project = "acme"
+const stopRoster = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2

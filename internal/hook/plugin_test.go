@@ -25,8 +25,8 @@ import (
 // a skill is written under a name Claude never loads.
 func TestThePluginsSpec(t *testing.T) {
 	t.Parallel()
-	s := Plugin("/usr/local/bin/skein")
-	if s.Program != "/usr/local/bin/skein" || !slices.Equal(s.Events, Events) || s.Contract < 1 {
+	s := Plugin(skeinAt)
+	if s.Program != skeinAt || !slices.Equal(s.Events, Events) || s.Contract < 1 {
 		t.Errorf("spec %+v", s)
 	}
 	for ev, word := range map[string]string{EvSessionStart: WakeAtBind, EvStop: WaitAtStop, EvFileChanged: ""} {
@@ -115,14 +115,14 @@ func quoted(s string) []string {
 
 // The plugin carries the team skill, skein:team, with the frontmatter
 // Claude loads a skill by, and every command it names is one skein line a
-// lead runs as it is: no brace, cd or chain, and --apply where it changes
-// something. That a lead's park of another team's agent is refused is
+// lead runs as it is: no brace, cd or chain, and no --apply, which is
+// refused. That a lead's park of another team's agent is refused is
 // skein's, held by TestALeadActsOnlyOnTheAgentsUnderIt.
 //
 // What it costs when this fails: a lead has no way to put away the agents
 // it knows are idle, so their seats stay held while new starts queue.
 func TestThePluginCarriesTheTeamSkill(t *testing.T) {
-	if Plugin("/usr/local/bin/skein").Skills["team"] != TeamSkill {
+	if Plugin(skeinAt).Skills["team"] != TeamSkill {
 		t.Fatal("the plugin does not carry the team skill")
 	}
 	verbs := map[string]bool{}
@@ -138,8 +138,8 @@ func TestThePluginCarriesTheTeamSkill(t *testing.T) {
 		}
 		at := names.Typed(f[1:])
 		verbs[at] = true
-		if at != names.Status && !strings.HasSuffix(cmd, " --apply") {
-			t.Errorf("%q changes something and does not end in --apply", cmd)
+		if strings.Contains(cmd, retired.Apply) {
+			t.Errorf("%q writes --apply, which is refused", cmd)
 		}
 	}
 	for _, v := range []string{names.Status, names.Park, names.Stop, names.Send, names.Start} {
@@ -150,16 +150,16 @@ func TestThePluginCarriesTheTeamSkill(t *testing.T) {
 }
 
 // The dispatch skill ships beside standdown, the same in every project, and
-// names a dispatch's steps in order: the ticket, skein agent send --apply, the run
+// names a dispatch's steps in order: the ticket, skein agent send, the run
 // log line. Its commands ask a person about nothing, and it names
 // no project.
 func TestTheDispatchSkillShipsBesideStandDown(t *testing.T) {
-	got := Plugin("/usr/local/bin/skein").Skills["dispatch"]
+	got := Plugin(skeinAt).Skills["dispatch"]
 	if got != DispatchSkill || !strings.HasPrefix(got, "---\nname: dispatch\ndescription: ") {
 		t.Fatalf("the plugin does not carry the dispatch skill:\n%s", got)
 	}
 	last := -1
-	for _, step := range []string{"Your role card says where tickets live", "skein agent send <agent> <ticket> --apply", "DISPATCH (<your name>)"} {
+	for _, step := range []string{"Your role card says where tickets live", "skein agent send <agent> <ticket>`", "DISPATCH (<your name>)"} {
 		i := strings.Index(got, step)
 		if i < 0 || i < last {
 			t.Errorf("step %q is missing or out of order", step)
@@ -182,7 +182,7 @@ func TestTheDispatchSkillShipsBesideStandDown(t *testing.T) {
 // so the skill sends the agent to no fetch of the card, the phase or the
 // log, and the brief names the skill.
 func TestPickupSkillTakesTheBriefAsGiven(t *testing.T) {
-	if got := Plugin("/usr/local/bin/skein").Skills["pickup"]; got != PickupSkill || !strings.HasPrefix(got, "---\nname: pickup\ndescription: ") {
+	if got := Plugin(skeinAt).Skills["pickup"]; got != PickupSkill || !strings.HasPrefix(got, "---\nname: pickup\ndescription: ") {
 		t.Fatalf("the plugin does not carry the pickup skill:\n%s", got)
 	}
 	for _, want := range []string{"Do not read the phase or the run log again", "the card was not", "never overrules them", "marks `unread:`", "git fetch", "Read it once, whole", "the way your role\n   card says"} {

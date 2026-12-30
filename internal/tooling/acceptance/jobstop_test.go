@@ -22,10 +22,10 @@ func asCaller(env map[string]string, agent string) map[string]string {
 	for k, v := range env {
 		out[k] = v
 	}
-	delete(out, "SKEIN_PROJECT")
+	delete(out, "SKEIN_FLEET")
 	delete(out, "SKEIN_AGENT")
 	if agent != "" {
-		out["SKEIN_PROJECT"], out["SKEIN_AGENT"] = "acme", agent
+		out["SKEIN_FLEET"], out["SKEIN_AGENT"] = "acme", agent
 	}
 	return out
 }
@@ -102,7 +102,7 @@ func TestJobStopEndsAnAgentsOwnRunAndAPersonsAnyAfterThePlan(t *testing.T) {
 	}
 
 	run := holdRun(t, env, "builder-3")
-	if r := stop("builder-2", "heavy-test", "--apply"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "slot 0 is acme/builder-3's") || strings.Contains(r.Out(), "stopped heavy-test") {
+	if r := stop("builder-2", "heavy-test"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "slot 0 is acme/builder-3's") || strings.Contains(r.Out(), "stopped heavy-test") {
 		t.Fatalf("builder-2 stopping builder-3's run: exit %d:\n%s", r.Code, r.Out())
 	}
 	if !held() {
@@ -111,7 +111,7 @@ func TestJobStopEndsAnAgentsOwnRunAndAPersonsAnyAfterThePlan(t *testing.T) {
 	if r := stop("builder-3", "heavy-test", "--dry-run"); r.Code != 0 || !strings.Contains(r.Out(), "would stop heavy-test slot 0") || !held() {
 		t.Fatalf("builder-3's dry run: exit %d, the run held %t:\n%s", r.Code, held(), r.Out())
 	}
-	if r := stop("builder-3", "heavy-test", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "stopped heavy-test slot 0: acme/builder-3's sh -c") {
+	if r := stop("builder-3", "heavy-test"); r.Code != 0 || !strings.Contains(r.Out(), "stopped heavy-test slot 0: acme/builder-3's sh -c") {
 		t.Fatalf("builder-3 stopping its own run: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run.Wait(); r.Code == 0 {
@@ -136,7 +136,7 @@ func TestJobStopEndsAnAgentsOwnRunAndAPersonsAnyAfterThePlan(t *testing.T) {
 		t.Error("the slot is held after a person's stop")
 	}
 
-	if r := stop("builder-2", "0f1e2d3c-4b5a-4968-8776-655443322110", "--apply"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "a job is not a session") {
+	if r := stop("builder-2", "0f1e2d3c-4b5a-4968-8776-655443322110"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "a job is not a session") {
 		t.Errorf("a session id: exit %d:\n%s", r.Code, r.Out())
 	}
 }
@@ -152,7 +152,7 @@ func TestJobListsEachRunsAgentPidTreeAndStart(t *testing.T) {
 	env := heavyTestMachine(t)
 	run := holdRun(t, env, "builder-3")
 	defer func() {
-		_ = clitest.RunIn(t, t.TempDir(), asCaller(env, "builder-3"), "job", "stop", "heavy-test", "--apply")
+		_ = clitest.RunIn(t, t.TempDir(), asCaller(env, "builder-3"), "job", "stop", "heavy-test")
 		_ = run.Wait()
 	}()
 

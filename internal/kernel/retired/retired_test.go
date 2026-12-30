@@ -164,9 +164,9 @@ func TestLineNamesTheReplacement(t *testing.T) {
 		{Flag, "up --watch", "skein up --watch: now skein fleet start, which starts what waits or falls from then on"},
 		{Flag, "export --name", "skein export --name: gone in 0.6, an export names its own folder, and skein data export --to says where that goes"},
 		{Flag, "init --project", "skein init --project: now skein fleet init --name"},
-		{Flag, "--apply", "skein --apply: refused from v0.7, a command acts, and -n previews"},
+		{Flag, "--apply", "--apply is gone: the command acts without it, and --dry-run previews"},
 		{Env, "SKEIN_PROJECT", "SKEIN_PROJECT: now SKEIN_FLEET"},
-		{Key, "project", "skein.toml's project: now fleet, refused from v0.7"},
+		{Key, "project", "skein.toml's project: now fleet"},
 	}
 	for _, c := range cases {
 		r, ok := Find(c.kind, c.old)

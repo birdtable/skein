@@ -9,6 +9,19 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
+// drives is whether a whole path of this system names a drive.
+func drives() bool { return filepath.IsAbs("C:/") }
+
+// inShell is dir as the session's shell writes it: on drive C: as Git Bash
+// has it where the system has drives, since a folder with none is Git Bash's
+// own there, and as it is everywhere else.
+func inShell(dir string) string {
+	if !drives() {
+		return dir
+	}
+	return "/c" + dir
+}
+
 // A push named by its whole folder is judged in that folder, as the session's
 // shell writes it: on Windows Git Bash's /c/fleet, or C:/fleet after a cd.
 //
@@ -25,8 +38,8 @@ func TestAPushIsJudgedInTheFolderItsShellNames(t *testing.T) { //nolint:parallel
 	fleet := isolate.TempDir(t)
 	whole := filepath.ToSlash(fleet)
 	inBash := whole // where a drive names no folder, the shell's name is the system's
-	if vol := filepath.VolumeName(fleet); vol != "" {
-		inBash = "/" + strings.ToLower(vol[:1]) + strings.TrimPrefix(whole, vol)
+	if drive, rest, named := strings.Cut(whole, ":"); named && drives() {
+		inBash = "/" + strings.ToLower(drive) + rest
 	}
 	for _, line := range []string{
 		"git -C " + inBash + " push origin HEAD:main",
@@ -57,17 +70,16 @@ func TestAPushFromAFolderOnlyTheShellKnowsIsRefused(t *testing.T) { //nolint:par
 		asked++
 		return false, nil
 	}
-	drives := filepath.VolumeName(isolate.TempDir(t)) != ""
 	for _, line := range []string{
-		"git -C /tmp/repo push origin HEAD:main",
-		"cd /tmp/repo && git push origin HEAD:main",
-		"git.exe -C /tmp/repo push origin HEAD:main",
+		"git -C /box/repo push origin HEAD:main",
+		"cd /box/repo && git push origin HEAD:main",
+		"git.exe -C /box/repo push origin HEAD:main",
 	} {
 		asked = 0
 		x.run("PreToolUse", GuardGate, bash(line))
 		r := denied(t, x)
-		if refused := strings.Contains(r, "/tmp/repo, a folder only Git Bash knows") && strings.Contains(r, "git -C C:/repo push"); refused != drives || (asked == 0) != drives {
-			t.Errorf("%q: %q, the roster's repo asked for %d times; this system has drives: %v", line, r, asked, drives)
+		if refused := strings.Contains(r, "/box/repo, a folder only Git Bash knows") && strings.Contains(r, "git -C C:/repo push"); refused != drives() || (asked == 0) != drives() {
+			t.Errorf("%q: %q, the roster's repo asked for %d times; this system has drives: %v", line, r, asked, drives())
 		}
 	}
 }

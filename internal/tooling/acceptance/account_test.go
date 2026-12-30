@@ -32,11 +32,11 @@ func twoHomes(t *testing.T) (root, office string, env map[string]string, run fun
 	if err := os.WriteFile(mt, enginetest.Machine(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	return root, office, env, run
@@ -82,8 +82,8 @@ func TestAPinnedAgentStartsInItsHome(t *testing.T) {
 			t.Errorf("a home's folder is printed:\n%s", out)
 		}
 	}
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
-		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
+	if r := run("fleet", "start"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
+		t.Fatalf("up: exit %d:\n%s", r.Code, r.Out())
 	}
 	if e := sessionEnv(t, env, "tidy_builder-1"); !strings.Contains(e, "CLAUDE_CONFIG_DIR="+office+"\n") {
 		t.Errorf("the session's environment:\n%s", e)
@@ -109,8 +109,8 @@ func TestAnAutoAgentStartsInTheDefaultHome(t *testing.T) {
 	if r := run("agent", "show", "builder-1"); r.Code != 0 || !strings.Contains(r.Stdout, "auto → default (work)") || !strings.Contains(r.Stdout, "cswap active") {
 		t.Errorf("config show:\n%s", r.Out())
 	}
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
-		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
+	if r := run("fleet", "start"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
+		t.Fatalf("up: exit %d:\n%s", r.Code, r.Out())
 	}
 	if e := sessionEnv(t, env, "tidy_builder-1"); strings.Contains(e, "CLAUDE_CONFIG_DIR") {
 		t.Errorf("an auto start set the home:\n%s", e)
@@ -210,18 +210,18 @@ func TestPastLimitStartsAHeldAgentAndTheLedgerSaysSo(t *testing.T) {
 	if err := os.WriteFile(mt, enginetest.Machine("[guards]\naccount = true\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "limit, until") {
+	if r := run("agent", "start", "builder-1"); r.Code != 0 || !strings.Contains(r.Out(), "limit, until") {
 		t.Fatalf("held without the flag: exit %d:\n%s", r.Code, r.Out())
 	}
 	env["SKEIN_AGENT"] = "x"
-	if r := run("agent", "start", "builder-1", "--past-limit", "--apply"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "--past-limit is a person's to give") {
+	if r := run("agent", "start", "builder-1", "--past-limit"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "--past-limit is a person's to give") {
 		t.Errorf("an agent's flag: exit %d:\n%s", r.Code, r.Out())
 	}
 	delete(env, "SKEIN_AGENT")
 	if r := run("agent", "start", "builder-1", "--past-limit", "--json", "--dry-run"); r.Code != 0 || !strings.Contains(r.Stdout, "past it by --past-limit") || !strings.Contains(r.Stdout, `"past_limit": true`) {
 		t.Errorf("the dry run's plan: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "start", "builder-1", "--past-limit", "--apply"); r.Code != 0 {
+	if r := run("agent", "start", "builder-1", "--past-limit"); r.Code != 0 {
 		t.Fatalf("with the flag: exit %d:\n%s", r.Code, r.Out())
 	}
 	if _, err := os.Stat(filepath.Join(env["SKEIN_FAKE_TMUX_DIR"], "sessions", "tidy_builder-1")); err != nil {
@@ -248,18 +248,18 @@ func TestAccountFlagPutsAStartOnThatHome(t *testing.T) {
 	_, office, env, run := twoHomes(t)
 	env["CLAUDE_CONFIG_DIR"] = ""
 	env["HOME"] = t.TempDir()
-	if r := run("agent", "start", "builder-1", "--account", "ghost", "--apply"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "no config home is that account") {
+	if r := run("agent", "start", "builder-1", "--account", "ghost"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "no config home is that account") {
 		t.Errorf("an unknown label: exit %d:\n%s", r.Code, r.Out())
 	}
 	env["SKEIN_AGENT"] = "x"
-	if r := run("agent", "start", "builder-1", "--account", "office", "--apply"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "--account is a person's to give") {
+	if r := run("agent", "start", "builder-1", "--account", "office"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "--account is a person's to give") {
 		t.Errorf("an agent's flag: exit %d:\n%s", r.Code, r.Out())
 	}
 	delete(env, "SKEIN_AGENT")
 	if r := run("agent", "start", "builder-1", "--account", "office", "--dry-run"); !strings.Contains(r.Out(), "· home office (account-1)") {
 		t.Errorf("the dry run's plan: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "start", "builder-1", "--account", "office", "--apply"); r.Code != 0 {
+	if r := run("agent", "start", "builder-1", "--account", "office"); r.Code != 0 {
 		t.Fatalf("start --account: exit %d:\n%s", r.Code, r.Out())
 	}
 	e := sessionEnv(t, env, "tidy_builder-1")
@@ -288,14 +288,14 @@ func TestAQueuedAccountStartKeepsItsHomeThroughTheRelease(t *testing.T) {
 	if err := os.WriteFile(mt, []byte(strings.Replace(string(body), "account = false", "account = true", 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("agent", "start", "builder-1", "--account", "office", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "starts on office: asked for with --account") {
+	if r := run("agent", "start", "builder-1", "--account", "office"); r.Code != 0 || !strings.Contains(r.Out(), "starts on office: asked for with --account") {
 		t.Fatalf("held at the reserve: exit %d:\n%s", r.Code, r.Out())
 	}
 	led := enginetest.Ledger(t, env, "tidy")
 	if !strings.Contains(led, `"account":"office"`) {
 		t.Errorf("the queue line does not keep the account:\n%s", led)
 	}
-	if r := run("agent", "start", "builder-1", "--past-limit", "--apply"); r.Code != 0 {
+	if r := run("agent", "start", "builder-1", "--past-limit"); r.Code != 0 {
 		t.Fatalf("the release: exit %d:\n%s", r.Code, r.Out())
 	}
 	if e := sessionEnv(t, env, "tidy_builder-1"); !strings.Contains(e, "CLAUDE_CONFIG_DIR="+office+"\n") {

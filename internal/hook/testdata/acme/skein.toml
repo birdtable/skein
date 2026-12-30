@@ -1,5 +1,5 @@
 # A made-up fleet for the hook's tests (R7).
-project  = "acme"
+fleet    = "acme"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 6

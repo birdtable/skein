@@ -24,11 +24,9 @@ import (
 func TestStatusNamesARunningAgentsHeldNotes(t *testing.T) {
 	t.Cleanup(inbox.Register()) // the build wires the inbox in cmd/skein; a test wires its own
 	t.Setenv("FAKE_CLAUDE_MODE", "fail")
-	home, data := t.TempDir(), t.TempDir()
+	home := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", home)
-	t.Setenv("XDG_DATA_HOME", data)
-	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	isolate.Folders(t)
 	sessions := filepath.Join(home, "sessions")
 	hub := filepath.Join(envDirs(t).Data, "acme", "agents", "hub")
 	for _, d := range []string{sessions, hub} {

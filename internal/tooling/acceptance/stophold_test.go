@@ -27,14 +27,14 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	// 250 ms, not every 2 s, so its rounds come soon after the stop's closes land
 	env["SKEIN_WATCH_POLL"] = "250ms"
 	enginetest.Start(t, dir, env)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--agents", "3", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--agents", "3"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
 	for _, a := range []string{"lead", "builder-1", "e2e"} {
 		pushed(t, filepath.Join(agents, a))
 	}
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	// the hold's words for a fleet's stop, up to its time
@@ -43,8 +43,8 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	// the lead starts first and the two under it once it is at its prompt:
 	// an up a round, at most three
 	for i := 0; i < 3 && starts() < 3; i++ {
-		if r := run("fleet", "start", "--apply"); r.Code != 0 {
-			t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
+		if r := run("fleet", "start"); r.Code != 0 {
+			t.Fatalf("up: exit %d:\n%s", r.Code, r.Out())
 		}
 	}
 	if starts() != 3 {
@@ -63,10 +63,10 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	until("the watch's first round", func() bool { return strings.Contains(log(), "the watch started") })
 
 	done := clitest.ClaudeHooks(t, env, "tidy")
-	r := run("fleet", "stop", "--apply", "--wait", "20s")
+	r := run("fleet", "stop", "--wait", "20s")
 	done()
 	if r.Code != 0 || !strings.Contains(r.Out(), "3 stood down clean") || !strings.Contains(r.Out(), "builder-1, e2e, lead stay stopped until skein fleet start") {
-		t.Fatalf("stop --all --apply: exit %d:\n%s", r.Code, r.Out())
+		t.Fatalf("stop --all: exit %d:\n%s", r.Code, r.Out())
 	}
 	if owned := engineFleets(t, env); len(owned) != 0 {
 		t.Fatalf("a stop that left no agent up left the fleet on the Engine's list: %+v", owned)
@@ -83,8 +83,8 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	// the start of one releases its hold and brings the fleet back, and the
 	// rounds that follow leave the other two down
 	was := len(log())
-	if r := run("agent", "start", "lead", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "lead, held down by a stop") {
-		t.Fatalf("start lead --apply: exit %d:\n%s", r.Code, r.Out())
+	if r := run("agent", "start", "lead"); r.Code != 0 || !strings.Contains(r.Out(), "lead, held down by a stop") {
+		t.Fatalf("start lead: exit %d:\n%s", r.Code, r.Out())
 	}
 	since := func() string { return log()[was:] }
 	until("a round with the other two held", func() bool {
@@ -99,15 +99,15 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	}
 	// a person releases the holds while the rounds go on: the fleet's one
 	// worker takes the Commands and its rounds in turn, so none is started twice
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "builder-1, e2e, held down by a stop") {
-		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
+	if r := run("fleet", "start"); r.Code != 0 || !strings.Contains(r.Out(), "builder-1, e2e, held down by a stop") {
+		t.Fatalf("up: exit %d:\n%s", r.Code, r.Out())
 	}
 	until("the two others' starts", func() bool { return starts() >= 6 })
 	if n := starts(); n != 6 {
 		t.Errorf("%d sessions started in all, not the three and the three again:\n%s", n, calls(t, env))
 	}
 	if r := run("fleet", "start", "-n"); strings.Contains(r.Out(), stoodDownByAPerson) {
-		t.Errorf("the holds outlived up --apply:\n%s", r.Out())
+		t.Errorf("the holds outlived up:\n%s", r.Out())
 	}
 }
 
@@ -117,11 +117,11 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 func oneBuilder(t *testing.T) (string, map[string]string, func(args ...string) clitest.Result) {
 	t.Helper()
 	dir, env, run := fleetMachine(t)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	return dir, env, run

@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strconv"
 	"testing"
+
+	"github.com/birdtable/go-files/trust/trusttest"
 )
 
 // otherGroup is a group of this machine the test's account is not in.
@@ -53,13 +55,14 @@ func TestMkdirGroupMakesForItsOwnGroupsAlone(t *testing.T) {
 	parent := t.TempDir()
 	dir := filepath.Join(parent, "made")
 	for range 2 { // the second takes the folder as the first made it
-		if err := MkdirGroup(dir, own.Name, 0o750); err != nil {
+		if err := MkdirGroup(dir, own.Name, os.FileMode(0o750)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if fi, err := os.Lstat(dir); err != nil || !fi.IsDir() || fi.Mode().Perm() != 0o750 {
-		t.Errorf("the folder is %v, %v; want a folder 0750", fi, err)
+	if fi, err := os.Lstat(dir); err != nil || !fi.IsDir() {
+		t.Fatalf("the folder is %v, %v; want a folder", fi, err)
 	}
+	trusttest.Perm(t, dir, 0o750)
 
 	for name, c := range map[string]struct {
 		group string
@@ -69,7 +72,7 @@ func TestMkdirGroupMakesForItsOwnGroupsAlone(t *testing.T) {
 		"no such":   {"no-such-group-3454", fs.ErrNotExist},
 	} {
 		refused := filepath.Join(parent, "refused")
-		if err := MkdirGroup(refused, c.group, 0o750); !errors.Is(err, c.want) {
+		if err := MkdirGroup(refused, c.group, os.FileMode(0o750)); !errors.Is(err, c.want) {
 			t.Errorf("%s group %q: %v, want %v", name, c.group, err, c.want)
 		}
 		if _, err := os.Lstat(refused); !errors.Is(err, fs.ErrNotExist) {
@@ -80,10 +83,10 @@ func TestMkdirGroupMakesForItsOwnGroupsAlone(t *testing.T) {
 	if err := os.Chmod(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := MkdirGroup(dir, own.Name, 0o750); err == nil {
+	if err := MkdirGroup(dir, own.Name, os.FileMode(0o750)); err == nil {
 		t.Error("a folder already there with another mode was taken")
 	}
-	if err := MkdirGroup("made", own.Name, 0o750); err == nil {
+	if err := MkdirGroup("made", own.Name, os.FileMode(0o750)); err == nil {
 		t.Error("a relative folder was taken")
 	}
 }

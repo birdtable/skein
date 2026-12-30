@@ -96,7 +96,7 @@ func TestTheTypedAnswersAreThePages(t *testing.T) { //nolint:paralleltest // ser
 	}
 
 	t.Run("a fleet at rest", func(t *testing.T) { //nolint:paralleltest // serial: as its test
-		shop := newProject(t, strings.Replace(asleepRoster, `project = "acme"`, `project = "shop"`, 1))
+		shop := newProject(t, strings.Replace(asleepRoster, `fleet = "acme"`, `fleet = "shop"`, 1))
 		var rests []AgentStatus
 		for i, a := range pageAgents(30, contract.Exited) {
 			a.Team = fmt.Sprintf("team-%d", i%4)

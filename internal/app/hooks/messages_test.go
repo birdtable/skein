@@ -229,7 +229,7 @@ func TestThePastTheLimitLineSaysWhereTheMessageWentAndHowToTakeItBack(t *testing
 	want := "held for builder-2: you are past message_max to it in the window, so this joins the notes waiting in its inbox, " +
 		"which skein delivers together as one at its next delivery. Nothing is lost; still, batch what comes next into one message at your next checkpoint. " +
 		"It is msg-tu" + strconv.Itoa(roster.DefaultMessageMax) + ": "
-	if !strings.HasPrefix(why, want) || !strings.Contains(why, "--withdraw msg-tu"+strconv.Itoa(roster.DefaultMessageMax)+" --apply takes it back while it is held") {
+	if !strings.HasPrefix(why, want) || !strings.Contains(why, "--withdraw msg-tu"+strconv.Itoa(roster.DefaultMessageMax)+" takes it back while it is held") {
 		t.Errorf("the line is %q, want it to start %q and say how to take it back", why, want)
 	}
 }

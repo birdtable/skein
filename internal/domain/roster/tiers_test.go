@@ -15,7 +15,7 @@ import (
 // landing refused, and learns why only from the refusal.
 func TestARosterWithNoTiersIsToldTheLineToAdd(t *testing.T) {
 	t.Parallel()
-	const base = "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n"
+	const base = "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n"
 	const agent = "[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n"
 	for name, c := range map[string]struct {
 		toml string

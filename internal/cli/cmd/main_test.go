@@ -40,6 +40,7 @@ import (
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/eventbook"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/standin"
 	"github.com/birdtable/skein/internal/view/read"
 )
@@ -147,7 +148,7 @@ func TestMain(m *testing.M) {
 		// A doctor test that wants a real cache sets its own variable to a
 		// folder it made, with t.Setenv.
 		for k, v := range map[string]string{
-			"SKEIN_CLAUDE": claudeStandIn, "SKEIN_CSWAP_DIR": tmp + "/no-switcher", "XDG_CONFIG_HOME": tmp,
+			"SKEIN_CLAUDE": claudeStandIn, "SKEIN_CSWAP_DIR": tmp + "/no-switcher", isolate.FolderVars().Config: tmp,
 			"GOCACHE": tmp + "/no-gocache", "GOMODCACHE": tmp + "/no-modcache",
 			"GOLANGCI_LINT_CACHE": tmp + "/no-lint-cache",
 		} {
@@ -174,7 +175,7 @@ func TestMain(m *testing.M) {
 //
 // What it costs when this fails: a test reads the variables of the agent running the suite, and passes or fails with who ran it.
 func TestNoAgentsVariableReachesTheCommands(t *testing.T) {
-	for _, k := range []string{"SKEIN_AGENT", "SKEIN_PROJECT", "SKEIN_KIND", "SKEIN_CONFIG", "SKEIN_START_ID"} {
+	for _, k := range []string{"SKEIN_AGENT", "SKEIN_FLEET", "SKEIN_KIND", "SKEIN_CONFIG", "SKEIN_START_ID"} {
 		if v, ok := os.LookupEnv(k); ok {
 			t.Errorf("%s=%s reaches the commands", k, v)
 		}

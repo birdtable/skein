@@ -12,7 +12,7 @@ import (
 
 // jobCatchRoster is two builders on two repos, neither of which has a
 // main clone: what a job catches is read from machine.toml alone.
-const jobCatchRoster = `project  = "tidy"
+const jobCatchRoster = `fleet    = "tidy"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 2

@@ -174,7 +174,7 @@ binding writers, and the watchers. `hook.Machine()` is the binary's.
 
 What a launch gives the hook: the per-agent settings file carries
 `crossSessionInbound` from `roster.Effective.Inbound`, and `SKEIN_CONFIG` from
-`Effective.Hash` in its `env`, with `SKEIN_FLEET` (and `SKEIN_PROJECT`, its old name), `SKEIN_AGENT`, `SKEIN_START_ID`,
+`Effective.Hash` in its `env`, with `SKEIN_FLEET`, `SKEIN_AGENT`, `SKEIN_START_ID`,
 `SKEIN_KIND` and `SKEIN_CACHE_DIR` (the agent's tools' caches folder); every start calls `startconfig.Record(e)` first, and registers the fleet, which
 the hook loads it through.
 

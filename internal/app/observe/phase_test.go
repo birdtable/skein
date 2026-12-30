@@ -116,7 +116,7 @@ func TestAPausedPhaseAndItsCache(t *testing.T) {
 // agent may ask.
 func TestNoPhaseIsAlwaysBuilding(t *testing.T) {
 	t.Parallel()
-	f, err := rostertree.ParseRoster("skein.toml", []byte("project = \"tidy\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[agents]\nbuilder = { kind = \"builder\", repo = \"me/tidy\" }\n"))
+	f, err := rostertree.ParseRoster("skein.toml", []byte("fleet = \"tidy\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[agents]\nbuilder = { kind = \"builder\", repo = \"me/tidy\" }\n"))
 	if err != nil {
 		t.Fatal(err)
 	}

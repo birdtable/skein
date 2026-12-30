@@ -1,5 +1,5 @@
 action apply
-run    skein fleet start --apply
+run    skein fleet start
 exit   0
 --- stdout
 tidy: starting the fleet, 1 agent
@@ -10,6 +10,5 @@ tidy: starting the fleet, 1 agent
 
 0 started, 1 queued.  1 warning
 --- stderr
---apply isn't needed: skein acts without it. From v0.7 it's refused.
 --- ledger
 {"schema":2,"at":"<time>","project":"tidy","agent":"builder-1","action":"queued","reason":"machine cap 0 reached (none counted)","by":"operator","seq":1,"payload_digest":"<hash>","prev_hash":"0000000000000000000000000000000000000000000000000000000000000000","hash":"<hash>"}

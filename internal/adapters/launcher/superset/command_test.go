@@ -22,7 +22,7 @@ func TestCommandForm(t *testing.T) { //nolint:paralleltest // serial: fakeSupers
 	c := spec.Command{
 		Argv: []string{"claude", "--settings", "/s/builder-2/settings.json", "--plugin-dir", "/p/skein", "--", "Pick up your next ticket."},
 		Dir:  "/h/agents/builder-2",
-		Env:  map[string]string{"SKEIN_PROJECT": "acme", "SKEIN_AGENT": "builder-2", "SKEIN_RUN": "01JDQ8Z4XKV3MW0000000000AA"},
+		Env:  map[string]string{"SKEIN_FLEET": "acme", "SKEIN_AGENT": "builder-2", "SKEIN_RUN": "01JDQ8Z4XKV3MW0000000000AA"},
 	}
 	if _, err := s.Start(context.Background(), "acme", "builder-2", c); err != nil {
 		t.Fatal(err)
@@ -36,7 +36,7 @@ func TestCommandForm(t *testing.T) { //nolint:paralleltest // serial: fakeSupers
 	if !strings.Contains(created, "--command ") {
 		t.Fatalf("no terminal was created with a --command:\n%s", calledSuperset(t, dir))
 	}
-	for _, want := range []string{"--settings /s/builder-2/settings.json", "--plugin-dir /p/skein", "SKEIN_PROJECT=acme", "SKEIN_AGENT=builder-2", "SKEIN_RUN=01JDQ8Z4XKV3MW0000000000AA", "exec env"} {
+	for _, want := range []string{"--settings /s/builder-2/settings.json", "--plugin-dir /p/skein", "SKEIN_FLEET=acme", "SKEIN_AGENT=builder-2", "SKEIN_RUN=01JDQ8Z4XKV3MW0000000000AA", "exec env"} {
 		if !strings.Contains(created, want) {
 			t.Errorf("the terminal's command lacks %q:\n%s", want, created)
 		}

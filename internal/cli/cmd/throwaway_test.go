@@ -18,7 +18,7 @@ import (
 // the operator's clone of the roster, beside whatever the operator has open
 // there, and its stop is refused over files it never touched.
 func TestAThrowawayStartsInAFolderOfItsOwn(t *testing.T) {
-	p := newProject(t, `project = "acme"
+	p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2

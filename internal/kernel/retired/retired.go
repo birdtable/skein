@@ -2,8 +2,9 @@
 // flags, environment variables and skein.toml keys, each beside what
 // replaces it.
 //
-// The refusals and `skein fleet check` read this table and word nothing
-// themselves, so the two never disagree.
+// `skein fleet check`, the deny rules and the suggestion for an unknown
+// command read this table: the names themselves are unknown commands and flags
+// since 0.7, but for --apply, which is refused in its row's words.
 // A name leaves internal/kernel/names only with its row here, which
 // TestEveryNameNamesLeftIsHere holds.
 //
@@ -25,11 +26,9 @@ const (
 	Key     Kind = "config key"  // a key in skein.toml
 )
 
-// Reason is the reason token every refusal of a retired name gives.
-const Reason = "renamed"
-
-// Exit is the exit code a refused name ends with: 2, a usage error.
-const Exit = 2
+// Apply is the flag a command took to act, before it acted when typed. It is
+// refused by itself, on any command that acts.
+const Apply = "--apply"
 
 // A Name is one row: what 0.4 called it and what 0.6 does.
 type Name struct {
@@ -45,9 +44,6 @@ type Name struct {
 	// Also is the other 0.6 form that does what the old name did. A deny rule
 	// on the old name holds it too (Denied).
 	Also string
-	// Warns is true for a name read for one release with a warning, not
-	// refused: --apply (decision 4) and skein.toml's project key.
-	Warns bool
 }
 
 // The 0.6 forms more than one row names.
@@ -109,7 +105,7 @@ var rows = []Name{ //nolint:gochecknoglobals // the one table, read through All,
 
 	// Flags: the approved names of the 0.6 command line's fixed meanings.
 	{Kind: Flag, Old: "--project", New: "--fleet"},
-	{Kind: Flag, Old: "--apply", New: "", Note: "a command acts, and -n previews", Warns: true},
+	{Kind: Flag, Old: Apply, New: "", Note: "the command acts without it, and --dry-run previews"},
 	{Kind: Flag, Old: "up --watch", New: fleetStart, Note: "which starts what waits or falls from then on"},
 	{Kind: Flag, Old: "up --once", New: fleetStart, Note: "one round is what it makes"},
 	{Kind: Flag, Old: "up --watch-binary", New: "", Note: "a candidate binary never runs the rounds"},
@@ -124,7 +120,7 @@ var rows = []Name{ //nolint:gochecknoglobals // the one table, read through All,
 
 	// Environment and config.
 	{Kind: Env, Old: "SKEIN_PROJECT", New: "SKEIN_FLEET"},
-	{Kind: Key, Old: "project", New: fleetNoun, Warns: true},
+	{Kind: Key, Old: "project", New: fleetNoun},
 }
 
 // All is every row, in the table's order. The slice is a copy.
@@ -214,10 +210,13 @@ func hasFlag(words []string, flag string) bool {
 	return false
 }
 
-// Line is the one line a refusal or a warning prints for the row:
+// Line is the one line a finding, a refusal or a warning prints for the row:
 // "skein up: now skein fleet start". It names the replacement, or says
 // that nothing replaces the name, and adds the row's note after a comma.
 func (n Name) Line() string {
+	if n.Kind == Flag && n.Old == Apply {
+		return Apply + " is gone: " + n.Note
+	}
 	old, now := n.Old, n.New
 	if n.Kind == Command || n.Kind == Flag {
 		old = "skein " + old
@@ -232,11 +231,6 @@ func (n Name) Line() string {
 	switch {
 	case now != "":
 		line += "now " + now
-		if n.Warns {
-			line += ", refused from v0.7"
-		}
-	case n.Warns:
-		line += "refused from v0.7"
 	case n.Note != "":
 		line += "gone in 0.6"
 	default:

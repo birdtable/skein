@@ -21,7 +21,7 @@ import (
 func TestDoctorListsEachFolderWithItsOwnerAndMarksAnOrphan(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
@@ -73,10 +73,10 @@ func TestDoctorListsEachFolderWithItsOwnerAndMarksAnOrphan(t *testing.T) {
 func TestATwiceClaimedFolderIsWarnedOfAndRemoveKeepsIt(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
-	if r := run("fleet", "init", "--name", "tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "add", "scout", "--kind", "builder", "--apply"); r.Code != 0 {
+	if r := run("agent", "add", "scout", "--kind", "builder"); r.Code != 0 {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())
 	}
 	theirs := filepath.Join(dir, "skein.toml")

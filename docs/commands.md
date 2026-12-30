@@ -10,9 +10,9 @@ Five commands ask before they act, since what they take away does not come back 
 --with-agents`. No other command asks for a yes. `--yes` answers in advance; with no terminal and no
 `--yes` they exit 2.
 
-An agent's command that acts (`SKEIN_AGENT` set) says which it means until v0.7, `--apply` to act or
-`--dry-run` to preview. One that says neither is refused, exit 2, and runs nothing. A person's `--apply`
-does nothing, and one line on stderr says so. From v0.7 it is refused for both.
+`--apply` is gone, for a person and an agent alike: a command that acts and is given it exits 2 with
+`reason: renamed`, names `--dry-run`, and runs nothing. `skein fleet check` finds it in what the fleet's
+agents read.
 
 A command of one agent needs the agent's name. With none, or an empty one, it exits 2 on the reason
 `no_name`, for a person and an agent alike, so a script whose `$NAME` came out empty never stops the fleet.
@@ -110,7 +110,7 @@ command does while the Engine is down is in [How skein works](how-it-works.md#th
 | `skein engine stop` | stop the Engine, after a plan that says for each fleet how many of its agents run (`--json` names them); it exits cleanly, so the service manager leaves it stopped until `skein engine start` or your next login; it is refused, exit 5, while any agent runs, naming them, in a fleet the Engine keeps or a fleet registered on this machine, one whose state is unread among them, and while a registered fleet's file is gone (`skein fleet remove` drops it); a fleet whose `skein.toml` can't be read is counted from the Engine's rows and the launchers' sessions, and is refused only where an agent runs there or that can't be told, naming `skein fleet check --fleet <name>`, where `--with-agents` stops the Engine and leaves its agents open; an agent started while the stop is under way is not counted, and is stopped with the Engine all the same; `--pause-first` first pauses each agent idle at its prompt, and one that can't be paused, a session its launcher doesn't hold among them, is named and stops nothing, and the next `skein fleet start` brings the paused ones back; `--with-agents` first stands every running agent down, after the word `stop` is typed, or with `--yes` where there is no terminal, and refuses where one runs outside its launcher; a stop whose fleet's loop is still ending says so; the Engine has 40 s for its whole end, and past it says in its log what it still waited for, leaves every goroutine's stack there and ends its process, which stays stopped like any other the service manager was asked to end, and the stop waits 45 s; an agent is refused; an Engine of another release is stopped too, where no launcher of its fleets holds an agent, and is refused with `--pause-first` or `--with-agents`, naming `skein engine restart` |
 | `skein engine restart` | stop the Engine and start it again, through the service manager or, with no unit installed, as `skein engine start` does, then say once for each fleet how many agents run, naming only those that ran before it and do not now (`--json` names every agent; `--dry-run` counts them as they are); agents are not stopped, and their tool calls and sends wait up to 10 s for it to answer; it ends an Engine of another release too, after an upgrade or going back, and says which it ended and which runs now; where the old one has still not ended after the stop's wait it starts nothing and says so, exit 4, safe to try again: `skein engine` shows when it has ended, and `skein engine start` starts the new one |
 | `skein engine logs` | the last 50 lines of the Engine's log, and with `-f` each new one until interrupted (`log` is its older name): asked of the Engine while it is up, read from its day files while it is down, and the panic file named when it holds anything; it starts nothing, and an agent is refused |
-| `skein engine profile` | have the running Engine write what it spends its CPU on over 30 s, and what it allocated before and after, to files in a new folder under `engine/profiles` in its state folder, without a restart; prints the folder and the `go tool pprof` line that reads each; the newest five are kept. An agent may ask too, with `--apply`. The Engine writes one at a time: a second ask meanwhile is refused, exit 5, naming the one being written and until when. The files hold function names, source lines, sizes, counts and times, and one path, the Engine's own program: no rule, prompt, message, config text or credential, and no fleet's folder; only your account can read them |
+| `skein engine profile` | have the running Engine write what it spends its CPU on over 30 s, and what it allocated before and after, to files in a new folder under `engine/profiles` in its state folder, without a restart; prints the folder and the `go tool pprof` line that reads each; the newest five are kept. An agent may ask too. The Engine writes one at a time: a second ask meanwhile is refused, exit 5, naming the one being written and until when. The files hold function names, source lines, sizes, counts and times, and one path, the Engine's own program: no rule, prompt, message, config text or credential, and no fleet's folder; only your account can read them |
 | `skein data` | each database the Engine holds, its size and how old its newest backup is; exit 1 where a part can't be read. It asks nothing; a person's starts a stopped Engine, and an agent's then says the data is unread and exits 4 |
 | `skein data restore` | name the newest backup of the fleet's database, its age and how many lines of history were written since, then ask for the backup's name and put it in the database's place; `--backup` names another in the folder, `--from` the folder, and `--machine-db` the machine's own database. An agent is refused |
 | `skein data export` | write every table of the fleet's database to Parquet; `--fleet` names the fleet, and `--to` the folder the export's own folder goes in |
@@ -178,8 +178,8 @@ skein agent --fleet acme
 SKEIN_FLEET=acme skein agent pause builder-2
 ```
 
-Every session skein starts carries `SKEIN_FLEET`, and its old name `SKEIN_PROJECT` for one release. A
-person's `SKEIN_PROJECT` is refused, and so is `--project`, each naming the new one.
+Every session skein starts carries `SKEIN_FLEET`. An agent that names another fleet with it still counts as its own
+fleet's agent. The name the variable had before 0.6 is refused where `SKEIN_FLEET` is not set.
 
 The Engine keeps the list of fleets. While it can't be read, a command that `--fleet`
 names a fleet for stops and says so, and so does one that `SKEIN_FLEET` names a fleet for, unless the
@@ -190,7 +190,7 @@ names a fleet for stops and says so, and so does one that `SKEIN_FLEET` names a 
 | Flag | What it does |
 |---|---|
 | `--file`, `--fleet` | which roster, above |
-| `-n`, `--dry-run` | says what would happen, changes nothing and asks nothing. A read that starts the Engine where it is down, such as `skein fleet usage` or `skein fleet report`, starts nothing and ends not ready. What skein keeps for itself is still written: what it last read of the phase, the tickets and the clones, a clone's fetched refs, and the run's own record. `skein --dry-run` opens the app with nothing to act through: it shows each command and runs none, and makes no fleet. With `--apply` it is a usage error, and so it is on a job's command and on `hook`, which have no dry run |
+| `-n`, `--dry-run` | says what would happen, changes nothing and asks nothing. A read that starts the Engine where it is down, such as `skein fleet usage` or `skein fleet report`, starts nothing and ends not ready. What skein keeps for itself is still written: what it last read of the phase, the tickets and the clones, a clone's fetched refs, and the run's own record. `skein --dry-run` opens the app with nothing to act through: it shows each command and runs none, and makes no fleet. It is a usage error on a job's command and on `hook`, which have no dry run |
 | `-q`, `--quiet` | leaves out the lines on the way. A run that did it all says its closing words alone, and one that fell short says every line. The `reason:` line and the exit code stay |
 | `--plain` | prints at a terminal what a pipe gets: no color, no lines fitted to the terminal's width, no mark. With `--json` it is a usage error |
 | `--no-color` | prints no color, in the terminal app too, as `NO_COLOR` does |
@@ -212,11 +212,13 @@ Unset, it prints nothing.
 
 ## Names 0.6 changed
 
-Commands go noun first. An old name is refused, exit 2, with `reason: renamed` and the new one, and
-runs nothing: `skein park: now skein agent pause`. `skein fleet check` finds the old names in what
+Commands go noun first. An old name is an unknown command, exit 2, and runs nothing; where one of
+today's does what it did, the answer names it (`Did you mean agent pause?`). An old flag is an
+unknown flag. `skein fleet check` finds the old names in what
 the fleet's agents read. A deny rule on an old name, `Bash(skein stop*)`, denies the names
 it has now too, `skein agent stop` and `skein fleet stop`, and check says what to write in its
-place. One on `Bash(skein up*)` also denies `skein fleet start -n`, which was `skein plan`. An allow rule on an old name allows nothing new ([configuration.md](./configuration.md), "Permissions").
+place. One on `Bash(skein up*)` also denies `skein fleet start -n`, which was `skein plan`. One that holds `--apply`, `Bash(skein agent stop * --apply*)`, denies the
+line without it too, and so its preview: write the rule without it. An allow rule on an old name allows nothing new ([configuration.md](./configuration.md), "Permissions").
 
 | Was | Now |
 |---|---|
@@ -238,6 +240,7 @@ place. One on `Bash(skein up*)` also denies `skein fleet start -n`, which was `s
 | `skein export --name` | gone: an export names its own folder, and `--to` says where that goes |
 | `skein plan --capacity` | `skein doctor --capacity` |
 | `skein tui`, `skein view` | gone: `skein` alone opens the app |
+| `--apply` | gone: the command acts without it, and `--dry-run` previews |
 | `--project`, `SKEIN_PROJECT` | `--fleet`, `SKEIN_FLEET` |
 
 ## Exit codes

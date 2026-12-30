@@ -1,7 +1,7 @@
 package projectscope
 
 // Which project a command means, first match wins: --project, then
-// --file, then SKEIN_PROJECT, then walking up to the first skein.toml, and
+// --file, then SKEIN_FLEET, then walking up to the first skein.toml, and
 // otherwise every registered project.
 
 import (
@@ -21,7 +21,7 @@ type Ask struct {
 	Project string // --project
 	File    string // --file, "" when not given
 	All     bool   // --all: skip straight to every project
-	Env     string // SKEIN_PROJECT
+	Env     string // SKEIN_FLEET
 	Cwd     string // where the walk up starts
 	Home    string // the walk stops at its parent; "" for Dirs.Home
 	// Dirs is skein's folders: the registry in its state folder, and the
@@ -36,7 +36,7 @@ type How string
 const (
 	ByProject How = "--project"
 	ByFile    How = "--file"
-	ByEnv     How = "SKEIN_PROJECT"
+	ByEnv     How = "SKEIN_FLEET"
 	ByWalk    How = "the folder"
 	ByAll     How = "every fleet"
 )
@@ -53,7 +53,7 @@ var ErrUnknownProject = errors.New("not a registered fleet")
 
 // Resolve is a's scope. A --project the registry does not hold is an
 // error, under --all as well, since --all decides the scope but a typo is
-// still one; an SKEIN_PROJECT it does not hold falls through to the
+// still one; a SKEIN_FLEET it does not hold falls through to the
 // walk, since an agent's worktree outside the fleet repo is a read, not a typo.
 func Resolve(a Ask) (Scope, error) {
 	if a.Project != "" {

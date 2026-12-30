@@ -43,7 +43,7 @@ func TestAnAgentWithALongDenyListStarts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
+	if r := run("fleet", "start"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
 		t.Fatalf("a start with %d deny entries: exit %d:\n%s", entries, r.Code, r.Out())
 	}
 	held := func(body []byte) int { return bytes.Count(body, []byte("Bash(acme deploy --environment production-")) }

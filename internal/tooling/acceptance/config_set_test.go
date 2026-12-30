@@ -52,7 +52,7 @@ func needsSet(t *testing.T) {
 func setMachine(t *testing.T) (string, []byte, func(args ...string) clitest.Result) {
 	t.Helper()
 	dir, _, run := grown(t)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	b, err := os.ReadFile(filepath.Join("testdata", "config-set", "agents", "builder-2.toml"))
@@ -93,7 +93,7 @@ func setLine(text, key, line string) string {
 }
 
 // config set edits one key of an agent's file through R1: a dry run prints
-// the line it would change and writes nothing, --apply writes that line
+// the line it would change and writes nothing, and set alone writes that line
 // alone and keeps the file's comments, a value the key table refuses is
 // refused in check's words, and a key the file does not take is refused
 // naming where it goes (#289).
@@ -135,8 +135,8 @@ func TestConfigSet(t *testing.T) {
 		t.Parallel()
 		needsSet(t)
 		file, was, run := setMachine(t)
-		if r := run("config", "set", "builder-2", "model", "vendor-b", "--apply"); r.Code != 0 {
-			t.Fatalf("--apply: exit %d:\n%s", r.Code, r.Out())
+		if r := run("config", "set", "builder-2", "model", "vendor-b"); r.Code != 0 {
+			t.Fatalf("set: exit %d:\n%s", r.Code, r.Out())
 		}
 		now, err := os.ReadFile(file)
 		if err != nil {
@@ -144,7 +144,7 @@ func TestConfigSet(t *testing.T) {
 		}
 		before, after := strings.Split(string(was), "\n"), strings.Split(string(now), "\n")
 		if len(after) != len(before) {
-			t.Fatalf("--apply made %d lines of %d:\n%s", len(after), len(before), now)
+			t.Fatalf("set made %d lines of %d:\n%s", len(after), len(before), now)
 		}
 		for i := range before {
 			want := before[i]
@@ -164,10 +164,10 @@ func TestConfigSet(t *testing.T) {
 		needsSet(t)
 		file, was, run := setMachine(t)
 		for _, c := range setRefusals() {
-			for _, apply := range []bool{false, true} {
+			for _, dry := range []bool{true, false} {
 				args := []string{"config", "set", "builder-2", c.key, c.value}
-				if apply {
-					args = append(args, "--apply")
+				if dry {
+					args = append(args, "--dry-run")
 				}
 				if r := run(args...); r.Code == 0 || !strings.Contains(flat(r.Out()), c.words) {
 					t.Errorf("%v: exit %d, want refused in check's words, %q:\n%s", args, r.Code, c.words, r.Out())

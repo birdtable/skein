@@ -12,7 +12,7 @@ import (
 )
 
 // acmeRoster is a roster of one agent, builder, and a kind, scout.
-const acmeRoster = `project  = "acme"
+const acmeRoster = `fleet    = "acme"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 2
@@ -103,7 +103,7 @@ func TestAnUnreadRosterJudgesNoFolder(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: t.TempDir(), Data: t.TempDir()}
 	file := filepath.Join(t.TempDir(), "skein.toml")
-	if err := os.WriteFile(file, []byte("project = "), 0o600); err != nil {
+	if err := os.WriteFile(file, []byte("fleet = "), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := registry.Register(d, "acme", file, time.Now()); err != nil {

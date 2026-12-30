@@ -15,7 +15,6 @@ import (
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/kernel/retired"
 )
 
 // noun gives c, which lists, its list said in full and its verbs.
@@ -39,17 +38,10 @@ func noun(c *cobra.Command, verbs ...*cobra.Command) *cobra.Command {
 }
 
 // verbOf is a noun's Args: a word after it that is none of its verbs, which
-// is a retired form, an agent's name with no verb, or a typo.
+// is an agent's name with no verb, or a typo.
 func verbOf(c *cobra.Command, args []string) error {
 	if len(args) == 0 {
 		return nil
-	}
-	words := append(names.Argv(pathOf(c)), args...)
-	if _, ok := retired.Typed(words); ok {
-		if asksJSON(c) { // the noun's own flag, so it is out of args
-			words = append(words, dashJSON)
-		}
-		return refuseRetired(words)
 	}
 	err := unknownCommand(c, args)
 	if c.Name() == names.Agent && len(closeTo(c, args[0])) == 0 {
