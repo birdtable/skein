@@ -148,12 +148,18 @@ func sendIn(ctx context.Context, o SendOptions) int {
 		saysHeld(o.Name)
 		return ui.End(ui.Done(waitsIn(o.Name)))
 	}
+	return fl.bringTo(ctx, o.Name)
+}
+
+// bringTo ends a send whose note to name is stored: the fleet's loop brings it
+// to name, and the send wakes name itself where no round would.
+func (fl *crew) bringTo(ctx context.Context, name string) int {
 	if fl.looped(ctx) {
-		if code, ok := leftToLoop(ctx, fl, o.Name); ok {
+		if code, ok := leftToLoop(ctx, fl, name); ok {
 			return code
 		}
 	}
-	return posted(o.Name, func() int { return wake(ctx, fl, o.Name, 0, true) })
+	return posted(name, func() int { return wake(ctx, fl, name, 0, true) })
 }
 
 // ofHeld is a send that posts nothing: --withdraw takes a held note back, and
