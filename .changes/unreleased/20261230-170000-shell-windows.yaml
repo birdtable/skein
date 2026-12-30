@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: on Windows, `skein job --shell` with a `SHELL` such as `bash.exe` said skein runs a command only through a shell like sh. It now says `--shell` is not offered on Windows, and to put the command in a script.
+time: 2026-12-30T17:00:00.000000Z

@@ -78,7 +78,8 @@ func TestAStartupFilesFunctionRunsThroughTheShellAndItsAliasDoesNot(t *testing.T
 }
 
 // The shell is $SHELL as given, and only a full path to a shell whose -c
-// runs "$@": unset, a bare name and fish are each refused, naming why.
+// runs "$@": unset, a bare name, fish and a Windows program are each
+// refused, naming why.
 //
 // What it costs when this fails: a run goes through a shell that reads the
 // line another way, or a relative name some folder's file answers to.
@@ -98,7 +99,7 @@ func TestOnlyAFullPathToAnShLikeShellIsTaken(t *testing.T) {
 			t.Errorf("Shell(%q) = %q, %v; want it taken", ok, got, err)
 		}
 	}
-	for shell, why := range map[string]string{"": "not set", "zsh": "not a full path", full("/usr/local/bin/fish"): "like sh"} {
+	for shell, why := range map[string]string{"": "not set", "zsh": "not a full path", full("/usr/local/bin/fish"): "like sh", full("/usr/bin/bash.exe"): "not offered on Windows; put the command in a script", full("/usr/bin/BASH.EXE"): "not offered on Windows"} {
 		if _, err := Shell(shell); err == nil || !strings.Contains(err.Error(), why) {
 			t.Errorf("Shell(%q) = %v; want a refusal saying %q", shell, err, why)
 		}
