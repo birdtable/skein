@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/roster"
+	"github.com/birdtable/skein/internal/facts/registry"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 

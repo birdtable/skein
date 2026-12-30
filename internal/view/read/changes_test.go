@@ -12,7 +12,6 @@ import (
 	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
-	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/tooling/readtest"
 	"github.com/birdtable/skein/internal/view/read"
 )
@@ -30,10 +29,11 @@ func TestTheLiveUpdateReadsARosterAgainOnlyWhenItChanged(t *testing.T) {
 	if err := os.WriteFile(roster, []byte("project = \"acme\"\nskein = \"0.1\"\n\n[agents]\nhub = { kind = \"lead\" }\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	projectfake.Add(t, cfg.Dirs.State, "acme", roster)
 	reads := 0
 	cfg.Projects = func() ([]projectscope.Project, error) {
 		reads++
-		return []projectscope.Project{projectscope.Open(cfg.Dirs, registry.Entry{Name: "acme", File: roster})}, nil
+		return projectscope.Registered(cfg.Dirs)
 	}
 	r := read.New(cfg)
 	r.Signatures()

@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/facts/registry"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
-	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 

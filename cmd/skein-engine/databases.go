@@ -23,7 +23,6 @@ import (
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // hasDatabase is whether this build opens its databases: DuckDB needs cgo.
@@ -63,7 +62,7 @@ func (b databases) Fleet(ctx context.Context, name string) (process.FleetDatabas
 // and the size it grew to.
 func shares(d paths.Dirs, fleet string) (fl, mach spec.DatabaseShare) {
 	var c roster.Machine
-	if path, err := machine.ConfigPath(d); err == nil {
+	if path, err := d.MachineFile(); err == nil {
 		if read, err := rostertree.ReadMachine(path); err == nil {
 			c = read
 		}

@@ -13,7 +13,6 @@ import (
 	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // hookPort serves the http hook's port where the machine file under d names
@@ -65,7 +64,7 @@ func hookPort(d paths.Dirs, say func(string, ...any)) func(context.Context) func
 // httpHookPort is [engine] http_hook as the machine file under d says it, 0
 // where it names no port or can't be read.
 func httpHookPort(d paths.Dirs) int {
-	path, err := machine.ConfigPath(d)
+	path, err := d.MachineFile()
 	if err != nil {
 		return 0
 	}

@@ -15,11 +15,11 @@ import (
 
 	fakelauncher "github.com/birdtable/skein/internal/adapters/launcher/fake"
 	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/facts/registry"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
-	"github.com/birdtable/skein/internal/registry"
 )
 
 // stopDoor is a running Engine that does a stop Command planned of the fleets

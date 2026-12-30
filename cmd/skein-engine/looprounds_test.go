@@ -19,7 +19,6 @@ import (
 	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -153,7 +152,7 @@ func TestTheEngineWithItsLoopsInsideStopsByItself(t *testing.T) {
 	t.Parallel()
 	b, home := built(t)
 	folders := foldersIn(t, placed(map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_CONFIG_HOME": filepath.Join(home, "c")}))
-	conf, err := machine.ConfigPath(folders)
+	conf, err := folders.MachineFile()
 	if err != nil {
 		t.Fatal(err)
 	}

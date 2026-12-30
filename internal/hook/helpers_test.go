@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/app/hooks"
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/facts/runlog"
@@ -21,7 +22,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/contract"
-	"github.com/birdtable/skein/internal/phase"
 )
 
 var at = time.Date(2026, 10, 21, 2, 14, 0, 0, time.UTC)
@@ -44,7 +44,7 @@ var logs = runlog.Fake{Logs: map[string]string{
 type fixture struct {
 	t        *testing.T
 	d        Deps
-	phase    *phase.Fake
+	phase    *observe.FakePhase
 	events   []spec.SpoolEvent
 	bindings []state.Binding
 	out, err bytes.Buffer
@@ -64,7 +64,7 @@ func newFixture(t *testing.T, agent, ph string) *fixture {
 	stateDir := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", stateDir)
 	t.Setenv("XDG_DATA_HOME", "/data")
-	x := &fixture{t: t, phase: &phase.Fake{Body: []byte(phases[ph])}}
+	x := &fixture{t: t, phase: &observe.FakePhase{Body: []byte(phases[ph])}}
 	dirs := paths.Dirs{State: filepath.Join(stateDir, "skein"), Data: "/data/skein"} // the folders the environment above names
 	if ph == "unread" {
 		x.phase.Err = errors.New("git fetch: could not read from remote repository")
@@ -85,7 +85,7 @@ func newFixture(t *testing.T, agent, ph string) *fixture {
 			return &Project{Tree: tr}, nil
 		},
 		Redaction: hooks.RedactionOf,
-		Phase:     func(*formation.Formation) (phase.Source, error) { return x.phase, nil },
+		Phase:     func(*formation.Formation) (observe.PhaseSource, error) { return x.phase, nil },
 		Runs:      func(*formation.Formation, formation.Runs) (runlog.Source, error) { return logs, nil },
 		Proofs:    proofsOf,
 		Outgoing:  func(context.Context, string) ([]string, error) { return x.outgoing, x.outErr },
