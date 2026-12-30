@@ -195,13 +195,15 @@ func growWhileItRuns(t *testing.T, dir string, env map[string]string, run func(a
 	if c := calls(t, env); strings.Count(c, "kill-session -t =tidy_builder-1") != 2 || !strings.Contains(c, "--resume") {
 		t.Errorf("team did not restart builder-1 on its conversation:\n%s\n%s", r.Out(), c)
 	}
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
+	// the Engine's own round may start it first, so what runs is asserted
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(calls(t, env), "new-session -d -s tidy_lead") {
 		t.Fatalf("up starts the lead: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("agent", "add", "e2e", "--kind", "e2e", "--team", "core", "--apply"); r.Code != 0 {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
+	// the Engine's own round may start it first, so what runs is asserted
+	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(calls(t, env), "new-session -d -s tidy_e2e") {
 		t.Fatalf("up starts e2e: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("agent", "remove", "e2e", "--yes"); r.Code != 0 {

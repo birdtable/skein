@@ -97,6 +97,9 @@ type crew struct {
 	treeNote string
 	// starting is a fleet start's lines, said as they land; nil for any other command.
 	starting *startLines
+	// meant is who a fleet start's first plan would have started, where the
+	// fleet moved from it; nil for any other.
+	meant []string
 }
 
 // openFleet reads the project at file: its config, kept while its files
