@@ -6,7 +6,7 @@ import "testing"
 // home's as ~/.claude.json and another's by its label, never a config
 // home's folder; a home it does not know names nothing.
 func TestTheTrustsWriteIsNamedByKeyAndFile(t *testing.T) {
-	c := &Claude{Homes: []Home{{Label: "default", Default: true}, {Label: "office", Dir: "/private/office"}}}
+	c := &Claude{Homes: []Home{{Label: "default", Default: true}, {Label: "office", Dir: "/box/office"}}}
 	for label, want := range map[string]string{
 		"default": `projects["/box/acme"].hasTrustDialogAccepted in ~/.claude.json`,
 		"office":  `projects["/box/acme"].hasTrustDialogAccepted in the .claude.json of home office`,

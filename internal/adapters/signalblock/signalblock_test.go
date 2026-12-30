@@ -34,7 +34,7 @@ func TestOnlyABlockThatCouldNotBeSetIsReported(t *testing.T) {
 		var got []string
 		report := filepath.Join(isolate.TempDir(t), "report")
 		b := Block{None: none, Run: func(_ string, _, env []string) error { got = env; return c.err }}
-		err := b.Enter(report, "/bin/x", nil, []string{"A=1"})
+		err := b.Enter(report, "/box/x", nil, []string{"A=1"})
 		if !slices.Equal(got, []string{"A=1", "SKEIN_JOB_CONFINED=1"}) {
 			t.Errorf("%s: the command's environment is %q, want the caller's and the marker", c.name, got)
 		}
@@ -45,7 +45,7 @@ func TestOnlyABlockThatCouldNotBeSetIsReported(t *testing.T) {
 	}
 	asked := false
 	b := Block{Step: []string{"skein", "confine"}, Can: func() error { asked = true; return none }}
-	if got := b.Argv("r", "/bin/x", []string{"-a"}); !slices.Equal(got, []string{"skein", "confine", "r", "/bin/x", "-a"}) {
+	if got := b.Argv("r", "/box/x", []string{"-a"}); !slices.Equal(got, []string{"skein", "confine", "r", "/box/x", "-a"}) {
 		t.Errorf("the step is %q", got)
 	}
 	if err := b.Check(); !errors.Is(err, none) || !asked {

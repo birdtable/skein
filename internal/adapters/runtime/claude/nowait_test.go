@@ -33,7 +33,7 @@ func soon(t *testing.T, what string, f func()) {
 func TestAClaudeFileThatIsAPipeIsUnreadAndNeverWaitedOn(t *testing.T) {
 	t.Parallel()
 	h, path := homeWith(t, "")
-	filestest.Pipe(t, path, 0o600)
+	filestest.Pipe(t, path, os.FileMode(0o600))
 	soon(t, "Trusted", func() {
 		if got, err := Trusted(h, "/w/acme"); got != spec.Unread || err == nil {
 			t.Errorf("a pipe for .claude.json: %v, %v", got, err)
@@ -44,7 +44,7 @@ func TestAClaudeFileThatIsAPipeIsUnreadAndNeverWaitedOn(t *testing.T) {
 			t.Errorf("a pipe for .claude.json reads as %v (%s)", a.Got, a.Detail)
 		}
 	})
-	filestest.Pipe(t, filepath.Join(h.Dir, "settings.json"), 0o600)
+	filestest.Pipe(t, filepath.Join(h.Dir, "settings.json"), os.FileMode(0o600))
 	soon(t, "ReadSettings", func() {
 		if _, err := ReadSettings(h.Dir); err == nil || errors.Is(err, ErrNoSettings) {
 			t.Errorf("a pipe for settings.json: %v", err)

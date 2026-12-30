@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/appdirs"
 	testkit "github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -102,7 +103,7 @@ func TestTheFakeRecordsARunAndAResume(t *testing.T) {
 	p := standin.Place(t, isolate.TempDir(t), "codex")
 	run := func(args ...string) ([]byte, error) {
 		c := exec.CommandContext(t.Context(), p, args...) //nolint:gosec // the test's own fake, by its fixed path
-		c.Env = append(testkit.Clean(os.Environ()), "HOME="+t.TempDir(), "FAKE_CODEX_STREAM="+recorded(t))
+		c.Env = append(testkit.Clean(os.Environ()), appdirs.HomeVar+"="+t.TempDir(), "FAKE_CODEX_STREAM="+recorded(t))
 		return c.Output()
 	}
 	threads := func(out []byte) []string {
