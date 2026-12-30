@@ -143,8 +143,9 @@ func TestFloorWrite(t *testing.T) {
 }
 
 // The writer runs nothing: floor.go imports no package but the renderer's,
-// the error words and go-files' write, so no command, no runner and no
-// change of a folder's rights is in reach, and it names no sudo. A refused
+// the error words, go-files' write and its appdirs, for the table of one
+// path a system, so no command, no runner and no change of a folder's
+// rights is in reach, and it names no sudo. A refused
 // write is ErrUnwritable for a person to act on, never a raise (R6).
 //
 // What it costs when this fails: skein runs a command, or asks for root,
@@ -156,7 +157,7 @@ func TestFloorWriteRunsNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	allowed := map[string]bool{"encoding/json": true, "errors": true, "fmt": true, "io/fs": true, "path/filepath": true,
-		"github.com/birdtable/go-files/write": true, "github.com/birdtable/skein/internal/kernel/spec": true,
+		"github.com/birdtable/go-files/write": true, "github.com/birdtable/go-files/appdirs": true, "github.com/birdtable/skein/internal/kernel/spec": true,
 		"github.com/birdtable/skein/internal/kernel/spec/floor": true}
 	for _, im := range f.Imports {
 		p, _ := strconv.Unquote(im.Path.Value)
