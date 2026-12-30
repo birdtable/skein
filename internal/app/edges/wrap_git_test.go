@@ -40,11 +40,11 @@ func callGit(g spec.Git) []any {
 	ctx := context.Background()
 	var out []any
 	add := func(v any, err error) { out = append(out, v, err) }
-	add(g.FetchIfOld(ctx, "/c", time.Hour, time.Unix(0, 0)))
-	add(g.Files(ctx, "/c", "d"))
-	add(g.Show(ctx, "/c", "f"))
-	add(g.Blobs(ctx, "/c", "d"))
-	add(g.Blame(ctx, "/c", "f"))
+	add(g.FetchIfOld(ctx, "/m", time.Hour, time.Unix(0, 0)))
+	add(g.Files(ctx, "/m", "d"))
+	add(g.Show(ctx, "/m", "f"))
+	add(g.Blobs(ctx, "/m", "d"))
+	add(g.Blame(ctx, "/m", "f"))
 	add(g.Status(ctx, "/w"))
 	add(g.NoRemote(ctx, "/w"))
 	add(g.Root(ctx, "/w"))

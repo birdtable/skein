@@ -18,7 +18,7 @@ import (
 
 // aStep is a setup step that runs on create and on a change of deps.lock.
 func aStep() warm.Step {
-	return warm.Step{Run: []string{"make", "deps"}, Job: "build", When: []string{"create", "change"}, Inputs: []string{"deps.lock"}, Env: map[string]string{"DEPS_STORE": "/srv/store"}}
+	return warm.Step{Run: []string{"make", "deps"}, Job: "build", When: []string{"create", "change"}, Inputs: []string{"deps.lock"}, Env: map[string]string{"DEPS_STORE": "/box/store"}}
 }
 
 // worktree is a folder holding deps.lock at v1.
@@ -72,7 +72,7 @@ func TestTheStepRunsOnCreateAndOnChangeAndRecordsEachRun(t *testing.T) {
 	if p := plan(a, aStep()); p.What != warm.Run || !strings.Contains(p.Line(), "run make deps in "+a+" under skein job build with DEPS_STORE set: it has not run in this worktree") {
 		t.Fatalf("a's first plan: %v %q", p.What, p.Line())
 	}
-	if _, err := warm.Apply(t.Context(), plan(a, aStep()), r.run, now, false); err != nil || len(r.runs) != 1 || r.runs[0] != a+" build make deps DEPS_STORE=/srv/store" {
+	if _, err := warm.Apply(t.Context(), plan(a, aStep()), r.run, now, false); err != nil || len(r.runs) != 1 || r.runs[0] != a+" build make deps DEPS_STORE=/box/store" {
 		t.Fatalf("a's run: %v, runs %q", err, r.runs)
 	}
 	if p := plan(a, aStep()); p.What != warm.Current || !strings.Contains(p.Line(), "is not due: it ran at 2026-12-12T21:00:00Z and ended 0, for inputs") {

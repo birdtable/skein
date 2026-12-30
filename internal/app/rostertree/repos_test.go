@@ -43,7 +43,7 @@ func TestARepoNamesHowItsHooksAreArmed(t *testing.T) {
 	}
 	for bad, says := range map[string]string{
 		"[repos.\"acme/hq\"]\nhooks = \"../hooks\"":   `hooks "../hooks" is not none, one of lefthook`,
-		"[repos.\"acme/hq\"]\nhooks = \"/etc/hooks\"": `hooks "/etc/hooks" is not none`,
+		"[repos.\"acme/hq\"]\nhooks = \"/box/hooks\"": `hooks "/box/hooks" is not none`,
 		"[repos.\"acme/hq\"]\nhooks = \"./hooks\"":    `hooks "./hooks" is not none`,
 		"[repos.\"hq\"]\nhooks = \"hooks\"":           `"hq" is not owner/name`,
 	} {

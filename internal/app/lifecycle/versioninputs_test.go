@@ -19,7 +19,7 @@ type probed struct {
 func (probed) Name() string { return "claude" }
 
 func (p probed) Detect(context.Context) (spec.Info, error) {
-	return spec.Info{Path: "/bin/claude", Version: p.version}, p.err
+	return spec.Info{Path: "/box/claude", Version: p.version}, p.err
 }
 
 // A runtime that reports 2.1.330 gives that version to the inputs; one that

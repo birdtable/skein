@@ -37,7 +37,7 @@ func TestFaultsNameTheUserLookupAndLaunchd(t *testing.T) {
 	}
 	var asked int
 	broken := func(uid int) string { asked = uid; return "user: lookup userid 501: error 141" }
-	got := Faults(ctx, 501, broken, probe{err: errors.New("launchctl print gui/501/dev.skein.host-probe exited 141: error 141")})
+	got := Faults(ctx, 501, broken, probe{err: errors.New("print gui/501/dev.skein.host-probe exited 141: error 141")})
 	if asked != 501 || len(got) != 2 || !strings.Contains(got[0], "the user lookup fails (user: lookup userid 501: error 141)") || !strings.Contains(got[1], "launchd does not answer") {
 		t.Fatalf("a broken host: %q", got)
 	}

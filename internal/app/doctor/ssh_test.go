@@ -26,7 +26,7 @@ func (p hostProbe) probe(_ context.Context, host string, remote ...string) (stri
 		if p.missing[remote[2]] {
 			return "", 1, "", nil
 		}
-		return "/usr/bin/" + remote[2] + "\n", 0, "", nil
+		return "/box/bin/" + remote[2] + "\n", 0, "", nil
 	}
 	return "", 0, "", errors.New("unexpected command " + strings.Join(remote, " "))
 }

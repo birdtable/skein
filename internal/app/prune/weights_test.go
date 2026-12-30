@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/trust/trusttest"
+
 	"github.com/birdtable/skein/internal/facts/agentdir"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/tooling/fixtures"
@@ -144,15 +146,8 @@ func TestAnItemThatCannotBeWalkedStays(t *testing.T) {
 	write(t, filepath.Join(scratch, "old.md"), "x", now.Add(-10*24*time.Hour))
 	locked := filepath.Join(scratch, "locked")
 	write(t, filepath.Join(locked, "inner", "work.md"), "x", now.Add(-10*24*time.Hour))
-	if err := os.Chmod(filepath.Join(locked, "inner"), 0o000); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(filepath.Join(locked, "inner"), 0o700) })
-	if fi, err := os.Stat(filepath.Join(locked, "inner")); err != nil {
-		t.Fatal(err)
-	} else if fi.Mode().Perm() != 0 {
-		t.Skip("mode bits close no folder on this system, so no item here is one that cannot be walked") //nolint:forbidigo // tests.admission.5: the folder did not keep mode 0, so this system closes none by its mode and there is nothing unread to keep
-	}
+	trusttest.Held(t)
+	trusttest.Deny(t, filepath.Join(locked, "inner"))
 	items, err := ForRoster(t.Context(), Deps{Project: "tidy", Roster: fixtures.Roster("tidy"), Registry: stopped{}, Dirs: d, After: 7 * 24 * time.Hour, Git: fakeGit{},
 		Named: func(a string) bool { return a == "builder" }, Now: now,
 		Alive: func(context.Context, string, string) (bool, string) { return false, "" }})

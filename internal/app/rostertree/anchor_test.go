@@ -15,7 +15,7 @@ func TestRecordAnchor(t *testing.T) {
 	t.Parallel()
 	base := "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n"
 	// A full path as this system has it: on Windows it names a drive.
-	folder, err := filepath.Abs("/srv/receipts")
+	folder, err := filepath.Abs("/box/receipts")
 	if err != nil {
 		t.Fatal(err)
 	}

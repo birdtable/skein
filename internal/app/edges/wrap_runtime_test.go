@@ -69,9 +69,9 @@ func TestWrapRuntime(t *testing.T) {
 	s := spec.StartSpec{Project: "acme", Agent: "builder-2"}
 	for _, failing := range []error{nil, context.DeadlineExceeded} {
 		fake := func() *fakeRuntime {
-			return &fakeRuntime{err: failing, info: spec.Info{Path: "/usr/bin/cli", Version: "1.2.3"},
+			return &fakeRuntime{err: failing, info: spec.Info{Path: "/box/bin/cli", Version: "1.2.3"},
 				cmd:   spec.Command{Argv: []string{"cli", "--session-id", ref.ID}, Dir: "/work"},
-				reads: []spec.SessionRead{{Path: "/home/someone/.cli/sessions/1.json", Source: spec.SourceRecord}}}
+				reads: []spec.SessionRead{{Path: "/box/.cli/sessions/1.json", Source: spec.SourceRecord}}}
 		}
 		inner, bare := fake(), fake()
 		var events []event.Event
