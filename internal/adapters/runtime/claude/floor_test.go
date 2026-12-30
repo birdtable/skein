@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/trust/trusttest"
+
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/floor"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -105,9 +107,7 @@ func TestFloorWrite(t *testing.T) {
 	if err != nil || string(got) != string(want) {
 		t.Errorf("the written file is not %s: %v\n%s", managedGolden, err, got)
 	}
-	if !asKept(t, path, 0o644) {
-		t.Error("the managed file is not kept as 0644")
-	}
+	trusttest.Perm(t, path, 0o644)
 	if err := WriteManaged("managed-settings.json", b); err == nil {
 		t.Error("a relative path was written")
 	}

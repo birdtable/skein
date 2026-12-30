@@ -24,7 +24,7 @@ func TestContract(t *testing.T) {
 		l := &Launcher{Host: "box", Run: rec.run}
 		return contract.LauncherCase{
 			Launcher: l, Project: "acme", Agent: "builder-2", Runs: true,
-			Command: spec.Command{Argv: []string{"claude", "--name", "builder-2"}, Dir: "/srv/acme"},
+			Command: spec.Command{Argv: []string{"claude", "--name", "builder-2"}, Dir: "/box/acme"},
 			Reached: rec.reached,
 			PlantOutside: func() spec.Handle {
 				remote.mu.Lock()

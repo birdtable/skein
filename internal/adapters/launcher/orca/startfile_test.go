@@ -122,7 +122,7 @@ func runsOnce(t *testing.T, d shell.Dialect) {
 // hard is what a prompt or a note may hold that a shell reads as its own, or
 // that a person could not see in a line they paste.
 func hard() []string {
-	return []string{"it is at 95%, %PATH% and %%, go!", `say "a & b" | (c) ^ <d> $HOME ` + "`e`", "caf\u00e9 \u26a0\ufe0f\u00a0ok", `ends in \`, ""}
+	return []string{"it is at 95%, %PATH% and %%, go!", `say "a & b" | (c) ^ <d> $HELD ` + "`e`", "caf\u00e9 \u26a0\ufe0f\u00a0ok", `ends in \`, ""}
 }
 
 // helperArg is the first argument of the program a start file runs in a test.

@@ -98,7 +98,7 @@ func split(t testing.TB, line string) []string {
 // name, or runs another command, than skein asked for.
 func TestQuote(t *testing.T) {
 	t.Parallel()
-	words := []string{"tmux", "builder 2", "it's", "", "#{session_name}\t#{@skein-agent}", "=acme_hub:", "$HOME", "`id`", "a\\b", "*", "~", "a;b", "line\nbreak", "''", "-e", "K=V"}
+	words := []string{"tmux", "builder 2", "it's", "", "#{session_name}\t#{@skein-agent}", "=acme_hub:", "$HELD", "`id`", "a\\b", "*", "~", "a;b", "line\nbreak", "''", "-e", "K=V"}
 	if got := split(t, Line(words)); !slices.Equal(got, words) {
 		t.Errorf("Line read back as %q, want %q", got, words)
 	}
@@ -120,7 +120,7 @@ func TestStart(t *testing.T) { //nolint:paralleltest // serial: fakeSSH sets SKE
 	dir := fakeSSH(t)
 	rec := &recording{next: Exec}
 	l := &Launcher{Host: "box", Run: rec.run}
-	c := spec.Command{Argv: []string{"claude", "--name", "builder 2"}, Dir: "/srv/acme", Env: map[string]string{"SKEIN_AGENT": "builder 2"}}
+	c := spec.Command{Argv: []string{"claude", "--name", "builder 2"}, Dir: "/box/acme", Env: map[string]string{"SKEIN_AGENT": "builder 2"}}
 	h, err := l.Start(t.Context(), "acme", "builder 2", c)
 	if err != nil {
 		t.Fatalf("Start: %v", err)
@@ -133,7 +133,7 @@ func TestStart(t *testing.T) { //nolint:paralleltest // serial: fakeSSH sets SKE
 		t.Fatal(err)
 	}
 	want := []string{
-		"-o BatchMode=yes -o ConnectTimeout=10 -- box tmux new-session -d -s 'acme_builder 2' -c /srv/acme -e 'SKEIN_AGENT=builder 2' -- env -u CLAUDE_CONFIG_DIR sh -c 'umask g-w,o-w; exec \"$@\"' sh claude --name 'builder 2'",
+		"-o BatchMode=yes -o ConnectTimeout=10 -- box tmux new-session -d -s 'acme_builder 2' -c /box/acme -e 'SKEIN_AGENT=builder 2' -- env -u CLAUDE_CONFIG_DIR sh -c 'umask g-w,o-w; exec \"$@\"' sh claude --name 'builder 2'",
 		"-o BatchMode=yes -o ConnectTimeout=10 -- box tmux set-option -t '=acme_builder 2:' @skein-project acme",
 		"-o BatchMode=yes -o ConnectTimeout=10 -- box tmux set-option -t '=acme_builder 2:' @skein-agent 'builder 2'",
 		"-o BatchMode=yes -o ConnectTimeout=10 -- box tmux set-option -t '=acme_builder 2:' remain-on-exit on",

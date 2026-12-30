@@ -1,6 +1,7 @@
 package read
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -15,7 +16,7 @@ import (
 func TestARecordThatIsAPipeIsRefusedAndNeverWaitedOn(t *testing.T) {
 	t.Parallel()
 	p := filepath.Join(t.TempDir(), "4101.json")
-	filestest.Pipe(t, p, 0o600)
+	filestest.Pipe(t, p, os.FileMode(0o600))
 	done := make(chan error, 1)
 	go func() { _, err := readCapped(p, 1<<20); done <- err }()
 	select {

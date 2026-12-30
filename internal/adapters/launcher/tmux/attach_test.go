@@ -30,7 +30,7 @@ func TestAttachTakesAPersonIntoTheSession(t *testing.T) {
 		{"outside tmux", "", "C-b", "ctrl+b, then d", "attach-session"},
 		{"their own prefix", "", "M-Space", "alt+Space, then d", "attach-session"},
 		{"no prefix read", "", "", "tmux's prefix (ctrl+b unless you changed it), then d", "attach-session"},
-		{"inside tmux", "/tmp/tmux-1/default,1,0", "C-a", "ctrl+a, then L", "switch-client"},
+		{"inside tmux", "/box/tmux-1/default,1,0", "C-a", "ctrl+a, then L", "switch-client"},
 	} {
 		t.Setenv("TMUX", c.client)
 		t.Setenv("SKEIN_FAKE_TMUX_PREFIX", c.prefix)
