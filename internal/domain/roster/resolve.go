@@ -67,10 +67,13 @@ func (t *Tree) entry(agent string) bool {
 	return ok && a.Entry()
 }
 
+// builtinFile is what a built-in value says set it.
+const builtinFile = "skein's default"
+
 // builtin is skein's own defaults: Remote Control on. Every
 // other key unset is Claude's own default, which skein does not restate.
 func builtin() layer {
-	return layer{keyRemote: {v: true, file: "skein's default", level: LevelBuiltin}}
+	return layer{keyRemote: {v: true, file: builtinFile, level: LevelBuiltin}}
 }
 
 func (t *Tree) resolve(agent, kind, summary, runtime string) Effective {
@@ -178,12 +181,12 @@ func (t *Tree) fromRoster(e *Effective, summary string) {
 	// whose it is. Sources alone: a value set here would move the config's hash.
 	for _, k := range []string{keyContextWarn, keyContextWindow} {
 		if _, ok := e.Sources[k]; !ok {
-			e.Sources[k] = []Source{{Level: LevelBuiltin.String(), File: "skein's default"}}
+			e.Sources[k] = []Source{{Level: LevelBuiltin.String(), File: builtinFile}}
 		}
 	}
 	e.Limits.Cap = t.Formation.Cap
 	e.Sources["cap"], e.Sources["skein"] = at(LevelProject, "cap"), at(LevelProject, "skein")
-	e.Sources[keyRuntime] = []Source{{Level: LevelBuiltin.String(), File: "skein's default"}}
+	e.Sources[keyRuntime] = []Source{{Level: LevelBuiltin.String(), File: builtinFile}}
 	if src := at(LevelProject, keyRuntime); src[0].Line > 0 {
 		e.Sources[keyRuntime] = src
 	}
