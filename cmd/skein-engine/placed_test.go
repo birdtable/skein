@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"maps"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -17,22 +16,30 @@ import (
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
-// homeHere is what places skein's folders under home on a system that reads
-// its home from another variable than HOME, and no XDG variable either
-// (appdirs.HomeVar and LOCALAPPDATA); nothing where HOME is read, so a case's
-// own HOME and XDG variables stand alone there, as they always have.
-func homeHere(home string) map[string]string {
-	if appdirs.HomeVar == "HOME" {
-		return nil
+// folderVars is the variable this system reads each of skein's folders from.
+// Where it keeps several of them under one variable, those fields are equal.
+func folderVars(t *testing.T) appdirs.Folders {
+	t.Helper()
+	vars, err := appdirs.Sources(appdirs.XDG)
+	if err != nil {
+		t.Fatalf("the variables skein's folders are read from: %v", err)
 	}
-	return map[string]string{appdirs.HomeVar: home, "LOCALAPPDATA": filepath.Join(home, "local")}
+	return vars
 }
 
-// placed is env, a case's variables with its HOME among them, with homeHere
-// of that HOME added: the one environment places the case's folders under
-// its home on every system.
-func placed(env map[string]string) map[string]string {
-	maps.Copy(env, homeHere(env["HOME"]))
+// envIn is the environment an Engine of a case's own reads, and nothing
+// else: home, with the state, config, data and run folders at its "s", "c",
+// "d" and "r". Where one variable places several of them, it is the state
+// folder's, so that all of them are under home on every system.
+func envIn(t *testing.T, home string) map[string]string {
+	t.Helper()
+	vars := folderVars(t)
+	env := map[string]string{appdirs.HomeVar: home}
+	for _, folder := range [][2]string{{vars.State, "s"}, {vars.Config, "c"}, {vars.Data, "d"}, {vars.Run, "r"}} {
+		if _, placed := env[folder[0]]; !placed {
+			env[folder[0]] = filepath.Join(home, folder[1])
+		}
+	}
 	return env
 }
 
@@ -43,7 +50,7 @@ func noLoop(loopsWiring) fleetLoop {
 	return fleetLoop{run: func(ctx context.Context, _ spec.Fleet) error { <-ctx.Done(); return nil }, flush: func(context.Context) {}}
 }
 
-// placedPairs is homeHere of home as NAME=value pairs, for a built program's
+// placedPairs is envIn of home as NAME=value pairs, for a built program's
 // environment, and what its loops run under home in place of the machine's
 // own claude, tmux and Superset.
 func placedPairs(t *testing.T, home string) []string {
@@ -52,24 +59,23 @@ func placedPairs(t *testing.T, home string) []string {
 	for _, program := range []string{"claude", "superset", "tmux"} {
 		out = append(out, "SKEIN_"+strings.ToUpper(program)+"="+standin.Place(t, home, program))
 	}
-	for k, v := range homeHere(home) {
+	for k, v := range envIn(t, home) {
 		out = append(out, k+"="+v)
 	}
 	return out
 }
 
 // stateIn is skein's state folder as an Engine reads it in the home a case
-// made with built or with placed: $XDG_STATE_HOME/skein with the state home
-// at home's "s", and where no XDG variable is read, the folder dirs.ReadHere
-// names for the same environment.
+// made with built or gave envIn: the folder dirs.ReadHere names for the same
+// environment.
 func stateIn(t *testing.T, home string) string {
 	t.Helper()
-	return foldersIn(t, placed(map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s")})).State
+	return foldersIn(t, envIn(t, home)).State
 }
 
 // foldersIn is skein's folders as the Engine reads them from env
 // (dirs.ReadHere), so a case writes a file where the Engine looks and joins
-// no XDG variable itself: not every system reads those.
+// no folder's variable itself: each system reads its own.
 func foldersIn(t *testing.T, env map[string]string) paths.Dirs {
 	t.Helper()
 	d, err := dirs.ReadHere(func(k string) string { return env[k] })

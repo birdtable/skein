@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-files/trust"
+	"github.com/birdtable/go-files/trust/trusttest"
 	"github.com/birdtable/go-socket/dial"
 	"github.com/birdtable/go-socket/listen"
 	"github.com/birdtable/go-socket/peer"
@@ -72,24 +73,18 @@ func up(ctx context.Context, addr string) (spec.EngineUp, int, error) {
 func TestTheDoorAnswersAreYouUpAndStopsCleanly(t *testing.T) {
 	t.Parallel()
 	d, folder := opened(t)
-	modes := map[string]fs.FileMode{folder: FolderMode, d.Addr(): Mode}
+	trusttest.Perm(t, folder, FolderMode)
 	if listen.IsPipe(d.Addr()) {
 		// A pipe is no file and has no mode: its name and its owner are read.
-		modes = nil
-		if want, err := listen.Local(folder, Name); err != nil || !strings.HasPrefix(d.Addr(), `\\.\pipe\`+Name+"-") || len(d.Addr()) != len(want) {
+		if want, err := listen.Local(folder, Name); err != nil || !strings.Contains(d.Addr(), `\`+Name+"-") || len(d.Addr()) != len(want) {
 			t.Errorf("the pipe's name: %s, want one as %s (%v)", d.Addr(), want, err)
 		}
 	} else if filepath.Base(d.Addr()) != Name {
 		t.Errorf("the socket's path: %s", d.Addr())
-	}
-	for path, want := range modes {
-		fi, err := os.Stat(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if fi.Mode().Perm() != want {
-			t.Errorf("%s is %o, want %o", path, fi.Mode().Perm(), want)
-		}
+	} else if fi, err := os.Stat(d.Addr()); err != nil {
+		t.Fatal(err)
+	} else if mode := fi.Mode().Perm(); mode != Mode { // trusttest.Perm opens what it judges, and a socket opens for nobody
+		t.Errorf("%s is %o, want %o", d.Addr(), mode, Mode)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
@@ -190,9 +185,7 @@ func TestAFolderOthersMayEnterIsRefused(t *testing.T) {
 			_ = d.Close()
 			t.Fatal("a door opened in a folder others may enter")
 		}
-		if fi, err := os.Stat(folder); err != nil || fi.Mode().Perm() != 0o755 {
-			t.Errorf("the folder was changed: %v %v", fi, err)
-		}
+		trusttest.Perm(t, folder, 0o755) // it was not changed
 		if _, err := os.Lstat(filepath.Join(folder, Name)); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("a socket was made in it: %v", err)
 		}

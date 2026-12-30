@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/appdirs"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
@@ -23,19 +24,16 @@ import (
 func TestAQuestionIsReadWithTheFleetsEnvironment(t *testing.T) {
 	t.Parallel()
 	own, theirs := testkit.ShortDir(t), testkit.ShortDir(t)
-	fleetEnv := map[string]string{"XDG_STATE_HOME": filepath.Join(theirs, "s")}
-	if local, named := homeHere(theirs)["LOCALAPPDATA"]; named {
-		fleetEnv["LOCALAPPDATA"] = local // where no XDG variable is read, this one names the fleet's folders
-	}
+	fleetEnv := map[string]string{folderVars(t).State: envIn(t, theirs)[folderVars(t).State]}
 	state := filepath.Dir(stateIn(t, theirs)) // the folder skein's state folder is in, the fleet's alone
 	projectfake.At(stateIn(t, theirs)).(*projectfake.Projects).Down = errors.New("no Engine answers")
 	ask := spec.HookAsk{ID: "q1", Runtime: "claude", Event: "PreToolUse", Guard: "ask",
 		Caller:  spec.HookCaller{Project: "acme", Agent: "builder-2", LaunchContract: "2"},
 		Payload: []byte(`{"hook_event_name":"PreToolUse","session_id":"s-1","tool_name":"AskUserQuestion","tool_input":{}}`)}
-	ownEnv := placed(map[string]string{"HOME": own})
+	ownEnv := map[string]string{appdirs.HomeVar: own}
 	getenv := func(k string) string { return ownEnv[k] }
 
-	a, err := decide(getenv, "/opt/acme/skein")(t.Context(), ask, spec.Fleet{Name: "acme", Env: fleetEnv},
+	a, err := decide(getenv, "/box/skein")(t.Context(), ask, spec.Fleet{Name: "acme", Env: fleetEnv},
 		func(context.Context, spec.SpoolEvent, []byte) error { return nil }, nil)
 	if err != nil || !strings.Contains(a.Reason, state) {
 		t.Errorf("the answer is %+v (%v), want a refusal naming the registry under %s", a, err, state)
@@ -51,9 +49,8 @@ func TestAQuestionIsReadWithTheFleetsEnvironment(t *testing.T) {
 func TestAToolCallsJobRefusalNamesSkein(t *testing.T) {
 	t.Parallel()
 	home := testkit.ShortDir(t)
-	cfg := filepath.Join(home, "c")
-	env := placed(map[string]string{"HOME": home, "XDG_CONFIG_HOME": cfg, "XDG_STATE_HOME": filepath.Join(home, "s")})
-	conf := foldersIn(t, env).Config // $XDG_CONFIG_HOME/skein where that variable is read
+	env := envIn(t, home)
+	conf := foldersIn(t, env).Config
 	if err := os.MkdirAll(conf, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -63,12 +60,12 @@ func TestAToolCallsJobRefusalNamesSkein(t *testing.T) {
 	ask := spec.HookAsk{ID: "q1", Runtime: "claude", Event: "PreToolUse",
 		Caller:  spec.HookCaller{Project: "acme", Agent: "builder-2", LaunchContract: "2"},
 		Payload: []byte(`{"hook_event_name":"PreToolUse","session_id":"s-1","tool_name":"Bash","tool_input":{"command":"npm test --ci"}}`)}
-	decided := decide(func(k string) string { return env[k] }, "/opt/acme/skein")
+	decided := decide(func(k string) string { return env[k] }, "/box/skein")
 	put := func(context.Context, spec.SpoolEvent, []byte) error { return nil }
 
 	a, err := decided(t.Context(), ask, spec.Fleet{Name: "acme"}, put, nil)
-	if out := string(a.Stdout); err != nil || !strings.Contains(out, "/opt/acme/skein job heavy-test") {
-		t.Errorf("the answer is %q (%v), want a refusal naming /opt/acme/skein job heavy-test", out, err)
+	if out := string(a.Stdout); err != nil || !strings.Contains(out, "/box/skein job heavy-test") {
+		t.Errorf("the answer is %q (%v), want a refusal naming /box/skein job heavy-test", out, err)
 	}
 	ask.Event = "FileChanged"
 	if _, err := decided(t.Context(), ask, spec.Fleet{Name: "acme"}, put, nil); !errors.Is(err, door.ErrHooksOwn) {

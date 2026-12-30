@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/appdirs"
 	"github.com/birdtable/go-testkit"
 	"github.com/birdtable/go-testkit/fake"
 
@@ -100,7 +101,7 @@ func TestARunningEngineFollowsItsList(t *testing.T) {
 		if err := os.WriteFile(roster, []byte(strings.Replace(noAgents(filepath.Dir(roster)), "acme", name, 1)), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := list.Hand(ctx, spec.Fleet{Name: name, File: roster, Env: map[string]string{"HOME": home}}); err != nil {
+		if _, err := list.Hand(ctx, spec.Fleet{Name: name, File: roster, Env: map[string]string{appdirs.HomeVar: home}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -138,7 +139,7 @@ func TestAWorkerThatEndsIsRunAgain(t *testing.T) {
 	if err := os.WriteFile(roster, []byte("[project]\nname = \"acme\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := list.Hand(ctx, spec.Fleet{Name: "acme", File: roster, Env: map[string]string{"HOME": home}}); err != nil {
+	if _, err := list.Hand(ctx, spec.Fleet{Name: "acme", File: roster, Env: map[string]string{appdirs.HomeVar: home}}); err != nil {
 		t.Fatal(err)
 	}
 	said.until(t, "a worker that ended", "acme's loop ended: ")

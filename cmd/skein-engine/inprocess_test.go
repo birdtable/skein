@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/appdirs"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
@@ -31,12 +32,7 @@ import (
 // not held for it.
 func TestTheEnginesOwnCodeReachesTheLedgerAndTheEvents(t *testing.T) { //nolint:paralleltest // it wires the program's ledger
 	home := testkit.ShortDir(t)
-	d, err := dirs.ReadHere(func(k string) string {
-		return map[string]string{"HOME": home, "USERPROFILE": home, "XDG_STATE_HOME": filepath.Join(home, "s")}[k]
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	d := foldersIn(t, envIn(t, home))
 	db, err := databases{dirs: d}.Fleet(t.Context(), "acme")
 	if err != nil {
 		t.Fatal(err)
@@ -72,7 +68,7 @@ func TestTheEnginesOwnCodeReachesTheLedgerAndTheEvents(t *testing.T) { //nolint:
 // nothing was sent: the line's error is dropped where it is appended.
 func TestASendMessageTheEngineHoldsLeavesItsLedgerLine(t *testing.T) { //nolint:paralleltest // it wires the program's ledger, inbox and holds
 	home := testkit.ShortDir(t)
-	env := map[string]string{"HOME": home, "USERPROFILE": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_CONFIG_HOME": filepath.Join(home, "c")}
+	env := envIn(t, home)
 	getenv := func(k string) string { return env[k] }
 	d, err := dirs.ReadHere(getenv)
 	if err != nil {
@@ -106,7 +102,7 @@ func TestASendMessageTheEngineHoldsLeavesItsLedgerLine(t *testing.T) { //nolint:
 	ask := spec.HookAsk{ID: "q1", Runtime: "claude", Event: "PreToolUse",
 		Caller:  spec.HookCaller{Project: "acme", Agent: "hub", LaunchContract: "2"},
 		Payload: []byte(`{"hook_event_name":"PreToolUse","session_id":"s-1","tool_name":"SendMessage","tool_use_id":"tu1","tool_input":{"to":"builder-2","message":"B-1 is yours"}}`)}
-	a, err := decide(getenv, "/opt/acme/skein")(t.Context(), ask, spec.Fleet{Name: "acme"},
+	a, err := decide(getenv, "/box/skein")(t.Context(), ask, spec.Fleet{Name: "acme"},
 		func(context.Context, spec.SpoolEvent, []byte) error { return nil }, bindings)
 	if err != nil || !strings.Contains(string(a.Stdout), "held for builder-2") {
 		t.Fatalf("the answer: %q %q, %v", a.Stdout, a.Reason, err)
@@ -147,7 +143,7 @@ func TestAnUnwiredSeamIsNamedAtTheStart(t *testing.T) { //nolint:paralleltest //
 func TestAStartedEngineRecordsItsOwnLines(t *testing.T) { //nolint:paralleltest // run wires the program's ledger
 	addr, getenv, stop := engineUp(t)
 	defer stop()
-	if code := ownAcme(t, addr, filepath.Join(getenv("HOME"), "skein.toml")); code != http.StatusOK {
+	if code := ownAcme(t, addr, filepath.Join(getenv(appdirs.HomeVar), "skein.toml")); code != http.StatusOK {
 		t.Fatalf("own acme: %d", code)
 	}
 	d, err := dirs.ReadHere(getenv)

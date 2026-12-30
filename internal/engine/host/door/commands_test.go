@@ -214,7 +214,7 @@ func TestAFleetNotOwnedIsGivenAWorkerForItsCommands(t *testing.T) {
 	s := httptest.NewServer(mux)
 	t.Cleanup(s.Close)
 
-	for _, env := range []map[string]string{{"PATH": "/opt/tidy/bin:/usr/bin", "SKEIN_TMUX": "/opt/tmux"}, {"PATH": "/usr/bin"}} {
+	for _, env := range []map[string]string{{"PATH": "tidy-bin", "SKEIN_TMUX": "/box/tmux"}, {"PATH": "box-bin"}} {
 		tidy := spec.EngineCommand{Contract: spec.DoorVersion, Fleet: "tidy", File: "/box/tidy/skein.toml", Command: "start", Args: map[string]string{"agent": "hub"}, Plan: "d", Env: env}
 		var q spec.EngineQueued
 		if got := served(t, s, http.MethodPost, ApplyPath, tidy, &q); got != http.StatusOK || q.ID == "" {
@@ -231,7 +231,7 @@ func TestAFleetNotOwnedIsGivenAWorkerForItsCommands(t *testing.T) {
 
 	served(t, s, http.MethodGet, PendingPath+"?fleet=acme&kept=true", nil, nil) // acme's worker has asked
 	own := startCmd("d")
-	own.Env = map[string]string{"PATH": "/usr/bin"}
+	own.Env = map[string]string{"PATH": "box-bin"}
 	served(t, s, http.MethodPost, ApplyPath, own, nil)
 	var got spec.EngineCommand
 	if code := served(t, s, http.MethodGet, PendingPath+"?fleet=acme&kept=true", nil, &got); code != http.StatusOK || got.Env != nil {

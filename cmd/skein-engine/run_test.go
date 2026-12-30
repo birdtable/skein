@@ -95,7 +95,8 @@ func TestTheEngineListensInItsSocketsFolderAndStops(t *testing.T) {
 	t.Parallel()
 	home := testkit.ShortDir(t)
 	deep := filepath.Join(home, strings.Repeat("a-folder-deep-under-the-home/", 4))
-	env := placed(map[string]string{"HOME": home, "XDG_STATE_HOME": deep, "XDG_RUNTIME_DIR": filepath.Join(home, "r")})
+	env := envIn(t, home)
+	env[folderVars(t).State] = deep
 	if n := len(filepath.Join(deep, "skein", door.Folder, door.Name)); n <= 108 {
 		t.Fatalf("the state folder is %d bytes with the socket's name, short enough for a socket's path", n)
 	}

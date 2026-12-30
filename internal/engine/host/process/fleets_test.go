@@ -171,7 +171,7 @@ func TestAFleetNotOwnedHasOneWorkerFromItsFirstCommandOn(t *testing.T) {
 	var told []string
 	f.tellsKept(func(fleet string) { told = append(told, fleet) })
 	acme, tidy, other := roster(t, "skein.toml"), roster(t, "tidy.toml"), roster(t, "other.toml")
-	env := map[string]string{"PATH": "/opt/tidy/bin:/usr/bin", "SKEIN_TMUX": "/opt/tmux"} // the caller's, as its Command carries it
+	env := map[string]string{"PATH": "tidy-bin", "SKEIN_TMUX": "/box/tmux"} // the caller's, as its Command carries it
 	if _, err := f.Own(spec.Fleet{Name: "acme", File: acme}); err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +186,7 @@ func TestAFleetNotOwnedHasOneWorkerFromItsFirstCommandOn(t *testing.T) {
 		}
 	}
 	kept, reached := spec.Fleet{Name: "acme", File: acme, Kept: true}, spec.Fleet{Name: "tidy", File: tidy, Env: env}
-	for _, c := range []spec.Fleet{reached, {Name: "acme", File: acme, Env: env}, {Name: "tidy", File: tidy, Env: map[string]string{"PATH": "/usr/bin"}}, {Name: "tidy", File: other, Env: env}} {
+	for _, c := range []spec.Fleet{reached, {Name: "acme", File: acme, Env: env}, {Name: "tidy", File: tidy, Env: map[string]string{"PATH": "box-bin"}}, {Name: "tidy", File: other, Env: env}} {
 		if err := f.Reach(c.Name, c.File, c.Env); err != nil {
 			t.Errorf("a Command of %s from %s: %v, want it to have its loop", c.Name, c.File, err)
 		}
@@ -241,7 +241,7 @@ func TestEachMoveOfTheFleetsWakesTheWorkersReading(t *testing.T) {
 		return func() error {
 			f.keeping = &spec.KeepingBook{}
 			f.keeping.Put(spec.Keeping{Fleet: "acme", State: state})
-			return own(map[string]string{"PATH": "/opt/bin"})()
+			return own(map[string]string{"PATH": "new-bin"})()
 		}
 	}
 	for _, c := range []struct {
@@ -251,7 +251,7 @@ func TestEachMoveOfTheFleetsWakesTheWorkersReading(t *testing.T) {
 	}{
 		{"a fleet owned", own(nil), true},
 		{"the same fleet owned again", own(nil), false},
-		{"its new environment", own(map[string]string{"PATH": "/opt/bin"}), true},
+		{"its new environment", own(map[string]string{"PATH": "new-bin"}), true},
 		{"a held fleet handed over again", again(spec.KeepingHeld), true},
 		{"a fleet whose worker runs handed over again", again(spec.KeepingKept), false},
 		{"a Command's worker", reach, true},

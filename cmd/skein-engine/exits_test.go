@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/appdirs"
+
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -22,7 +24,7 @@ import (
 func TestTheEngineKeepsAKilledSessionsAgentAsStopped(t *testing.T) {
 	t.Parallel()
 	_, getenv, stop := engineUp(t)
-	c := engineclient.AtSocket(filepath.Join(getenv("XDG_STATE_HOME"), "skein"))
+	c := engineclient.AtSocket(stateIn(t, getenv(appdirs.HomeVar)))
 	session := exec.CommandContext(t.Context(), "sleep", "60")
 	if err := session.Start(); err != nil {
 		t.Fatalf("start sleep, the session's process: %v", err)
@@ -41,7 +43,7 @@ func TestTheEngineKeepsAKilledSessionsAgentAsStopped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.Own(t.Context(), spec.Fleet{Name: "acme", File: filepath.Join(getenv("HOME"), "skein.toml")}); err != nil {
+	if _, err := c.Own(t.Context(), spec.Fleet{Name: "acme", File: filepath.Join(getenv(appdirs.HomeVar), "skein.toml")}); err != nil {
 		t.Fatalf("own acme: %v", err)
 	}
 	at := time.Now().Add(-time.Minute)
