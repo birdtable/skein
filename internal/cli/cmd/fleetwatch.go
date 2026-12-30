@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -100,7 +101,10 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 		told = fl.printRound(p, told)
 		fl.watchEnds(ctx, ends)
 		plan.Apply(ctx, p, fl.Agents, fl.World.Observed, hosted(Engine.Host, fl, fl.deps(ctx, nil)))
+		clocks.parkUntaken(ctx, fl, p)
+		before := maps.Clone(nudged)
 		clocks.pruned(p.OnDiskFloor(), endRound(ctx, release, fl, nudged, p.OnDiskFloor(), bg))
+		clocks.nudged(before, nudged, time.Now())
 		rd.Step("feed")
 		feedRound(ctx, feed, fl)
 		rd.Step("report")

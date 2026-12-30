@@ -855,6 +855,7 @@ round starts on:
   `idle_timeout`, `restart_after` or restart gap, its pause for a start that
   waits on room, a stall, a held note, a wait on a person, a turn to
   continue, or the end of your focus on it;
+- a note an idle agent's hook has not taken a few seconds after it was sent;
 - a working agent unheard for `silence_read`.
 
 An agent whose own `skein job` holds or waits for a slot is not idle: no
@@ -876,9 +877,9 @@ most, until one reads it.
 A round starts 5 seconds after the last one ended at the soonest. After a
 round that took long the wait is twice as long as it took, 30 seconds at the
 most, and what happened meanwhile is one round. A command never waits for it,
-and three things end it: a message kept for an agent, an agent `skein agent
-send` paused to resume it with its notes, and a turn that ends in an agent
-asked to stand down. `skein engine` says each fleet's wait.
+and four things end it: a message kept for an agent, a note an idle agent's
+hook did not take, an agent paused to resume it with its notes, and a turn
+that ends in an agent asked to stand down. `skein engine` says each fleet's wait.
 
 A tool call starts no round. `[sweep]` says how often it runs one anyway,
 the safety round, and whether that round starts again an on-demand agent

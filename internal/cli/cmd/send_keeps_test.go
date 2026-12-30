@@ -121,7 +121,7 @@ func TestASendRacingARoundKeepsItsNoteUntilAReleaseDeliversIt(t *testing.T) { //
 		t.Fatal("the send waited out the round")
 	}
 	held()
-	if code != ending.Code(ending.Busy) || !strings.Contains(strings.Join(strings.Fields(out), " "), "waits in its inbox") {
+	if code != 0 || !strings.Contains(strings.Join(strings.Fields(out), " "), "waits in its inbox") {
 		t.Fatalf("the send under a held turn: exit %d\n%s", code, out)
 	}
 	if n, err := inbox.Pending(envDirs(t), "acme", "builder-2"); err != nil || n != 1 {

@@ -69,19 +69,18 @@ func TestASendReadsItsHeldNotesTicketsInOneCall(t *testing.T) {
 }
 
 // sendAsks is the most a posted send may ask of the Engine, whatever the
-// fleet's size: the roster's two reads, the Engine's "are you up", the note's
-// post and its line, the inbox, the kept world, the ledger past it, the
-// bindings, the stops, the fleets, the focus, and the line for a note left
-// held. The send of the events the command recorded is not one of them: the
-// time batches it.
-const sendAsks = 13
+// fleet's size: the roster's three reads, the Engine's "are you up", the
+// note's post and its line, the fleets and which are kept, the agents' rows,
+// the bindings, the nudge, the stops, the ledger for what holds the start,
+// and the line for a note left held. The send of the events the command
+// recorded is not one of them: the time batches it.
+const sendAsks = 14
 
 // Through the binary, over a roster of 31 agents with the Engine's worker
-// keeping its world: a send that posts plans from that world, though its own
-// note is a line past it, so it asks the Engine sendAsks times in all, for
-// the ledger once, and runs neither the launcher nor the runtime. No start
-// fits the disk's floor, so the wake is planned whole and starts nothing,
-// and the worker's world stays the fleet's.
+// keeping its world: a send that posts plans nothing, since a round wakes the
+// agent, so it asks the Engine sendAsks times in all, for the ledger once at
+// most, and runs neither the launcher nor the runtime. No start fits the
+// disk's floor, so the agent stays down and the send says what it waits on.
 //
 // What it costs when this fails: every note an agent sends reads the whole
 // fleet live, about fifty asks over this roster, one an agent among them,
@@ -113,8 +112,8 @@ func TestAPostedSendAsksTheEngineAFewTimesInAll(t *testing.T) {
 	env["SKEIN_STATUS_TRACE"] = "1"
 	r := run("agent", "send", "builder-1", "the second", "--apply")
 	posted(t, r)
-	if !strings.Contains(r.Out(), kept) {
-		t.Errorf("a posted send with the world kept read it live:\n%s", r.Out())
+	if r.Code != 0 || !strings.Contains(r.Out(), "waits in builder-1's inbox; builder-1 is queued: ") {
+		t.Errorf("a send to an agent with no room: exit %d, want it posted with what it waits on:\n%s", r.Code, r.Out())
 	}
 	var asks, ledgers int
 	for l := range strings.Lines(r.Stderr) {
@@ -129,7 +128,7 @@ func TestAPostedSendAsksTheEngineAFewTimesInAll(t *testing.T) {
 			t.Errorf("a posted send ran %s", strings.TrimSpace(what))
 		}
 	}
-	if ledgers != 1 || asks > sendAsks || asks == 0 {
-		t.Errorf("a posted send asked the Engine %d times, for the ledger %d, want at most %d and once:\n%s", asks, ledgers, sendAsks, r.Stderr)
+	if ledgers > 1 || asks > sendAsks || asks == 0 {
+		t.Errorf("a posted send asked the Engine %d times, for the ledger %d, want at most %d and once at most:\n%s", asks, ledgers, sendAsks, r.Stderr)
 	}
 }

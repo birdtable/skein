@@ -1,8 +1,7 @@
 package cmd
 
 // A send's one ending: once the note is in the agent's inbox, the run ends
-// on words that say so, whatever came of the wake after it. The exit code
-// stays the wake's own.
+// on words that say so and exits 0, whatever came of the wake after it.
 
 import (
 	"strings"
@@ -13,7 +12,8 @@ import (
 )
 
 // posted is run, the wake of name for a note just posted to it, ended in
-// words that say the note is posted.
+// words that say the note is posted. It exits 0: the note is stored, and a
+// caller that reads the code would send it again.
 func posted(name string, run func() int) int {
 	ended := false
 	code := ui.Rewording(func(e ui.Ending) ui.Ending {
@@ -27,7 +27,7 @@ func posted(name string, run func() int) int {
 			ui.End(postedEnd(name, ui.Failed("the error above says why")))
 		}
 	}
-	return code
+	return ending.Code(ending.Done)
 }
 
 // notePosted opens each ending of a send whose note is in the inbox.
@@ -45,5 +45,5 @@ func postedEnd(name string, e ui.Ending) ui.Ending {
 	if !strings.Contains(what, "woken") {
 		what = name + " is not woken: " + what
 	}
-	return ui.NeedsYou(notePosted+" and waits in "+name+"'s inbox, so don't send it again; "+what, e.Next()).Because(e.Reason())
+	return ui.NeedsYou(waitsIn(name)+", so don't send it again; "+what, e.Next()).Because(e.Reason())
 }

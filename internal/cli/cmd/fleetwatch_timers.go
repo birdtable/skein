@@ -28,6 +28,7 @@ const (
 	fromAnchor = "anchor"
 	fromRetry  = "retry"
 	fromAudit  = "audit"
+	fromNudge  = "nudge"
 )
 
 // watchRetry is how long after a round that read nothing it is made again,
@@ -53,11 +54,12 @@ type workerClocks struct {
 	anchor func(*crew)
 	unread int      // the rounds since the last that read, one after another
 	onDisk []string // the starts the last round queued on the disk floor
+	nudges nudgedAt // the agents whose hook was nudged for notes still held
 }
 
 // newClocks is fl's worker's timers, none set.
 func newClocks(ctx context.Context, fl *crew) *workerClocks {
-	c := &workerClocks{timers: loop.NewTimers(), after: &atomic.Int64{}, stall: &atomic.Int64{}, audit: loop.NewAudit(), turns: fl.turns}
+	c := &workerClocks{timers: loop.NewTimers(), after: &atomic.Int64{}, stall: &atomic.Int64{}, audit: loop.NewAudit(), turns: fl.turns, nudges: nudgedAt{}}
 	c.silence = loop.Silence{Timers: c.timers, After: func() time.Duration { return time.Duration(c.after.Load()) }}
 	c.anchor = anchorsWith(ctx, func(at time.Time) { c.keepUp(fromAnchor, at) })
 	c.settings(fl)

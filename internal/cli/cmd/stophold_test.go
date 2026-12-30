@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/plan"
 )
 
@@ -76,7 +75,7 @@ func TestAParkOfAStoppedAgentKeepsItDownWhateverIsSent(t *testing.T) {
 	p.gone(t)
 
 	out, code = capture(t, func() int { return Send(SendOptions{File: p.file, Name: "builder", Text: "B-1 is yours"}) })
-	if code != ending.Code(ending.Refused) || !strings.Contains(out, "builder is not woken: held down by skein fleet stop") || len(p.starts()) != 1 {
+	if code != 0 || !strings.Contains(out, "builder is not woken: held down by skein fleet stop") || len(p.starts()) != 1 {
 		t.Fatalf("send: exit %d starts %v\n%s", code, p.starts(), out)
 	}
 	for range 2 {
