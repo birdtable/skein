@@ -1,8 +1,10 @@
 package acceptance
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -78,5 +80,38 @@ func TestTheNamesSixRetiredAreUnknown(t *testing.T) {
 	}
 	if r := run("--help"); r.Code != 0 || strings.Contains(r.Out(), "0.6") {
 		t.Errorf("help still tells of the old names: exit %d:\n%s", r.Code, r.Out())
+	}
+}
+
+// Through the binary: a skein.toml that names its fleet by project, its key
+// until 0.6, is refused on its line, naming fleet, and starts nothing.
+//
+// What it costs when this fails: a fleet's name is read from a key no page
+// tells of, or its owner is told the file has no name.
+func TestTheProjectKeyIsRefused(t *testing.T) {
+	t.Parallel()
+	dir, env, run := fleetMachine(t)
+	if r := run("fleet", "init", "--name", "acme", "--repo", "me/acme"); r.Code != 0 {
+		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
+	}
+	roster := filepath.Join(dir, "skein.toml")
+	b, err := os.ReadFile(roster)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := regexp.MustCompile(`(?m)^fleet\b`).ReplaceAll(b, []byte("project"))
+	if bytes.Equal(old, b) {
+		t.Fatalf("the roster names no fleet:\n%s", b)
+	}
+	if err := os.WriteFile(roster, old, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range []string{"fleet check", "agent start builder-1", "fleet start"} {
+		if r := run(strings.Fields(line)...); r.Code == 0 || !strings.Contains(r.Out(), "skein.toml's project: now fleet") {
+			t.Errorf("skein %s: exit %d, want a refusal naming fleet:\n%s", line, r.Code, r.Out())
+		}
+	}
+	if c := calls(t, env); strings.Contains(c, "new-session") {
+		t.Errorf("a refused roster started a session:\n%s", c)
 	}
 }

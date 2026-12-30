@@ -44,9 +44,6 @@ type Name struct {
 	// Also is the other 0.6 form that does what the old name did. A deny rule
 	// on the old name holds it too (Denied).
 	Also string
-	// Warns is true for a name read for one release with a warning, not
-	// refused: skein.toml's project key.
-	Warns bool
 }
 
 // The 0.6 forms more than one row names.
@@ -123,7 +120,7 @@ var rows = []Name{ //nolint:gochecknoglobals // the one table, read through All,
 
 	// Environment and config.
 	{Kind: Env, Old: "SKEIN_PROJECT", New: "SKEIN_FLEET"},
-	{Kind: Key, Old: "project", New: fleetNoun, Warns: true},
+	{Kind: Key, Old: "project", New: fleetNoun},
 }
 
 // All is every row, in the table's order. The slice is a copy.
@@ -234,9 +231,6 @@ func (n Name) Line() string {
 	switch {
 	case now != "":
 		line += "now " + now
-		if n.Warns {
-			line += ", refused from v0.7"
-		}
 	case n.Note != "":
 		line += "gone in 0.6"
 	default:
