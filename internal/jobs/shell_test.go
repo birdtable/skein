@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/domain/roster"
+	"github.com/birdtable/skein/internal/kernel/retired"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -99,7 +100,7 @@ func TestOnlyAFullPathToAnShLikeShellIsTaken(t *testing.T) {
 			t.Errorf("Shell(%q) = %q, %v; want it taken", ok, got, err)
 		}
 	}
-	for shell, why := range map[string]string{"": "not set", "zsh": "not a full path", full("/usr/local/bin/fish"): "like sh", full("/usr/bin/bash.exe"): "not offered on Windows; put the command in a script", full("/usr/bin/BASH.EXE"): "not offered on Windows"} {
+	for shell, why := range map[string]string{"": "not set", "zsh": "not a full path", full("/usr/local/bin/fish"): "like sh", full("/tools/bash") + retired.ProgramEnd: "not offered on Windows; put the command in a script", full("/tools/BASH") + strings.ToUpper(retired.ProgramEnd): "not offered on Windows"} {
 		if _, err := Shell(shell); err == nil || !strings.Contains(err.Error(), why) {
 			t.Errorf("Shell(%q) = %v; want a refusal saying %q", shell, err, why)
 		}
