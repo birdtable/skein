@@ -113,7 +113,7 @@ func Again(t *testing.T, dir string, env map[string]string) (stop func()) {
 	Beside(t)
 	at := maps.Clone(env)     // as it is now: a case changes env after
 	delete(at, "SKEIN_AGENT") // only a person starts or stops the Engine
-	r := clitest.RunIn(t, dir, at, "engine", "start", "--apply")
+	r := clitest.RunIn(t, dir, at, "engine", "start")
 	pid := 0
 	if m := startedAs.FindStringSubmatch(r.Out()); m != nil {
 		pid, _ = strconv.Atoi(m[1]) //nolint:errcheck // digits alone, as startedAs matched them
@@ -477,7 +477,7 @@ func stateOf(env map[string]string) string { return filepath.Join(env[clitest.Va
 // quietFor is how long the machine's database must go unwritten before a
 // case may take it as settled: past the 10 s a skein process holds its
 // recorded events before it sends them (spool's batchAge), so the Engine's
-// worker's first round, which up --apply started, has landed.
+// worker's first round, which up started, has landed.
 const quietFor = 11 * time.Second
 
 // Settled returns once the Engine on env has written nothing to the

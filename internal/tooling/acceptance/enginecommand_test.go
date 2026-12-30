@@ -16,7 +16,7 @@ import (
 )
 
 // The Command call, through the built programs: a person's skein engine
-// stop --apply hands the running skein-engine the machine's stop Command
+// stop hands the running skein-engine the machine's stop Command
 // over its socket, the Engine applies it and says it did, and the program
 // ends of itself, with no signal sent to it.
 //
@@ -30,8 +30,8 @@ func TestEngineStopIsACommandTheRunningEngineApplies(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	engine, _ := engineUp(ctx, t, installedEngine(t, nil), dir, env)
-	if r := run("engine", "stop", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "the Engine is stopped") {
-		t.Fatalf("engine stop --apply: exit %d:\n%s\nthe Engine said:\n%s", r.Code, r.Out(), engine.Out())
+	if r := run("engine", "stop"); r.Code != 0 || !strings.Contains(r.Out(), "the Engine is stopped") {
+		t.Fatalf("engine stop: exit %d:\n%s\nthe Engine said:\n%s", r.Code, r.Out(), engine.Out())
 	}
 	ended := make(chan int, 1)
 	go func() { ended <- engine.Wait().Code }()
@@ -47,7 +47,7 @@ func TestEngineStopIsACommandTheRunningEngineApplies(t *testing.T) {
 
 // A fleet Command, through the built programs: with the running
 // skein-engine owning the fleet, its loop starts builder in its own round,
-// and a person's park builder --apply hands the park to the Engine. The loop
+// and a person's park builder hands the park to the Engine. The loop
 // parks builder and says so, and the command closes nothing itself.
 //
 // What it costs when this fails: a command hands a Command no worker ever
@@ -56,13 +56,13 @@ func TestEngineStopIsACommandTheRunningEngineApplies(t *testing.T) {
 func TestAPersonsParkIsAppliedByTheEnginesWorker(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	keptByTheEngine(t, dir, env, run)
@@ -83,9 +83,9 @@ func TestAPersonsParkIsAppliedByTheEnginesWorker(t *testing.T) {
 	if c := calls(t, env); !strings.Contains(c, "new-session -d -s tidy_builder-1") {
 		t.Fatalf("the worker's round started no session for builder-1:\n%s", c)
 	}
-	r := run("agent", "pause", "builder-1", "--apply")
+	r := run("agent", "pause", "builder-1")
 	if r.Code != 0 || !strings.Contains(r.Out(), "the Engine applied it") || strings.Contains(r.Out(), "itself") {
-		t.Fatalf("park builder-1 --apply: exit %d, want the Engine to park it:\n%s\nthe Engine said:\n%s", r.Code, r.Out(), enginetest.Output(env))
+		t.Fatalf("park builder-1: exit %d, want the Engine to park it:\n%s\nthe Engine said:\n%s", r.Code, r.Out(), enginetest.Output(env))
 	}
 	enginetest.Stop(t, env)
 }

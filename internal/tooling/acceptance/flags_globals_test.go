@@ -21,7 +21,7 @@ var globalFlagRows = []flagRow{ //nolint:gochecknoglobals // a fixed table the t
 		code: ending.Code(ending.Usage), stderr: []string{"--dry-run changes nothing and --yes does it"}},
 	{name: "--debug says on stderr where the time went", args: []string{"version", "--debug"}, flags: []string{"--debug"},
 		stdout: []string{"skein"}, stderr: []string{"trace command version"}},
-	{name: "--version runs no command", args: []string{"fleet", "start", "--apply", "--version"}, flags: []string{"--version"}, stdout: []string{"skein"}},
+	{name: "--version runs no command", args: []string{"fleet", "start", "--version"}, flags: []string{"--version"}, stdout: []string{"skein"}},
 	{name: "--dry-run and --apply are one or the other", args: []string{"agent", "stop", "builder", "--dry-run", "--apply"}, flags: []string{"--dry-run", "--apply"},
 		code: ending.Code(ending.Usage), stderr: []string{"--dry-run changes nothing and --apply does it"}},
 	{name: "--json and --plain are one or the other", args: []string{"fleet", "show", "--json", "--plain"}, flags: []string{"--json", "--plain"},

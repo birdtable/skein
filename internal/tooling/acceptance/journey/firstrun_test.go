@@ -30,12 +30,12 @@ func TestFirstRun(t *testing.T) {
 	j.Part("init",
 		Cmd("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--dry-run").Exits(0).Says("would write      skein.toml  1 agent (builder-1)"),
 		Do("the dry run wrote nothing", func(j *Journey) error { return absent(filepath.Join(j.Dir, "skein.toml")) }),
-		Cmd("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply").Exits(0).Says("wrote skein.toml"),
+		Cmd("fleet", "init", "--name", "tidy", "--repo", "me/tidy").Exits(0).Says("wrote skein.toml"),
 	)
 	j.Part("start",
-		Cmd("fleet", "init", "--apply").Exits(0),
+		Cmd("fleet", "init").Exits(0),
 		Cmd("fleet", "start", "--dry-run").Exits(0).Says("would start      builder-1", "dry run, nothing started"),
-		Cmd("fleet", "start", "--apply").Exits(0).Says("1 started").Ledgers(`"action":"started"`),
+		Cmd("fleet", "start").Exits(0).Says("1 started").Ledgers(`"action":"started"`),
 		Cmd("fleet", "show").Exits(0).Says("idle"),
 	)
 	j.Part("working",
@@ -50,7 +50,7 @@ func TestFirstRun(t *testing.T) {
 			j.T().Cleanup(clitest.ClaudeHooks(j.T(), j.Env, "tidy"))
 			return nil
 		}),
-		Cmd("agent", "stop", "builder-1", "--apply", "--wait", "20s").Exits(0).Says("stood down clean").Ledgers("closed: stood down clean"),
+		Cmd("agent", "stop", "builder-1", "--wait", "20s").Exits(0).Says("stood down clean").Ledgers("closed: stood down clean"),
 	)
 	j.Part("add-agents",
 		Do("the roster's cap makes room", func(j *Journey) error {
@@ -61,10 +61,10 @@ func TestFirstRun(t *testing.T) {
 			}
 			return os.WriteFile(roster, []byte(strings.Replace(string(b), "cap      = 1", "cap      = 4", 1)), 0o600)
 		}),
-		Cmd("agent", "add", "scout", "--kind", "builder", "--apply").Exits(0),
-		Cmd("agent", "add", "second", "--kind", "builder", "--apply").Exits(0),
-		Cmd("agent", "add", "reviewer", "--kind", "reviewer", "--apply").Exits(0),
-		Cmd("fleet", "start", "--apply").Exits(0).Says("4 started"),
+		Cmd("agent", "add", "scout", "--kind", "builder").Exits(0),
+		Cmd("agent", "add", "second", "--kind", "builder").Exits(0),
+		Cmd("agent", "add", "reviewer", "--kind", "reviewer").Exits(0),
+		Cmd("fleet", "start").Exits(0).Says("4 started"),
 	)
 }
 

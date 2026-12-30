@@ -19,11 +19,11 @@ import (
 // bytes) is refused before any roster is read, a usage error, naming --body-file as the way past
 // it; a flag with no agent named is refused by its argument rule, a usage error.
 var sendFlagRows = []flagRow{
-	{name: "a note of 1001 bytes names --body-file", args: []string{"agent", "send", "builder", strings.Repeat("x", 1001), "--apply"}, flags: []string{"--apply"},
+	{name: "a note of 1001 bytes names --body-file", args: []string{"agent", "send", "builder", strings.Repeat("x", 1001), "--apply"}, acts: true,
 		code: ending.Code(ending.Usage), stderr: []string{"the note is 1001 bytes, and one note holds 1000", "skein agent send builder --body-file <file>. Or",
 			"--apply isn't needed: skein acts without it. From v0.7 it's refused."}},
 	{name: "a note of 990 characters, 20 of them two bytes, is refused at the 1010 bytes the limit compared",
-		args: []string{"agent", "send", "builder", strings.Repeat("x", 970) + strings.Repeat("é", 20), "--apply"}, flags: []string{"--apply"},
+		args: []string{"agent", "send", "builder", strings.Repeat("x", 970) + strings.Repeat("é", 20)}, acts: true,
 		code: ending.Code(ending.Usage), stderr: []string{"the note is 1010 bytes, and one note holds 1000"}},
 	{name: "send --held names no agent", args: []string{"agent", "send", "--held", "--dry-run"}, flags: []string{"--held"},
 		code: ending.Code(ending.Usage), stderr: []string{"name an agent"}},
@@ -57,7 +57,7 @@ func sendFleet(t *testing.T, parked bool) (string, map[string]string, func(args 
 	env["SKEIN_GH"], env["SKEIN_FAKE_GH_STATE"] = gh, issue
 	env["SKEIN_SEND_WAIT"] = "0"
 	if parked {
-		if r := run("agent", "pause", "builder-1", "--apply"); r.Code != 0 {
+		if r := run("agent", "pause", "builder-1"); r.Code != 0 {
 			t.Fatalf("park: exit %d:\n%s", r.Code, r.Out())
 		}
 	}
@@ -123,7 +123,7 @@ func TestSendsFlagsAreRows(t *testing.T) {
 }
 
 func sendWakes(t *testing.T, _ string, env map[string]string, run func(args ...string) clitest.Result) {
-	r := run("agent", "send", "builder-1", "the review is yours", "--apply")
+	r := run("agent", "send", "builder-1", "the review is yours")
 	posted(t, r)
 	if r.Code != 0 {
 		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
@@ -174,7 +174,7 @@ func sendBodyFile(t *testing.T, dir string, env map[string]string, run func(args
 	if err := os.WriteFile(file, []byte(longBody), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r := run("agent", "send", "builder-1", "--body-file", file, "--apply")
+	r := run("agent", "send", "builder-1", "--body-file", file)
 	if r.Code != 0 {
 		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
 	}
@@ -182,7 +182,7 @@ func sendBodyFile(t *testing.T, dir string, env map[string]string, run func(args
 }
 
 func sendBodyStdin(t *testing.T, dir string, env map[string]string, _ func(args ...string) clitest.Result) {
-	r := clitest.RunStdin(t, dir, env, longBody, "agent", "send", "builder-1", "--body-file", "-", "--apply")
+	r := clitest.RunStdin(t, dir, env, longBody, "agent", "send", "builder-1", "--body-file", "-")
 	if r.Code != 0 {
 		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
 	}
@@ -190,7 +190,7 @@ func sendBodyStdin(t *testing.T, dir string, env map[string]string, _ func(args 
 }
 
 func sendTicket(t *testing.T, _ string, env map[string]string, run func(args ...string) clitest.Result) {
-	r := run("agent", "send", "builder-1", "take it", "--ticket", "me/tidy#41", "--apply")
+	r := run("agent", "send", "builder-1", "take it", "--ticket", "me/tidy#41")
 	if r.Code != 0 {
 		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
 	}
@@ -202,7 +202,7 @@ func sendTicket(t *testing.T, _ string, env map[string]string, run func(args ...
 
 func sendDecides(t *testing.T, _ string, env map[string]string, run func(args ...string) clitest.Result) {
 	t.Helper()
-	r := run("agent", "send", "builder-1", "take the second", "--decides", "builder-1|ask|2026-12-08T03:00:00Z", "--opinion", "lead", "--apply")
+	r := run("agent", "send", "builder-1", "take the second", "--decides", "builder-1|ask|2026-12-08T03:00:00Z", "--opinion", "lead")
 	if r.Code != 0 {
 		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
 	}
@@ -215,8 +215,8 @@ func sendDecides(t *testing.T, _ string, env map[string]string, run func(args ..
 
 func sendHeld(t *testing.T, dir string, env map[string]string, run func(args ...string) clitest.Result) {
 	t.Helper()
-	a := posted(t, run("agent", "send", "builder-1", "the first", "--apply"))
-	b := posted(t, run("agent", "send", "builder-1", "the second", "--apply"))
+	a := posted(t, run("agent", "send", "builder-1", "the first"))
+	b := posted(t, run("agent", "send", "builder-1", "the second"))
 	enginetest.Hold(t, env, "tidy", "builder-1", spec.HeldNote{ID: "send-1ead0001",
 		At: time.Date(2026, 11, 1, 9, 0, 0, 0, time.UTC), From: "lead", Text: "the lead's"})
 	// the operator, a person, may withdraw any sender's
@@ -239,8 +239,8 @@ func sendHeld(t *testing.T, dir string, env map[string]string, run func(args ...
 }
 
 func sendWithdraw(t *testing.T, _ string, _ map[string]string, run func(args ...string) clitest.Result) {
-	id := posted(t, run("agent", "send", "builder-1", "take it back", "--apply"))
-	if r := run("agent", "send", "builder-1", "--withdraw", id, "--apply"); r.Code != 0 {
+	id := posted(t, run("agent", "send", "builder-1", "take it back"))
+	if r := run("agent", "send", "builder-1", "--withdraw", id); r.Code != 0 {
 		t.Fatalf("--withdraw: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("agent", "send", "builder-1", "--held", "--dry-run"); strings.Contains(r.Out(), id) {
@@ -249,12 +249,12 @@ func sendWithdraw(t *testing.T, _ string, _ map[string]string, run func(args ...
 }
 
 func sendReplaces(t *testing.T, _ string, env map[string]string, run func(args ...string) clitest.Result) {
-	first := run("agent", "send", "builder-1", "the first word on 41", "--ticket", "me/tidy#41", "--apply")
+	first := run("agent", "send", "builder-1", "the first word on 41", "--ticket", "me/tidy#41")
 	old := posted(t, first)
 	if strings.Contains(first.Out(), "has not delivered") {
 		t.Errorf("send waited for a hook this fleet never runs, seconds a row (SKEIN_SEND_WAIT):\n%s", first.Out())
 	}
-	r := run("agent", "send", "builder-1", "the last word on 41", "--ticket", "me/tidy#41", "--apply")
+	r := run("agent", "send", "builder-1", "the last word on 41", "--ticket", "me/tidy#41")
 	newer := posted(t, r)
 	if !strings.Contains(r.Out(), "withdrew the note "+old+" held for builder-1: replaced by "+newer+", a newer note from operator on me/tidy#41") {
 		t.Errorf("the second send does not say it replaced %s:\n%s", old, r.Out())

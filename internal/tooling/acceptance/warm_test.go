@@ -15,7 +15,7 @@ import (
 
 // Through the binary: in an agent's worktree, skein warm's dry run says
 // it would run the repo's setup step under its job and runs nothing;
-// --apply runs it there, with its env, in the build job's slot, which the
+// warm runs it there, with its env, in the build job's slot, which the
 // ledger's job taken line names as the agent's, and records the run; warm
 // then reads it not due, --again reads a run due all the same, and a change
 // to an input reads a run again.
@@ -54,10 +54,10 @@ func TestWarmMakesAWorktreesSetupOutputsOnlyOnApply(t *testing.T) {
 	}
 	made := clitest.RunIn(t, wt, caller, "warm", "--apply")
 	if made.Code != 0 || !strings.Contains(made.Out(), "it has not run in this worktree") {
-		t.Errorf("warm --apply: exit %d\n%s", made.Code, made.Out())
+		t.Errorf("warm: exit %d\n%s", made.Code, made.Out())
 	}
 	if info, err := os.Stat(filepath.Join(wt, "vendor")); err != nil || !info.IsDir() {
-		t.Fatalf("warm --apply made no vendor: %v", err)
+		t.Fatalf("warm made no vendor: %v", err)
 	}
 	taken := 0
 	for raw := range strings.SplitSeq(strings.TrimSpace(enginetest.Ledger(t, env, "acme")), "\n") {

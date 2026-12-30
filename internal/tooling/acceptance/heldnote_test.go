@@ -26,7 +26,7 @@ import (
 func TestAHeldNoteIsDroppedWhenItsTicketMovesOnOrItExpiresOrItIsWithdrawn(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
@@ -36,7 +36,7 @@ func TestAHeldNoteIsDroppedWhenItsTicketMovesOnOrItExpiresOrItIsWithdrawn(t *tes
 		t.Fatalf("the roster init wrote:\n%s", b)
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	gh := standin.Place(t, t.TempDir(), "gh")
@@ -73,7 +73,7 @@ func TestAHeldNoteIsDroppedWhenItsTicketMovesOnOrItExpiresOrItIsWithdrawn(t *tes
 	if r.Code != 0 || !strings.Contains(r.Out(), "send-aaaa0001") || !strings.Contains(r.Out(), "1 note held for builder-1") || starts() != 0 {
 		t.Fatalf("a dry release, which lists the note: exit %d:\n%s", r.Code, r.Out())
 	}
-	r = run("agent", "send", "--held", "builder-1", "--apply")
+	r = run("agent", "send", "--held", "builder-1")
 	dropped(r.Out(), "send-aaaa0001")
 	if led := enginetest.Ledger(t, env, "tidy"); !strings.Contains(led, `"action":"dropped"`) ||
 		!strings.Contains(led, "me/tidy#62") || strings.Contains(led, "62 is yours") {
@@ -84,24 +84,24 @@ func TestAHeldNoteIsDroppedWhenItsTicketMovesOnOrItExpiresOrItIsWithdrawn(t *tes
 	setIssue("open", "v1")
 	hold("send-aaaa0002", "hub", "63 is yours", "me/tidy#63", "open|v1", 10*time.Minute)
 	setIssue("open", "Later")
-	dropped(run("agent", "send", "--held", "builder-1", "--apply").Out(), "send-aaaa0002")
+	dropped(run("agent", "send", "--held", "builder-1").Out(), "send-aaaa0002")
 
 	// held past held_note_ttl, 12h by default
 	hold("send-aaaa0003", "hub", "no ticket, a day old", "", "", 13*time.Hour)
-	dropped(run("agent", "send", "--held", "builder-1", "--apply").Out(), "send-aaaa0003")
+	dropped(run("agent", "send", "--held", "builder-1").Out(), "send-aaaa0003")
 
 	// withdrawn by its sender; another sender's note is not theirs to take
 	setIssue("open", "v1")
 	hold("send-aaaa0004", "operator", "64 is yours", "me/tidy#64", "open|v1", time.Minute)
 	hold("send-aaaa0005", "lead", "65 is yours", "me/tidy#65", "open|v1", time.Minute)
 	withdrawals(t, env, run)
-	if r := run("agent", "send", "--held", "builder-1", "--apply"); !strings.Contains(r.Out(), "nothing is held for builder-1") || starts() != 0 {
+	if r := run("agent", "send", "--held", "builder-1"); !strings.Contains(r.Out(), "nothing is held for builder-1") || starts() != 0 {
 		t.Errorf("a withdrawn note woke the builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
 
 	// the control: a note whose ticket stands, young, is delivered
 	hold("send-aaaa0006", "hub", "66 is yours", "me/tidy#66", "open|v1", time.Minute)
-	if r := run("agent", "send", "--held", "builder-1", "--apply"); r.Code != 0 || starts() != 1 || !strings.Contains(calls(t, env), "66 is yours") {
+	if r := run("agent", "send", "--held", "builder-1"); r.Code != 0 || starts() != 1 || !strings.Contains(calls(t, env), "66 is yours") {
 		t.Fatalf("the note whose ticket stands: exit %d:\n%s\n%s", r.Code, r.Out(), calls(t, env))
 	}
 	if c := calls(t, env); strings.Contains(c, "62 is yours") || strings.Contains(c, "63 is yours") || strings.Contains(c, "a day old") || strings.Contains(c, "64 is yours") || strings.Contains(c, "65 is yours") {
@@ -124,7 +124,7 @@ func withdrawals(t *testing.T, env map[string]string, run func(args ...string) c
 		t.Fatalf("the sender's withdrawal: exit %d:\n%s", r.Code, r.Out())
 	}
 	delete(env, "SKEIN_AGENT")
-	if r := run("agent", "send", "builder-1", "--withdraw", "send-aaaa0004", "--apply"); r.Code != 0 {
+	if r := run("agent", "send", "builder-1", "--withdraw", "send-aaaa0004"); r.Code != 0 {
 		t.Fatalf("the operator's withdrawal: exit %d:\n%s", r.Code, r.Out())
 	}
 }

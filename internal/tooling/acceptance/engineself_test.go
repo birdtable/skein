@@ -90,7 +90,7 @@ func endEngine(t *testing.T, engine standin.Noted) {
 func TestAFirstStartStartsTheEngineThenTheAgent(t *testing.T) {
 	t.Parallel()
 	env, run := engineless(t, true)
-	r := run("agent", "start", "builder-1", "--apply")
+	r := run("agent", "start", "builder-1")
 	stopsTheEngines(t, r.Out())
 	if r.Code != 0 || startedEngine.FindString(r.Out()) == "" || !strings.Contains(r.Out(), "the Engine applied it") {
 		t.Fatalf("a first start: exit %d, want the Engine started, then builder-1 started by its loop, not the command:\n%s", r.Code, r.Out())
@@ -107,13 +107,13 @@ func TestAFirstStartStartsTheEngineThenTheAgent(t *testing.T) {
 		t.Errorf("doctor with the Engine a command started: exit %d:\n%s", d.Code, d.Out())
 	}
 	defer clitest.ClaudeHooks(t, env, "tidy")()
-	if s := run("agent", "stop", "builder-1", "--apply", "--wait", "20s"); s.Code != 0 { // engine stop is refused while it runs
+	if s := run("agent", "stop", "builder-1", "--wait", "20s"); s.Code != 0 { // engine stop is refused while it runs
 		t.Fatalf("stop builder-1: exit %d:\n%s", s.Code, s.Out())
 	}
-	if s := run("engine", "stop", "--apply"); s.Code != 0 || !strings.Contains(s.Out(), "the Engine is stopped until skein engine start") || strings.Contains(s.Out(), "next login") {
+	if s := run("engine", "stop"); s.Code != 0 || !strings.Contains(s.Out(), "the Engine is stopped until skein engine start") || strings.Contains(s.Out(), "next login") {
 		t.Fatalf("engine stop with no unit: exit %d:\n%s", s.Code, s.Out())
 	}
-	s := run("engine", "start", "--apply")
+	s := run("engine", "start")
 	stopsTheEngines(t, s.Out())
 	if s.Code != 0 || !strings.Contains(s.Out(), "the Engine is up") {
 		t.Errorf("engine start with no unit: exit %d:\n%s", s.Code, s.Out())
@@ -141,10 +141,10 @@ func TestWithNoSkeinEngineEachCommandRefusesAndSaysHowToGetIt(t *testing.T) {
 	none := func(string) bool { return false }
 	before := snapshot(t, none, roots...)
 	for _, line := range [][]string{
-		{"agent", "start", "builder-1", "--apply"},
-		{"fleet", "start", "--apply"},
-		{"agent", "run", "reviewer", "read the diff", "--apply"},
-		{"agent", "send", "builder-1", "the review is yours", "--apply"},
+		{"agent", "start", "builder-1"},
+		{"fleet", "start"},
+		{"agent", "run", "reviewer", "read the diff"},
+		{"agent", "send", "builder-1", "the review is yours"},
 	} {
 		r := run(line...)
 		stopsTheEngines(t, r.Out())
@@ -186,7 +186,7 @@ func TestWithNoSkeinEngineEachCommandRefusesAndSaysHowToGetIt(t *testing.T) {
 func TestAFirstUpStartsTheEngineThenTheAgents(t *testing.T) {
 	t.Parallel()
 	env, run := engineless(t, true)
-	r := run("fleet", "start", "--apply")
+	r := run("fleet", "start")
 	stopsTheEngines(t, r.Out())
 	if r.Code != 0 || startedEngine.FindString(r.Out()) == "" {
 		t.Fatalf("a first up: exit %d, want the Engine started, then the agents:\n%s", r.Code, r.Out())

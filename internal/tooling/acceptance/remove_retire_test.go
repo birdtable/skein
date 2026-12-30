@@ -17,7 +17,7 @@ import (
 // Through the binary: three agents whose folders skein added as
 // worktrees of the project's main clone, and a fourth whose folder is a
 // clone of its own that skein did not make. remove of the one clean and
-// pushed names its worktree in the plan (R1) and removes it on --apply; the
+// pushed names its worktree in the plan (R1) and removes it when run; the
 // one with a file not committed and the one with a commit not pushed are
 // refused, each naming what is unsaved, and keep their folders; and the
 // clean clone skein did not make stays, and says why. The main clone is
@@ -30,11 +30,11 @@ func TestRemoveRetiresOnlyACleanPushedWorktreeSkeinAdded(t *testing.T) {
 	t.Parallel()
 	mustLook(t, "git")
 	dir, env, run := grown(t)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	for _, a := range []string{"clean", "dirty", "ahead", "own"} {
-		if r := run("agent", "add", a, "--kind", "e2e", "--apply"); r.Code != 0 {
+		if r := run("agent", "add", a, "--kind", "e2e"); r.Code != 0 {
 			t.Fatalf("add %s: exit %d:\n%s", a, r.Code, r.Out())
 		}
 	}

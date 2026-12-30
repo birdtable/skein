@@ -42,7 +42,7 @@ func TestSkeinRunsFromAnyFolderOnANamedProject(t *testing.T) {
 	if r := from(nil, "fleet", "show"); r.Code != ending.Code(ending.NotReady) || !strings.Contains(r.Out(), "skein fleet init makes one") {
 		t.Errorf("none registered: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	enginetest.Register(t, env, "tidy", roster)
@@ -54,7 +54,7 @@ func TestSkeinRunsFromAnyFolderOnANamedProject(t *testing.T) {
 
 	// A second one: nothing names either, so every command stops with lines to run.
 	other := t.TempDir()
-	if r := clitest.RunIn(t, other, env, "fleet", "init", "--name", "other", "--repo", "me/other", "--apply"); r.Code != 0 {
+	if r := clitest.RunIn(t, other, env, "fleet", "init", "--name", "other", "--repo", "me/other"); r.Code != 0 {
 		t.Fatalf("init other: exit %d:\n%s", r.Code, r.Out())
 	}
 	enginetest.Register(t, env, "other", filepath.Join(other, "skein.toml"))

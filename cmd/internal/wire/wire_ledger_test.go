@@ -154,7 +154,7 @@ func TestAStartAndAHookTouchNoOldFile(t *testing.T) {
 	}
 	if rec, err := spec.WiredRunRecords(state); err != nil {
 		t.Errorf("the run records: %v", err)
-	} else if r, err := rec.Begin([]string{"skein", "start", "builder-2", "--apply"}); err == nil {
+	} else if r, err := rec.Begin([]string{"skein", "start", "builder-2"}); err == nil {
 		r.Set("agent", "builder-2")
 		_ = r.Finish(0, "started", "builder-2")
 	}

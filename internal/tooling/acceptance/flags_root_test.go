@@ -26,10 +26,10 @@ func newRootFleet(t *testing.T) rootFleet {
 	stop := enginetest.Start(t, dir, env)
 	f := rootFleet{env: env, stop: stop, alpha: t.TempDir(), beta: t.TempDir(), nowhere: t.TempDir()}
 	for name, dir := range map[string]string{"alpha": f.alpha, "beta": f.beta} {
-		if r := clitest.RunIn(t, dir, env, "fleet", "init", "--name", name, "--repo", "me/"+name, "--apply"); r.Code != 0 {
+		if r := clitest.RunIn(t, dir, env, "fleet", "init", "--name", name, "--repo", "me/"+name); r.Code != 0 {
 			t.Fatalf("init %s: exit %d:\n%s", name, r.Code, r.Out())
 		}
-		if r := clitest.RunIn(t, dir, env, "fleet", "init", "--apply"); r.Code != 0 { // over the roster it wrote, it registers it
+		if r := clitest.RunIn(t, dir, env, "fleet", "init"); r.Code != 0 { // over the roster it wrote, it registers it
 			t.Fatalf("register %s: exit %d:\n%s", name, r.Code, r.Out())
 		}
 	}
@@ -91,7 +91,7 @@ func TestTheOneRegisteredProjectIsTheRosterAndSaysSo(t *testing.T) {
 	t.Parallel()
 	_, env, _ := grown(t)
 	dir, away := t.TempDir(), t.TempDir()
-	for _, args := range [][]string{{"fleet", "init", "--name", "alpha", "--repo", "me/alpha", "--apply"}, {"fleet", "init", "--apply"}} {
+	for _, args := range [][]string{{"fleet", "init", "--name", "alpha", "--repo", "me/alpha"}, {"fleet", "init"}} {
 		if r := clitest.RunIn(t, dir, env, args...); r.Code != 0 {
 			t.Fatalf("%v: exit %d:\n%s", args, r.Code, r.Out())
 		}

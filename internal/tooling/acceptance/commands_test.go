@@ -51,7 +51,7 @@ func TestEachCommandExitsWithItsCode(t *testing.T) {
 		{[]string{"fleet", "check", "--file", acme(t)}, 0, "ok  3 agents, 2 teams, 2 kinds, depth 3"},
 		{[]string{"fleet", "check"}, ending.Code(ending.Failed), "skein.toml"},
 		{[]string{"agent", "start", "builder", "--dry-run"}, ending.Code(ending.NotReady), "skein.toml"},
-		{[]string{"fleet", "start", "--apply"}, ending.Code(ending.NotReady), "skein.toml"},
+		{[]string{"fleet", "start"}, ending.Code(ending.NotReady), "skein.toml"},
 		{[]string{"agent", "start", "builder", "--file", acme(t), "--dry-run"}, ending.Code(ending.Usage), "acme declares no agent called builder"},
 		{[]string{"job"}, 0, "machine.toml has no [jobs]"},
 		{[]string{"fleet", "usage"}, ending.Code(ending.NotReady), "skein.toml"},
@@ -105,7 +105,7 @@ func TestWhatAProgramReadsIsOnlyWhatItAskedFor(t *testing.T) {
 	}
 }
 
-// init writes nothing until --apply, then a roster its own check passes, and
+// init -n writes nothing, and init a roster its own check passes, and
 // never over one that is there (R1).
 //
 // What it costs when this fails: a dry run writes a project's files, or a
@@ -120,14 +120,14 @@ func TestInitWritesOnlyWithApply(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "skein.toml")); r.Code != 0 || err == nil {
 		t.Fatalf("the dry run: exit %d, wrote %v:\n%s", r.Code, err == nil, r.Out())
 	}
-	if r = clitest.RunIn(t, dir, nil, "fleet", "init", "--apply"); r.Code != 0 {
-		t.Fatalf("init --apply: exit %d:\n%s", r.Code, r.Out())
+	if r = clitest.RunIn(t, dir, nil, "fleet", "init"); r.Code != 0 {
+		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r = clitest.RunIn(t, dir, nil, "fleet", "check"); r.Code != 0 || !strings.Contains(r.Out(), "ok  1 agent") {
 		t.Errorf("check over what init wrote: exit %d:\n%s", r.Code, r.Out())
 	}
 	before, _ := os.ReadFile(filepath.Join(dir, "skein.toml"))
-	r = clitest.RunIn(t, dir, nil, "fleet", "init", "--apply", "--name", "other")
+	r = clitest.RunIn(t, dir, nil, "fleet", "init", "--name", "other")
 	after, _ := os.ReadFile(filepath.Join(dir, "skein.toml"))
 	if r.Code != ending.Code(ending.Usage) || string(before) != string(after) || !strings.Contains(r.Out(), "is there already") {
 		t.Errorf("a second init: exit %d, changed %v:\n%s", r.Code, string(before) != string(after), r.Out())

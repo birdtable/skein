@@ -71,19 +71,19 @@ func TestTheAppRunsItsCommandsAsQuietAsItWasAsked(t *testing.T) { //nolint:paral
 		ran = args
 		return "", "", 0, nil
 	}}
-	line := []string{"stop", "--apply", "--", "web"}
+	line := []string{"stop", "--", "web"}
 	for _, c := range []struct {
 		quiet bool
 		want  []string
-	}{{true, []string{"stop", "--apply", "--quiet", "--", "web"}}, {false, line}} {
+	}{{true, []string{"stop", "--quiet", "--", "web"}}, {false, line}} {
 		ui.Run.Quiet = c.quiet
 		h.Run(t.Context(), line)
-		if !slices.Equal(ran, c.want) || !slices.Equal(line, []string{"stop", "--apply", "--", "web"}) {
+		if !slices.Equal(ran, c.want) || !slices.Equal(line, []string{"stop", "--", "web"}) {
 			t.Errorf("--quiet=%v ran %q from %q, want %q", c.quiet, ran, line, c.want)
 		}
 	}
 	ui.Run.Quiet = true
-	if h.Run(t.Context(), line[:2]); !slices.Equal(ran, []string{"stop", "--apply", "--quiet"}) {
+	if h.Run(t.Context(), line[:1]); !slices.Equal(ran, []string{"stop", "--quiet"}) {
 		t.Errorf("--quiet with no -- ran %q", ran)
 	}
 }
@@ -121,7 +121,7 @@ func TestTheAppReadsHowACommandEnded(t *testing.T) {
 		h := appHand{run: func(context.Context, []string, time.Duration) (string, string, int, error) {
 			return c.out, c.errs, c.code, c.err
 		}}
-		if got := h.Run(t.Context(), []string{"agent", "start", "web-lead", "--apply"}); !reflect.DeepEqual(got, c.want) {
+		if got := h.Run(t.Context(), []string{"agent", "start", "web-lead"}); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("exit %d, %q: %+v, not %+v", c.code, c.out+c.errs, got, c.want)
 		}
 	}

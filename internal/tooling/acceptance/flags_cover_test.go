@@ -129,21 +129,20 @@ var rootFlags = []string{"--file", "--fleet", "--dry-run", "--quiet", "--json", 
 var heldBy = map[string]map[string]string{
 	"": {"--file": "TestTheRosterIsChosenInTheOrderTheCodeSays", "--fleet": "TestAnUnknownProjectIs64AndAnUnreadableRegistryIs69"},
 	"agent start": {
-		"--account": "TestAccountFlagPutsAStartOnThatHome", "--apply": "TestAStartIsListedWithItsHomeThenStartedByApply",
-		"--fresh": "TestFreshStartsANewSessionThoughAConversationExists",
-		"--json":  "TestAQueuedStartSaysItsPlaceAndAnUnreadListRefusesIt", "--past-limit": "TestPastLimitStartsAHeldAgentAndTheLedgerSaysSo",
+		"--account": "TestAccountFlagPutsAStartOnThatHome",
+		"--fresh":   "TestFreshStartsANewSessionThoughAConversationExists",
+		"--json":    "TestAQueuedStartSaysItsPlaceAndAnUnreadListRefusesIt", "--past-limit": "TestPastLimitStartsAHeldAgentAndTheLedgerSaysSo",
 	},
 	"agent run": {
-		"--account": "TestAnAgentMayNotGivePastLimitOrAccount", "--apply": "TestRunStartsAnInstanceOfAKindToldItsTask",
+		"--account":    "TestAnAgentMayNotGivePastLimitOrAccount",
 		"--past-limit": "TestAnAgentMayNotGivePastLimitOrAccount", "--wait": "TestRunWithNoRoomIsRefusedAtOnceOrExpires",
 	},
-	"agent pause": {"--apply": "TestASupersetFleetStartsAndStops"},
-	"fleet stop":  {"--apply": "stopAllLeavesFirst", "--wait": "stopAllLeavesFirst"},
-	"agent stop":  {"--apply": "TestADryStopHoldsNothing", "--wait": "TestADryStopHoldsNothing"},
-	"prune":       {"--dry-run": "TestPruneDeletesAnOrphanOnlyOnApply"},
-	"data":        {"--json": "TestABackupIsRestoredByTheCommands"},
-	"warm":        {"--apply": "TestWarmMakesAWorktreesSetupOutputsOnlyOnApply", "--again": "TestWarmMakesAWorktreesSetupOutputsOnlyOnApply"},
-	"agent send":  {"--held": "TestANoteSentToASleepingAgentWakesIt", "--apply": "TestALongNoteIsSentAsAPointerToItsFile", "--body-file": "TestALongNoteIsSentAsAPointerToItsFile", "--decides": "sendDecides", "--opinion": "sendDecides", "--ticket": "sendTicket", "--withdraw": "sendWithdraw"},
+	"fleet stop": {"--wait": "stopAllLeavesFirst"},
+	"agent stop": {"--wait": "TestADryStopHoldsNothing"},
+	"prune":      {"--dry-run": "TestPruneDeletesAnOrphanOnlyOnApply"},
+	"data":       {"--json": "TestABackupIsRestoredByTheCommands"},
+	"warm":       {"--again": "TestWarmMakesAWorktreesSetupOutputsOnlyOnApply"},
+	"agent send": {"--held": "TestANoteSentToASleepingAgentWakesIt", "--body-file": "TestALongNoteIsSentAsAPointerToItsFile", "--decides": "sendDecides", "--opinion": "sendDecides", "--ticket": "sendTicket", "--withdraw": "sendWithdraw"},
 }
 
 // knownUnheld are the first-half flags no row and no test holds, each with why. The list

@@ -149,17 +149,17 @@ func movingFleet(t *testing.T) jsonFixture {
 	dir, _, run, _, agents := supersetFleetIn(t)
 	for _, a := range []string{"e2e", "hub"} {
 		pushed(t, filepath.Join(agents, a))
-		if r := run("agent", "add", a, "--kind", "builder", "--apply"); r.Code != 0 {
+		if r := run("agent", "add", a, "--kind", "builder"); r.Code != 0 {
 			t.Fatalf("add %s: exit %d:\n%s", a, r.Code, r.Out())
 		}
 	}
 	roster := filepath.Join(dir, "skein.toml")
 	rewrite(t, roster, func(s string) string { return strings.Replace(s, "cap      = 1", "cap      = 3", 1) })
-	if r := run("fleet", "start", "--apply"); r.Code != 0 {
-		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
+	if r := run("fleet", "start"); r.Code != 0 {
+		t.Fatalf("up: exit %d:\n%s", r.Code, r.Out())
 	}
 	for _, a := range []string{"e2e", "hub"} {
-		if r := run("agent", "pause", a, "--apply"); r.Code != 0 {
+		if r := run("agent", "pause", a); r.Code != 0 {
 			t.Fatalf("park %s: exit %d:\n%s", a, r.Code, r.Out())
 		}
 	}

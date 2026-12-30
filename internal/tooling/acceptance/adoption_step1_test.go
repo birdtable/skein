@@ -39,7 +39,7 @@ func netAdapters() map[string]string {
 
 // Adoption step one (a038, 2.2 step 1), through the binary: a developer
 // runs init with the built-in default, no template, adds one agent of
-// the kind init wrote, and runs up --apply on the fake launcher. One agent
+// the kind init wrote, and runs up on the fake launcher. One agent
 // starts. The ledger's lines are chained from Genesis, with no key to set
 // up first. Nothing asks for a sign-in. Every outside call the edges
 // recorded is local: no network adapter, and no target a network address
@@ -52,17 +52,17 @@ func TestAdoptionStep1(t *testing.T) {
 	t.Parallel()
 	_, env, run := fleetMachine(t)
 	sent := edgesSent(t, env)
-	if r := run("fleet", "init", "--name", "tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "add", "scout", "--kind", "builder", "--apply"); r.Code != 0 {
+	if r := run("agent", "add", "scout", "--kind", "builder"); r.Code != 0 {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "builder-1"))
 	pushed(t, filepath.Join(agents, "scout"))
 	var outs []string
-	for _, args := range [][]string{{"fleet", "init", "--apply"}, {"fleet", "start", "--apply"}} {
+	for _, args := range [][]string{{"fleet", "init"}, {"fleet", "start"}} {
 		r := run(args...)
 		outs = append(outs, r.Out())
 		if r.Code != 0 {
@@ -70,7 +70,7 @@ func TestAdoptionStep1(t *testing.T) {
 		}
 	}
 	if !strings.Contains(outs[1], "1 started") {
-		t.Fatalf("up --apply started no agent:\n%s", outs[1])
+		t.Fatalf("up started no agent:\n%s", outs[1])
 	}
 	for _, out := range outs {
 		for _, w := range []string{"sign in", "sign-in", "log in"} {

@@ -12,7 +12,7 @@ import (
 
 // The binary: skein prune names the folder of an agent no roster names and,
 // with no terminal to ask at, exits 2 naming --yes and deletes nothing (R1);
-// --dry-run lists it and exits 0; an agent is refused; prune --apply and
+// --dry-run lists it and exits 0; an agent is refused; prune and
 // prune --yes delete it and keep the roster agent's folder.
 //
 // What it costs when this fails: a dry run deletes an agent's folder, or

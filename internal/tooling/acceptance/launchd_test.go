@@ -29,7 +29,7 @@ import (
 // an Engine that runs, its unit loaded or not, neither unloads, loads nor runs
 // it. With the unit loaded and its Engine stopped, nothing
 // at its socket, a dry up says it would start dev.skein.engine and has
-// launchd start nothing (R1), and up --apply unloads the unit, loads it and
+// launchd start nothing (R1), and up unloads the unit, loads it and
 // runs it, which goes past the unit's pause, and
 // says so in one line before its round; stopped again, the hook's events in
 // an agent's session call launchd not once. fleet stop takes tidy off the
@@ -51,10 +51,10 @@ func TestAStartAndAStopLeaveTheLaunchdAgentAsItIs(t *testing.T) {
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"] = t.TempDir()
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t)  // the Engine's socket is in it, held to a socket path's length
 	env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t) // the Engine's socket is in it, held to a socket path's length
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	stopEngine := launchdsEngine(t, dir, env)
@@ -94,11 +94,11 @@ func TestAStartAndAStopLeaveTheLaunchdAgentAsItIs(t *testing.T) {
 		}
 	})
 	before := readFile(launchctl)
-	if r := run("fleet", "start", "--apply"); !strings.Contains(r.Out(), "start      dev.skein.engine  the Engine, which does not answer on its socket") {
-		t.Errorf("up --apply: exit %d, want it to say it starts the Engine:\n%s", r.Code, r.Out()) // its exit is its round's: builder has no remote here
+	if r := run("fleet", "start"); !strings.Contains(r.Out(), "start      dev.skein.engine  the Engine, which does not answer on its socket") {
+		t.Errorf("up: exit %d, want it to say it starts the Engine:\n%s", r.Code, r.Out()) // its exit is its round's: builder has no remote here
 	}
 	if calls := strings.TrimPrefix(readFile(launchctl), before); !startedAnew(unitCalls(calls)) || !strings.Contains(calls, "/dev.skein.engine") {
-		t.Errorf("up --apply did not have launchd unload the stopped Engine's unit, load it and run it, in that order:\n%s", calls)
+		t.Errorf("up did not have launchd unload the stopped Engine's unit, load it and run it, in that order:\n%s", calls)
 	}
 	if err := os.WriteFile(job, []byte(unit+"\n0\n"), 0o600); err != nil { // stopped again
 		t.Fatal(err)
@@ -130,8 +130,8 @@ func TestAStartAndAStopLeaveTheLaunchdAgentAsItIs(t *testing.T) {
 		t.Errorf("the Engine started again does not own tidy: %+v", owned)
 	}
 	leavesTheUnit(t, launchctl, "fleet stop", func() {
-		if r := run("fleet", "stop", "--apply"); r.Code != 0 {
-			t.Fatalf("fleet stop --apply: exit %d:\n%s", r.Code, r.Out())
+		if r := run("fleet", "stop"); r.Code != 0 {
+			t.Fatalf("fleet stop: exit %d:\n%s", r.Code, r.Out())
 		}
 	})
 	if _, err := os.Stat(plist); err != nil {
@@ -190,7 +190,7 @@ func launchdsEngine(t *testing.T, dir string, env map[string]string) (stop func(
 // for one that does not run. It is the unit's plist.
 func atLogin(t *testing.T, env map[string]string, run func(args ...string) clitest.Result, pid int) string {
 	t.Helper()
-	if r := run("engine", "enable", "--apply"); r.Code != 0 {
+	if r := run("engine", "enable"); r.Code != 0 {
 		t.Fatalf("engine enable: exit %d:\n%s", r.Code, r.Out())
 	}
 	plist := filepath.Join(clitest.Home(t), "Library", "LaunchAgents", "dev.skein.engine.plist")
@@ -220,7 +220,7 @@ func keptByTheEngine(t *testing.T, dir string, env map[string]string, run func(a
 // over too.
 func handedOver(t *testing.T, env map[string]string, run func(args ...string) clitest.Result) (owned []string) {
 	t.Helper()
-	r := run("fleet", "start", "--apply")
+	r := run("fleet", "start")
 	for _, f := range engineFleets(t, env) {
 		owned = append(owned, f.Name)
 	}
@@ -288,11 +288,11 @@ func TestALaunchdWatchStartsAPrivateTmuxFleetsAgents(t *testing.T) {
 	root := filepath.Dir(env["SKEIN_FAKE_LAUNCHCTL_DIR"]) // every folder of this test's
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t)           // the Engine records its socket there
 	env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t)          // the Engine's socket is in it, held to a socket path's length
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	stopEngine := launchdsEngine(t, dir, env)
@@ -418,10 +418,10 @@ func TestAStartHandsOverToAnEngineWhoseTMPDIRIsNotTheShells(t *testing.T) {
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the socket's record is in it
 	env["XDG_RUNTIME_DIR"] = ""                 // none, as on macOS, so the socket's folder is under TMPDIR
 	env["TMPDIR"] = testkit.ShortDir(t)         // the shell's, short enough for a socket's path
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		log, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "engine", "engine.log"))
 		t.Fatalf("setup: exit %d:\n%s\nthe Engine's log:\n%s", r.Code, r.Out(), log)
 	}

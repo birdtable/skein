@@ -18,7 +18,7 @@ func instanceName(out, kind string) string {
 }
 
 // run's dry run says it would start an instance of the kind with its task,
-// and --apply starts one, named <kind>-<4 hex>, told that task (R1).
+// and without it starts one, named <kind>-<4 hex>, told that task (R1).
 //
 // What it costs when this fails: a person who looks at run's plan starts the
 // agent, or an agent starts without the task it was started for.
@@ -32,10 +32,10 @@ func TestRunStartsAnInstanceOfAKindToldItsTask(t *testing.T) {
 	if strings.Contains(calls(t, env), "new-session") {
 		t.Fatalf("a dry run started a session:\n%s", calls(t, env))
 	}
-	r := run("agent", "run", "reviewer", "read the diff", "--apply")
+	r := run("agent", "run", "reviewer", "read the diff")
 	name := instanceName(r.Out(), "reviewer")
 	if r.Code != 0 || name == "" || !strings.Contains(r.Out(), "started "+name) {
-		t.Fatalf("run --apply: exit %d:\n%s", r.Code, r.Out())
+		t.Fatalf("run: exit %d:\n%s", r.Code, r.Out())
 	}
 	c := calls(t, env)
 	if !strings.Contains(c, "new-session -d -s tidy_"+name) || !strings.Contains(c, "read the diff") {
@@ -52,7 +52,7 @@ func TestRunOfAnAgentsNameIsAUsageError(t *testing.T) {
 	t.Parallel()
 	_, env, run := oneBuilder(t)
 	for _, kind := range []string{"builder-1", "ghost"} {
-		r := run("agent", "run", kind, "--apply")
+		r := run("agent", "run", kind)
 		if r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "tidy declares no kind called "+kind+": skein kind lists them") {
 			t.Errorf("run %s: exit %d, want usage naming it:\n%s", kind, r.Code, r.Out())
 		}
@@ -72,16 +72,16 @@ func TestRunOfAnAgentsNameIsAUsageError(t *testing.T) {
 func TestRunWithNoRoomIsRefusedAtOnceOrExpires(t *testing.T) {
 	t.Parallel()
 	_, env, run := oneBuilder(t)
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
-		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
+	if r := run("fleet", "start"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
+		t.Fatalf("up: exit %d:\n%s", r.Code, r.Out())
 	}
 	started := strings.Count(calls(t, env), "new-session")
 
-	r := run("agent", "run", "reviewer", "read the diff", "--apply")
+	r := run("agent", "run", "reviewer", "read the diff")
 	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), " refused: cap 1 reached") || !strings.Contains(r.Out(), "--wait 30m queues it") {
 		t.Errorf("run with no room and no --wait: exit %d, want refused:\n%s", r.Code, r.Out())
 	}
-	w := run("agent", "run", "reviewer", "read the diff", "--apply", "--wait", "1s")
+	w := run("agent", "run", "reviewer", "read the diff", "--wait", "1s")
 	if w.Code != ending.Code(ending.Refused) || !strings.Contains(w.Out(), " expired: waited 1s, cap 1 reached") {
 		t.Errorf("run --wait 1s with no room: exit %d, want refused expired:\n%s", w.Code, w.Out())
 	}
@@ -103,7 +103,7 @@ func TestRunBySomeoneOutsideTheRosterRecordsNoParentB310(t *testing.T) {
 	r := run("agent", "run", "reviewer", "read the diff", "--apply")
 	name := instanceName(r.Out(), "reviewer")
 	if r.Code != 0 || name == "" || !strings.Contains(r.Out(), "reporting to the operator") {
-		t.Fatalf("run --apply as a stranger: exit %d:\n%s", r.Code, r.Out())
+		t.Fatalf("run as a stranger: exit %d:\n%s", r.Code, r.Out())
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()

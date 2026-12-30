@@ -42,9 +42,9 @@ func TestWhatSkeinMakesUnderAGroupUmaskIsNotGroupWritable(t *testing.T) {
 	// where it has none.
 	gittest.Rewrite(t, clitest.Home(t), remote, "https://github.com/")
 
-	run("fleet", "init", "--name", "acme", "--repo", "me/acme", "--apply")
-	run("fleet", "init", "--apply")
-	run("fleet", "start", "--apply")
+	run("fleet", "init", "--name", "acme", "--repo", "me/acme")
+	run("fleet", "init")
+	run("fleet", "start")
 
 	checkedOut := 0
 	d := clitest.Dirs(t, env)

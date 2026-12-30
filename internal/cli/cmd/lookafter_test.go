@@ -273,7 +273,7 @@ func TestTheLastAgentsStopLetsTheFleetGo(t *testing.T) { //nolint:paralleltest /
 // or a person whose stop hook checks something else is told about git.
 func TestAStopThatLeavesUnsavedWorkSaysSo(t *testing.T) { //nolint:paralleltest // serial: it takes the process's streams
 	tally := &fleetTally{refused: []string{"builder: the sheet has 3 open cells"}, unsaved: true, code: ending.Code(ending.Refused)}
-	out, code := capture(t, func() int { return tally.endRefused("1 stood down clean, 1 refused", "skein fleet stop --apply") })
+	out, code := capture(t, func() int { return tally.endRefused("1 stood down clean, 1 refused", "skein fleet stop") })
 	if code != ending.Code(ending.Refused) || !strings.Contains(out, "builder: the sheet has 3 open cells") || !strings.Contains(out, "unsaved work") ||
 		strings.Contains(out, "git") || strings.Contains(out, "push") {
 		t.Errorf("exit %d:\n%s", code, out)

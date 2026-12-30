@@ -16,7 +16,7 @@ import (
 func TestStatusNamesTheKindsContext(t *testing.T) {
 	t.Parallel()
 	root, _, run := fleetMachine(t)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	_ = os.MkdirAll(filepath.Join(root, "kinds"), 0o700)

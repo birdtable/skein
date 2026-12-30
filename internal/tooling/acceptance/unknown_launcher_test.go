@@ -26,7 +26,7 @@ builder-2 = { kind = "builder", repo = "me/tidy" }
 func launcherMachine(t *testing.T, files map[string]string) func(args ...string) clitest.Result {
 	t.Helper()
 	dir, env, run := fleetMachine(t)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	for name, text := range files {

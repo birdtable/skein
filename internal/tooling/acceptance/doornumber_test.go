@@ -159,7 +159,7 @@ func TestAPersonsRestartEndsAnEngineOfAnotherDoor(t *testing.T) {
 			defer cancel()
 			p, _ := engineAnswering(ctx, t, engine, dir, env, spec.ErrDoorMismatch)
 
-			r := clitest.RunAt(t, skein, dir, env, "engine", "restart", "--apply")
+			r := clitest.RunAt(t, skein, dir, env, "engine", "restart")
 			stopsTheEngines(t, r.Out())
 			if r.Code != 0 || !strings.Contains(r.Out(), "the Engine is up") {
 				p.Stop()
@@ -168,7 +168,7 @@ func TestAPersonsRestartEndsAnEngineOfAnotherDoor(t *testing.T) {
 			if was := p.Wait(); was.Code != 0 || !strings.Contains(was.Stdout, "stopped") {
 				t.Errorf("the Engine that ran before: code %d, want a clean stop:\n%s", was.Code, was.Out())
 			}
-			if r := clitest.RunAt(t, skein, dir, env, "engine", "stop", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "the Engine is stopped") {
+			if r := clitest.RunAt(t, skein, dir, env, "engine", "stop"); r.Code != 0 || !strings.Contains(r.Out(), "the Engine is stopped") {
 				t.Errorf("skein engine stop after it: exit %d, want this release's own Engine stopped:\n%s", r.Code, r.Out())
 			}
 		})

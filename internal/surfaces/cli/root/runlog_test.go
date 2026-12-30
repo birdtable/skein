@@ -53,7 +53,7 @@ func TestTheRunLogKeepsTheRunsThatChangeSomething(t *testing.T) {
 	}
 
 	const token = "ghp_" + "abcdefghijklmnopqrstuvwxyz0123456789"
-	rows := run([]string{"skein", "agent", "stop", "builder-2", "--apply", "--note=" + token}, false, func() {
+	rows := run([]string{"skein", "agent", "stop", "builder-2", "--note=" + token}, false, func() {
 		cmd.Console().Change("close %s  stood down clean", "builder-2")
 		ui.End(ui.Done("builder-2 stood down"))
 	})
@@ -71,7 +71,7 @@ func TestTheRunLogKeepsTheRunsThatChangeSomething(t *testing.T) {
 		t.Errorf("the end: %v", end.Data)
 	}
 
-	rows = run([]string{"skein", "fleet", "start", "--apply"}, false, func() {
+	rows = run([]string{"skein", "fleet", "start"}, false, func() {
 		for i := range runrecord.Kept + 5 {
 			cmd.Console().Change("start %s", fmt.Sprint("builder-", i))
 		}

@@ -21,18 +21,18 @@ func heldAndDeclared(t *testing.T) (string, map[string]string, func(args ...stri
 	env["SKEIN_SEND_WAIT"] = "0"   // no hook here takes a note, and the worker reads this from its Engine
 	env["FAKE_CLAUDE_SLEEP"] = "2" // a late list's wait, where a case writes late in fake-mode; the worker reads it too
 	enginetest.Start(t, dir, env)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "builder-1"))
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
-		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
+	if r := run("fleet", "start"); r.Code != 0 || !strings.Contains(r.Out(), "1 started") {
+		t.Fatalf("up: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "add", "hub", "--kind", "builder", "--apply"); r.Code != 0 {
+	if r := run("agent", "add", "hub", "--kind", "builder"); r.Code != 0 {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
@@ -41,7 +41,7 @@ func heldAndDeclared(t *testing.T) (string, map[string]string, func(args ...stri
 		t.Fatal(err)
 	}
 	pushed(t, filepath.Join(agents, "hub"))
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup for hub: exit %d:\n%s", r.Code, r.Out())
 	}
 	return dir, env, run
@@ -81,7 +81,7 @@ func TestAnUnreadSessionListStartsNothing(t *testing.T) {
 		return strings.Contains(l, `"action":"refused","agent":"hub"`) && strings.Contains(l, `"reason":"claude's session list is unread`)
 	}
 	if !slices.ContainsFunc(lines(b), refused) {
-		t.Errorf("up --apply's refusal is not in the ledger:\n%s", b)
+		t.Errorf("up's refusal is not in the ledger:\n%s", b)
 	}
 }
 
@@ -150,7 +150,7 @@ func TestTheWatchWaitsOutAnUnreadList(t *testing.T) {
 // the builder is left, the hub refused, and only the builder's session ran.
 func nothingStarts(t *testing.T, env map[string]string, run func(args ...string) clitest.Result) {
 	t.Helper()
-	for _, args := range [][]string{{"fleet", "start", "-n"}, {"fleet", "start", "--dry-run"}, {"fleet", "start", "--apply"}} {
+	for _, args := range [][]string{{"fleet", "start", "-n"}, {"fleet", "start", "--dry-run"}, {"fleet", "start"}} {
 		r := run(args...)
 		if r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "builder-1           held by the launcher; its state is unread: ") ||
 			!strings.Contains(r.Out(), "refused      hub                 claude's session list is unread: default: claude agents --json") {

@@ -24,7 +24,7 @@ var upFlagRows = []flagRow{
 		code: ending.Code(ending.Usage), stderr: []string{"unknown flag: --watch"}},
 	{name: "up --account is a person's, not an agent's", args: []string{"fleet", "start", "--account", "work", "--dry-run"}, flags: []string{"--account"},
 		env: map[string]string{"SKEIN_AGENT": "builder-2"}, code: ending.Code(ending.Refused), stdout: []string{"--account is a person's to give, and builder-2 is an agent"}},
-	{name: "up --json with --apply answers what came of it", args: []string{"fleet", "start", "--json", "--apply"}, flags: []string{"--json", "--apply"},
+	{name: "up --json answers what came of it", args: []string{"fleet", "start", "--json"}, flags: []string{"--json"},
 		code: ending.Code(ending.NotReady), stdout: []string{`"agents": []`, `"word": "not ready"`}, stderr: []string{"no skein.toml in"}},
 	{name: "up --past-limit is a person's, not an agent's", args: []string{"fleet", "start", "--past-limit", "--dry-run"}, flags: []string{"--past-limit"},
 		env: map[string]string{"SKEIN_AGENT": "builder-2"}, code: ending.Code(ending.Refused), stdout: []string{"--past-limit is a person's to give, and builder-2 is an agent"}},
@@ -71,7 +71,7 @@ func TestABlindUpExitsSixtyNineWithAndWithoutJSON(t *testing.T) {
 	t.Parallel()
 	_, env, run := heldAndDeclared(t)
 	claudeGone(t, run)
-	for _, args := range [][]string{{"fleet", "start", "--dry-run"}, {"fleet", "start", "--json", "--dry-run"}, {"fleet", "start", "--apply"}} {
+	for _, args := range [][]string{{"fleet", "start", "--dry-run"}, {"fleet", "start", "--json", "--dry-run"}, {"fleet", "start"}} {
 		if r := run(args...); r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "claude's session list is unread") {
 			t.Errorf("%v: exit %d, want failed naming the list:\n%s", args, r.Code, r.Out())
 		}

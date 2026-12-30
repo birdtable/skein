@@ -26,7 +26,7 @@ import (
 func TestAnAgentsNoteAndParkWaitWhileTheOperatorIsFocusedOnTheBuilder(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
@@ -36,7 +36,7 @@ func TestAnAgentsNoteAndParkWaitWhileTheOperatorIsFocusedOnTheBuilder(t *testing
 		t.Fatalf("the roster init wrote:\n%s", b)
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	// the turns are rows in the machine's Engine, which does not own the fleet
@@ -55,7 +55,7 @@ func TestAnAgentsNoteAndParkWaitWhileTheOperatorIsFocusedOnTheBuilder(t *testing
 	held := func() string {
 		return enginetest.Inbox(t, env, "tidy", "builder-1")
 	}
-	if r := run("agent", "add", "scout", "--kind", "builder", "--apply"); r.Code != 0 {
+	if r := run("agent", "add", "scout", "--kind", "builder"); r.Code != 0 {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())
 	}
 	env["SKEIN_AGENT"] = "scout"
@@ -91,10 +91,10 @@ func TestAnAgentsNoteAndParkWaitWhileTheOperatorIsFocusedOnTheBuilder(t *testing
 
 	// a person's own park or note is theirs
 	delete(env, "SKEIN_AGENT")
-	if r := run("agent", "pause", "builder-1", "--apply"); r.Code == ending.Code(ending.Refused) && strings.Contains(r.Out(), "with you") {
+	if r := run("agent", "pause", "builder-1"); r.Code == ending.Code(ending.Refused) && strings.Contains(r.Out(), "with you") {
 		t.Errorf("a person's own park was held:\n%s", r.Out())
 	}
-	if r := run("agent", "send", "builder-1", "64 is yours", "--apply"); r.Code != 0 || strings.Contains(r.Out(), "held:") {
+	if r := run("agent", "send", "builder-1", "64 is yours"); r.Code != 0 || strings.Contains(r.Out(), "held:") {
 		t.Errorf("a person's own note was held: exit %d:\n%s", r.Code, r.Out())
 	}
 

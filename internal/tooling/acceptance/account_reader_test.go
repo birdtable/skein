@@ -48,7 +48,7 @@ func TestTheAccountGuardAppliesOnlyWhereAReaderIsDeclared(t *testing.T) {
 			!strings.Contains(r.Stdout, "not applicable: no reader declared (no account switcher on this machine)") {
 			t.Fatalf("the plan: exit %d:\n%s", r.Code, r.Out())
 		}
-		if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 {
+		if r := run("agent", "start", "builder-1"); r.Code != 0 {
 			t.Fatalf("start: exit %d:\n%s", r.Code, r.Out())
 		}
 		if _, err := os.Stat(filepath.Join(env["SKEIN_FAKE_TMUX_DIR"], "sessions", "tidy_builder-1")); err != nil {
@@ -62,7 +62,7 @@ func TestTheAccountGuardAppliesOnlyWhereAReaderIsDeclared(t *testing.T) {
 		if err := os.Remove(filepath.Join(env["SKEIN_CSWAP_DIR"], "cache", "usage.json")); err != nil {
 			t.Fatal(err)
 		}
-		r := run("agent", "start", "builder-1", "--apply")
+		r := run("agent", "start", "builder-1")
 		if r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "cache/usage.json") || strings.Contains(r.Out(), "not applicable") {
 			t.Fatalf("start: exit %d, want failed naming cache/usage.json:\n%s", r.Code, r.Out())
 		}

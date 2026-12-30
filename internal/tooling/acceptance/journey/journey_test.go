@@ -33,7 +33,7 @@ func focusDay(advance time.Duration) []Step {
 	focus := event.Event{Project: "tidy", Agent: "builder-1", Kind: event.TurnStart, Src: "hook",
 		Data: map[string]any{"head": "/skein:focus"}}
 	steps := []Step{
-		Cmd("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply").Exits(0),
+		Cmd("fleet", "init", "--name", "tidy", "--repo", "me/tidy").Exits(0),
 		Do("the builder-1 starts on demand", func(j *Journey) error {
 			roster := filepath.Join(j.Dir, "skein.toml")
 			b, err := os.ReadFile(roster)
@@ -46,8 +46,8 @@ func focusDay(advance time.Duration) []Step {
 			clitest.Pushed(j.T(), filepath.Join(j.Data(), "tidy", "agents", "builder-1"))
 			return nil
 		}),
-		Cmd("fleet", "init", "--apply").Exits(0),
-		Cmd("agent", "add", "scout", "--kind", "builder", "--apply").Exits(0),
+		Cmd("fleet", "init").Exits(0),
+		Cmd("agent", "add", "scout", "--kind", "builder").Exits(0),
 		Event(focus),
 		Cmd("agent", "send", "builder-1", "63 is yours", "--apply").As("SKEIN_AGENT", "scout").
 			Exits(0).Says("held: builder-1 is with you since").Ledgers(`"action":"with-you"`),

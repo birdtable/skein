@@ -40,7 +40,7 @@ func wokenRoster(t *testing.T, withKey bool) string {
 func wokenMachine(t *testing.T, roster string) (map[string]string, func(as string, args ...string) clitest.Result) {
 	t.Helper()
 	dir, env, run := fleetMachine(t)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	if err := os.WriteFile(filepath.Join(dir, "skein.toml"), []byte(roster), 0o600); err != nil {
@@ -62,7 +62,7 @@ func wokenMachine(t *testing.T, roster string) (map[string]string, func(as strin
 
 // An on-demand reviewer is woken by its lead alone. A send to it from
 // an agent its woken_by does not list is refused, naming who
-// may, and starts nothing, --apply or not; a send from a listed agent and
+// may, and starts nothing, dry or not; a send from a listed agent and
 // from a person passes. A message outside the chain is still only warned:
 // woken_by is about waking, not talking.
 //
@@ -92,8 +92,8 @@ func TestWokenBy(t *testing.T) {
 }
 
 // refusedWake holds the roster with woken_by: builder's send to reviewer
-// is refused, dry or --apply, naming lead, and starts nothing;
-// lead's and a person's pass, and lead's --apply starts reviewer.
+// is refused, dry or not, naming lead, and starts nothing;
+// lead's and a person's pass, and lead's starts reviewer.
 func refusedWake(t *testing.T) {
 	t.Helper()
 	env, as := wokenMachine(t, wokenRoster(t, true))
@@ -113,7 +113,7 @@ func refusedWake(t *testing.T) {
 		t.Errorf("a person's dry send: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := as("lead", "agent", "send", "reviewer", "review PR 41", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
-		t.Errorf("lead's send --apply: exit %d:\n%s", r.Code, r.Out())
+		t.Errorf("lead's send: exit %d:\n%s", r.Code, r.Out())
 	}
 	if c := calls(t, env); strings.Count(c, "new-session -d -s tidy_reviewer") != 1 {
 		t.Errorf("lead's send did not wake reviewer once:\n%s", c)

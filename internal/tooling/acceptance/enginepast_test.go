@@ -77,10 +77,10 @@ func TestATypedCommandStartsTheEngineOnlyWhereItNeedsIt(t *testing.T) {
 	if r := run(past...); r.Code != 0 || strings.Contains(r.Out(), "Engine started") {
 		t.Errorf("job history with the Engine up: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("engine", "stop", "--apply"); r.Code != 0 {
+	if r := run("engine", "stop"); r.Code != 0 {
 		t.Fatalf("engine stop: exit %d:\n%s", r.Code, r.Out())
 	}
-	r = run("agent", "start", "builder-1", "--apply")
+	r = run("agent", "start", "builder-1")
 	stopsTheEngines(t, r.Out())
 	if r.Code != 0 || !strings.Contains(r.Out(), "Engine started (") {
 		t.Errorf("a person's start: exit %d, want the Engine's start and its time said:\n%s", r.Code, r.Out())

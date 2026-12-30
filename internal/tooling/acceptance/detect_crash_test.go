@@ -29,7 +29,7 @@ func TestADeadPaneAfterAHostRebootIsARestartNotASleep(t *testing.T) {
 	t.Parallel()
 	unreadBootReadsNoCrash(t)
 	dir, env, run := fleetMachine(t)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	writeFile(t, filepath.Join(dir, "skein.toml"), `project = "tidy"
@@ -45,10 +45,10 @@ restart = false
 `)
 	wt := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1")
 	pushed(t, wt)
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 {
+	if r := run("agent", "start", "builder-1"); r.Code != 0 {
 		t.Fatalf("start: exit %d:\n%s", r.Code, r.Out())
 	}
 
@@ -71,13 +71,13 @@ restart = false
 	}
 	downByItself(t, env, "builder-1", wt)
 	dry := run("fleet", "start", "-n")
-	up := run("fleet", "start", "--apply")
+	up := run("fleet", "start")
 
 	// a round may start the builder before either command does: the ledger
 	// says who did, and why
 	l, all := crashRestart(t, book, state)
 	if l.Agent == "" {
-		t.Fatalf("nothing started the builder-1 again as crashed:\n%s\nplan: exit %d:\n%s\nup --apply: exit %d:\n%s", all, dry.Code, dry.Out(), up.Code, up.Out())
+		t.Fatalf("nothing started the builder-1 again as crashed:\n%s\nplan: exit %d:\n%s\nup: exit %d:\n%s", all, dry.Code, dry.Out(), up.Code, up.Out())
 	}
 	if l.By == plan.BySkein {
 		return
@@ -86,7 +86,7 @@ restart = false
 		t.Errorf("plan: exit %d:\n%s", dry.Code, dry.Out())
 	}
 	if up.Code != 0 || !strings.Contains(up.Out(), "1 started") {
-		t.Errorf("up --apply: exit %d:\n%s", up.Code, up.Out())
+		t.Errorf("up: exit %d:\n%s", up.Code, up.Out())
 	}
 }
 

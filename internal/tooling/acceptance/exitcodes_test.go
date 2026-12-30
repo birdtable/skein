@@ -27,8 +27,8 @@ func TestEachExitCodeIsWhatAScriptWasTold(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "skein.toml")); !os.IsNotExist(err) {
 		t.Errorf("a dry run wrote skein.toml: %v", err)
 	}
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
-		t.Fatalf("0, done: init --apply exits %d:\n%s", r.Code, r.Out())
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
+		t.Fatalf("0, done: init exits %d:\n%s", r.Code, r.Out())
 	}
 
 	broken := filepath.Join(dir, "broken.toml")
