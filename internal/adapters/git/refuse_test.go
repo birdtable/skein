@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/kernel/workspace"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A-02: a worktree add checks files out of the main clone, whose
@@ -71,9 +72,7 @@ func refusedAdd(t *testing.T, control bool, key string, set func(t *testing.T, c
 	// spelled with slashes: git's config and sh both read a backslash as an
 	// escape
 	mark, program := filepath.ToSlash(filepath.Join(root, "mark")), filepath.ToSlash(filepath.Join(root, "prog.sh"))
-	if err := os.WriteFile(program, []byte("#!/bin/sh\necho ran >>"+mark+"\ncat\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	isolate.Script(t, program, "echo ran >>"+mark+"\ncat\n")
 	if err := os.WriteFile(filepath.Join(clone, ".git", "info", "attributes"), []byte("*.txt filter=x\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

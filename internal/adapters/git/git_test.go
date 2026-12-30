@@ -9,9 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/trust/trusttest"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/kernel/workspace"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 func gitIn(t *testing.T, dir string, args ...string) string {
@@ -56,7 +58,7 @@ func TestEachBranchIsAddedAsPlannedAndNoHookRuns(t *testing.T) {
 	clone, at := cloned(t)
 	ran := filepath.Join(t.TempDir(), "hook-ran")
 	hook := filepath.Join(clone, ".git", "hooks", "post-checkout")
-	_ = os.WriteFile(hook, []byte("#!/bin/sh\ntouch '"+filepath.ToSlash(ran)+"'\n"), 0o700)
+	isolate.Script(t, hook, "touch '"+filepath.ToSlash(ran)+"'\n")
 	agents := filepath.Join(t.TempDir(), "agents")
 	ctx := context.Background()
 
@@ -214,14 +216,7 @@ func TestAnIgnoredFileIsCopiedOnceAndTheTreeStaysClean(t *testing.T) {
 	if err != nil || strings.Join(got, " ") != ".env" {
 		t.Fatalf("copied %q, %v", got, err)
 	}
-	// the mode the source has, which is what this system kept of 0640
-	src, err := os.Stat(filepath.Join(clone, ".env"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if st, err := os.Stat(filepath.Join(dir, ".env")); err != nil || st.Mode().Perm() != src.Mode().Perm() {
-		t.Errorf(".env: %v %v", st, err)
-	}
+	trusttest.Perm(t, filepath.Join(dir, ".env"), 0o640)                          // the mode the source has
 	if b, _ := os.ReadFile(filepath.Join(dir, ".npmrc")); string(b) != "mine\n" { //nolint:gosec // the test's own file
 		t.Error("a file the folder had was overwritten")
 	}
@@ -231,8 +226,12 @@ func TestAnIgnoredFileIsCopiedOnceAndTheTreeStaysClean(t *testing.T) {
 	if got, err := (Writer{}).Include(ctx, clone, dir, []string{".env"}); err != nil || len(got) != 0 {
 		t.Errorf("a second copy: %q %v", got, err)
 	}
-	_ = os.Symlink("/etc/hosts", filepath.Join(clone, "link"))
-	for _, f := range []string{"../a.txt", "/etc/hosts", "link"} {
+	outside := filepath.Join(isolate.TempDir(t), "hosts")
+	if err := os.WriteFile(outside, []byte("theirs\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	testkit.Link(t, outside, filepath.Join(clone, "link"))
+	for _, f := range []string{"../a.txt", outside, "link"} {
 		if _, err := (Writer{}).Include(ctx, clone, dir, []string{f}); err == nil {
 			t.Errorf("%s was copied", f)
 		}

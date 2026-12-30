@@ -17,7 +17,7 @@ func TestAnAskerIsNamedByItsCommandsWordsAlone(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"/usr/local/bin/skein", "agent", "--json"}, "skein agent"},
+		{[]string{"/box/bin/skein", "agent", "--json"}, "skein agent"},
 		{[]string{"skein", "agent", "send", "hub", "a note"}, "skein agent send"},
 		{[]string{"skein", "hook", "claude", "PreToolUse"}, "skein hook claude pretooluse"},
 		{[]string{"skein", "engine", "start", "--apply"}, "skein engine start"},

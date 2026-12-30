@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-testkit"
 
@@ -21,18 +22,36 @@ func hookRepo(t *testing.T) string {
 	gitIn(t, dir, "init", "-q", "-b", "main")
 	gitIn(t, dir, "config", "user.email", "t@example.com")
 	gitIn(t, dir, "config", "user.name", "t")
-	write(t, filepath.Join(dir, "README.md"), "hi\n", 0o644)
+	write(t, filepath.Join(dir, "README.md"), "hi\n")
 	gitIn(t, dir, "add", "README.md")
 	gitIn(t, dir, "commit", "-q", "-m", "first")
 	return dir
 }
 
-func write(t *testing.T, path, body string, mode os.FileMode) {
+// write writes a file nothing runs, and the folder it is in.
+func write(t *testing.T, path, body string) {
+	t.Helper()
+	folderOf(t, path)
+	filestest.WriteFile(t, path, []byte(body))
+}
+
+// writeHook writes a hook git can run, whose first line is the case's own.
+func writeHook(t *testing.T, path, body string) {
+	t.Helper()
+	folderOf(t, path)
+	filestest.WriteProgram(t, path, []byte(body))
+}
+
+// script writes a hook or a program that sh runs.
+func script(t *testing.T, path, body string) {
+	t.Helper()
+	folderOf(t, path)
+	isolate.Script(t, path, body)
+}
+
+func folderOf(t *testing.T, path string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(body), mode); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -42,7 +61,7 @@ func pathWith(t *testing.T, names ...string) string {
 	t.Helper()
 	d := t.TempDir()
 	for _, n := range names {
-		write(t, filepath.Join(d, n), "#!/bin/sh\nexit 0\n", 0o755)
+		script(t, filepath.Join(d, n), "exit 0\n")
 	}
 	return d
 }
@@ -51,7 +70,13 @@ func pathWith(t *testing.T, names ...string) string {
 // when lefthook is not on the PATH, and runs it when it is.
 func lefthookShim(t *testing.T) string {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join("testdata", "hooks", "lefthook-shim"))
+	return hookText(t, "lefthook-shim")
+}
+
+// hookText is a hook testdata keeps, as its manager or its author writes it.
+func hookText(t *testing.T, name string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("testdata", "hooks", name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,9 +102,9 @@ func kinds(fs []HookFinding) string {
 // three times and nothing told it or its lead why.
 func TestADeclaredManagerWhoseProgramIsNotOnThePathIsFound(t *testing.T) {
 	dir := hookRepo(t)
-	write(t, filepath.Join(dir, "lefthook.yml"), "pre-commit:\n  commands: {}\n", 0o644)
+	write(t, filepath.Join(dir, "lefthook.yml"), "pre-commit:\n  commands: {}\n")
 	gitIn(t, dir, "add", "lefthook.yml")
-	write(t, filepath.Join(dir, ".git", "hooks", "pre-commit"), lefthookShim(t), 0o755)
+	writeHook(t, filepath.Join(dir, ".git", "hooks", "pre-commit"), lefthookShim(t))
 	h, err := ReadHooks(context.Background(), "", dir)
 	if err != nil {
 		t.Fatal(err)
@@ -111,7 +136,7 @@ func TestADeclaredManagerWhoseProgramIsNotOnThePathIsFound(t *testing.T) {
 // that would not change what the hook does.
 func TestAnOrphanShimIsFoundWhetherOrNotTheProgramIsThere(t *testing.T) {
 	dir := hookRepo(t)
-	write(t, filepath.Join(dir, ".git", "hooks", "prepare-commit-msg"), lefthookShim(t), 0o755)
+	writeHook(t, filepath.Join(dir, ".git", "hooks", "prepare-commit-msg"), lefthookShim(t))
 	h, err := ReadHooks(context.Background(), "", dir)
 	if err != nil {
 		t.Fatal(err)
@@ -126,7 +151,7 @@ func TestAnOrphanShimIsFoundWhetherOrNotTheProgramIsThere(t *testing.T) {
 		}
 	}
 	// a config that exists but is not tracked is not tracked
-	write(t, filepath.Join(dir, "lefthook.yml"), "x: 1\n", 0o644)
+	write(t, filepath.Join(dir, "lefthook.yml"), "x: 1\n")
 	h, _ = ReadHooks(context.Background(), "", dir)
 	if h.Declared["lefthook"] {
 		t.Error("an untracked config was read as tracked")
@@ -139,11 +164,15 @@ func TestAnOrphanShimIsFoundWhetherOrNotTheProgramIsThere(t *testing.T) {
 func TestAnInterpreterThatIsNotThereAndAHookThatDoesNothingAreFound(t *testing.T) {
 	dir := hookRepo(t)
 	hooks := filepath.Join(dir, ".git", "hooks")
-	write(t, filepath.Join(hooks, "pre-push"), "#!/usr/bin/env node\nconsole.log(1)\n", 0o755)
-	write(t, filepath.Join(hooks, "commit-msg"), "#!/bin/sh\n# nothing\nexit 0\n", 0o755)
-	write(t, filepath.Join(hooks, "pre-commit"), "#!/bin/sh\nmake check\n", 0o755)
-	write(t, filepath.Join(hooks, "pre-commit.sample"), "#!/bin/sh\nexit 0\n", 0o755)
-	write(t, filepath.Join(hooks, "helper.sh"), "#!/bin/sh\nexit 0\n", 0o755)
+	writeHook(t, filepath.Join(hooks, "pre-push"), hookText(t, "node-by-env"))
+	script(t, filepath.Join(hooks, "commit-msg"), "# nothing\nexit 0\n")
+	script(t, filepath.Join(hooks, "pre-commit"), "make check\n")
+	sample := filepath.Join(hooks, "pre-commit.sample")
+	if err := os.RemoveAll(sample); err != nil { // git's own, where its template has one
+		t.Fatal(err)
+	}
+	script(t, sample, "exit 0\n")
+	script(t, filepath.Join(hooks, "helper.sh"), "exit 0\n")
 	h, err := ReadHooks(context.Background(), "", dir)
 	if err != nil {
 		t.Fatal(err)
@@ -172,11 +201,11 @@ func TestAHooksInterpreterIsLookedForAsGitDoes(t *testing.T) {
 	t.Parallel()
 	dir := hookRepo(t)
 	hooks := filepath.Join(dir, ".git", "hooks")
-	write(t, filepath.Join(dir, "lefthook.yml"), "pre-commit:\n  commands: {}\n", 0o644)
+	write(t, filepath.Join(dir, "lefthook.yml"), "pre-commit:\n  commands: {}\n")
 	gitIn(t, dir, "add", "lefthook.yml")
-	write(t, filepath.Join(hooks, "commit-msg"), "#!/nowhere/nosuchsh\nmake check\n", 0o755)
-	write(t, filepath.Join(hooks, "post-commit"), "#!/nowhere/node\nconsole.log(1)\n", 0o755)
-	write(t, filepath.Join(hooks, "pre-commit"), lefthookShim(t), 0o755)
+	writeHook(t, filepath.Join(hooks, "commit-msg"), "#!/nowhere/nosuchsh\nmake check\n")
+	writeHook(t, filepath.Join(hooks, "post-commit"), "#!/nowhere/node\nconsole.log(1)\n")
+	writeHook(t, filepath.Join(hooks, "pre-commit"), lefthookShim(t))
 	h, err := ReadHooks(context.Background(), "", dir)
 	if err != nil {
 		t.Fatal(err)
@@ -235,7 +264,7 @@ func TestWhatGitSaysOfAnInterpreterDecides(t *testing.T) {
 func TestTheHooksFolderIsGitsOwnAndAHookIsNeverRun(t *testing.T) {
 	dir := hookRepo(t)
 	marker := filepath.Join(t.TempDir(), "ran")
-	write(t, filepath.Join(dir, ".git", "hooks", "pre-commit"), "#!/bin/sh\ntouch "+marker+"\nexit 0\n", 0o755)
+	script(t, filepath.Join(dir, ".git", "hooks", "pre-commit"), "touch "+marker+"\nexit 0\n")
 	wt := filepath.Join(t.TempDir(), "wt")
 	gitIn(t, dir, "worktree", "add", "-q", "-b", "agent", wt)
 	h, err := ReadHooks(context.Background(), "", wt)
@@ -248,7 +277,7 @@ func TestTheHooksFolderIsGitsOwnAndAHookIsNeverRun(t *testing.T) {
 		t.Errorf("a worktree's hooks folder is %s, want the repo's %s (%d hooks)", got, want, len(h.Hooks))
 	}
 	gitIn(t, dir, "config", "core.hooksPath", ".githooks")
-	write(t, filepath.Join(dir, ".githooks", "pre-push"), "#!/bin/sh\nmake check\n", 0o755)
+	script(t, filepath.Join(dir, ".githooks", "pre-push"), "make check\n")
 	h, err = ReadHooks(context.Background(), "", dir)
 	if err != nil || len(h.Hooks) != 1 || h.Hooks[0].Name != "pre-push" {
 		t.Errorf("core.hooksPath: %+v, %v", h, err)
@@ -278,7 +307,7 @@ func TestAHookThatCannotBeReadIsSaidAndNotAssumedFine(t *testing.T) {
 
 func TestOnPathNeedsAnExecutableFileInAFolderOfThePath(t *testing.T) {
 	a, b := pathWith(t, "tool"), t.TempDir()
-	write(t, filepath.Join(b, "plain"), "x", 0o644)
+	write(t, filepath.Join(b, "plain"), "x")
 	if !OnPath("tool", b+string(filepath.ListSeparator)+a) || OnPath("tool", b) || OnPath("plain", b) || OnPath("tool", "") || OnPath("tool", string(filepath.ListSeparator)) {
 		t.Error("PATH lookup")
 	}

@@ -33,8 +33,6 @@ func TestReadSaysAClosedTicketIsClosedAndAnUnreadableOneIsUnread(t *testing.T) {
 		`{"state":"closed","milestone":null}`:             "closed|",
 	} {
 		clear(cache)
-		// the shared cache too: testkit's XDG_STATE_HOME turns it on
-		t.Setenv("XDG_STATE_HOME", t.TempDir())
 		if err := os.WriteFile(state, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}

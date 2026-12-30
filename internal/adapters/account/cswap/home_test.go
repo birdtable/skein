@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/appdirs"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/kernel/environ"
@@ -20,7 +21,7 @@ import (
 // its result follows that machine instead of the fixtures.
 func TestDirUnsetStaysInTheTestsOwnHome(t *testing.T) {
 	testkit.Isolated(t)
-	own := filepath.Dir(os.Getenv("HOME"))
+	own := filepath.Dir(os.Getenv(appdirs.HomeVar))
 	t.Setenv("SKEIN_CSWAP_DIR", "")
 	d, err := Dir(environ.Env{})
 	if err != nil {

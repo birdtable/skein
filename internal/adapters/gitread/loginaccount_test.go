@@ -36,12 +36,10 @@ func accountLogin(t *testing.T, events ...string) (url string, l *login) {
 	l = &login{home: home, helper: filepath.Join(home, "helper.log"), hook: filepath.Join(home, "hook.log")}
 	helper, hook := filepath.Join(home, "helper.sh"), filepath.Join(home, "hook.sh")
 	for p, body := range map[string]string{
-		helper: "#!/bin/sh\ncat >/dev/null\necho \"$1\" >>\"$HOME/helper.log\"\n[ \"$1\" = get ] && printf 'username=acme\\npassword=example\\n'\nexit 0\n",
-		hook:   "#!/bin/sh\necho ran >>'" + filepath.ToSlash(l.hook) + "'\n",
+		helper: "while read -r _; do :; done\necho \"$1\" >>~/helper.log\n[ \"$1\" = get ] && printf 'username=acme\\npassword=example\\n'\nexit 0\n",
+		hook:   "echo ran >>'" + filepath.ToSlash(l.hook) + "'\n",
 	} {
-		if err := os.WriteFile(p, []byte(body), 0o700); err != nil {
-			t.Fatal(err)
-		}
+		isolate.Script(t, p, body)
 	}
 	cfg := "[credential]\n\thelper = " + filepath.ToSlash(helper) + "\n[http]\n\textraHeader = X-Account: leaked\n"
 	for _, ev := range events {
