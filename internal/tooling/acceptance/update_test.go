@@ -98,24 +98,24 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 		}
 		return n
 	}
-	must("engine", "start", "--apply")
-	must("fleet", "init", "--apply")
-	must("fleet", "start", "--apply")
+	must("engine", "start")
+	must("fleet", "init")
+	must("fleet", "start")
 	for _, a := range agents {
 		for starts()[a] == 0 {
 			wait(ctx, t, "a start of "+a)
 		}
 		hadATurn(t, env, "tidy", a, folder(a))
 	}
-	must("agent", "pause", "builder-4", "--apply")
+	must("agent", "pause", "builder-4")
 	answered := clitest.ClaudeHooks(t, env, "tidy")
-	stopped := person("agent", "stop", "builder-5", "--apply", "--wait", "30s")
+	stopped := person("agent", "stop", "builder-5", "--wait", "30s")
 	answered() // the answers come from this tree's skein, so none runs past the stop
 	if stopped.Code != 0 {
 		t.Fatalf("skein agent stop builder-5: exit %d", stopped.Code)
 	}
 	const note = "held over the update: ticket 43"
-	if r := person("agent", "send", "builder-5", note, "--apply"); !strings.Contains(r.Out(), "waits in its inbox") {
+	if r := person("agent", "send", "builder-5", note); !strings.Contains(r.Out(), "waits in its inbox") {
 		t.Fatalf("the note is not held: exit %d", r.Code)
 	}
 	session := launchedSession(t, env, "tidy", "builder-1")
@@ -138,7 +138,8 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 	}
 	call := func() clitest.Result {
 		t.Helper()
-		agent := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1", "CLAUDE_PID": ""}
+		// as a session of 0.6 has them: the fleet by its name of today and the one before
+		agent := map[string]string{"SKEIN_FLEET": "tidy", "SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1", "CLAUDE_PID": ""}
 		maps.Copy(agent, env)
 		tool := `{"session_id":"` + session + `","tool_name":"Bash","tool_input":{"command":"ls"}}`
 		return clitest.RunAtStdin(t, skein, folder("builder-1"), agent, tool, "hook", "claude", "PreToolUse")
@@ -156,7 +157,7 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 
 	check := func(when string) {
 		t.Helper()
-		if r := person("engine", "restart", "--apply"); r.Code != 0 {
+		if r := person("engine", "restart"); r.Code != 0 {
 			stopsTheEngines(t, r.Out())
 			t.Fatalf("%s, skein engine restart: exit %d:\n%s", when, r.Code, enginetest.Output(env))
 		} else {
