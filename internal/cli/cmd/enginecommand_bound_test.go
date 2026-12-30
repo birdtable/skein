@@ -16,6 +16,10 @@ import (
 	"github.com/birdtable/skein/internal/kernel/step"
 )
 
+// firstSteps is a bound a loaded machine gets a Command's first steps done in, for
+// a test where they must come before it.
+const firstSteps = time.Second
+
 // boundOf gives every Command of t's the bound limit, and its acts in flight
 // stuck more.
 func boundOf(t *testing.T, limit, stuck time.Duration) {
@@ -42,7 +46,7 @@ func answerOf(t *testing.T, cmds *notKept) spec.EngineApplied {
 // What it costs when this fails: every later stop and pause of the fleet is
 // refused, "no loop took it", until the round's limit ends the loop.
 func TestACommandThatNeverReturnsIsAnsweredAndTheNextIsTaken(t *testing.T) { //nolint:paralleltest // serial: it swaps commandRuns' entries and commandLimits
-	boundOf(t, 50*time.Millisecond, time.Second)
+	boundOf(t, firstSteps, time.Second)
 	never := make(chan struct{})
 	t.Cleanup(func() { close(never) })
 	swapRun(t, names.VerbUp, func(ctx context.Context, _ string, _ map[string]string) int {
@@ -71,7 +75,7 @@ func TestACommandThatNeverReturnsIsAnsweredAndTheNextIsTaken(t *testing.T) { //n
 	if first.ID != "c1" || first.Code != ending.Code(ending.Failed) || len(first.Actions) != 2 || first.Actions[0].Action != "started hub" {
 		t.Fatalf("the Command that never returns is answered %+v, want failed, with hub's start and why", first)
 	}
-	if x := first.Actions[1]; x.Outcome != spec.EngineActionFailed || !strings.Contains(x.Action, "50ms") || !strings.Contains(x.Reason, "named here, and nothing more of it is applied") {
+	if x := first.Actions[1]; x.Outcome != spec.EngineActionFailed || !strings.Contains(x.Action, firstSteps.String()) || !strings.Contains(x.Reason, "named here, and nothing more of it is applied") {
 		t.Errorf("its last action is %+v, want its bound, and what was and was not applied", x)
 	}
 	if next := answerOf(t, cmds); next.ID != "c2" || next.Code != 0 || !turn {
@@ -90,16 +94,17 @@ func TestACommandCutOffAsItWaitsForTheTurnActsOnNothing(t *testing.T) { //nolint
 	boundOf(t, 20*time.Millisecond, time.Second)
 	release, _ := loop.Turn(t.Context(), "held")
 	defer release()
-	tried := make(chan error, 1)
+	answered, tried := make(chan struct{}), make(chan error, 1)
 	swapRun(t, names.VerbUp, func(ctx context.Context, _ string, _ map[string]string) int {
 		if _, ok := loop.Turn(ctx, "held"); ok {
 			t.Error("the Command has the turn a round holds")
 		}
-		time.Sleep(20 * time.Millisecond) // the read and the plan before its first act
+		<-answered // the read and the plan before its first act outlast the bound
 		tried <- step.Act(ctx, func(context.Context) error { return nil })
 		return 0
 	})
 	out := doCommand(t.Context(), "", spec.EngineCommand{Command: names.VerbUp})
+	close(answered)
 	if err := <-tried; !errors.Is(err, step.ErrLeft) {
 		t.Errorf("its act past the bound: %v, want it refused", err)
 	}
@@ -114,7 +119,7 @@ func TestACommandCutOffAsItWaitsForTheTurnActsOnNothing(t *testing.T) { //nolint
 // What it costs when this fails: the caller reads that a start was not made
 // which is made a minute later, or a round acts beside it.
 func TestACommandStuckInAnActSaysSoAndKeepsTheTurn(t *testing.T) { //nolint:paralleltest // serial: it swaps commandRuns' entry and commandLimits
-	boundOf(t, 20*time.Millisecond, 20*time.Millisecond)
+	boundOf(t, firstSteps, 20*time.Millisecond)
 	ends := make(chan struct{})
 	swapRun(t, names.VerbUp, func(ctx context.Context, _ string, _ map[string]string) int {
 		loop.Turn(ctx, "stuck")
@@ -146,7 +151,7 @@ func TestACommandStuckInAnActSaysSoAndKeepsTheTurn(t *testing.T) { //nolint:para
 // What it costs when this fails: a clone cut off half way is read as never
 // begun, or nothing says where the Command hung.
 func TestACommandCutOffInsideAnActSaysSo(t *testing.T) { //nolint:paralleltest // serial: it swaps commandRuns' entry, commandLimits and CommandStacks
-	boundOf(t, 20*time.Millisecond, 10*time.Second)
+	boundOf(t, firstSteps, 10*time.Second)
 	stacks := make(chan string, 2)
 	CommandStacks = func(why string) { stacks <- why }
 	t.Cleanup(func() { CommandStacks = nil })
@@ -162,7 +167,7 @@ func TestACommandCutOffInsideAnActSaysSo(t *testing.T) { //nolint:paralleltest /
 	if out.Code != ending.Code(ending.Failed) || len(out.Actions) != 1 || !strings.Contains(out.Actions[0].Reason, "may be partly applied") {
 		t.Errorf("answered %+v, want failed, its act partly applied perhaps", out)
 	}
-	if why := <-stacks; !strings.Contains(why, "acme's up") || !strings.Contains(why, "20ms") || len(stacks) != 0 {
+	if why := <-stacks; !strings.Contains(why, "acme's up") || !strings.Contains(why, firstSteps.String()) || len(stacks) != 0 {
 		t.Errorf("the stacks are for %q, want the Command and its bound, once", why)
 	}
 }
@@ -173,7 +178,7 @@ func TestACommandCutOffInsideAnActSaysSo(t *testing.T) { //nolint:paralleltest /
 // What it costs when this fails: the answer changes as it is sent, a race,
 // or a later Command's caller is told of this one's agents.
 func TestACommandLeftBehindTellsNothing(t *testing.T) { //nolint:paralleltest // serial: it swaps commandRuns' entry and commandLimits
-	boundOf(t, 20*time.Millisecond, time.Second)
+	boundOf(t, firstSteps, time.Second)
 	answered, said := make(chan struct{}), make(chan struct{})
 	landed := 0
 	swapRun(t, names.VerbUp, func(ctx context.Context, _ string, _ map[string]string) int {
