@@ -15,6 +15,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/birdtable/skein/internal/app/enginecmd"
@@ -145,7 +146,12 @@ func sendIn(ctx context.Context, o SendOptions) int {
 	}
 	if rate.KeptHeld(ctx, fl.Dirs, v, text, n.Ticket) {
 		saysHeld(o.Name)
-		return ui.End(ui.Done(notePosted + " and waits in " + o.Name + "'s inbox"))
+		return ui.End(ui.Done(waitsIn(o.Name)))
+	}
+	if fl.looped(ctx) {
+		if code, ok := leftToLoop(ctx, fl, o.Name); ok {
+			return code
+		}
 	}
 	return posted(o.Name, func() int { return wake(ctx, fl, o.Name, 0, true) })
 }
@@ -252,11 +258,17 @@ func wouldReplace(d paths.Dirs, project, agent, from, ticket string) {
 	}
 }
 
+// ticketWithin is how long a send reads its ticket before it stores the note.
+const ticketWithin = 500 * time.Millisecond
+
 // replaceHeld records the ticket's state on n, so a later move of it drops
-// the note, and withdraws the notes n replaces. A ticket that cannot be read
-// leaves only its closing to drop the note.
+// the note, and withdraws the notes n replaces. A ticket not read within
+// ticketWithin does not hold the note back: no move of it drops the note
+// then, which the send says.
 func replaceHeld(ctx context.Context, d paths.Dirs, project, agent string, n *inbox.Note) int {
-	if seen, err := ticketState(ctx, n.Ticket); err != nil {
+	asked, done := context.WithTimeout(ctx, ticketWithin)
+	defer done()
+	if seen, err := ticketState(asked, n.Ticket); err != nil {
 		con.Info("could not read %s (%v): the note is posted, and a change of that ticket will not withdraw it", n.Ticket, err)
 	} else {
 		n.Seen = seen

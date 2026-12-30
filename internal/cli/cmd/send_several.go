@@ -161,10 +161,10 @@ func pipedText(f *os.File) (string, error) {
 
 // sendEach is o for each agent of to in turn, what each came to on a line of
 // its own, and one ending. The exit is the first one's that got no note, which
-// is the one to run again, else the first one's that was not woken for it.
+// is the one to run again.
 func sendEach(ctx context.Context, o SendOptions, to []string) int {
 	var short []string // the agents a second run is for
-	first, fell := 0, ui.Ending{}
+	first, fell, waits := 0, ui.Ending{}, false
 	for _, name := range to {
 		o.Name = name
 		e := ui.Failed("the error above says why")
@@ -180,24 +180,22 @@ func sendEach(ctx context.Context, o SendOptions, to []string) int {
 			ui.AddOutcome(name, sentResult(code), e.Reason())
 		}
 		if code == 0 {
+			waits = waits || strings.HasPrefix(e.What(), notePosted) && e.Word() == ui.NeedsYou("", "").Word()
 			continue
 		}
-		none := !strings.HasPrefix(e.What(), notePosted)
-		if first == 0 || none && len(short) == 0 {
+		if first == 0 {
 			first, fell = code, e
 		}
-		if none {
-			short = append(short, name)
-		}
+		short = append(short, name)
 	}
 	summary := fmt.Sprintf("%d of %d agents, each on its line above", len(to)-len(short), len(to))
 	switch {
 	case con.DryRun() && first == 0:
 		return dryRan("nothing sent: " + summary)
+	case waits && first == 0:
+		return ui.End(ui.NeedsYou("the note is posted to each, so don't send it again: "+summary, ""))
 	case first == 0:
 		return ui.End(ui.Done(summary))
-	case len(short) == 0:
-		ui.End(ui.NeedsYou("the note is posted to each, so don't send it again: "+summary, "").Because(fell.Reason()))
 	default:
 		ui.End(ui.NeedsYou(summary+"; run it again for "+strings.Join(short, " ")+" alone", "").Because(fell.Reason()))
 	}
