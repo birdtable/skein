@@ -102,6 +102,9 @@ func (c *Crew) readNamed(ctx context.Context, h Host, was *Crew, names []string)
 		return w, false
 	}
 	sub.observeStates(ctx, &w, h, nil)
+	if w.Unread != "" {
+		return w, false
+	}
 	sub.observeEnds(&w, h)
 	sub.observeCrash(&w, h)                            // names' ends alone, which a whole read keeps
 	sub.observeLive(context.WithoutCancel(ctx), &w, h) // its reads, git's status of a folder, are bounded

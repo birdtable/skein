@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -35,6 +36,62 @@ func (l *startsAfterListing) ListAll(ctx context.Context) ([]spec.Labelled, erro
 func (l *startsAfterListing) List(ctx context.Context, project string) ([]spec.Handle, error) {
 	defer l.ran()
 	return l.Launcher.List(ctx, project)
+}
+
+// refusesAfter is startsAfterListing where every list after the one started
+// ran behind fails.
+type refusesAfter struct {
+	startsAfterListing
+	refuses bool
+}
+
+func (l *refusesAfter) List(ctx context.Context, project string) ([]spec.Handle, error) {
+	if l.refuses {
+		return nil, errors.New("the server did not answer")
+	}
+	l.refuses = l.started != nil
+	return l.startsAfterListing.List(ctx, project)
+}
+
+func (l *refusesAfter) ListAll(ctx context.Context) ([]spec.Labelled, error) {
+	if l.refuses {
+		return nil, errors.New("the server did not answer")
+	}
+	l.refuses = l.started != nil
+	return l.startsAfterListing.ListAll(ctx)
+}
+
+// A launcher that can't be asked once more for an agent that runs and that
+// its first list did not hold says so: the agent is not called another's, by
+// a whole read or by a round of that agent alone, which then reads the fleet
+// whole.
+//
+// What it costs when this fails: a list that failed reads as a session
+// skein did not start.
+func TestASecondListThatFailsIsUnreadNotOutside(t *testing.T) { //nolint:paralleltest // serial: it swaps the package's seams
+	p := newProject(t, "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[agents]\nbuilder = { kind = \"builder\", repo = \"me/acme\" }\n")
+	p.worktree(t, "builder")
+	between := &refusesAfter{Launcher: p.fake}
+	swap(t, &launcherFor, func(string, spec.LauncherOptions) (spec.Launcher, error) { return between, nil })
+	comesUp := func() {
+		p.fake.Hold("acme", "builder")
+		p.session(t, map[string]string{"builder": "idle"})
+	}
+	was := wholeRead(t, p)
+
+	between.started = comesUp
+	if _, _, release, ok := planAgents(t.Context(), was, []string{"builder"}, noTurn); ok {
+		release()
+		t.Error("a round of one agent stood on a list that failed")
+	}
+
+	p.fake.ServerGone()
+	between.started, between.refuses = comesUp, false
+	dryRun(t, true)
+	out, _ := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
+	if strings.Contains(out, "outside skein's launcher") || !strings.Contains(out, "could not list what it holds: the server did not answer") {
+		t.Errorf("a list that failed is not said as unread:\n%s", out)
+	}
 }
 
 // An agent that comes up between a read's list of the launcher's sessions and
