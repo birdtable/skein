@@ -153,6 +153,7 @@ func TestAVerbThatChangesAnAgentNamesIt(t *testing.T) { //nolint:paralleltest //
 		"agent import 6f1c --as web":   {"web", ui.ResultImported},
 		"agent remove web":             {"web", ui.ResultRemoved},
 		"agent rename web fixer":       {"web", ui.ResultRenamed},
+		"agent update web --lead hub":  {"web", ui.ResultUpdated},
 		"assign web 41":                {"web", ui.ResultAssigned},
 		"agent show web":               {"", ""},
 	} {

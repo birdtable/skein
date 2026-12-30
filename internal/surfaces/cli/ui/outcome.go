@@ -28,6 +28,7 @@ const (
 	ResultImported   = "imported"
 	ResultRemoved    = "removed"
 	ResultRenamed    = "renamed"
+	ResultUpdated    = "updated"
 	ResultAssigned   = "assigned"
 )
 
@@ -35,7 +36,7 @@ const (
 func Results() []string {
 	return []string{ResultPlanned, ResultStarted, ResultResumed, ResultQueued, ResultStopped, ResultParked,
 		ResultSent, ResultHeld, ResultNotStarted, ResultNotStopped, ResultRefused,
-		ResultSame, ResultDiffers, ResultAdded, ResultImported, ResultRemoved, ResultRenamed, ResultAssigned}
+		ResultSame, ResultDiffers, ResultAdded, ResultImported, ResultRemoved, ResultRenamed, ResultUpdated, ResultAssigned}
 }
 
 // Fell is whether result is of an agent the verb did not do its work for,

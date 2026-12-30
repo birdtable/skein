@@ -41,7 +41,8 @@ var (
 	Usage    = "fleet usage"   // tokens against budget
 	History  = "fleet history" // the fleet's ledger, as the Engine keeps it: --check checks it chain by chain
 
-	Promote = "team update" // the agents on no team become a team under a new lead
+	Promote  = "team update" // the agents on no team become a team under a new lead, or a team changes its lead
+	TeamShow = "team show"   // one team: its lead, its agents, its share and what that is of the cap
 
 	Status = Agent          // every agent and its state, as the reporting tree
 	Show   = "agent show"   // the effective config and each value's source
@@ -51,6 +52,7 @@ var (
 	Adopt  = "agent import" // an ad-hoc session into the roster, its conversation kept
 	Remove = "agent remove" // downsize: an agent out of the roster, after its stand-down
 	Rename = "agent rename" // an agent under another name, after its stand-down (#289)
+	Update = "agent update" // who an agent reports to
 	Start  = "agent start"  // start one declared agent
 	Stop   = "agent stop"   // stand an agent or a team down
 	Park   = "agent pause"  // close an idle agent at its prompt, no stand-down, to resume
@@ -147,8 +149,8 @@ func Last(command string) string {
 func byKey() map[string]string {
 	return map[string]string{
 		"init": Init, "up": Up, "down": Down, "fleets": Fleets, "forget": Forget, "overview": Overview, "check": Check,
-		"report": Report, "usage": Usage, "history": History, "team": Promote,
-		"status": Status, "show": Show, "diff": Diff, "floor": Floor, "add": Add, "adopt": Adopt, "remove": Remove, "rename": Rename,
+		"report": Report, "usage": Usage, "history": History, "team": Promote, "teamshow": TeamShow,
+		"status": Status, "show": Show, "diff": Diff, "floor": Floor, "add": Add, "adopt": Adopt, "remove": Remove, "rename": Rename, "update": Update,
 		"start": Start, "stop": Stop, "park": Park, "open": Open, "send": Send, "run": Run, "kindshow": KindShow,
 		"backup": Backup, "restore": Restore, "export": Export, "data": Data,
 		"engine": Engine, "restart": EngineRestart,

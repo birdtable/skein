@@ -124,7 +124,7 @@ func addRefusal(t *roster.Tree, o AddOptions) string {
 	case slices.Contains(t.Agents(), o.Name):
 		return fmt.Sprintf("%s is in the roster already", o.Name)
 	case !agentName.MatchString(o.Kind):
-		return fmt.Sprintf("--kind %q is not a kind's name: lower case letters, digits and -", o.Kind)
+		return fmt.Sprintf("--kind %q is not a kind's name: lower case letters, digits and -. %s lists the kinds there are", o.Kind, names.Tool+" "+names.Kind)
 	}
 	if !t.HasKindFile(o.Kind) {
 		for _, a := range f.Agents {

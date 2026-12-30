@@ -1,0 +1,13 @@
+{
+  "team": "shop",
+  "lead": "shop-lead",
+  "share": 0.5,
+  "agents": [
+    "shop-lead",
+    "builder-2",
+    "web"
+  ],
+  "fleet": "acme",
+  "cap": 4,
+  "seats": 2
+}

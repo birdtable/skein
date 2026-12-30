@@ -4,10 +4,10 @@ $ skein help
 
   fleet          list · show · init · check · start · stop · remove
                  report · history · usage
-  team           list · update --lead
+  team           list · show · update --lead
   agent          list (the tree) · show · brief · diff
                  start · stop · pause · attach · send · run
-                 add · remove · rename · import
+                 add · update · remove · rename · import
   kind           list · show
   engine         status · start · stop · restart · enable · disable · logs
                  profile

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/skein/internal/app/rostertree"
+	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -57,6 +58,42 @@ func Teams(d paths.Dirs, file string, asJSON bool) int {
 	}
 	if none > 0 {
 		con.Info("%s", con.Note(plural(none, "agent is", "agents are")+" on no team"))
+	}
+	return 0
+}
+
+// TeamShown is one team, as skein team show --json gives it: its row, the
+// fleet's cap, and Seats, how many of the team's agents its share lets run at
+// once.
+type TeamShown struct {
+	TeamRow
+	Fleet string `json:"fleet"`
+	Cap   int    `json:"cap"`
+	Seats int    `json:"seats"`
+}
+
+// ShowTeam says team's lead, its agents, and its share of the cap.
+func ShowTeam(d paths.Dirs, file, team string, asJSON bool) int {
+	f, code := load(d, file)
+	if f == nil {
+		return code
+	}
+	rows, _ := teamRows(f)
+	i := slices.IndexFunc(rows, func(r TeamRow) bool { return r.Team == team })
+	if i < 0 {
+		return ending.As(ending.Usage, ui.End(ui.Refused(f.Project+" has no team called "+team+": "+names.Tool+" "+names.Team+" lists them")))
+	}
+	s := TeamShown{TeamRow: rows[i], Fleet: f.Project, Cap: f.Cap, Seats: guardcontract.Seats(rows[i].Share, f.Cap)}
+	if asJSON {
+		return printJSON(s)
+	}
+	con.Log("%s  a team of %s", s.Team, s.Fleet)
+	for _, l := range [][2]string{
+		{"lead", orNone(s.Lead)},
+		{"agents", agentList(s.Agents)},
+		{"share", fmt.Sprintf("%.0f%% of the cap: %d of the %d agents that may run at once", s.Share*100, s.Seats, s.Cap)},
+	} {
+		con.Log("  %s %s", con.Column(l[0], 8), l[1])
 	}
 	return 0
 }

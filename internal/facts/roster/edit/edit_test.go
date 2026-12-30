@@ -87,6 +87,15 @@ func TestATeamGoesInAndComesOutWhole(t *testing.T) {
 	if string(got) != want {
 		t.Errorf("add:\n%s", got)
 	}
+	if set, err := SetTeam(got, "core", 0.5, "hub"); err != nil || string(set) != editRoster+"\n[teams.core]\nshare = 0.5\nlead = \"hub\"\n" {
+		t.Errorf("set (%v):\n%s", err, set)
+	}
+	if set, err := SetTeam(got, "core", 0, ""); err != nil || string(set) != want {
+		t.Errorf("a set of nothing changed the file (%v):\n%s", err, set)
+	}
+	if _, err := SetTeam(src, "core", 1, ""); err == nil {
+		t.Error("a team that is not there was set")
+	}
 	back, err := RemoveTeam(got, "core")
 	if err != nil || string(back) != editRoster {
 		t.Errorf("remove did not give the file back (%v):\n%s", err, back)

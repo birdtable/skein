@@ -31,7 +31,7 @@ func agentVerbs() []string {
 func changeVerbs() map[string]string {
 	return map[string]string{
 		names.Add: ui.ResultAdded, names.Adopt: ui.ResultImported, names.Remove: ui.ResultRemoved,
-		names.Rename: ui.ResultRenamed, names.Assign: ui.ResultAssigned,
+		names.Rename: ui.ResultRenamed, names.Update: ui.ResultUpdated, names.Assign: ui.ResultAssigned,
 	}
 }
 
