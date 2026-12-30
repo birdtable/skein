@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/account"
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/ledger"
@@ -25,7 +26,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
-	"github.com/birdtable/skein/internal/phase"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/talk"
 )
@@ -42,11 +42,16 @@ var (
 		return f(o), nil
 	}
 	MachineInfo          = machine.Read         //nolint:gochecknoglobals // test seam: a test puts its own in its place, as the root walk of every command does
-	phaseSource          = phase.SourceOf       //nolint:gochecknoglobals // test seam: a test puts its own in its place
+	phaseSource          = gitPhase             //nolint:gochecknoglobals // test seam: a test puts its own in its place
 	fleetNow, fleetAfter = time.Now, time.After //nolint:gochecknoglobals // test seam: a test puts its own in its place
 	newID                = spec.NewSessionID    //nolint:gochecknoglobals // test seam: a test puts its own in its place
 	statusPoll           = 2 * time.Second      //nolint:gochecknoglobals // test seam: a test puts its own in its place
 )
+
+// gitPhase is the source of f's phase file, read through GitRead.
+func gitPhase(d paths.Dirs, f *formation.Formation) (observe.PhaseSource, error) {
+	return observe.PhaseSourceOf(GitRead, d, f)
+}
 
 // A crew is one project on this machine, read for a plan: loop.Crew, with
 // what only the commands read beside it.

@@ -13,11 +13,10 @@ import (
 
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/engine/host/worker"
+	"github.com/birdtable/skein/internal/facts/registry"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
-	"github.com/birdtable/skein/internal/registry"
 )
 
 // probes are machine.toml's [[probe]]s that tell an agent of fleet's roster,
@@ -25,12 +24,12 @@ import (
 // with no probe reads no roster.
 func probes(d paths.Dirs) func(fleet string) ([]spec.Probe, error) {
 	return func(fleet string) ([]spec.Probe, error) {
-		path, err := machine.ConfigPath(d)
+		path, err := d.MachineFile()
 		if err != nil {
 			return nil, err
 		}
 		c, err := rostertree.ReadMachine(path)
-		if errors.Is(err, machine.ErrNoConfig) || err == nil && len(c.Probes) == 0 {
+		if errors.Is(err, spec.ErrNoMachineFile) || err == nil && len(c.Probes) == 0 {
 			return nil, nil
 		}
 		if err != nil {

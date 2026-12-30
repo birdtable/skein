@@ -809,18 +809,17 @@ linters:
             - github.com/birdtable/skein/schema
         layer-facts:
           list-mode: lax
-          files: ["**/internal/facts/**", "**/internal/registry/*.go", "!$test"]
+          files: ["**/internal/facts/**", "!$test"]
           deny:
             - pkg: github.com/birdtable/skein
               desc: "L2 facts: a store imports the kernel, the record schema and other stores"
           allow:
             - github.com/birdtable/skein/internal/facts
             - github.com/birdtable/skein/internal/kernel
-            - github.com/birdtable/skein/internal/registry$
             - github.com/birdtable/skein/schema
         layer-domain:
           list-mode: lax
-          files: ["**/internal/domain/**", "**/internal/formation/*.go", "**/internal/phase/*.go", "**/internal/standdown/*.go", "!$test"]
+          files: ["**/internal/domain/**", "**/internal/formation/*.go", "**/internal/standdown/*.go", "!$test"]
           deny:
             - pkg: github.com/birdtable/skein
               desc: "L3 domain: it imports the kernel, the record schema and itself; a fact comes in as a value"
@@ -828,7 +827,6 @@ linters:
             - github.com/birdtable/skein/internal/domain
             - github.com/birdtable/skein/internal/formation$
             - github.com/birdtable/skein/internal/kernel
-            - github.com/birdtable/skein/internal/phase$
             - github.com/birdtable/skein/internal/standdown$
             - github.com/birdtable/skein/schema
         # The domain's rules read no file and no environment: what they judge comes in as a value.
@@ -856,9 +854,7 @@ linters:
             - github.com/birdtable/skein/internal/formation$
             - github.com/birdtable/skein/internal/jobs$
             - github.com/birdtable/skein/internal/kernel
-            - github.com/birdtable/skein/internal/phase$
             - github.com/birdtable/skein/internal/plan$
-            - github.com/birdtable/skein/internal/registry$
             - github.com/birdtable/skein/internal/report$
             - github.com/birdtable/skein/internal/standdown$
             - github.com/birdtable/skein/internal/talk$
@@ -881,7 +877,6 @@ linters:
             - github.com/birdtable/skein/internal/hook$
             - github.com/birdtable/skein/internal/jobs$
             - github.com/birdtable/skein/internal/kernel
-            - github.com/birdtable/skein/internal/phase$
             - github.com/birdtable/skein/internal/plan$
             - github.com/birdtable/skein/internal/report$
             - github.com/birdtable/skein/internal/standdown$
@@ -1486,10 +1481,10 @@ linters:
       - path: (^|/)internal/cli/cmd/[^/]+\.go$
         linters: [depguard]
         text: github\.com/birdtable/skein/internal/machine' is not allowed
-      # cli/cmd -> registry
+      # cli/cmd -> facts/registry
       - path: (^|/)internal/cli/cmd/[^/]+\.go$
         linters: [depguard]
-        text: github\.com/birdtable/skein/internal/registry' is not allowed
+        text: github\.com/birdtable/skein/internal/facts/registry' is not allowed
       # hook -> adapters/gitread
       - path: (^|/)internal/hook/[^/]+\.go$
         linters: [depguard]
@@ -1514,14 +1509,10 @@ linters:
       - path: (^|/)internal/hook/[^/]+\.go$
         linters: [depguard]
         text: github\.com/birdtable/skein/internal/machine' is not allowed
-      # hook -> registry
+      # hook -> facts/registry
       - path: (^|/)internal/hook/[^/]+\.go$
         linters: [depguard]
-        text: github\.com/birdtable/skein/internal/registry' is not allowed
-      # phase -> adapters/gitread
-      - path: (^|/)internal/phase/[^/]+\.go$
-        linters: [depguard]
-        text: github\.com/birdtable/skein/internal/adapters/gitread' is not allowed
+        text: github\.com/birdtable/skein/internal/facts/registry' is not allowed
       # standdown -> adapters/gitread
       - path: (^|/)internal/standdown/[^/]+\.go$
         linters: [depguard]

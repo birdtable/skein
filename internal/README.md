@@ -2,7 +2,9 @@
 
 If you're looking for something, start here.
 
-    cli/         what a person sees and types
+    cli/cmd/     what a person types: one file per command, each returning an exit code
+    surfaces/    what a person sees: cli/root/, the command tree, the banner's rule and exit
+                 codes through cobra; cli/ui/, skein's style layer; tui/; api/
     kernel/      the architecture design's L0: what every layer may name, importing nothing of skein's
                  outside it (below)
     adapters/    the architecture design's L1, one directory per thing skein reaches:
@@ -36,23 +38,22 @@ If you're looking for something, start here.
                  budget, the ask through a restart, and an unanswered ask handed to skein
     facts/       the architecture design's L2: the stores of what happened, each the one place its file
                  is read and written (below)
-    formation/   skein.toml read from its file into domain/roster's types, which check every
-                 field and the tree; it forwards the names the roster took from it
-    config/      machine.toml, skein.toml, kinds/ and agents/ read from disk, each file once,
+    formation/   domain/roster's names, forwarded until their last reader takes them there
+    app/rostertree/  machine.toml, skein.toml, kinds/ and agents/ read from disk, each file once,
                  for domain/roster to merge into one effective config
     domain/state/  the eleven states, derived from what the runtime read (the architecture design, L3)
-    launcher/    the one interface to tmux and Superset, and a fake for the tests
-    runtime/     the one interface to an agent CLI; claude/transcript/ reads its transcripts
+    adapters/launcher/  tmux, Superset and Orca behind kernel/spec's Launcher, and a fake for the tests
+    adapters/runtime/  each agent CLI behind kernel/spec's Runtime; claude/transcript/ reads its transcripts
     adapters/gitread/   a worktree's branch, dirty paths and unpushed commits, through git status
     adapters/dirs/   skein's folders, paths.Dirs, from go-files appdirs: XDG on Linux and macOS,
                  LOCALAPPDATA on Windows; cmd/skein reads them once
-    machine/     machine.toml; reader.go forwards the
+    machine/     where machine.toml is; reader.go forwards the
                  OS reader's names to adapters/machine
-    accounts/    the account switcher's files (cswap), read only: usage, resets, the active
+    adapters/account/  the account switcher's files (cswap), read only: usage, resets, the active
                  account, the threshold, never a credential; Match chooses a start's home and
                  account once, as a value (kernel/spec.Account), and imports no machine.toml
-    registry/    the projects on this machine (rows of the machine's database), read only, and which one a
-                 command means
+    facts/registry/  the projects on this machine (rows of the machine's database); which one a
+                 command means is app/projectscope's
     engine/store/ the Store port (kernel/spec.Store) on DuckDB, in one file or in memory, with
                  the download and autoload of extensions off; built with cgo alone, and
                  the only importer of database/sql. One
@@ -84,14 +85,15 @@ If you're looking for something, start here.
     jobs/        the machine's heavy-job slots: a flock per slot, waiters in turn
     hook/        what Claude runs for each event: records it, briefs, and guards (the unattended-runs design)
     domain/brief/ the brief's text, from what the hook read, under Claude's cap
-    gate/        which commands a Bash line runs, read as a shell reads it
-    phase/       the phase file, its cache, and what each phase allows
+    domain/gate/  which commands a Bash line runs, read as a shell reads it
+    domain/phase/  the phase file's rules, how old a kept one may be, and what each phase allows;
+                 app/observe's Phase reads it, off the remote or from facts/phasecache
     talk/        whether a person has focused on an agent, from their /skein:focus in the spool (G-601, B-651)
     watch/       who waits on a person, who stalled, and telling their lead, and a person
                  where the roster's [notify] routes it, once, as the notice decision (domain/notice)
                  and the fleet's notice rows say; it reads no CI run, a read of the shared GitHub
                  budget (B-722)
-    notify/      the push to a person: ntfy, behind one interface
+    adapters/notify/  the push to a person: ntfy, behind one interface
     report/      the morning report, from what the rest read
     tooling/     what only tests use, outside the architecture design's layers:
       screens/     the README's pictures, drawn from what the tests print
@@ -114,14 +116,10 @@ If you're looking for something, start here.
 
 ## cli
 
-    root/     moved to surfaces/cli/root: the command tree, the banner's rule, and
-              exit codes through cobra
-    cmd/      one file per command, each returning an exit code
-    ui/       skein's style layer: the theme, words, error page, closing words, Die, Warn and Needed
-
 skein prints through go-console's session (`cli/cmd/console.go`): its look, its
 questions, its progress and its banner, in skein's words (`Words`), colours (`Look`) and
-mark (`brand.go`). The root makes the session once a run and nothing else sets it; a test
+mark (`brand.go`). surfaces/cli/ui holds the theme, words, error page, closing words, Die,
+Warn and Needed. The root makes the session once a run and nothing else sets it; a test
 package's TestMain makes its own. What is left of Rook's copy in `ui/` prints through the
 same session.
 
@@ -164,25 +162,22 @@ same session.
 
 ## The rest
 
-    formation/   load.go (the file read), decode.go (its bytes, a Doc for roster.Build),
-                 machine.go (machine.toml read, kept while it stands, a Doc for roster.BuildMachine),
-                 forward.go (domain/roster's names, as formation named them)
+    formation/   forward.go: domain/roster's names, as formation named them, until their last reader
+                 takes them there
     domain/roster/  build.go (the roster of a Doc), roster.go (the file's shape and Validate), starter.go (what init writes),
                  machine.go and machine_*.go (machine.toml's tables; BuildMachine makes them of a Doc),
                  keys.go (the settings' table), tree.go (config's files as one tree, each key checked),
                  resolve.go (the merge), effective.go (its result and hash), diff.go, warnings.go (check's warnings)
-    config/      load.go (every file, read once), kept.go (a tree kept while its files stand),
-                 store.go (the config a start recorded), forward.go (domain/roster's names)
+    app/rostertree/  load.go (every file, read once), kept.go (a tree kept while its files stand),
+                 roster_load.go and roster_parse.go (skein.toml alone), machine.go (machine.toml)
     domain/state/  binding.go (which session an agent is, and which home and account it runs on,
                  written by the SessionStart hook under $XDG_STATE_HOME/skein), holders.go (the live processes of a
                  session, by the spec.Liveness it is handed), state.go (the state table),
                  ladder.go (Resolve, the ladder climbed); contract/ holds the State, the
                  eleven, the ladder's rungs and the Source what imports it takes
-    launcher/    launcher.go (the interface, the versioned handle and the Runner),
-                 exec.go (RunnerFor, HoldJob and EnvSettings, what the launchers share),
-                 open.go; the Mux is app/lifecycle's
-    runtime/     runtime.go (the interface, the start spec, a minted session id)
-    adapters/runtime/claude/   runtime #1, moved from runtime/claude: the flags, the
+    kernel/spec/  launcher.go and runtime.go: the interfaces, the versioned handle, the Runner and the
+                 start spec; the Mux is app/lifecycle's
+    adapters/runtime/claude/   runtime #1: the flags, the
                  resume; exec.go, the one place claude runs, and only to read; agents.go,
                  claude agents --json read tolerantly; sessions.go, every config home's
                  list merged; open.go, claude attach; settings.go, the

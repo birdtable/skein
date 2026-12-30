@@ -13,10 +13,11 @@ import (
 	"slices"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/app/warm"
 	"github.com/birdtable/skein/internal/domain/brief"
+	"github.com/birdtable/skein/internal/domain/phase"
 	"github.com/birdtable/skein/internal/formation"
-	"github.com/birdtable/skein/internal/phase"
 )
 
 // Brief is agent's brief, from its effective config and what the
@@ -105,7 +106,7 @@ func readPhase(ctx context.Context, f *formation.Formation, a formation.Agent, m
 		// The brief hook has 20 seconds: its fetch gets 8, once, and a
 		// stale phase serves.
 		fctx, cancel := context.WithTimeout(ctx, briefFetch)
-		r = phase.Read(fctx, f, src, phase.Options{Fetch: true, TakeStale: true, Now: now, Dirs: d.Dirs})
+		r = observe.Phase(fctx, f, src, observe.PhaseOptions{Fetch: true, TakeStale: true, Now: now, Dirs: d.Dirs})
 		cancel()
 	} else if f.Phase != nil {
 		r = phase.Reading{Configured: true, Err: err}

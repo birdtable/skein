@@ -7,13 +7,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/brief"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/phase"
 	"github.com/birdtable/skein/internal/tooling/fixtures"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -23,7 +23,7 @@ const pausedFile = `{"phase":"paused","since":"2026-10-21","decision":"acme-12",
 // guardWorld is the acme roster, a phase source and a spool that records.
 type guardWorld struct {
 	d      Deps
-	phase  *phase.Fake
+	phase  *observe.FakePhase
 	events []event.Event
 }
 
@@ -33,14 +33,14 @@ func newGuardWorld(t testing.TB, agent, body string) *guardWorld {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := &guardWorld{phase: &phase.Fake{Body: []byte(body)}}
+	w := &guardWorld{phase: &observe.FakePhase{Body: []byte(body)}}
 	w.d = Deps{
 		Ctx:  t.Context(),
 		Env:  Env{Project: "acme", Agent: agent},
 		Dirs: paths.Dirs{State: isolate.TempDir(t), Data: isolate.TempDir(t)},
 		Now:  func() time.Time { return time.Date(2026, 10, 21, 2, 14, 0, 0, time.UTC) },
 		Load: func(string) (*Project, error) { return &Project{Tree: tr}, nil },
-		Phase: func(*formation.Formation) (phase.Source, error) {
+		Phase: func(*formation.Formation) (observe.PhaseSource, error) {
 			return w.phase, nil
 		},
 		Remote:   func(context.Context, string) (string, error) { return "", errors.New("no origin") },

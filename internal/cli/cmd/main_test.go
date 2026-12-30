@@ -21,6 +21,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/adapters/service"
 	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/domain/roster"
@@ -29,6 +30,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/facts/registry"
 	"github.com/birdtable/skein/internal/facts/runlog"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -36,8 +38,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec/configfake"
 	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
 	"github.com/birdtable/skein/internal/machine"
-	"github.com/birdtable/skein/internal/phase"
-	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/eventbook"
 	"github.com/birdtable/skein/internal/tooling/standin"
@@ -87,16 +87,16 @@ func TestMain(m *testing.M) {
 	AccountsAt = func(dir string, homes func() []spec.ConfigHome) spec.Accounts { // and the guard's port (wire_cswap.go)
 		return &account.Port{Src: account.Cswap{Dir: dir}, Homes: homes}
 	}
-	spec.RegisterVerdicts(runlog.Reader) // and the E2E verdicts' parser (wire_runlog.go)
-	event.Register()                     // and the record of an event an Orchestrator step sends (wire_event.go)
-	spec.RegisterEvents(wiredEvents)     // with the Engine's rows beside them, as there
-	ledger.Register()                    // and the ledger the Orchestrator's code appends through (wire_ledger.go)
-	inbox.Use(inbox.NewMemory())         // and the notes, held in this process where the binary holds them in the Engine's table (wire_inbox.go)
-	account.Wire()                       // and the switcher and the bindings the view reads
-	bound.Wire()                         // (wire_cswap.go, wire_dirs.go)
-	registry.Wire()                      // and the registry of projects owners reads (wire_registry.go)
-	projectscope.Wire()                  // and its projects opened, which the view serves
-	phase.Wire()                         // and the phase the view's reader asks for (wire_gitread.go)
+	spec.RegisterVerdicts(runlog.Reader)       // and the E2E verdicts' parser (wire_runlog.go)
+	event.Register()                           // and the record of an event an Orchestrator step sends (wire_event.go)
+	spec.RegisterEvents(wiredEvents)           // with the Engine's rows beside them, as there
+	ledger.Register()                          // and the ledger the Orchestrator's code appends through (wire_ledger.go)
+	inbox.Use(inbox.NewMemory())               // and the notes, held in this process where the binary holds them in the Engine's table (wire_inbox.go)
+	account.Wire()                             // and the switcher and the bindings the view reads
+	bound.Wire()                               // (wire_cswap.go, wire_dirs.go)
+	registry.Wire()                            // and the registry of projects owners reads (wire_registry.go)
+	projectscope.Wire()                        // and its projects opened, which the view serves
+	observe.WirePhase(gitread.DefaultBranch{}) // and the phase the view's reader asks for (wire_gitread.go)
 	read.Wired = read.Host{Machine: madeMachine, Procs: proc.ReadTable, Alive: proc.Alive, Footprint: proc.Footprint, ProcStart: proc.When,
 		Git: gitread.Read, Branches: gitread.DefaultBranch{}} // and the view's reads of this machine (wire_machine.go, wire_proc.go, wire_gitread.go)
 	// the guards and doctor read the made machine too

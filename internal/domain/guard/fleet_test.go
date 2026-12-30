@@ -11,10 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 )
-
-func i64(v int64) *int64 { return &v }
 
 func fleet(running int) *contract.Fleet {
 	return &contract.Fleet{Running: running, ByTeam: map[string]int{"shop": 2}, ByKind: map[string]int{"scout": 2},
@@ -42,14 +39,14 @@ func TestEachGuardRefusesWithItsReason(t *testing.T) {
 	}
 	mem := func(avail, swap int64, pressure string) func() spec.MemoryReading {
 		return func() spec.MemoryReading {
-			return machine.Info{Available: i64(avail), Swap: i64(swap), Pressure: pressure}.Reading()
+			return spec.MachineInfo{Available: new(avail), Swap: new(swap), Pressure: pressure}.Reading()
 		}
 	}
 	floor := (&roster.Memory{Available: "6G", SwapUsed: "4G", Pressure: "critical"}).Limits()
-	unread := func() spec.MemoryReading { return machine.Info{}.Reading() }
+	unread := func() spec.MemoryReading { return spec.MachineInfo{}.Reading() }
 	disk20 := (roster.Machine{}).DiskLimits()
 	disk := func(free int64) func() spec.DiskReading {
-		return func() spec.DiskReading { return spec.DiskReading{Path: "/state", Free: i64(free)} }
+		return func() spec.DiskReading { return spec.DiskReading{Path: "/state", Free: new(free)} }
 	}
 	cases := []struct {
 		name string
@@ -114,7 +111,7 @@ func TestEachGuardRefusesWithItsReason(t *testing.T) {
 func TestAdmissionSubtractsEachStartOfTheRound(t *testing.T) {
 	ctx := context.Background()
 	g := Memory{Limits: (&roster.Memory{Available: "6G"}).Limits(),
-		Read: func() spec.MemoryReading { return machine.Info{Available: i64(7 << 30)}.Reading() },
+		Read: func() spec.MemoryReading { return spec.MachineInfo{Available: new(int64(7 << 30))}.Reading() },
 		Footprint: func(kind string) (int64, int, bool) {
 			if kind == "builder" {
 				return 300 << 20, 10080, true

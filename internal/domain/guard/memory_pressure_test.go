@@ -8,7 +8,6 @@ import (
 	"github.com/birdtable/skein/internal/domain/guard/contract"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // On macOS the memory guard reads the pressure first: with 0.1 GB free
@@ -29,7 +28,7 @@ func TestTheMemoryGuardReadsThePressureFirst(t *testing.T) {
 	const gb = int64(1) << 30
 	read := func(avail int64, inactive *int64, pressure string) func() spec.MemoryReading {
 		return func() spec.MemoryReading {
-			return machine.Info{Available: &avail, Inactive: inactive, Pressure: pressure}.Reading()
+			return spec.MachineInfo{Available: &avail, Inactive: inactive, Pressure: pressure}.Reading()
 		}
 	}
 	inactive := 4 * gb
