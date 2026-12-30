@@ -18,7 +18,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	runtimeclaude "github.com/birdtable/skein/internal/adapters/runtime/claude"
-	"github.com/birdtable/skein/internal/engine/store"
+	"github.com/birdtable/skein/internal/database/store"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/clitest"

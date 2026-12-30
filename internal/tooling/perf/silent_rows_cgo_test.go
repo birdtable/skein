@@ -5,7 +5,7 @@ package perf
 import (
 	"testing"
 
-	"github.com/birdtable/skein/internal/engine/store"
+	"github.com/birdtable/skein/internal/database/store"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
