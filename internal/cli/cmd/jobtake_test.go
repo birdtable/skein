@@ -27,9 +27,11 @@ func TestAJobRunWritesOneTakeLine(t *testing.T) {
 	t.Setenv("SKEIN_PROJECT", "acme")
 	t.Setenv("SKEIN_AGENT", "builder-2")
 	d := envDirs(t)
+	began := time.Now()
 	out, code := capture(t, func() int {
 		return Job(d, JobOptions{Name: "check", Argv: []string{"env", "GITHUB_TOKEN=" + fakeToken, "true"}})
 	})
+	whole := int64(time.Since(began) / time.Second)
 	if code != 0 {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
@@ -41,8 +43,13 @@ func TestAJobRunWritesOneTakeLine(t *testing.T) {
 	if l.Action != ledger.JobTaken || l.By != "builder-2" || l.Agent != "" || l.Take == nil {
 		t.Fatalf("line = %+v", l)
 	}
-	if k := *l.Take; k.Job != "check" || strings.Contains(k.Command, fakeToken) || !strings.HasSuffix(k.Command, " true") || k.Start.IsZero() || k.End.Before(k.Start) || k.WaitedS != 0 || k.Unconfined == "" || !strings.Contains(out, k.Unconfined) {
+	if k := *l.Take; k.Job != "check" || strings.Contains(k.Command, fakeToken) || !strings.HasSuffix(k.Command, " true") || k.Start.IsZero() || k.End.Before(k.Start) || k.Unconfined == "" || !strings.Contains(out, k.Unconfined) {
 		t.Errorf("take = %+v", k)
+	}
+	// the slot is free, so the wait is under a second, but on a machine that
+	// stalls the call itself takes longer, and the wait is a part of the call
+	if w := l.Take.WaitedS; w < 0 || w > whole {
+		t.Errorf("the line says a wait of %d s, in a call that took %d s", w, whole)
 	}
 }
 
