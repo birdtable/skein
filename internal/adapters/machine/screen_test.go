@@ -39,18 +39,18 @@ func fakeRun(out map[string]string) run {
 func TestScreenReadsTheLockAndTheIdleTime(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	all := map[string]string{"ioreg -n": consoleLocked, "ioreg -c": hidIdle}
+	all := map[string]string{ioreg + " -n": consoleLocked, ioreg + " -c": hidIdle}
 	s := screenOf(ctx, fakeRun(all))
 	if s.Locked == nil || !*s.Locked || s.Idle == nil || *s.Idle != 90*time.Second || len(s.Unread) != 0 {
 		t.Errorf("locked machine: %+v", s)
 	}
-	all["ioreg -n"] = consoleUnlocked
+	all[ioreg+" -n"] = consoleUnlocked
 	if s = screenOf(ctx, fakeRun(all)); s.Locked == nil || *s.Locked || len(s.Unread) != 0 {
 		t.Errorf("unlocked: %+v", s)
 	}
 	for name, out := range map[string]map[string]string{
 		"no programs":    {},
-		"nothing parses": {"ioreg -n": "no users\n", "ioreg -c": "\"HIDIdleTime\" = soon\n"},
+		"nothing parses": {ioreg + " -n": "no users\n", ioreg + " -c": "\"HIDIdleTime\" = soon\n"},
 	} {
 		s := screenOf(ctx, fakeRun(out))
 		if s.Locked != nil || s.Idle != nil || len(s.Unread) != 2 {

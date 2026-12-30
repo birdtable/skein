@@ -17,8 +17,8 @@ import (
 // and is the stand-in's folder.
 func fakeLaunchctl(t *testing.T) string {
 	t.Helper()
-	fake := standin.Place(t, isolate.TempDir(t), "launchctl")
-	t.Setenv("HOME", isolate.TempDir(t))
+	fake := standin.Place(t, isolate.TempDir(t), launchctl)
+	isolate.Home(t, isolate.TempDir(t))
 	dir := isolate.TempDir(t)
 	t.Setenv("SKEIN_LAUNCHCTL", fake)
 	t.Setenv("SKEIN_FAKE_LAUNCHCTL_DIR", dir)
@@ -28,7 +28,7 @@ func fakeLaunchctl(t *testing.T) string {
 // acmeUnit is a unit h takes, which runs skein for acme.
 func acmeUnit(t *testing.T, h Host) spec.ServiceUnit {
 	t.Helper()
-	return spec.ServiceUnit{Label: h.Label("acme"), Skein: "/usr/local/bin/skein", Dir: "/w", Args: []string{},
+	return spec.ServiceUnit{Label: h.Label("acme"), Skein: "/box/bin/skein", Dir: "/w", Args: []string{},
 		Log: filepath.Join(isolate.TempDir(t), "skein", "acme", "watch.log")}
 }
 
@@ -86,7 +86,7 @@ func TestABootstrapThatKeepsExiting5SaysWhatIsStillLoaded(t *testing.T) {
 	if waits == 0 || waits > 10 {
 		t.Errorf("waits: %d, want a few", waits)
 	}
-	if !strings.Contains(err.Error(), "launchd holds no "+u.Label) {
+	if !strings.Contains(err.Error(), string(spec.ManagerLaunchd)+" holds no "+u.Label) {
 		t.Errorf("the error does not say what is loaded: %v", err)
 	}
 }

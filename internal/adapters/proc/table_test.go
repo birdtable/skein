@@ -1,13 +1,15 @@
 package proc
 
 import (
+	"errors"
 	"os"
-	"runtime"
 	"slices"
 	"testing"
 	"time"
 
 	goproc "github.com/birdtable/go-proc/proc"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // go-proc's sample becomes the table: names and parents as read, the CPU
@@ -77,17 +79,39 @@ func TestATreeIsEverythingBelowItsRoot(t *testing.T) {
 	}
 }
 
-// The machine's own table holds this process, and its footprint reads.
+// The machine's own table holds this process, under its parent, with a working
+// set, its name and the start Start names, which is alive by it and which When
+// reads where the system counts no clock ticks; its footprint reads, and a pid
+// no process has is ErrGone and has none.
+//
+// What it costs when this fails: status and the view read no agent's tree, or
+// take a live session for a dead one.
 func TestThisProcessIsInTheTableWithAFootprint(t *testing.T) {
 	tb, err := ReadTable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p, ok := tb[os.Getpid()]; !ok || p.RSS <= 0 || p.Start == "" {
-		t.Errorf("%+v %v", p, ok)
+	me, ok := tb[os.Getpid()]
+	if !ok || me.PPID != os.Getppid() || me.RSS <= 0 || me.Name == "" || me.Start == "" {
+		t.Fatalf("this process in the table: %+v (found %v)", me, ok)
 	}
-	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
-		return
+	if got, err := Start(os.Getpid()); err != nil || got != me.Start {
+		t.Errorf("Start: %q %v, want %q", got, err, me.Start)
+	}
+	if Alive(os.Getpid(), me.Start) != spec.Yes {
+		t.Error("this process, by its own start, is not alive")
+	}
+	born, err := goproc.StartOf(os.Getpid())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ticks := born.Ticks(); !ticks {
+		if at, ok := When(me.Start); !ok || at.After(time.Now()) || at.Before(time.Now().Add(-24*time.Hour)) {
+			t.Errorf("its start %q reads as %v (%v)", me.Start, at, ok)
+		}
+	}
+	if _, err := Start(1 << 30); !errors.Is(err, ErrGone) {
+		t.Errorf("a pid no process has: %v, want ErrGone", err)
 	}
 	if b, err := Footprint(os.Getpid()); err != nil || b <= 0 {
 		t.Errorf("footprint %d %v", b, err)

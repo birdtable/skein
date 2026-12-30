@@ -58,7 +58,7 @@ func TestATrustedReadRefusesAFolderOthersCanWrite(t *testing.T) {
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	p := put(t, dir, "skein.toml", "[project]\n", 0o644)
+	p := put(t, dir, "skein.toml", "[project]\n", os.FileMode(0o644))
 	groupOf(t, p)
 	if err := os.Chmod(dir, 0o777); err != nil {
 		t.Fatal(err)
@@ -84,7 +84,7 @@ func TestATrustedReadAdmitsOnlyTheAccountsOwnGroup(t *testing.T) {
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	p := put(t, dir, "skein.toml", "[project]\n", 0o664)
+	p := put(t, dir, "skein.toml", "[project]\n", os.FileMode(0o664))
 	if err := os.Chmod(dir, 0o775); err != nil {
 		t.Fatal(err)
 	}
@@ -152,12 +152,12 @@ func TestTrustingNamesTheAccountsHomeAsOverflowAbove(t *testing.T) {
 		err        error
 		want       string
 	}{
-		{"an absolute home", rooted(t, "/home/someone"), nil, rooted(t, "/home/someone")},
-		{"a home with a trailing separator", rooted(t, "/home/someone/"), nil, rooted(t, "/home/someone")},
-		{"a home with a .. in it", rooted(t, "/home/x/../someone"), nil, rooted(t, "/home/someone")},
-		{"a relative home", "home/someone", nil, ""},
+		{"an absolute home", rooted(t, "/box/someone"), nil, rooted(t, "/box/someone")},
+		{"a home with a trailing separator", rooted(t, "/box/someone/"), nil, rooted(t, "/box/someone")},
+		{"a home with a .. in it", rooted(t, "/box/x/../someone"), nil, rooted(t, "/box/someone")},
+		{"a relative home", "box/someone", nil, ""},
 		{"an empty home", "", nil, ""},
-		{"a home that does not read", rooted(t, "/home/someone"), errors.New("no $HOME"), ""},
+		{"a home that does not read", rooted(t, "/box/someone"), errors.New("no home"), ""},
 	} {
 		got := trustingWith(group, func() (string, error) { return c.home, c.err }).OverflowAbove
 		if got != c.want {
@@ -180,7 +180,7 @@ func TestTrustingNamesTheAccountsHomeAsOverflowAbove(t *testing.T) {
 func TestATrustedReadPassesUnderTheHomeTrustingNames(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	p := put(t, dir, "skein.toml", "[project]\n", 0o600)
+	p := put(t, dir, "skein.toml", "[project]\n", os.FileMode(0o600))
 	who := trustingWith(func(context.Context) (uint32, bool, error) { return 0, false, nil },
 		func() (string, error) { return dir + string(filepath.Separator), nil })
 	if b, err := readTrusted(p, 1<<20, who); err != nil || string(b) != "[project]\n" {
@@ -196,7 +196,7 @@ func TestATrustedReadPassesUnderTheHomeTrustingNames(t *testing.T) {
 func TestATrustedReadFollowsALinkTheAccountOwns(t *testing.T) {
 	t.Parallel()
 	dots := t.TempDir()
-	put(t, dots, "machine.toml", "[guards]\n", 0o644)
+	put(t, dots, "machine.toml", "[guards]\n", os.FileMode(0o644))
 	dir := t.TempDir()
 	link := filepath.Join(dir, "machine.toml")
 	if err := os.Symlink(filepath.Join(dots, "machine.toml"), link); err != nil {
@@ -217,7 +217,7 @@ func TestATrustedReadFollowsALinkTheAccountOwns(t *testing.T) {
 // another file is renamed over it, and skein reads that one.
 func TestATrustedReadRefusesALinkSwappedInAfterTheJudgement(t *testing.T) {
 	t.Parallel()
-	other := put(t, t.TempDir(), "elsewhere.toml", "[secret]\n", 0o644)
+	other := put(t, t.TempDir(), "elsewhere.toml", "[secret]\n", os.FileMode(0o644))
 	dir := t.TempDir()
 	p := filepath.Join(dir, "skein.toml")
 	if err := os.Symlink(other, p); err != nil {
@@ -237,7 +237,7 @@ func TestATrustedReadRefusesAPipeAtOnceAndAFilePastTheCap(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	p := filepath.Join(dir, "skein.toml")
-	filestest.Pipe(t, p, 0o600)
+	filestest.Pipe(t, p, os.FileMode(0o600))
 	done := make(chan error, 1)
 	go func() { _, err := ReadTrusted(p, 1<<20); done <- err }()
 	select {
@@ -248,7 +248,7 @@ func TestATrustedReadRefusesAPipeAtOnceAndAFilePastTheCap(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the read waited on a pipe")
 	}
-	big := put(t, dir, "machine.toml", strings.Repeat("#", 11), 0o600)
+	big := put(t, dir, "machine.toml", strings.Repeat("#", 11), os.FileMode(0o600))
 	if b, err := ReadTrusted(big, 10); err == nil {
 		t.Errorf("a file past the cap was read: %q", b)
 	}
@@ -295,17 +295,17 @@ func readWords(t *testing.T, line string) []string {
 // none, because a quote in the path is quoted twice or not at all.
 func TestATrustedLineQuotesAQuoteOnce(t *testing.T) {
 	t.Parallel()
-	for _, p := range []string{"/tmp/plain", "/tmp/it's here", "/tmp/a'b'c", "/tmp/$HOME `x`", `/tmp/back\slash`, "/tmp/a  b"} {
-		line := fixLine(trust.Fix{Path: p, Clear: 0o022})
+	for _, p := range []string{"/box/plain", "/box/it's here", "/box/a'b'c", "/box/$HELD `x`", `/box/back\slash`, "/box/a  b"} {
+		line := fixLine(trust.Fix{Path: p, Clear: os.FileMode(0o022)})
 		if got := readWords(t, line); len(got) != 3 || got[0] != "chmod" || got[2] != p {
 			t.Errorf("%q: the shell reads %q, not chmod, a mode and the path", line, got)
 		}
 	}
-	if line := fixLine(trust.Fix{Path: "/tmp/plain", Clear: 0o022}); strings.ContainsAny(line, `'"`) {
+	if line := fixLine(trust.Fix{Path: "/box/plain", Clear: os.FileMode(0o022)}); strings.ContainsAny(line, `'"`) {
 		t.Errorf("%q: a word with nothing to quote was quoted", line)
 	}
 	// Planted: the quote doubled reads back as another path.
-	if got := readWords(t, "chmod go-w '/tmp/it''s'"); got[2] == "/tmp/it's" {
+	if got := readWords(t, "chmod go-w '/box/it''s'"); got[2] == "/box/it's" {
 		t.Error("a quote quoted twice was read back as the path")
 	}
 }
@@ -318,6 +318,7 @@ func TestAnAdminStepNamesWhoCanMakeIt(t *testing.T) {
 		fix  trust.Fix
 		want string
 	}{
+		// A step for an owner named by a SID is given only for a path with a drive.
 		{trust.Fix{Path: `C:\acme\skein.toml`, Owner: "S-1-5-32-544"}, " (as an administrator)"},
 		{trust.Fix{Path: "/acme/skein.toml", Owner: "uid:0"}, " (as an administrator)"},
 	} {
@@ -332,9 +333,9 @@ func TestAnAdminStepNamesWhoCanMakeIt(t *testing.T) {
 // where a path has one.
 func rooted(t *testing.T, p string) string {
 	t.Helper()
-	wd, err := os.Getwd()
+	root, err := filepath.Abs(string(filepath.Separator))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return filepath.VolumeName(wd) + filepath.FromSlash(p)
+	return root + filepath.FromSlash(strings.TrimPrefix(p, "/"))
 }

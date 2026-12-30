@@ -65,8 +65,8 @@ func TestTheGuardsWordsForRecordedReadings(t *testing.T) {
 	}
 }
 
-// A reading with no pressure, Linux without
-// /proc/pressure/memory, leaves pressure unread and the rest read; a boot
+// A reading with no pressure, a Linux kernel without
+// PSI, leaves pressure unread and the rest read; a boot
 // time not given reads as "boot time: …", the line a crash's check looks
 // for; a reading that failed whole leaves every figure nil and says so.
 //
@@ -75,12 +75,12 @@ func TestTheGuardsWordsForRecordedReadings(t *testing.T) {
 func TestAReadingWithNoPressureLeavesTheRestRead(t *testing.T) {
 	t.Parallel()
 	r := memory.Reading{Total: 16 << 30, Available: u64(8 << 30), InUse: u64(8 << 30), SwapUsed: u64(0),
-		Unread: []string{"Pressure: open /proc/pressure/memory: no such file or directory", "Boot: /proc/stat has no btime"}}
+		Unread: []string{"Pressure: open pressure: no such file or directory", "Boot: stat has no btime"}}
 	i := i0(r)
 	if i.Pressure != "" || i.RAM != 16<<30 || *i.Available != 8<<30 || *i.Used != 8<<30 || *i.Swap != 0 || i.Boot != nil {
 		t.Errorf("%+v", i)
 	}
-	if want := []string{"Pressure: open /proc/pressure/memory: no such file or directory", "boot time: /proc/stat has no btime"}; !slices.Equal(i.Unread, want) {
+	if want := []string{"Pressure: open pressure: no such file or directory", "boot time: stat has no btime"}; !slices.Equal(i.Unread, want) {
 		t.Errorf("unread %q, want %q", i.Unread, want)
 	}
 
