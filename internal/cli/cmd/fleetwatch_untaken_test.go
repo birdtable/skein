@@ -35,7 +35,7 @@ func TestALoopPausesAnIdleAgentThatLeavesItsNote(t *testing.T) { //nolint:parall
 	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
 	swap(t, &EngineStream, func(string) spec.EngineStream { return plantedStream{moves: make(chan spec.Moved)} })
 	d := envDirs(t)
-	for _, dir := range []string{d.State, d.Cache} {
+	for _, dir := range []string{d.State, d.Cache, d.Config} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -46,7 +46,7 @@ func TestALoopPausesAnIdleAgentThatLeavesItsNote(t *testing.T) { //nolint:parall
 	if err := inbox.Post(t.Context(), d, "acme", "builder", inbox.Note{ID: "send-1", At: fleetNow().UTC(), From: "hub", Text: "B-1 is yours"}); err != nil {
 		t.Fatal(err)
 	}
-	aged(t, filepath.Dir(p.file), os.Getenv("XDG_CONFIG_HOME"), os.Getenv("LOCALAPPDATA"))
+	aged(t, filepath.Dir(p.file), d.Config)
 	fl, code := openFleet(d, p.file)
 	if fl == nil {
 		t.Fatal(code)
