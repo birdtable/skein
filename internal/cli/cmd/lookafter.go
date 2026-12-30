@@ -89,11 +89,26 @@ func ownFailed(project string, err error) int {
 type askedFor struct {
 	who, was string
 	of       func(name string) bool // nil for a start of the whole fleet
+	// run is every agent a start of several names, nil for a start of one:
+	// none is paused to make room for another, and none is said as left off.
+	run []string
 }
+
+// wereWord is an askedFor's was, of more than one agent.
+const wereWord = "were"
 
 // oneAsked is a start asked for name alone.
 func oneAsked(name string) askedFor {
 	return askedFor{who: name, was: "was", of: func(n string) bool { return n == name }}
+}
+
+// asked is a start of name, said as the whole of the run it is one of.
+func (fl *crew) asked(name string) askedFor {
+	by := oneAsked(name)
+	if len(fl.tree.run) > 1 {
+		by.who, by.was, by.run = strings.Join(fl.tree.run, ", "), wereWord, fl.tree.run
+	}
+	return by
 }
 
 // An owning is what the start of a part of a fleet settles of it: list is the
@@ -135,8 +150,9 @@ func ownsWith(ctx context.Context, fl *crew, by askedFor) (owning, int) {
 	if err != nil {
 		return owning{}, ending.As(ending.Failed, ui.Die("could not read who is held down: %v", err))
 	}
-	if len(off) > 0 {
-		con.Info("%s", con.Note("only "+by.who+" "+by.was+" asked for; left off: "+strings.Join(off, ", ")+"; "+names.Expand(names.Tool+" {up}")+" starts the whole fleet"))
+	said := slices.DeleteFunc(slices.Clone(off), func(n string) bool { return slices.Contains(by.run, n) })
+	if len(said) > 0 {
+		con.Info("%s", con.Note("only "+by.who+" "+by.was+" asked for; left off: "+strings.Join(said, ", ")+"; "+names.Expand(names.Tool+" {up}")+" starts the whole fleet"))
 	}
 	return owning{list: list, off: off}, 0
 }
@@ -156,7 +172,7 @@ func (o owning) after(ctx context.Context, fl *crew, name string, code int) int 
 	if con.DryRun() || untaken(code) || code != 0 && ending.KindOf(code) != ending.NotReady && !fl.waits(name) {
 		return code
 	}
-	return o.settle(ctx, fl, oneAsked(name), code)
+	return o.settle(ctx, fl, fl.asked(name), code)
 }
 
 // settle ends a start of by, which came to code, by having the Engine own

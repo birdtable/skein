@@ -81,8 +81,9 @@ func TestGoldenConfigShow(t *testing.T) {
 	says(t, "unknown", out, "Did you mean web-builder?")
 }
 
-// config diff: unread before any start (69), the same after one (0), and
-// each change with what it takes once the files move (2).
+// agent diff: not ready before any start (4), the same after one (0), and
+// each change with what it takes once the files move (0 too: --json says
+// differs).
 //
 // What it costs when this fails: config diff says nothing changed when the files moved, or says changed before any start.
 func TestConfigDiffReadsTheStartsHash(t *testing.T) {
@@ -93,7 +94,7 @@ func TestConfigDiffReadsTheStartsHash(t *testing.T) {
 		t.Fatal(err)
 	}
 	o := ConfigOptions{File: roster, Agent: "builder"}
-	if out, code := capture(t, func() int { return ConfigDiff(envDirs(t), o) }); code != ending.Code(ending.Failed) {
+	if out, code := capture(t, func() int { return ConfigDiff(envDirs(t), o) }); code != ending.Code(ending.NotReady) {
 		t.Fatalf("before a start: exit %d:\n%s", code, out)
 	}
 	tr, err := rostertree.Load(rostertree.Paths{Roster: roster})
@@ -123,7 +124,7 @@ func TestConfigDiffReadsTheStartsHash(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, code := capture(t, func() int { return ConfigDiff(envDirs(t), o) })
-	if code != ending.Code(ending.Failed) {
+	if code != 0 {
 		t.Fatalf("changed: exit %d:\n%s", code, out)
 	}
 	golden(t, "config-diff.txt", strings.ReplaceAll(out, e.Hash, "<started>"))
@@ -134,7 +135,7 @@ func TestConfigDiffReadsTheStartsHash(t *testing.T) {
 		defer func() { told = ui.Outcomes() }()
 		return ConfigDiff(envDirs(t), o)
 	})
-	if r, ok := d.Diff.(DiffReport); !ok || r.Started != e.Hash || len(r.Changes) == 0 || !slices.Equal(told, []ui.Outcome{{Name: "builder", Result: ui.ResultDiffers}}) {
+	if r, ok := d.Diff.(DiffReport); !ok || r.Started != e.Hash || len(r.Changes) == 0 || r.Differs == nil || !*r.Differs || !slices.Equal(told, []ui.Outcome{{Name: "builder", Result: ui.ResultDiffers}}) {
 		t.Errorf("a changed config told %+v and kept %+v", told, d.Diff)
 	}
 }

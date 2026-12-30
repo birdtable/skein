@@ -3,6 +3,9 @@ exit 0
 acme   Engine not started
 picked by --file · this folder has no fleet
 
+web-builder           builder       not started           no context, model sonnet, effort medium
+  not running
+
 web-builder  kind builder  config 25f0006d25a4
 
   fleet            acme                               skein.toml
@@ -29,4 +32,6 @@ web-builder  kind builder  config 25f0006d25a4
   run logs         acme/hq:docs/runs                  skein.toml [runs]
 
   unset, so Claude's own: summary, resume_max, subagent_model, deny, add_dirs, plugins, plugins_enabled, skills_enabled, claude_ai_skills, account_resume, account_dialog, priority, park_after, idle_notice_after, start_prompt, chrome, cross_session_inbound, message_max, message_window, message_ceiling
+
+its session's last lines: none
 --- stderr

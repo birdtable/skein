@@ -224,8 +224,8 @@ func TestALineTheTreeRefusesAnswersInJSON(t *testing.T) { //nolint:paralleltest 
 }
 
 // agent diff answers as an agent's verb does, with the diff it read under a
-// key of its own: here one no start recorded a config for, which is unread
-// and never the same.
+// key of its own: here one no start recorded a config for, which is not ready
+// (exit 4) and never the same.
 //
 // What it costs when this fails: a script that reads every agent's verb by
 // one shape finds another for this one, or loses the changes.
@@ -245,7 +245,7 @@ func TestADiffAnswersAsAnAgentsVerb(t *testing.T) { // it swaps os.Args and the 
 	if err := json.Unmarshal([]byte(out), &d); err != nil {
 		t.Fatalf("stdout is no one object: %v\n%s\nstderr:\n%s", err, out, errOut)
 	}
-	if code != 1 || d.Fleet != "acme" || len(d.Agents) != 1 || d.Agents[0].Name != "builder" || d.Agents[0].Result != ui.ResultRefused || d.Agents[0].Reason == nil ||
+	if code != 4 || d.Fleet != "acme" || len(d.Agents) != 1 || d.Agents[0].Name != "builder" || d.Agents[0].Result != ui.ResultRefused || d.Agents[0].Reason == nil ||
 		d.Diff.Agent != "builder" || d.Diff.Unread == "" {
 		t.Errorf("exit %d answered\n%s\nstderr:\n%s", code, out, errOut)
 	}

@@ -60,7 +60,7 @@ func noName(c *cobra.Command, whole string, a []string) string {
 		return "name an agent. The whole fleet is: " + names.Tool + " " + whole
 	case len(a) == 0:
 		return "name an agent"
-	case blank(a[0]), path == names.Stop && slices.ContainsFunc(a, blank):
+	case blank(a[0]), slices.Contains([]string{names.Start, names.Stop, names.Park}, path) && slices.ContainsFunc(a, blank):
 		return "the agent's name is empty. Name one."
 	case path == names.Rename && len(a) > 1 && blank(a[1]):
 		return "the new name is empty. Name one."

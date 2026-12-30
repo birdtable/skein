@@ -159,6 +159,20 @@ exit 0
         "line": 45
       }
     ]
-  }
+  },
+  "status": {
+    "name": "hub",
+    "role": "orchestrator",
+    "team": "core",
+    "reportsTo": "operator",
+    "worktree": "hub",
+    "state": "not started",
+    "contextLimit": 400000,
+    "model": "opus",
+    "effort": "high",
+    "context": null
+  },
+  "upSince": null,
+  "log": []
 }
 --- stderr

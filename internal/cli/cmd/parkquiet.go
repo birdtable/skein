@@ -15,9 +15,13 @@ import (
 // plan, which says the park itself.
 type ParkOptions struct {
 	File, Name string
-	Quiet      bool
-	Wait       time.Duration
-	For        string // plan.EngineStop for a park a stop of the Engine makes first
+	// Names are the agents to pause where more than one is named, and Team
+	// has every running agent of one team paused, in place of Name.
+	Names []string
+	Team  string
+	Quiet bool
+	Wait  time.Duration
+	For   string // plan.EngineStop for a park a stop of the Engine makes first
 }
 
 // says is the park's plan line, left out where o is quiet.

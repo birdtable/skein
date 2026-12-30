@@ -51,14 +51,16 @@ func TestTrustNoDamageStartStop(t *testing.T) {
 	if r := run("agent", "start", "hub", "--json", "--dry-run"); r.Code != 0 || !strings.Contains(r.Stdout, `"guard": "cap"`) {
 		t.Errorf("start hub --json: exit %d, want 0 with the cap as its guard:\n%s", r.Code, r.Out())
 	}
-	if l, ok := ledgerLine(t, env, "hub", "queued"); ok {
+	// The fleet's loop runs from the first start on and queues hub too: the
+	// lines it writes are skein's own, and none of them is the dry run's.
+	if l, ok := lineBy(t, env, "operator", "hub", "queued"); ok {
 		t.Errorf("start hub's dry run logged %+v: a dry run writes nothing (R1)", l)
 	}
 	r := run("agent", "start", "hub", "--apply")
 	if r.Code != 0 || !strings.Contains(r.Out(), "hub   queued: "+capSaid) {
 		t.Errorf("start hub --apply: exit %d, want 0 with %q:\n%s", r.Code, capSaid, r.Out())
 	}
-	if l, ok := ledgerLine(t, env, "hub", "queued"); !ok || l.Reason != capReason {
+	if l, ok := lineBy(t, env, "operator", "hub", "queued"); !ok || l.Reason != capReason {
 		t.Errorf("the ledger's queued line for the plain start of hub: %+v (found %v), want the cap as its reason, %q", l, ok, capReason)
 	}
 	r = run("fleet", "start", "--apply")
@@ -92,13 +94,23 @@ func TestTrustNoDamageStartStop(t *testing.T) {
 }
 
 // ledgerLine is the last line of the ledger for agent with action.
-func ledgerLine(t *testing.T, env map[string]string, agent, action string) (struct{ Agent, Action, Reason string }, bool) {
+func ledgerLine(t *testing.T, env map[string]string, agent, action string) (loggedLine, bool) {
 	t.Helper()
-	var found struct{ Agent, Action, Reason string }
+	return lineBy(t, env, "", agent, action)
+}
+
+// A loggedLine is what these tests read of a ledger line.
+type loggedLine struct{ Agent, Action, Reason, By string }
+
+// lineBy is ledgerLine of the lines by wrote alone, and of every line where
+// by is empty.
+func lineBy(t *testing.T, env map[string]string, by, agent, action string) (loggedLine, bool) {
+	t.Helper()
+	var found loggedLine
 	ok := false
 	for _, s := range ledgerLines(t, env) {
-		var l struct{ Agent, Action, Reason string }
-		if json.Unmarshal([]byte(s), &l) == nil && l.Agent == agent && l.Action == action {
+		var l loggedLine
+		if json.Unmarshal([]byte(s), &l) == nil && l.Agent == agent && l.Action == action && (by == "" || l.By == by) {
 			found, ok = l, true
 		}
 	}

@@ -1,10 +1,12 @@
 package cmd
 
-// skein hook floor <agent>: what a start puts in the agent's context before
+// skein agent brief <agent> --size: what a start puts in the agent's context before
 // any work, part by part, read only (internal/app/startctx).
 
 import (
 	"context"
+	"io"
+	"strings"
 
 	"github.com/birdtable/skein/internal/app/startctx"
 	"github.com/birdtable/skein/internal/hook"
@@ -14,8 +16,8 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// FloorOptions are skein hook floor's: the roster file, the agent, and
-// whether to print the parts as JSON.
+// FloorOptions are skein agent brief's: the roster file, the agent, and
+// whether to print the answer as JSON.
 type FloorOptions struct {
 	File, Agent string
 	JSON        bool
@@ -48,5 +50,36 @@ func Floor(d paths.Dirs, o FloorOptions) int {
 	for _, l := range startctx.Lines(in.Agent, r, in.CharsPerToken) {
 		con.Log("%s", l)
 	}
+	return 0
+}
+
+// BriefShown is skein agent brief --json: the brief a start gives the agent.
+type BriefShown struct {
+	Fleet string `json:"fleet"`
+	Agent string `json:"agent"`
+	Brief string `json:"brief"`
+}
+
+// AgentBrief prints the brief a start gives the agent, made now by the hook's own
+// code, so what is unread to a start is unread here.
+func AgentBrief(ctx context.Context, d paths.Dirs, o FloorOptions) int {
+	t, code := loadTree(d, o.File) //nolint:contextcheck // it reads the roster's files under no context
+	if t == nil {
+		return code
+	}
+	if code := refuseNoun(t, o.Agent, false); code != 0 {
+		return code
+	}
+	if _, err := t.Resolve(o.Agent); err != nil {
+		return ending.As(ending.Usage, ui.Die("%v", err))
+	}
+	text := hook.Brief(ctx, &hook.Project{Tree: t}, o.Agent, hook.Machine(d))
+	if text == "" {
+		return ending.As(ending.Failed, ui.Die("%s has no brief: only an agent of the roster is given one", o.Agent))
+	}
+	if o.JSON {
+		return printJSON(BriefShown{Fleet: t.Formation.Project, Agent: o.Agent, Brief: text})
+	}
+	_, _ = io.WriteString(configOut(), strings.TrimRight(text, "\n")+"\n") //nolint:errcheck // a stdout that fails has no one to tell
 	return 0
 }

@@ -1,0 +1,5 @@
+  would pause      a1  idle at its prompt: closes it with no stand-down; its worktree and its conversation are kept
+  a2                  refused    a2 is left running: it is working, not idle at its prompt. A pause never closes a session mid turn
+  would pause      lead-a  idle at its prompt: closes it with no stand-down; its worktree and its conversation are kept
+
+  needs you  dry run, nothing closed: 3 agents: 2 would be paused, 1 not paused; the line of each that fell short says why

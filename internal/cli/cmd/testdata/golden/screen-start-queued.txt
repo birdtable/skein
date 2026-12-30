@@ -1,3 +1,15 @@
+checks on a start of newbie
+  cap          holds      cap 2 reached (2 running)
+  share        passes     in no team
+  kind         passes     no max for kind builder
+  phase        passes     no [phase] in skein.toml, so always building
+  machine      passes     no cap in machine.toml
+  memory       passes     no [memory] in machine.toml, so no memory guard
+  disk         passes     disk: 500 GiB free on /state, above skein's default floor of 20G
+  account      not asked  not applicable: no reader declared (no account switcher on this machine)
+  holder       passes     no session to resume
+  setup        passes     no failed setup step
+
   newbie   would be queued: acme's share of this computer is 2 agents, and 2 are running; room would be made by pausing builder. It would start by itself when room frees.
 
   make room now    skein agent pause builder               idle for 1 min
