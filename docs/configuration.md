@@ -201,10 +201,17 @@ What it can't do:
 We have run two agents in it for four minutes, which is not a long time. That was on Windows, with
 Orca 1.4.259 and its server without the window: they started, took notes, were paused and resumed
 their conversations, and no second copy ran when we ended Orca's server, or its terminal host,
-under them. On macOS and Linux the start file is one for `sh`, tested by itself and never yet
-inside Orca. A stop after a stand-down, an update of Orca, and what closing its window does to a
-running agent we have not seen. Reading a pane and pressing Enter in it, which a relink does, we
-have not tried against a real Orca either.
+under them.
+
+On Linux we ran three agents once under Orca 1.4.328's server on a hosted runner, with a stand-in
+in Claude's place: they started, a note was posted, one stopped after its stand-down and resumed
+its conversation, and a restart of the server, or of everything Orca ran, left one copy of each.
+There the server's own process holds each shell under the terminal host, and a tab comes back from
+a restart with no shell, which the next start closes.
+
+On macOS the start file is one for `sh`, tested by itself and never yet inside Orca. An update of
+Orca, and what closing its window does to a running agent, we have not seen. Reading a pane and
+pressing Enter in it, which a relink does, we have not tried against a real Orca either.
 
 **After a restart**, Orca brings its tabs back. We ended its window and its terminal host together,
 twice. An agent someone had typed into a tab by hand was running again within seconds, and later
