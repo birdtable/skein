@@ -67,6 +67,9 @@ type Item struct {
 	Touched time.Time
 	Delete  bool
 	Why     string
+	// Held is how many of its repositories keep it for commits no remote
+	// holds.
+	Held int
 	// repos are the repositories in it; kept is whether its weight is a
 	// kept one (Weights), not a fresh walk.
 	repos []string
@@ -210,7 +213,8 @@ func (o Options) decide(ctx context.Context, it Item) Item {
 			return it
 		}
 	}
-	if why := o.unsaved(ctx, it); why != "" {
+	why, held := o.unsaved(ctx, it)
+	if it.Held = held; why != "" {
 		it.Why = why
 		return it
 	}
@@ -222,29 +226,44 @@ func (o Options) decide(ctx context.Context, it Item) Item {
 	return it
 }
 
+// A heldReader is a Git that remembers which repositories hold commits no
+// remote has: HeldStatus answers for one of those as Status last did, until
+// the repository moves, and is Status for any other. Its answer may keep a
+// folder and never have it deleted.
+type heldReader interface {
+	HeldStatus(ctx context.Context, dir string) (spec.Worktree, error)
+}
+
 // unsaved is what of the repositories in it is not committed or not
-// pushed, or could not be read; "" for nothing.
-func (o Options) unsaved(ctx context.Context, it Item) string {
+// pushed, or could not be read, "" for nothing; held is how many of them
+// hold commits no remote has.
+func (o Options) unsaved(ctx context.Context, it Item) (string, int) {
 	var why []string
+	held := 0
 	for _, r := range it.repos {
 		name, _ := filepath.Rel(filepath.Dir(it.Path), r) //nolint:errcheck // r is under it.Path
 		if o.Git == nil {
 			why = append(why, name+" is a repository, and no git reader was handed in")
 			continue
 		}
-		w, err := o.Git.Status(ctx, r)
+		status := o.Git.Status
+		if h, ok := o.Git.(heldReader); ok {
+			status = h.HeldStatus
+		}
+		w, err := status(ctx, r)
 		switch {
 		case err != nil:
 			why = append(why, fmt.Sprintf("%s's git status could not be read: %v", name, err))
 		case w.Dirty != nil && *w.Dirty > 0:
 			why = append(why, fmt.Sprintf("%s has %s not committed", name, english.Plural(*w.Dirty, "path", "paths")))
 		case w.Unpushed != nil && *w.Unpushed > 0:
+			held++
 			why = append(why, fmt.Sprintf("%s has %s no remote holds", name, english.Plural(*w.Unpushed, "commit", "commits")))
 		case w.Clean() != spec.Yes:
 			why = append(why, fmt.Sprintf("%s's git status did not say what is unsaved: %s", name, w.Why))
 		}
 	}
-	return strings.Join(why, "; ")
+	return strings.Join(why, "; "), held
 }
 
 // weigh is it with when its newest file was written and the repositories in

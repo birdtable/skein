@@ -83,6 +83,22 @@ func (w *gitEdge) Status(ctx context.Context, dir string) (out spec.Worktree, er
 	return out, err
 }
 
+// HeldStatus is the git reader's, recorded as a status; a Git that
+// remembers nothing is asked for its Status.
+func (w *gitEdge) HeldStatus(ctx context.Context, dir string) (out spec.Worktree, err error) {
+	h, ok := w.g.(interface {
+		HeldStatus(context.Context, string) (spec.Worktree, error)
+	})
+	if !ok {
+		return w.Status(ctx, dir)
+	}
+	err = w.r.Call("git", "status", dir, func() (Sent, error) {
+		out, err = h.HeldStatus(ctx, dir)
+		return Sent{}, err
+	})
+	return out, err
+}
+
 // NoRemote is spec.Git's NoRemote, recorded.
 func (w *gitEdge) NoRemote(ctx context.Context, dir string) (out []string, err error) {
 	err = w.r.Call("git", "noremote", dir, func() (Sent, error) {

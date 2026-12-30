@@ -1,0 +1,1 @@
+A clean commit is no longer refused for its time on a Windows PC that was busy while the check ran, and a refusal for time says that nothing was found. It is the repo's own gate: a person running skein sees no difference.

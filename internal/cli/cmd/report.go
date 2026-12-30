@@ -156,6 +156,7 @@ type roundStatus struct {
 func watchRound(ctx context.Context, f *roster.Formation, rs roundStatus, n spec.Notifier, now time.Time, extra []watch.Finding) ([]watch.Sent, fleet, error) {
 	st := rs.report
 	g := watchGather(ctx, f, st, rs.ok, rs.from, now)
+	sendChecks(ctx, f, st.dirs, g.checks, now)
 	sent, err := loop.Watch(ctx, st.dirs, f.Project, append(append(g.findings, extra...), budgetFindings(ctx, st)...), loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: engineNotices(st.dirs.State), Notify: f.Notify, Unattended: lifecycle.Unattended(f, st.dirs, now, phaseSource), ContextUnread: g.contextUnread, QuietUnread: g.quietUnread}, now)
 	return sent, g, err
 }
@@ -204,6 +205,8 @@ type fleet struct {
 	// clocks is when each agent's findings come due on their own
 	// (watch.Clocks, watch.IdleClocks), and when its oldest held note runs out
 	clocks []spec.Clocked
+	// checks is each agent's one-shot checks that have come due (sendChecks)
+	checks []dueCheck
 	// heard is each agent's last event's time, no entry for none read
 	heard map[string]time.Time
 	// contextUnread is the running agents whose context was not read, which
@@ -295,6 +298,7 @@ func (g *fleet) gatherAgent(ctx context.Context, r *fleetRound, a roster.Agent, 
 	}
 	g.agents = append(g.agents, ra)
 	wa := watch.Agent{EventsUnread: r.eventsUnread, Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started, IdleSince: s.idleSince, LimitUntil: s.limitUntil, ContextPast: s.ContextRise.PastSince(), PastShare: s.ContextRise.PastShare(s.Context, s.ContextLimit), WarnShare: s.ContextRise.WarnShare(), ContextWords: read.ContextText(s.Context, s.ContextLimit, s.ContextRise)}
+	wa.PastLimit = s.Context != nil && s.ContextLimit > 0 && *s.Context >= s.ContextLimit
 	wa.ContextUnread, wa.RiseUnread = s.Context == nil, s.ContextRise != nil && s.ContextRise.Unread
 	// an agent known to be down has no climb to keep open; one whose state
 	// was not read may be running
@@ -320,6 +324,9 @@ func (g *fleet) gatherAgent(ctx context.Context, r *fleetRound, a roster.Agent, 
 	}
 	g.findings = append(g.findings, watch.Assess(wa, r.byAgent[a.Name], r.now, r.th)...)
 	g.clocks = append(append(g.clocks, watch.Clocks(wa, r.byAgent[a.Name], r.now, r.th)...), watch.IdleClocks(wa, r.quiet, 0, r.now)...)
+	if !r.eventsUnread {
+		g.gatherChecks(a.Name, r.byAgent[a.Name], r.now)
+	}
 	if ttl, ok := r.f.HeldNoteLimit(); ok && wa.Held > 0 && wa.HeldSince.Add(ttl).After(r.now) {
 		g.clocks = append(g.clocks, spec.Clocked{Agent: a.Name, Rule: spec.ClockNote, Ref: "held_note_ttl", At: wa.HeldSince.Add(ttl), Why: a.Name + " has held a note for held_note_ttl"})
 	}

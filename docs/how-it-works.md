@@ -23,6 +23,11 @@ prompt can be paused to make room: closed with its worktree and conversation kep
 by its next start. One whose own session record says busy is never paused, whatever its hook
 events say.
 
+A one-shot check the session set for itself (`CronCreate`, not recurring) does not ring while its
+session is closed. If its session isn't running at its time, skein holds one note with the check's
+prompt and when it was due. A stand-down or a stop drops it, and so does `CronDelete`. skein reads
+the last day's events, so a check set more than a day ahead is not sent.
+
 An agent idle at its prompt waits for its next note on one read held open at skein-engine: it asks
 nothing while nothing comes, and the note answers the read and wakes it. Every 30 seconds it looks
 at its own files as well, and with no Engine to ask it looks every 2, so a note is never lost.

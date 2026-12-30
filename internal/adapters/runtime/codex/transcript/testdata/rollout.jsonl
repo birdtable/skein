@@ -1,5 +1,5 @@
-{"timestamp":"2026-12-04T07:00:00.000Z","type":"session_meta","payload":{"id":"0199a213-81c0-7800-8aa1-bbab2a035a53","timestamp":"2026-12-04T07:00:00.000Z","cwd":"/home/acme/builder-2","originator":"codex_cli_rs","cli_version":"0.42.0"}}
-{"timestamp":"2026-12-04T07:00:00.100Z","type":"turn_context","payload":{"cwd":"/home/acme/builder-2","approval_policy":"on-request","sandbox_policy":{"mode":"workspace-write"},"model":"gpt-5-codex","effort":"medium","summary":"auto"}}
+{"timestamp":"2026-12-04T07:00:00.000Z","type":"session_meta","payload":{"id":"0199a213-81c0-7800-8aa1-bbab2a035a53","timestamp":"2026-12-04T07:00:00.000Z","cwd":"/work/acme/builder-2","originator":"codex_cli_rs","cli_version":"0.42.0"}}
+{"timestamp":"2026-12-04T07:00:00.100Z","type":"turn_context","payload":{"cwd":"/work/acme/builder-2","approval_policy":"on-request","sandbox_policy":{"mode":"workspace-write"},"model":"gpt-5-codex","effort":"medium","summary":"auto"}}
 {"timestamp":"2026-12-04T07:00:01.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"What is acme?"}]}}
 {"timestamp":"2026-12-04T07:00:01.000Z","type":"event_msg","payload":{"type":"user_message","message":"What is acme?","images":[]}}
 {"timestamp":"2026-12-04T07:00:02.000Z","type":"response_item","payload":{"type":"reasoning","summary":[{"type":"summary_text","text":"Reading the README."}],"encrypted_content":"gAAAA"}}

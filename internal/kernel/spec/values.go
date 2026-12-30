@@ -88,12 +88,21 @@ type Event struct {
 	// Result is a finished tool call's response, measured and dropped: nil
 	// when the payload carries none (R5: unread, never 0 bytes).
 	Result *ToolResult
+	// Check is a finished call that set or dropped a scheduled check.
+	Check ScheduledCheck
 	// Output is the text of a finished tool call's response, as the model
 	// reads it: a string response, or a shell tool's stdout then its stderr.
 	// It is held in memory for the redaction at the tool call and never
 	// written to the spool (12.1 principle 3); "" when the response has no
 	// text to read.
 	Output string
+}
+
+// A ScheduledCheck is a one-shot the session set for itself, ID, At and
+// Prompt, or the Dropped id of one it cancelled. A recurring one is neither.
+type ScheduledCheck struct {
+	ID, Prompt, Dropped string
+	At                  time.Time
 }
 
 // A ToolResult is what skein keeps of a tool's response: its size and

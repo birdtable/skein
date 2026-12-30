@@ -105,7 +105,7 @@ func TestAMemberOverItsLimitIsRedAndALoadedBoxIsNotMeasured(t *testing.T) {
 		t.Parallel()
 		p := slowPlant(t)
 		out, code := p.run(t, nil, "slow-tier", "LOAD=1000", "BUSY=")
-		if code == 0 || !strings.Contains(out, "slow               red: over its limit") {
+		if code == 0 || !strings.Contains(out, "slow               "+overTime) {
 			t.Errorf("a 3 s test against a 1 s limit: exit %d, want red over its limit\n%s", code, out)
 		}
 		if !strings.Contains(out, "TestSleepsPastItsLimit") {

@@ -101,7 +101,7 @@ func KeptLag(ctx context.Context, clone string) (Lag, error) {
 // KeptCounts is how many reads of the kept clone facts were answered from
 // what was kept, here or on disk (hits), and how many ran git (misses).
 func KeptCounts() (hits, misses int64) {
-	for _, c := range []func() (int64, int64){tops.Counts, lags.Counts, defaults.Counts, onRefs.Counts, pointed.Counts} {
+	for _, c := range []func() (int64, int64){tops.Counts, lags.Counts, defaults.Counts, onRefs.Counts, pointed.Counts, holds.Counts} {
 		h, m := c()
 		hits, misses = hits+h, misses+m
 	}

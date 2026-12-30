@@ -122,6 +122,11 @@ func TestPruneKeepsWorkAndNamesWhy(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := byPath(agents, items)
+	for rel, want := range map[string]int{"builder/scratch/pr-13": 0, "builder/scratch/pr-14": 1} {
+		if got[rel].Held != want {
+			t.Errorf("%s: %d repositories held for commits, want %d", rel, got[rel].Held, want)
+		}
+	}
 	for rel, want := range map[string]string{
 		"builder/scratch/old-notes.md": "delete: untouched for 10 days",
 		"builder/scratch/pr-12":        "delete: untouched for 10 days",

@@ -13,9 +13,8 @@ import (
 )
 
 // fullAutoSend is the send part of the full-auto case: two notes sent to one builder at once,
-// one while the other holds the fleet's turn through a slow list, each wait for the turn within
-// the roster's [send] wait and are delivered, and neither names a second command for a person
-// to run.
+// while the fleet's rounds hold its turn through a slow list, are each posted, and neither names
+// a second command for a person to run.
 func fullAutoSend(t *testing.T) {
 	t.Parallel()
 	dir, env, run := heldAndDeclared(t)
@@ -36,7 +35,7 @@ func fullAutoSend(t *testing.T) {
 	got := make([]clitest.Result, 2)
 	took := make([]time.Duration, 2)
 	for i, text := range []string{"the first", "the second"} {
-		wg.Go(func() { // whichever reads first holds the turn
+		wg.Go(func() {
 			start := time.Now()
 			got[i] = run("agent", "send", "builder-1", text, "--apply")
 			took[i] = time.Since(start)
@@ -45,8 +44,8 @@ func fullAutoSend(t *testing.T) {
 	wg.Wait()
 	for i, r := range got {
 		posted(t, r)
-		if r.Code != 0 || !strings.Contains(r.Out(), "handed to its hook") || strings.Contains(r.Out(), "release") {
-			t.Errorf("send %d under a held turn: exit %d, want it delivered with no second command:\n%s", i+1, r.Code, r.Out())
+		if r.Code != 0 || !strings.Contains(r.Out(), notePosted) || strings.Contains(r.Out(), "release") {
+			t.Errorf("send %d under a held turn: exit %d, want it posted with no second command:\n%s", i+1, r.Code, r.Out())
 		}
 		if took[i] > wait+time.Minute {
 			t.Errorf("send %d took %s, past [send] wait %s and the Engine's bound on a command", i+1, took[i], wait)

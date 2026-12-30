@@ -103,7 +103,11 @@ func TestAStopOfARealEngineWaitsOutALoopStillEnding(t *testing.T) {
 	if r.Code != 0 || !strings.Contains(r.Out(), "waiting for tidy's loop to end, which the Engine gives up to 35s") || !strings.Contains(r.Out(), "the Engine is stopped until") {
 		t.Errorf("engine stop --pause-first with a loop still ending: exit %d, want 0, saying whose loop it waits for:\n%s\nthe Engine said:\n%s", r.Code, r.Out(), enginetest.Output(env))
 	}
-	if err := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein")).Up(t.Context()); !errors.Is(err, spec.ErrEngineDown) {
-		t.Errorf("the Engine after its stop: %v, want it down", err)
+	state := filepath.Join(env["XDG_STATE_HOME"], "skein")
+	if err := engineclient.AtSocket(state).Up(t.Context()); !errors.Is(err, spec.ErrEngineDown) {
+		// the stop returns only once the socket refuses and the lock is free, so
+		// who answers or holds it now is what there is to name
+		t.Errorf("the Engine after its stop: %v, want it down\nasked again: %v\nthe lock's note: %s\nthe stop said:\n%s\nthe Engine said:\n%s",
+			err, engineclient.AtSocket(state).Up(t.Context()), readFile(filepath.Join(state, spec.EngineLockName+".note")), r.Out(), enginetest.Output(env))
 	}
 }

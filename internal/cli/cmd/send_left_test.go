@@ -6,7 +6,6 @@ import (
 
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/kernel/ending"
 )
 
 // A note sent to an agent a stop holds down stays in its inbox until a
@@ -35,7 +34,7 @@ func TestANoteLeftHeldForAStoppedAgentIsInTheLedger(t *testing.T) { //nolint:par
 	p.gone(t)
 
 	out, code := capture(t, func() int { return Send(SendOptions{File: p.file, Name: "builder", Text: "B-1 is yours"}) })
-	if code != ending.Code(ending.Refused) {
+	if code != 0 {
 		t.Fatalf("send: exit %d\n%s", code, out)
 	}
 	ls, _, err := ledger.Read(envDirs(t), "acme")

@@ -1,6 +1,6 @@
 action send
 run    skein agent send builder-1 a note --apply
-exit   5
+exit   0
 --- stdout
   posted to builder-1's inbox as send-<id>; skein agent send builder-1 --withdraw send-<id> takes it back while it is held
   machine cap 0 reached (none counted)

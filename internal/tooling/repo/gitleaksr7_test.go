@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -98,8 +99,11 @@ func TestGitleaksFindsAHomeATailnetAndAnAddress(t *testing.T) {
 		got[filepath.Base(f.File)] = append(got[filepath.Base(f.File)], f.RuleID+" "+f.Secret)
 	}
 	for f, c := range caught {
-		if want := c.rule + " " + plant(c.secret); !strings.Contains(strings.Join(got[f], "\n"), want) {
-			t.Errorf("%s: %q was let through: want %s, found %v", f, plant(c.line), want, got[f])
+		// the home rule's secret may begin with the separator before the name
+		if !slices.ContainsFunc(got[f], func(g string) bool {
+			return strings.HasPrefix(g, c.rule+" ") && strings.HasSuffix(g, plant(c.secret))
+		}) {
+			t.Errorf("%s: %q was let through: want %s %s, found %v", f, plant(c.line), c.rule, plant(c.secret), got[f])
 		}
 	}
 	for f, line := range passed {
