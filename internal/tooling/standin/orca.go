@@ -36,7 +36,8 @@ import (
 //	SKEIN_FAKE_ORCA_FAIL    a word: any call naming it is runtime_error
 //	SKEIN_FAKE_ORCA_SOURCE  what terminal read says it read, screen when unset
 //	SKEIN_FAKE_ORCA_CUT     set: terminal list says it is truncated
-//	SKEIN_FAKE_ORCA_BARE    set: a restart brings each tab back shellless
+//	SKEIN_FAKE_ORCA_BARE    set: a restart brings each tab back shellless, list
+//	                        giving it this verdict
 //	SKEIN_FAKE_ORCA_MUTE    set: terminal create makes its terminal and prints
 //	                        nothing, as one cut off before its answer
 func orca(s sys, args []string) (int, bool) {
@@ -233,7 +234,7 @@ func (c orcaCall) row(t string) map[string]any {
 	var incarnation any = firstLine(filepath.Join(t, "incarnation"))
 	verdict := "live"
 	if exists(filepath.Join(t, "shellless")) {
-		live, printed, incarnation, verdict = false, nil, nil, "exited"
+		live, printed, incarnation, verdict = false, nil, nil, firstLine(filepath.Join(t, "shellless"))
 	}
 	return map[string]any{"lastOutputAt": printed, orcaHandle: filepath.Base(t), "incarnationId": incarnation, "orphaned": false, "verdict": verdict,
 		"worktreePath": firstLine(filepath.Join(t, orcaFolder)), orcaTitle: firstLine(filepath.Join(t, orcaTitle)),
@@ -292,8 +293,8 @@ func (c orcaCall) restart() (int, bool) {
 
 // reopen is the tab in t after a restart: a new shell in it, or none.
 func (c orcaCall) reopen(t string) error {
-	if c.env("SKEIN_FAKE_ORCA_BARE") != "" {
-		return os.WriteFile(filepath.Join(t, "shellless"), nil, 0o600)
+	if verdict := c.env("SKEIN_FAKE_ORCA_BARE"); verdict != "" {
+		return os.WriteFile(filepath.Join(t, "shellless"), []byte(verdict+"\n"), 0o600)
 	}
 	_, err := begin(c.sys, t)
 	return err
