@@ -45,11 +45,19 @@ func TestDiskReadsEntriesAndALinksTextAsWritten(t *testing.T) {
 func TestSharedWriteReadsTheGroupsAndOthersWrite(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)
-	for mode, want := range map[os.FileMode]bool{0o755: false, 0o700: false, 0o775: true, 0o757: true} {
+	f, err := os.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, bits, err := trust.GroupOf(f) // a system that gives a file no owning group keeps no group's bit
+	if err := errors.Join(err, f.Close()); err != nil {
+		t.Fatal(err)
+	}
+	for mode, want := range map[os.FileMode]bool{os.FileMode(0o755): false, os.FileMode(0o700): false, os.FileMode(0o775): true, os.FileMode(0o757): true} {
 		if err := os.Chmod(dir, mode); err != nil {
 			t.Fatal(err)
 		}
-		if got, lists, err := (Disk{}).SharedWrite(dir); err != nil || len(lists) != 0 || got != (want && filepath.Separator != '\\') {
+		if got, lists, err := (Disk{}).SharedWrite(dir); err != nil || len(lists) != 0 || got != (want && bits) {
 			t.Errorf("%o: %v, %q, %v", mode, got, lists, err)
 		}
 	}

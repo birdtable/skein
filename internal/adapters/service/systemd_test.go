@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/appdirs"
 	gp "github.com/birdtable/go-proc/service"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -16,11 +17,14 @@ import (
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
+// engineUnit is the Engine's unit as systemd names it.
+const engineUnit = "skein-engine.service"
+
 // unitFor is the made-up Engine every unit test renders.
 func unitFor() spec.ServiceUnit {
-	return spec.ServiceUnit{Label: "skein-engine.service", Skein: "/opt/my tools/skein-engine", Dir: "/s/skein/engine",
+	return spec.ServiceUnit{Label: engineUnit, Skein: "/box/my tools/skein-engine", Dir: "/s/skein/engine",
 		Log: "/s/skein/engine/engine.log", Args: []string{},
-		Env: map[string]string{"PATH": "/opt/my tools:/usr/bin", "XDG_STATE_HOME": "/s", "ODD": `50% "off" $HOME`}}
+		Env: map[string]string{"PATH": "/box/my tools:/box/bin", "STATE_HOME": "/s", "ODD": `50% "off" $HELD`}}
 }
 
 // Each system's unit takes the machine owner's say on the start again: off
@@ -85,11 +89,11 @@ func TestTheSystemdUnitRunsTheWatchAndKeepsItAlive(t *testing.T) {
 	}
 	drives(t, spec.ManagerSystemd)
 	h := Host{Kind: spec.ManagerSystemd}
-	if got, old := h.EngineLabel(), h.Label("acme"); got != "skein-engine.service" || old != "skein-watch-acme.service" {
+	if got, old := h.EngineLabel(), h.Label("acme"); got != engineUnit || old != "skein-watch-acme.service" {
 		t.Errorf("the labels: %s, %s", got, old)
 	}
 	b := h.Unit(unitFor())
-	golden := filepath.Join("testdata", "skein-engine.service")
+	golden := filepath.Join("testdata", engineUnit)
 	if os.Getenv("SKEIN_GOLDEN") == "write" {
 		if err := os.WriteFile(golden, b, 0o600); err != nil {
 			t.Fatal(err)
@@ -130,7 +134,7 @@ func TestAUnitSkeinDidNotWriteIsLeftAlone(t *testing.T) { //nolint:paralleltest 
 	if err != nil {
 		t.Fatal(err)
 	}
-	mine := []byte("[Service]\nExecStart=/usr/local/bin/my-watch\n")
+	mine := []byte("[Service]\nExecStart=/box/bin/my-watch\n")
 	putUnits(t, mine, path)
 	ctx := context.Background()
 	for name, err := range map[string]error{"install": h.Install(ctx, unitFor()), "remove": h.Remove(ctx, unitFor().Label)} {
@@ -152,8 +156,12 @@ func fakeSystemctl(t *testing.T) string {
 	dir := t.TempDir()
 	t.Setenv("SKEIN_SYSTEMCTL", fake)
 	t.Setenv("SKEIN_FAKE_SYSTEMCTL_DIR", dir)
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("XDG_CONFIG_HOME", "")
+	isolate.Home(t, t.TempDir())
+	at, err := appdirs.Sources(appdirs.XDG)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(at.Config, "")
 	return dir
 }
 
@@ -171,7 +179,7 @@ func TestTheWatchIsAUserUnitOnLinux(t *testing.T) {
 	ctx := context.Background()
 	h := New()
 	u := unitFor()
-	u.Skein = "/usr/local/bin/skein"
+	u.Skein = "/box/bin/skein"
 	logs := filepath.Join(t.TempDir(), "skein", "engine")
 	u.Log = filepath.Join(logs, "engine.log")
 	before := logFolderAtLoad(t, &h, u.Log, "enable")
@@ -179,10 +187,10 @@ func TestTheWatchIsAUserUnitOnLinux(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !*before {
-		t.Error("systemd was asked to enable the watch before its log's folder was made at 0700: the unit dies with 209/STDOUT")
+		t.Error("the service manager was asked to enable the watch before its log's folder was made: the unit dies with 209/STDOUT")
 	}
 	path, _ := h.UnitFile(u.Label)
-	if path != filepath.Join(os.Getenv("HOME"), ".config", "systemd", "user", u.Label) {
+	if path != filepath.Join(os.Getenv(appdirs.HomeVar), ".config", "systemd", "user", u.Label) {
 		t.Errorf("the unit's file: %s", path)
 	}
 	if b, err := os.ReadFile(path); err != nil || string(b) != string(h.Unit(u)) {

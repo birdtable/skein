@@ -11,10 +11,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/trust/trusttest"
+
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
+
+// launchctl is launchd's tool, which go-proc/service runs and the stand-in
+// stands for: the name these tests say it by.
+const launchctl = "launchctl"
 
 // drives skips a test of m's verbs or units where go-proc/service drives
 // another manager: it renders and runs the one here alone.
@@ -98,20 +104,20 @@ func TestLaunchctlPrintOfARefusedSpawnReadsAsCodeSigned(t *testing.T) {
 func TestTheWatchIsInstalledRestartedAndRemoved(t *testing.T) {
 	drives(t, spec.ManagerLaunchd)
 	ctx := context.Background()
-	fake := standin.Place(t, t.TempDir(), "launchctl") // built before HOME moves, which the go that builds it reads
-	t.Setenv("HOME", t.TempDir())
+	fake := standin.Place(t, t.TempDir(), launchctl) // built before HOME moves, which the go that builds it reads
+	isolate.Home(t, t.TempDir())
 	dir := t.TempDir()
 	t.Setenv("SKEIN_LAUNCHCTL", fake)
 	t.Setenv("SKEIN_FAKE_LAUNCHCTL_DIR", dir)
 	h := New()
-	u := spec.ServiceUnit{Label: h.Label("acme"), Skein: "/usr/local/bin/skein", Dir: "/w", Args: []string{},
+	u := spec.ServiceUnit{Label: h.Label("acme"), Skein: "/box/bin/skein", Dir: "/w", Args: []string{},
 		Log: filepath.Join(t.TempDir(), "skein", "acme", "watch.log")}
 	before := logFolderAtLoad(t, &h, u.Log, "bootstrap")
 	if err := h.Install(ctx, u); err != nil {
 		t.Fatal(err)
 	}
 	if !*before {
-		t.Error("launchd was asked to load the watch before its log's folder was made at 0700")
+		t.Error("the service manager was asked to load the watch before its log's folder was made")
 	}
 	path, _ := h.UnitFile(u.Label)
 	if b, err := os.ReadFile(path); err != nil || string(b) != string(h.Unit(u)) {
@@ -144,8 +150,9 @@ func TestTheWatchIsInstalledRestartedAndRemoved(t *testing.T) {
 }
 
 // logFolderAtLoad wraps h's runner: the bool it returns says whether log's
-// folder was there, at 0700, when the service tool was first asked to load
-// the unit, a call that names verb.
+// folder was there when the service tool was first asked to load the unit, a
+// call that names verb, and t fails where it was there at another mode than
+// 0700.
 func logFolderAtLoad(t *testing.T, h *Host, log, verb string) *bool {
 	t.Helper()
 	if _, err := os.Stat(filepath.Dir(log)); !errors.Is(err, os.ErrNotExist) {
@@ -156,7 +163,9 @@ func logFolderAtLoad(t *testing.T, h *Host, log, verb string) *bool {
 		if !asked && slices.Contains(argv, verb) {
 			asked = true
 			fi, err := os.Stat(filepath.Dir(log))
-			ok = err == nil && fi.IsDir() && fi.Mode().Perm() == 0o700
+			if ok = err == nil && fi.IsDir(); ok {
+				trusttest.Perm(t, filepath.Dir(log), 0o700)
+			}
 		}
 		return run(ctx, argv)
 	}
@@ -173,23 +182,23 @@ func logFolderAtLoad(t *testing.T, h *Host, log, verb string) *bool {
 func TestTheRunnerNeverRunsTheMachinesToolInATest(t *testing.T) {
 	ctx := context.Background()
 	t.Setenv("SKEIN_LAUNCHCTL", "")
-	if _, _, err := Exec(ctx, []string{"launchctl", "print"}); !errors.Is(err, ErrToolInTest) {
+	if _, _, err := Exec(ctx, []string{launchctl, "print"}); !errors.Is(err, ErrToolInTest) {
 		t.Errorf("no SKEIN_LAUNCHCTL: %v", err)
 	}
 	t.Setenv("SKEIN_LAUNCHCTL", "fake/launchctl")
-	if _, _, err := Exec(ctx, []string{"launchctl", "print", "gui/501/com.example.skein.acme"}); err == nil || !strings.Contains(err.Error(), "not an absolute path") {
+	if _, _, err := Exec(ctx, []string{launchctl, "print", "gui/501/com.example.skein.acme"}); err == nil || !strings.Contains(err.Error(), "not an absolute path") {
 		t.Errorf("relative: %v", err)
 	}
-	for _, argv := range [][]string{nil, {}, {"sh", "-c", "true"}, {"tmux", "list-sessions"}, {"/bin/launchctl", "print"}} {
+	for _, argv := range [][]string{nil, {}, {"sh", "-c", "true"}, {"tmux", "list-sessions"}, {"/box/bin/" + launchctl, "print"}} {
 		if _, _, err := Exec(ctx, argv); !errors.Is(err, ErrNotATool) {
 			t.Errorf("%q: %v", argv, err)
 		}
 	}
-	fake := standin.Place(t, t.TempDir(), "launchctl")
+	fake := standin.Place(t, t.TempDir(), launchctl)
 	dir := t.TempDir()
 	t.Setenv("SKEIN_LAUNCHCTL", fake)
 	t.Setenv("SKEIN_FAKE_LAUNCHCTL_DIR", dir)
-	_, code, err := Exec(ctx, []string{"launchctl", "print", "gui/501/com.example.skein.acme"})
+	_, code, err := Exec(ctx, []string{launchctl, "print", "gui/501/com.example.skein.acme"})
 	calls, _ := os.ReadFile(filepath.Join(dir, "calls.log"))
 	if err != nil || code != 113 || string(calls) != "print gui/501/com.example.skein.acme\n" {
 		t.Errorf("the fake did not run (%d, %v): %q", code, err, calls)
@@ -208,42 +217,18 @@ func TestAnOlderUnitsLogIsMadeTheOwnersAlone(t *testing.T) {
 	if err := ownersLog(filepath.Join(dir, "missing.log")); err != nil {
 		t.Errorf("a missing log: %v", err)
 	}
-	for _, c := range []struct {
-		mode, want os.FileMode
-	}{{0o644, 0o600}, {0o600, 0o600}, {0o640, 0o600}, {0o400, 0o600}} {
-		log := filepath.Join(dir, strconv.FormatUint(uint64(c.mode), 8)+".log")
+	for _, mode := range []os.FileMode{os.FileMode(0o644), os.FileMode(0o600), os.FileMode(0o640), os.FileMode(0o400)} {
+		log := filepath.Join(dir, strconv.FormatUint(uint64(mode), 8)+".log")
 		if err := os.WriteFile(log, []byte("x\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Chmod(log, c.mode); err != nil {
+		if err := os.Chmod(log, mode); err != nil {
 			t.Fatal(err)
 		}
 		if err := ownersLog(log); err != nil {
-			t.Errorf("%o: %v", c.mode, err)
+			t.Errorf("%o: %v", mode, err)
 		}
-		// What this system makes of the wanted mode: not each keeps all of it.
-		like := log + ".want"
-		f, err := os.Create(like)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := f.Close(); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Chmod(like, c.want); err != nil {
-			t.Fatal(err)
-		}
-		want, err := os.Stat(like)
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, err := os.Stat(log)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if g, w := got.Mode(), want.Mode(); g != w {
-			t.Errorf("%o: the log is %v, want %v", c.mode, g, w)
-		}
+		trusttest.Perm(t, log, 0o600)
 	}
 }
 

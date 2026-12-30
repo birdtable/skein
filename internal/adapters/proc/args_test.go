@@ -21,10 +21,10 @@ import (
 func TestArgsKeepOnlyTheProgram(t *testing.T) {
 	t.Parallel()
 	lines := []gp.Cmdline{
-		{Pid: 41, Argv: []string{"/opt/acme/bin/claude", "--resume", "/srv/acme/a b/918a89bc.jsonl", "--name=hub"}},
+		{Pid: 41, Argv: []string{"/box/acme/bin/claude", "--resume", "/box/acme/a b/918a89bc.jsonl", "--name=hub"}},
 		{Pid: 52, Argv: []string{"claude", "--session-id", "0f1e2d3c-4b5a-4968-8776-655443322110"}},
-		{Pid: 63, Argv: []string{"/bin/zsh", "-c", "claude --resume 918a89bc-1111-4111-8111-111111111111"}},
-		{Pid: 74, Argv: []string{"/usr/bin/claudette", "--name=hub"}},
+		{Pid: 63, Argv: []string{"/box/bin/zsh", "-c", "claude --resume 918a89bc-1111-4111-8111-111111111111"}},
+		{Pid: 74, Argv: []string{"/box/bin/claudette", "--name=hub"}},
 		{Pid: 85, Argv: []string{"/acme/bin/" + strings.ToUpper(gp.LocalFileName("claude")), "-r", "x"}},
 		{Pid: 96},
 	}
@@ -32,7 +32,7 @@ func TestArgsKeepOnlyTheProgram(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pids := pidsOf(got); !slices.Equal(pids, []int{41, 52, 85}) || got[0].Argv[2] != "/srv/acme/a b/918a89bc.jsonl" {
+	if pids := pidsOf(got); !slices.Equal(pids, []int{41, 52, 85}) || got[0].Argv[2] != "/box/acme/a b/918a89bc.jsonl" {
 		t.Fatalf("%+v", got)
 	}
 	if _, err := argsOf(nil, nil, "claude"); err == nil {
@@ -88,7 +88,7 @@ func TestAnUnreadPidReadsUnknownAndSaysSo(t *testing.T) {
 func TestANodeLineCountsOnlyWithClaudesEntry(t *testing.T) {
 	t.Parallel()
 	node := gp.LocalFileName("node")
-	cli := `C:\acme\npm\node_modules\@anthropic-ai\claude-code\cli.js`
+	cli := `\acme\npm\node_modules\@anthropic-ai\claude-code\cli.js`
 	got, ok := programLine([]string{"/acme/node js/" + node, "--no-warnings", cli, "--resume", "x"}, "claude")
 	if !ok || len(got) != 3 || got[0] != cli || got[1] != "--resume" {
 		t.Errorf("a node line with claude's cli.js: %q %v", got, ok)
@@ -97,7 +97,7 @@ func TestANodeLineCountsOnlyWithClaudesEntry(t *testing.T) {
 		{node, "server.js"},
 		{"node", "/x/node_modules/@anthropic-ai/claude-code-other/cli.js"},
 		{node},
-		{"/bin/sh", "/x/node_modules/@anthropic-ai/claude-code/cli.js"},
+		{"/box/bin/sh", "/x/node_modules/@anthropic-ai/claude-code/cli.js"},
 	} {
 		if got, ok := programLine(argv, "claude"); ok {
 			t.Errorf("%q counted as claude's: %q", argv, got)

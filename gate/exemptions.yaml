@@ -23,27 +23,6 @@ exemptions:
     exit: internal/adapters/launcher/tmux/job_test.go
     owner: skein
     expires: "2027-06-30"
-  - id: os-adapters-machine-memory-test
-    rule: arch.ports.24
-    path: internal/adapters/machine/memory_test.go
-    reason: "names an operating system or imports its package; retired when skein and its tests build on Windows, where no file may name a Unix call"
-    exit: internal/adapters/machine/memory_test.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-adapters-proc-table-test
-    rule: arch.ports.24
-    path: internal/adapters/proc/table_test.go
-    reason: "names an operating system or imports its package; retired when skein and its tests build on Windows, where no file may name a Unix call"
-    exit: internal/adapters/proc/table_test.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-adapters-proc-table-windows-test
-    rule: arch.ports.24
-    path: internal/adapters/proc/table_windows_test.go
-    reason: "names an operating system or imports its package; retired when skein and its tests build on Windows, where no file may name a Unix call"
-    exit: internal/adapters/proc/table_windows_test.go
-    owner: skein
-    expires: "2027-06-30"
   - id: os-jobs-pool-unix-test
     rule: arch.ports.24
     path: internal/jobs/pool_unix_test.go

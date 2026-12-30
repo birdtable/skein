@@ -21,7 +21,7 @@ import (
 func TestSocketsGoInTheRunFolderElseThisAccountsTempFolder(t *testing.T) {
 	t.Parallel()
 	state := filepath.Join(string(filepath.Separator), "s", "skein")
-	if got, err := Sockets(paths.Dirs{State: state, Run: "/run/user/1000/skein"}); err != nil || got != "/run/user/1000/skein" {
+	if got, err := Sockets(paths.Dirs{State: state, Run: "/box/run/skein"}); err != nil || got != "/box/run/skein" {
 		t.Errorf("with a run folder: %q, %v", got, err)
 	}
 	got, err := Sockets(paths.Dirs{State: state})
