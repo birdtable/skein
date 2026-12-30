@@ -221,11 +221,11 @@ func TestAMissingOrFailedProofIsNeverReadAsProven(t *testing.T) {
 
 }
 
-// said is what skein proven prints for tree in the project's repo, its
-// errors too, which the push tier drops.
-func (b *proofBench) said(tree string) string {
+// said is what skein proven prints for args, a tree and its flags, in the
+// project's repo, its errors too, which the push tier drops.
+func (b *proofBench) said(args ...string) string {
 	b.t.Helper()
-	c := exec.CommandContext(b.t.Context(), testkit.Build("./cmd/skein").Path(), "proven", tree) //nolint:gosec // the skein this test built
+	c := exec.CommandContext(b.t.Context(), testkit.Build("./cmd/skein").Path(), append([]string{"proven"}, args...)...) //nolint:gosec // the skein this test built
 	c.Dir, c.Env = b.repo, b.env
 	out, err := c.CombinedOutput()
 	return fmt.Sprintf("%s(%v)", out, err)
@@ -279,8 +279,12 @@ func TestATagPushReadsTheHostedProofAndNothingElseDoes(t *testing.T) {
 	if got := b.push("refs/heads/topic"); got != "push" || asked() {
 		t.Errorf("a branch push with a hosted proof: %s, forge asked %v, want push and not asked", got, asked())
 	}
+	began := time.Now()
 	if got := b.push("refs/tags/v0.0.1"); got != "proven" || !asked() {
-		t.Errorf("a tag's push with a hosted proof: %s, forge asked %v, want proven and asked", got, asked())
+		// the push drops skein's errors, so both its asks are made again for them
+		forge, took := asked(), time.Since(began).Round(time.Second)
+		t.Errorf("a tag's push with a hosted proof: %s, forge asked %v, after %s, want proven and asked; asked again, skein proven says:\n%s\nand with --hosted:\n%s",
+			got, forge, took, b.said(tree), b.said("--hosted", tree))
 	}
 
 	// a tree with no proved-tree artifact is checked in full
