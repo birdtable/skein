@@ -1,0 +1,3 @@
+body: |-
+  - A command the Engine applies no longer asks git about the folder of every agent that is down. It uses what the fleet's rounds read, and reads at most 8 folders anew. With 86 agents down, each such command started 567 git programs; now it starts none while what the rounds read still stands. A folder read as clean is not read again for 30 minutes, instead of 5, while its git files stay as they are. So an edit made by hand in a down agent's folder, and not staged, can take up to 30 minutes to count for a `[sweep]` restart. A stop still reads the folder as it acts.
+time: 2026-12-30T12:55:00Z
