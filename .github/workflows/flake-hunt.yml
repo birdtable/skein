@@ -44,7 +44,7 @@ jobs:
           - os: windows-latest
             cold: >-
               for f in "$@"; do powershell -NoProfile -Command "\$ErrorActionPreference='Stop';
-              [IO.FileStream]::new('$f','Open','Read','ReadWrite',4096,[Enum]::ToObject([IO.FileOptions],0x20000000)).Dispose()" || exit 1; done
+              [IO.FileStream]::new([string]'$f',[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite,4096,[IO.FileOptions][Enum]::ToObject([IO.FileOptions],0x20000000)).Dispose()" || exit 1; done
     name: ${{ matrix.part }} ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35

@@ -493,7 +493,7 @@ func measureInOrder(ds []time.Duration) string {
 	return strings.Join(out, " ")
 }
 
-// measureGrow writes events from eight callers until the fleet's log holds
+// measureGrow writes events from 32 callers until the fleet's log holds
 // size bytes, or most has passed.
 func measureGrow(t *testing.T, c *measureChild, state, key string, size int64, most time.Duration) {
 	t.Helper()
@@ -504,7 +504,7 @@ func measureGrow(t *testing.T, c *measureChild, state, key string, size int64, m
 	by := time.Now().Add(most)
 	var full atomic.Bool
 	var wg sync.WaitGroup
-	for k := range 8 {
+	for k := range 32 {
 		wg.Go(func() {
 			for i := 0; !full.Load() && time.Now().Before(by); i++ {
 				if _, err := c.ask(t.Context(), measureAsk{Do: "event", I: i, Key: fmt.Sprintf("%s-%d", key, k), At: time.Now()}); err != nil {
@@ -664,10 +664,11 @@ func TestMeasureDatabaseProgram(t *testing.T) {
 			measureCopy(t, state, killed)
 			c := measureStart(t, "serve", killed, socket, "yes")
 			c.first(t, "binding")
-			measureGrow(t, c, killed, fmt.Sprintf("grow%d", mb), mb<<20, 40*time.Second)
+			grown := time.Now()
+			measureGrow(t, c, killed, fmt.Sprintf("grow%d", mb), mb<<20, 150*time.Second)
 			_ = c.cmd.Process.Kill()
 			_ = c.cmd.Wait()
-			say("killed %s", measureSizes(t, killed))
+			say("killed %s, grown in %s", measureSizes(t, killed), time.Since(grown).Round(time.Second))
 			measureStarts(t, fmt.Sprintf("warm, after a kill with a log of about %d MB", mb), killed, socket, "yes", 3, false, true)
 		}
 	}
