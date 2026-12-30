@@ -105,7 +105,10 @@ themselves, full ones too, and is red when one is.
 Each member's time is judged by `hatch budget` against its row in `gate/budgets.yaml`. A member
 over its limit is red, and a test member names its slowest tests. With the 1-minute load above
 0.7 of the CPUs (7.7 on 11), the time is "not measured: load", never judged by a higher limit. Where the system keeps no load average (Windows), the share of the CPUs
-that was busy at the member's end stands in for it: above 0.7, the time is not measured. A limit only falls:
+that was busy stands in for it: above 0.7 in the half second after the member, or on average while it ran, the time
+is not measured. The average while it ran counts for a scan or a format alone, since a test, a lint or a build fills the
+CPUs itself. A member red for its time says first that it found nothing wrong; one that found something is red at any
+load. A limit only falls:
 a rise needs a line `budget <id>: <reason>` in the change file, which the `budget-rise` member
 checks.
 

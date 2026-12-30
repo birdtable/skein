@@ -17,6 +17,10 @@ import (
 // the time is not measured, and the member is judged by its command alone.
 const excused = "not measured: load"
 
+// overTime is the verdict on a member whose command passed and whose time alone did not: it
+// opens with that, so nobody looks for a finding that is not there.
+const overTime = "red: it found nothing wrong, only its time is over its limit"
+
 // readIn is the file name in the results folder out, and whether it was there.
 func readIn(out, name string) (string, bool) {
 	b, err := os.ReadFile(filepath.Join(out, name)) //nolint:gosec // a file of the gate's own results folder
@@ -196,7 +200,7 @@ func verdict(r result) (string, bool) {
 	case r.red:
 		said, red = "red: exit "+strconv.Itoa(r.exit), true
 	case r.over:
-		said, red = "red: over its limit", true
+		said, red = overTime, true
 	case r.unmeasured:
 		said = "ok, " + excused
 	default:
@@ -241,7 +245,7 @@ func summary(c cfg, tier string, o, e *lines) int {
 		o.f("red, cheapest first:\n")
 		for _, l := range red {
 			o.f("  %s (cost %d): %s\n", l.m.ID, l.m.Cost, l.said)
-			if f := firstFailing(c.out, l.m.ID); f != "" {
+			if f := firstFailing(c.out, l.m.ID); f != "" && !strings.HasPrefix(l.said, overTime) {
 				o.f("    %s\n", f)
 			}
 			o.f("    task run IDS=%s judges it\n", l.m.ID)
