@@ -139,14 +139,18 @@ func TestAStopsPruneRunsBesideTheRounds(t *testing.T) { //nolint:paralleltest //
 func TestAStopsPruneKeepsAnAgentStartedAgain(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment
 	const id = "11111111-1111-4111-8111-111111111111" // the session byHand lists, in this process
 	claimed := func(t *testing.T, _ *project) {
+		t.Helper()
 		release, ok := loop.Claim(t.Context(), "acme", "builder")
 		if !ok {
 			t.Error("the start was not claimed")
 		}
 		release() // its launch has landed, and no list holds its session yet
 	}
-	listed := func(t *testing.T, p *project) { p.byHand(t, filepath.Join(p.home, "agents", "builder")) }
-	for _, c := range []struct {
+	listed := func(t *testing.T, p *project) {
+		t.Helper()
+		p.byHand(t, filepath.Join(p.home, "agents", "builder"))
+	}
+	for _, c := range []struct { //nolint:paralleltest // serial: newProject sets the environment
 		name   string
 		start  func(*testing.T, *project)
 		closed loop.Stopping
