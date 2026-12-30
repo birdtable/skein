@@ -60,7 +60,7 @@ func TestCheckSaysNoCatchWithoutCommandsOrExamples(t *testing.T) {
 // What it costs when this fails: a person sets a job's temp folder or cores,
 // the run takes its own, and neither command says why.
 func TestCheckAndDoctorNameAnIgnoredEnvName(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment
-	p := newProject(t, "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n")
+	p := newProject(t, "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n")
 	vars, err := proc.TempEnv(isolate.TempDir(t))
 	if err != nil {
 		t.Fatal(err)

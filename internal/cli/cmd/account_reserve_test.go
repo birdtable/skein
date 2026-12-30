@@ -38,7 +38,7 @@ func switcherAt(t *testing.T, now, week time.Time, pct int) string {
 	return sw
 }
 
-const reviewerRoster = "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[[agent]]\nname = \"reviewer\"\nrole = \"builder\"\nrepo = \"me/acme\"\nworktree = \"reviewer\"\n"
+const reviewerRoster = "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[[agent]]\nname = \"reviewer\"\nrole = \"builder\"\nrepo = \"me/acme\"\nworktree = \"reviewer\"\n"
 
 // machineToml writes the test's machine.toml.
 func machineToml(t *testing.T, body string) {

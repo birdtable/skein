@@ -108,7 +108,7 @@ func (n *noClaudeRunning) Args(context.Context, string) ([]spec.ProcArgs, error)
 // would resume.
 func downWithAConversation(t *testing.T) *project {
 	t.Helper()
-	p := newProject(t, `project = "acme"
+	p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2

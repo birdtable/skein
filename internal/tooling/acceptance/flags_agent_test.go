@@ -13,7 +13,7 @@ import (
 
 // agentRoster is a tree of five: hub is a top agent, lead and other report to
 // it, builder to lead. A leaf is builder, and lead has one report.
-const agentRoster = `project  = "tidy"
+const agentRoster = `fleet    = "tidy"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 5

@@ -30,7 +30,7 @@ func TestWarmMakesAWorktreesSetupOutputsOnlyOnApply(t *testing.T) {
 	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
 	_ = os.WriteFile(mt, enginetest.Machine("[jobs.build]\nslots = 1\n"), 0o600)
 	fleet := isolate.TempDir(t)
-	roster := "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n" +
+	roster := "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n" +
 		"[agents]\nbuilder-2 = { kind = \"builder\", repo = \"acme/shop\" }\n" +
 		"[repos.\"acme/shop\".setup]\nrun = [\"sh\", \"-c\", \"mkdir \\\"$DEPS_DIR\\\"\"]\njob = \"build\"\nwhen = [\"create\", \"change\"]\ninputs = [\"deps.lock\"]\nenv = { DEPS_DIR = \"vendor\" }\n"
 	if err := os.WriteFile(filepath.Join(fleet, "skein.toml"), []byte(roster), 0o600); err != nil {

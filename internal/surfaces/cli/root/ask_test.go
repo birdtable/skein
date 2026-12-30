@@ -32,7 +32,7 @@ import (
 )
 
 // roster is a fleet folder's skein.toml, for the commands that read one.
-const roster = `project = "acme"
+const roster = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2

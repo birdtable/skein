@@ -20,7 +20,7 @@ import (
 )
 
 // keepsRoster is a lead and three on-demand seats, each with its folder.
-const keepsRoster = `project = "acme"
+const keepsRoster = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 8

@@ -35,7 +35,7 @@ func TestAnAgentsConfigTakesItsMachineLevelFromTheReadersMachineFile(t *testing.
 
 	dir := t.TempDir()
 	for name, body := range map[string]string{
-		"skein.toml":         "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\nhome = \"/acme-home\"\n\n[agents]\nbuilder = { kind = \"builder\", repo = \"acme/shop\" }\n",
+		"skein.toml":         "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\nhome = \"/acme-home\"\n\n[agents]\nbuilder = { kind = \"builder\", repo = \"acme/shop\" }\n",
 		"kinds/builder.toml": "model = \"haiku\"\n",
 	} {
 		p := filepath.Join(dir, name)

@@ -54,7 +54,7 @@ func TestARestoreSaysWhatTheEngineDid(t *testing.T) { //nolint:paralleltest // s
 	taken := time.Now().UTC().Add(-3 * time.Hour).Truncate(time.Second)
 	acme, machine := "fleet-acme-"+taken.Format(spec.BackupStamp), "machine-"+taken.Format(spec.BackupStamp)
 	if err := errors.Join(os.Mkdir(folder, 0o700),
-		os.WriteFile(file, []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[agents]\nhub = { kind = \"lead\", repo = \"me/acme\" }\n"), 0o600)); err != nil {
+		os.WriteFile(file, []byte("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[agents]\nhub = { kind = \"lead\", repo = \"me/acme\" }\n"), 0o600)); err != nil {
 		t.Fatal(err)
 	}
 	engine := &fakeRestores{}
@@ -120,7 +120,7 @@ func TestDataRestoreAsksForTheBackupsName(t *testing.T) {
 	name := func(at time.Time) string { return "fleet-acme-" + at.Format(spec.BackupStamp) }
 	newest, old := name(taken), name(taken.Add(-48*time.Hour))
 	if err := errors.Join(os.Mkdir(folder, 0o700), os.WriteFile(filepath.Join(folder, old), nil, 0o600),
-		os.WriteFile(file, []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[agents]\nhub = { kind = \"lead\", repo = \"me/acme\" }\n"), 0o600)); err != nil {
+		os.WriteFile(file, []byte("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[agents]\nhub = { kind = \"lead\", repo = \"me/acme\" }\n"), 0o600)); err != nil {
 		t.Fatal(err)
 	}
 	after := `{"at":"` + time.Now().UTC().Format(time.RFC3339) + `"}` + "\n"

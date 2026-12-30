@@ -10,7 +10,7 @@ import (
 // setupRoster is the roster the setup rows run in: one builder of me/tidy
 // whose clone is not there, with trust_folders off, so setup's one step for a
 // person is to trust it (a start that trusts its folders leaves none).
-const setupRoster = `project  = "tidy"
+const setupRoster = `fleet    = "tidy"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 1

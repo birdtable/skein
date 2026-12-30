@@ -176,7 +176,7 @@ func TestAdoptRefusesWhatItCannotTell(t *testing.T) {
 
 // hubRoster declares the hub before any session is adopted as it, with the
 // builder reporting to it and the hub the one that may ask.
-const hubRoster = `project  = "tidy"
+const hubRoster = `fleet    = "tidy"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 2

@@ -140,7 +140,7 @@ func TestConfigDiffReadsTheStartsHash(t *testing.T) {
 	}
 }
 
-const soloRoster = `project  = "tidy"
+const soloRoster = `fleet    = "tidy"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 1

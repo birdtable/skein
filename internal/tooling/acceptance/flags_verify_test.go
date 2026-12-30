@@ -8,7 +8,7 @@ import (
 
 // verifyRoster is the least roster skein fleet history --check reads: its project is whose
 // ledger is checked.
-const verifyRoster = "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n[agents]\ne2e = { kind = \"e2e\", repo = \"acme/hq\" }\n"
+const verifyRoster = "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n[agents]\ne2e = { kind = \"e2e\", repo = \"acme/hq\" }\n"
 
 // verifyFlagRows hold skein fleet history --check's flags on a machine where no skein-engine
 // runs: each is taken, and the command ends not ready in words, writing nothing.

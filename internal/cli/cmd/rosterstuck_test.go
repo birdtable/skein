@@ -19,7 +19,7 @@ import (
 
 // stuckRosterBody is a roster with one top agent over a builder, and a
 // second top agent: both are told of a roster clone that stays behind.
-const stuckRosterBody = `project  = "acme"
+const stuckRosterBody = `fleet    = "acme"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 1

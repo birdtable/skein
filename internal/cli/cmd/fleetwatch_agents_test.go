@@ -49,7 +49,7 @@ func (g *statusCounter) taken() []string {
 // tenAgents is a roster of ten builders, a0 to a9.
 func tenAgents() string {
 	var b strings.Builder
-	b.WriteString("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 20\n\n[agents]\n")
+	b.WriteString("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 20\n\n[agents]\n")
 	for i := range 10 {
 		fmt.Fprintf(&b, "a%d = { kind = \"builder\", repo = \"me/acme\" }\n", i)
 	}
@@ -201,7 +201,7 @@ func TestAPlanReadsAnotherAgentBeforeItActsOnIt(t *testing.T) { //nolint:paralle
 }
 
 // roomForOne is a roster with room for one agent, and two that want it.
-const roomForOne = `project = "acme"
+const roomForOne = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 1

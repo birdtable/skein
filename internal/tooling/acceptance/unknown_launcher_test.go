@@ -11,7 +11,7 @@ import (
 
 // launcherRoster is one builder on launcher, the roster's own key.
 func launcherRoster(launcher string) string {
-	return `project  = "tidy"
+	return `fleet    = "tidy"
 skein    = "0.1"
 launcher = "` + launcher + `"
 cap      = 2

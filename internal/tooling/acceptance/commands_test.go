@@ -183,7 +183,7 @@ func TestTheClosedGuardsDenyThroughTheBinary(t *testing.T) {
 	engine := map[string]string{}
 	enginetest.Start(t, isolate.TempDir(t), engine)
 	state, fleet := engine["XDG_STATE_HOME"], t.TempDir()
-	roster := "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n" +
+	roster := "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n" +
 		"[states.night]\nunattended = true\nask = [\"hub\"]\n[rules.irreversible]\ntags = [\"bash:git push *\"]\n" +
 		"[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\nbuilder-2 = { kind = \"builder\", repo = \"acme/shop\", reports_to = \"hub\" }\n"
 	if err := os.WriteFile(filepath.Join(fleet, "skein.toml"), []byte(roster), 0o600); err != nil {

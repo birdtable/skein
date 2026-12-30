@@ -26,7 +26,7 @@ func TestTheViewReadsAKindsModelAndContext(t *testing.T) {
 	cfg := readtest.Config(t)
 	dir := t.TempDir()
 	files := map[string]string{
-		"skein.toml": "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\nhome = \"/acme-home\"\n\n[agents]\n" +
+		"skein.toml": "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\nhome = \"/acme-home\"\n\n[agents]\n" +
 			"builder = { kind = \"builder\", repo = \"acme/shop\" }\nhub = { kind = \"hub\", repo = \"acme/hq\" }\n",
 		"kinds/builder.toml": "model = \"haiku\"\neffort = \"low\"\ncontext = 120_000\n",
 		"kinds/hub.toml":     "model = \"sonnet\"\ncontext = 100_000\n",

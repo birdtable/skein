@@ -17,7 +17,7 @@ import (
 func TestCheckWarnsNeverIdleTimeoutIsStillParked(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
-	const roster = `project = "acme"
+	const roster = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 3

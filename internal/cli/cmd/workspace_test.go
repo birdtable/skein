@@ -16,7 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/workspace"
 )
 
-const threeBuilders = `project = "acme"
+const threeBuilders = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 3

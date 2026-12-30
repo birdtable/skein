@@ -53,7 +53,7 @@ func TestCheckRefusesFloorsPastTheDerivedCap(t *testing.T) { //nolint:parallelte
 }
 
 // capOneRoster is acme with a cap of one and two builders.
-const capOneRoster = `project = "acme"
+const capOneRoster = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 1

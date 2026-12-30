@@ -421,5 +421,5 @@ func TestALoopInTheEngineStartsAnAgentWithSkeinsHooks(t *testing.T) {
 // noAgents is a roster with no agent, its home under home, so a round of it
 // starts none.
 func noAgents(home string) string {
-	return fmt.Sprintf("project = \"acme\"\nskein = \"0.1\"\nhome = '%s'\nlauncher = \"tmux\"\ncap = 1\n\n[agents]\n", filepath.Join(home, "fleet"))
+	return fmt.Sprintf("fleet = \"acme\"\nskein = \"0.1\"\nhome = '%s'\nlauncher = \"tmux\"\ncap = 1\n\n[agents]\n", filepath.Join(home, "fleet"))
 }

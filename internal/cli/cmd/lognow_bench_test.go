@@ -19,7 +19,7 @@ import (
 // run log, as a live fleet's seats write theirs.
 func nowFleet(n int) string {
 	var b strings.Builder
-	b.WriteString("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 30\n\n[runs]\nrepo = \"acme/hq\"\n\n")
+	b.WriteString("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 30\n\n[runs]\nrepo = \"acme/hq\"\n\n")
 	for i := range n {
 		fmt.Fprintf(&b, "[[agent]]\nname = \"builder-%d\"\nrole = \"builder\"\nrepo = \"me/acme\"\nworktree = \"builder-%d\"\n\n", i, i)
 	}

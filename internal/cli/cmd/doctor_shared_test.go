@@ -29,7 +29,7 @@ func (d sharedDisk) SharedWrite(dir string) (byMode bool, byList []string, err e
 // What it costs when this fails: the folders skein made before its panes were
 // narrowed stay open to the group, and doctor says nothing of them.
 func TestDoctorNamesTheFoldersOthersCanWrite(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment and Disk is the build's wiring
-	p := newProject(t, "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n")
+	p := newProject(t, "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n")
 	d := envDirs(t)
 	f := loadedRoster(d, p.file).Formation
 	all := sharedFolders(d, f)

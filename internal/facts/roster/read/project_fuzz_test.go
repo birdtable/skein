@@ -26,8 +26,8 @@ func FuzzReadProject(f *testing.F) {
 	for _, p := range []string{"kinds/builder.toml", "kinds/reviewer.toml", "agents/web-builder.toml"} {
 		f.Add([]byte(nil), seed(f, filepath.Join("../../../tooling/fixtures/acme", p)), []byte(opus))
 	}
-	f.Add([]byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"ssh\"\ncap = 2\n[launcher]\nhost = \"box\"\n"), []byte(nil), []byte(nil))
-	f.Add([]byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n"+
+	f.Add([]byte("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"ssh\"\ncap = 2\n[launcher]\nhost = \"box\"\n"), []byte(nil), []byte(nil))
+	f.Add([]byte("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n"+
 		"[[agent]]\nname = \"a\"\nreports_to = \"b\"\n[[agent]]\nname = \"b\"\nreports_to = \"a\"\n"), []byte(nil), []byte(nil))
 	f.Add([]byte("[[agent]]\nname = \"\"\n[teams.x]\nshare = -1\n"), []byte(nil), []byte(nil))
 	f.Add([]byte("cap = 1e999\n"), []byte(nil), []byte(nil))

@@ -15,7 +15,7 @@ import (
 // sshRoster is a roster of one builder whose launcher line is launcher and
 // whose end is more: the roster's side of the rule.
 func sshRoster(launcher, more string) []byte {
-	return []byte(`project  = "acme"
+	return []byte(`fleet    = "acme"
 skein    = "0.1"
 launcher = "` + launcher + `"
 cap      = 2

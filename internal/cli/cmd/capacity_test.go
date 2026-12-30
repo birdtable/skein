@@ -25,7 +25,7 @@ func capacityMachine(t *testing.T, everyRole bool) string {
 		return cfg, nil
 	})
 	file := filepath.Join(t.TempDir(), "skein.toml")
-	roster := `project = "acme"
+	roster := `fleet = "acme"
 skein   = "0.1"
 cap     = 6
 launcher = "tmux"

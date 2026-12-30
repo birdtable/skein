@@ -19,7 +19,7 @@ import (
 // shop, whose builder-a reports to lead-b, and a third registered whose
 // roster does not read.
 const (
-	acmeRoster = `project = "acme"
+	acmeRoster = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2
@@ -28,7 +28,7 @@ cap = 2
 hub       = { kind = "lead", repo = "me/acme" }
 builder-2 = { kind = "builder", reports_to = "hub", repo = "me/acme" }
 `
-	shopRoster = `project = "shop"
+	shopRoster = `fleet = "shop"
 skein = "0.1"
 launcher = "tmux"
 cap = 2
@@ -45,7 +45,7 @@ func machineOf(t *testing.T) (paths.Dirs, map[string]string, *roster.Formation) 
 	t.Helper()
 	d := paths.Dirs{State: isolate.TempDir(t), Config: isolate.TempDir(t), Data: isolate.TempDir(t)}
 	files := map[string]string{}
-	for name, body := range map[string]string{"acme": acmeRoster, "shop": shopRoster, "broken": "project = \n"} {
+	for name, body := range map[string]string{"acme": acmeRoster, "shop": shopRoster, "broken": "fleet = \n"} {
 		file := filepath.Join(isolate.TempDir(t), "skein.toml") // past its links, as registry.Register holds it
 		if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
 			t.Fatal(err)

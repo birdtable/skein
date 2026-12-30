@@ -23,7 +23,7 @@ import (
 	"github.com/birdtable/skein/internal/plan"
 )
 
-const parkRoster = `project = "acme"
+const parkRoster = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2
@@ -201,7 +201,7 @@ func TestAParkNeedsADeclaredAgentThatRuns(t *testing.T) {
 	}
 }
 
-const twoTeams = `project = "acme"
+const twoTeams = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 6

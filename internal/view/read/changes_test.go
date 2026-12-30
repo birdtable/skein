@@ -26,7 +26,7 @@ func TestTheLiveUpdateReadsARosterAgainOnlyWhenItChanged(t *testing.T) {
 	cfg := readtest.Config(t)
 	cfg.Dirs.State = t.TempDir()
 	roster := filepath.Join(t.TempDir(), "skein.toml")
-	if err := os.WriteFile(roster, []byte("project = \"acme\"\nskein = \"0.1\"\n\n[agents]\nhub = { kind = \"lead\" }\n"), 0o600); err != nil {
+	if err := os.WriteFile(roster, []byte("fleet = \"acme\"\nskein = \"0.1\"\n\n[agents]\nhub = { kind = \"lead\" }\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	projectfake.Add(t, cfg.Dirs.State, "acme", roster)

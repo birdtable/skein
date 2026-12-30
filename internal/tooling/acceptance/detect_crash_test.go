@@ -32,7 +32,7 @@ func TestADeadPaneAfterAHostRebootIsARestartNotASleep(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	writeFile(t, filepath.Join(dir, "skein.toml"), `project = "tidy"
+	writeFile(t, filepath.Join(dir, "skein.toml"), `fleet = "tidy"
 skein = "0.1"
 launcher = "tmux"
 cap = 2

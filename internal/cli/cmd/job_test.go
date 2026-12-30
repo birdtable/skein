@@ -92,7 +92,7 @@ func TestJobNamesAHoldersLeadAndRoster(t *testing.T) {
 	isolatedDirs(t)
 	d := envDirs(t)
 	shop := filepath.Join(isolate.TempDir(t), "skein.toml") // past its links, as registry.Register holds it
-	if err := os.WriteFile(shop, []byte("project = \"shop\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[agents]\n"+
+	if err := os.WriteFile(shop, []byte("fleet = \"shop\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[agents]\n"+
 		"lead-b = { kind = \"lead\", repo = \"me/shop\" }\nbuilder-a = { kind = \"builder\", reports_to = \"lead-b\", repo = \"me/shop\" }\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

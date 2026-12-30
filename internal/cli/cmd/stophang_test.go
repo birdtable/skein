@@ -29,7 +29,7 @@ const (
 // in a clean, pushed worktree.
 func soloBuilder(t *testing.T) (*project, string) {
 	t.Helper()
-	p := newProject(t, `project = "acme"
+	p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2

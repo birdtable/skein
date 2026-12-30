@@ -71,7 +71,7 @@ func fullAutoQuestions(t *testing.T) {
 	engine := map[string]string{}
 	enginetest.Start(t, isolate.TempDir(t), engine)
 	state, fleet := engine["XDG_STATE_HOME"], isolate.TempDir(t)
-	roster := "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 3\n[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n" +
+	roster := "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 3\n[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n" +
 		"[states.night]\nunattended = true\n" +
 		"[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n" +
 		"lead-1 = { kind = \"lead\", repo = \"acme/hq\", reports_to = \"hub\" }\n" +

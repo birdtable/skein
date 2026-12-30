@@ -21,7 +21,7 @@ import (
 // state nobody watches, or an unread phase silences every person's notice.
 func TestAWatchRoundReadsWhetherNobodyWatches(t *testing.T) {
 	t.Parallel()
-	roster := "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n" +
+	roster := "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n" +
 		"[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n" +
 		"[states.night]\nroles = [\"*\"]\nunattended = true\ntell = [\"approval\"]\n" +
 		"[states.day]\nroles = [\"*\"]\n" +

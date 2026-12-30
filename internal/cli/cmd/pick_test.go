@@ -167,7 +167,7 @@ func TestTheRosterIsFoundFromASubfolder(t *testing.T) { // serial: it changes th
 		}
 	}
 	for dir, name := range map[string]string{root: "above", outer: "acme", inner: "shop"} {
-		if err := os.WriteFile(filepath.Join(dir, "skein.toml"), []byte("project = \""+name+"\"\n"), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "skein.toml"), []byte("fleet = \""+name+"\"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}

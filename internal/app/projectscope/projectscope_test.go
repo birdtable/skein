@@ -15,7 +15,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-const roster = `project  = "%s"
+const roster = `fleet    = "%s"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 1
@@ -68,7 +68,7 @@ func TestEveryProjectStaysInTheOverview(t *testing.T) {
 	tidy := write(t, filepath.Join(root, "tidy"), "shop")
 	broken := filepath.Join(root, "broken", "skein.toml")
 	_ = os.MkdirAll(filepath.Dir(broken), 0o700)
-	_ = os.WriteFile(broken, []byte("project = "), 0o600)
+	_ = os.WriteFile(broken, []byte("fleet = "), 0o600)
 	register(t, d, "acme", acme, "tidy", tidy, "gone", filepath.Join(root, "gone", "skein.toml"), "broken", broken)
 	spool := filepath.Join(d.State, "loose", "events")
 	if err := os.MkdirAll(spool, 0o700); err != nil {

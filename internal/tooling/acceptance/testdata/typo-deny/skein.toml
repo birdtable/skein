@@ -1,5 +1,5 @@
 # deny misspelt: a guard silently off, so check refuses it.
-project  = "tidy"
+fleet    = "tidy"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 1

@@ -72,7 +72,7 @@ func TestAPersonsBackupExportAndVerifyStartTheEngine(t *testing.T) {
 	root := isolate.TempDir(t)
 	d := paths.Dirs{Home: root, State: root, Config: root}
 	roster := filepath.Join(root, "skein.toml")
-	if err := os.WriteFile(roster, []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n"), 0o600); err != nil {
+	if err := os.WriteFile(roster, []byte("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range []struct {

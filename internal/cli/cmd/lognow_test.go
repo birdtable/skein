@@ -12,7 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-const logNowRoster = `project = "acme"
+const logNowRoster = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2

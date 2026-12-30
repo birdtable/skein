@@ -12,7 +12,7 @@ import (
 
 // teamRoster is tidy with a team, shop, of a lead and a builder, and one
 // builder outside it.
-const teamRoster = `project  = "tidy"
+const teamRoster = `fleet    = "tidy"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 3
