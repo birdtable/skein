@@ -28,6 +28,7 @@ import (
 )
 
 func main() {
+	goproc.NarrowUmask() // first: what a hook writes is its account's alone to write
 	args := os.Args[1:]
 	code := hookask.Serve(context.Background(), args, hookask.Ports{
 		Getenv: os.Getenv, In: os.Stdin, Out: os.Stdout, Err: os.Stderr,
