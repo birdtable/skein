@@ -81,7 +81,7 @@ func LogNow(ctx context.Context, o LogNowOptions) int {
 	}
 	if w != nil {
 		if keep != w.digest {
-			w.moved = true
+			w.hasMoved()
 			return ending.As(ending.NotReady, closedTo(w, ui.Refused("the line handed on is not the line asked for, so nothing was written: run it again").Because(reasons.CauseFleetMoved)))
 		}
 		return writeNow(ctx, w, nowRuns(fl, r.Repo, r.Folder()), nowline.Ask{Team: a.Team, Who: who, Text: text}, fromFile)
