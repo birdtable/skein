@@ -1,0 +1,3 @@
+body: |-
+    - **An agent started while skein is being updated still gets its setup step.** For a moment after an update the Engine of 0.6 still runs, and it starts that step with `skein warm --apply --again`. That one line is taken. Every other is refused: `--apply is gone: the command acts without it, and --dry-run previews`.
+time: 2026-12-31T00:25:00Z

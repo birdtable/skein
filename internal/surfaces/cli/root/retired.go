@@ -62,6 +62,11 @@ func misflagged(c *cobra.Command, err error) error {
 	if c.Annotations[annotationActs] == "" || "--"+unknown.GetSpecifiedName() != retired.Apply {
 		return err
 	}
+	return applyGone(c)
+}
+
+// applyGone refuses c's line for its --apply, saying what to type.
+func applyGone(c *cobra.Command) error {
 	n, _ := retired.Find(retired.Flag, retired.Apply)
 	return refuseName(n.Line()+". Nothing ran", pathOf(c), asksJSON(c) || ui.Run.JSON)
 }
