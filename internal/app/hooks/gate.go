@@ -253,33 +253,48 @@ func ruleDenied(in spec.Event, perr error, d Deps) (rule, reason string) {
 	if err != nil {
 		return "", ""
 	}
+	patterns, of := denyPatterns(e.Denies)
 	for _, words := range cmds {
-		r, held := deniedBy(e.Denies, words)
-		if !held {
-			continue
+		cmd := gate.ReadCommand(words)
+		if i := slices.IndexFunc(patterns, cmd.Match); i >= 0 {
+			r := of[patterns[i]]
+			return r.Rule, denial(r, fmt.Sprintf("%q", strings.Join(words, " ")))
 		}
-		why := r.Why
-		if why == "" {
-			why = "the rule gives no why, so skein can't say what to run instead: ask your lead"
-		}
-		rule := r.Rule
-		if r.Written != "" {
-			rule = r.Written + ", so " + r.Rule + " too"
-		}
-		return r.Rule, fmt.Sprintf("skein: the roster denies %s (%s:%d deny), which %q matches: %s", rule, r.File, r.Line, strings.Join(words, " "), why)
+	}
+	if pattern, name := gate.ValuedAsRead(patterns, in.Command); pattern != "" {
+		r := of[pattern]
+		return r.Rule, denial(r, "a command this line runs with the text of $"+name)
 	}
 	return "", ""
 }
 
-// deniedBy is the first of rules that names words, one command of a line. The
-// rules hold their 0.6 names as the runtime matches them, so where none does,
-// each written one is read again under those names as the gate's matcher, whose
-// globs stay within one word, needs them.
-func deniedBy(rules []roster.DenyRule, words []string) (roster.DenyRule, bool) {
-	cmd := gate.ReadCommand(words)
+// denial is why r refuses a line, what being the command of it that r matches.
+func denial(r roster.DenyRule, what string) string {
+	why := r.Why
+	if why == "" {
+		why = "the rule gives no why, so skein can't say what to run instead: ask your lead"
+	}
+	rule := r.Rule
+	if r.Written != "" {
+		rule = r.Written + ", so " + r.Rule + " too"
+	}
+	return fmt.Sprintf("skein: the roster denies %s (%s:%d deny), which %s matches: %s", rule, r.File, r.Line, what, why)
+}
+
+// denyPatterns are rules as the gate's matcher takes them, in the order they are tried, and the rule
+// each is of. The rules hold their 0.6 names as the runtime matches them, so after all of them each
+// written one stands again under those names, as the gate's matcher, whose globs stay within one
+// word, needs them.
+func denyPatterns(rules []roster.DenyRule) (patterns []string, of map[string]roster.DenyRule) {
+	of = make(map[string]roster.DenyRule, len(rules))
+	add := func(pat string, r roster.DenyRule) {
+		if _, had := of[pat]; !had {
+			patterns, of[pat] = append(patterns, pat), r
+		}
+	}
 	for _, r := range rules {
-		if pat, ok := gate.RulePattern(r.Rule); ok && cmd.Match(prefixed(pat)) {
-			return r, true
+		if pat, ok := gate.RulePattern(r.Rule); ok {
+			add(prefixed(pat), r)
 		}
 	}
 	for _, r := range rules {
@@ -288,13 +303,12 @@ func deniedBy(rules []roster.DenyRule, words []string) (roster.DenyRule, bool) {
 			continue
 		}
 		for _, now := range gate.Held(prefixed(pat))[1:] {
-			if cmd.Match(now) {
-				r.Rule, r.Written = ToolBash+"("+now+")", r.Rule
-				return r, true
-			}
+			as := r
+			as.Rule, as.Written = ToolBash+"("+now+")", r.Rule
+			add(now, as)
 		}
 	}
-	return roster.DenyRule{}, false
+	return patterns, of
 }
 
 // prefixed is a deny rule's pattern as the gate's matcher takes it. The

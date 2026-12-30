@@ -12,8 +12,9 @@ import (
 )
 
 // Read is bash.Commands of line as a guard judges it: each command that runs another it is given,
-// a skein job, xargs or find, is followed by that one (handed.go). Commands leaves the wrapper
-// whole, since the jobs matcher reads a skein job as a command that needs no job of its own.
+// a skein job, xargs or find, is followed by that one (handed.go), and the commands of each script
+// the line writes to a shell's input stand last (fed.go). Commands leaves the wrapper whole, since
+// the jobs matcher reads a skein job as a command that needs no job of its own.
 func Read(line string) ([]bash.Command, error) {
 	said, err := Said(line)
 	return said.Commands, err
@@ -66,6 +67,15 @@ func read(line string, depth int) (bash.Line, error) {
 			said.Options = append(said.Options, inner.Options...)
 		}
 	}
+	for _, script := range fed(line) {
+		inner, err := read(script, depth+1)
+		if err != nil {
+			return bash.Line{}, err
+		}
+		out = append(out, inner.Commands...)
+		said.Assignments = append(said.Assignments, inner.Assignments...)
+		said.Options = append(said.Options, inner.Options...)
+	}
 	said.Commands = out
 	return said, nil
 }
@@ -75,9 +85,10 @@ func isSkein(word string) bool {
 	return slices.ContainsFunc(proc.CommandNames(word), func(name string) bool { return Program(name) == names.Tool })
 }
 
-// jobArgv is the command a skein job line runs, nil for any other command.
+// jobArgv is the command a skein job line runs, nil for any other command. A program the shell works
+// out is taken for skein where the words after it are a job's, as in $SKEIN job a -- git push.
 func jobArgv(words []string) []string {
-	if len(words) < 2 || !isSkein(words[0]) {
+	if len(words) < 2 || !isSkein(words[0]) && !expands(words[0]) {
 		return nil
 	}
 	rest := names.Unflagged(words[1:])

@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/go-shell/shell"
 	"github.com/birdtable/go-shell/shell/bash"
 	"mvdan.cc/sh/v3/syntax"
 )
@@ -29,7 +28,15 @@ const maxScripts = 200
 // Bash runs it as git's subcommand, as a shell's whole script, or, on a line
 // that says push, as a program the line fills by read or its like, it is
 // UnreadText; any other is not read.
-func Valued(patterns []string, line string) (rule, name string) {
+func Valued(patterns []string, line string) (rule, name string) { return valued(patterns, line, false) }
+
+// ValuedAsRead is Valued for rules that fail open: it reads a variable only where it is a command's
+// program, and a text that can't be read is held by no rule, so it never answers UnreadText.
+func ValuedAsRead(patterns []string, line string) (rule, name string) {
+	return valued(patterns, line, true)
+}
+
+func valued(patterns []string, line string, open bool) (rule, name string) {
 	if len(patterns) == 0 || !strings.ContainsAny(line, "$`") {
 		return "", ""
 	}
@@ -39,7 +46,7 @@ func Valued(patterns []string, line string) (rule, name string) {
 	}
 	v := &values{
 		patterns: patterns, line: line, of: map[string][]string{}, whole: map[string]string{},
-		unsaid: map[string]bool{}, pushes: slices.ContainsFunc(patterns, gatesPush), seen: map[string]bool{line: true},
+		unsaid: map[string]bool{}, pushes: !open && slices.ContainsFunc(patterns, gatesPush), open: open, seen: map[string]bool{line: true},
 	}
 	v.collect(line, 0)
 	for _, a := range said.Assignments {
@@ -48,7 +55,7 @@ func Valued(patterns []string, line string) (rule, name string) {
 			v.unsaid[name] = true
 		}
 	}
-	if rule, name = v.runs(line, 0); rule != "" {
+	if rule, name = v.runs(line, 0); rule != "" || open {
 		return rule, name
 	}
 	return v.sums()
@@ -62,7 +69,8 @@ type values struct {
 	of       map[string][]string
 	whole    map[string]string // what each was last set to, an array's elements joined
 	unsaid   map[string]bool   // the names read, printf -v and their like fill
-	pushes   bool              // whether patterns gate a push
+	pushes   bool              // whether patterns gate a push, and text that can't be read may be one
+	open     bool              // whether text that can't be read is let through
 	ints     []string          // the names declared -i, whose every value is a sum
 	sum      []string          // the texts Bash reads as a sum
 	seen     map[string]bool   // the scripts read
@@ -230,7 +238,7 @@ func (v *values) runs(script string, depth int) (rule, name string) {
 	}
 	for _, c := range said.Commands {
 		w := Words(c.Words)
-		if len(w) == 0 {
+		if len(w) == 0 || v.open && !ref.MatchString(w[0]) {
 			continue
 		}
 		if name := v.unread(w, said.Options); name != "" {
@@ -335,15 +343,20 @@ func (v *values) reads(script string, depth int) (rule string, broken bool) {
 	}
 	v.seen[script] = true
 	if depth >= MaxDepth || len(v.seen) > maxScripts {
+		if v.open {
+			return "", false
+		}
 		return v.worded(), false
 	}
 	rule, _, err := Gated(v.patterns, script)
 	switch {
+	case err != nil && v.open:
+		return "", true
 	case rule != "":
 		return rule, false
 	case err != nil:
 		return UnreadText, true
-	case Hidden(v.patterns, script) != "":
+	case v.pushes && Hidden(v.patterns, script) != "":
 		return UnreadText, false
 	}
 	rule, _ = v.runs(script, depth+1)
@@ -448,11 +461,8 @@ func unquoted(word string) string {
 	return ""
 }
 
-// quoted is word as one word of a script.
+// quoted is word as one word of a script. shell.Quote is for a line a person pastes and refuses a
+// word with a line end or a rune that does not show, which a script carries.
 func quoted(word string) string {
-	s, err := shell.Quote(shell.POSIX, []string{word})
-	if err != nil {
-		return "''" // a byte no shell passes on: no program is given it
-	}
-	return s
+	return "'" + strings.ReplaceAll(strings.ReplaceAll(word, "\x00", ""), "'", `'\''`) + "'"
 }

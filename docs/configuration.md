@@ -774,6 +774,10 @@ quotes the flag, or that has the same flag in a command chained after it. `skein
 each one and prints the `[rules]` table to put in its place: skein's gate matches a `[rules]` deny
 against each command's own words, so it catches the flag however it is spelled and nothing else.
 
+A deny need not list each wrapper. skein's hook reads the command inside `skein job … --`, `sh -c`,
+`env`, `nice`, `nohup`, `timeout`, `time`, `command`, `exec`, `sudo` and a heredoc given to a shell.
+A command that is only quoted, as in a note or a commit message, passes.
+
 A deny rule on a skein command's name from before 0.6 still holds: skein adds the same rule on the
 names the command has now, in what Claude is started with, in the hook's answer and for a `[rules]`
 line. An allow rule gains nothing. `skein fleet check` names both, and `skein fleet start -n` each
