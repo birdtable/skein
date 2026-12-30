@@ -63,7 +63,13 @@ func r7List(t *testing.T) []string {
 // the branch and the commits past origin/main where the clone has it.
 func r7Args(t *testing.T) []string {
 	t.Helper()
-	args := []string{"--exceptions", "names-exceptions", "--tree"}
+	// a copy the run writes: hatch refuses an exceptions file another account owns, as the checkout
+	// is on a hosted Windows runner
+	exceptions := filepath.Join(t.TempDir(), "names-exceptions")
+	if err := os.WriteFile(exceptions, []byte(readRepoFile(t, "names-exceptions")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"--exceptions", exceptions, "--tree"}
 	if _, code := isolate.Exec(t, root(t), hostFreeEnv(), "", "git", "rev-parse", "-q", "--verify", "origin/main^{commit}"); code == 0 {
 		args = append(args, "--branch", "--base", "origin/main")
 	}
