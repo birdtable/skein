@@ -233,7 +233,7 @@ func (f *Fleets) saysRested(ctx context.Context, c Config, at time.Time, grace t
 			_, err = db.Append(ctx, line)
 		}
 		if err != nil {
-			said(c.Say)("%s's ledger does not say that the Engine stopped by itself: %v", fl.Name, err)
+			said(c.Say)("%s's history does not say that the Engine stopped by itself: %v", fl.Name, err)
 		}
 	}
 }

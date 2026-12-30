@@ -55,7 +55,7 @@ func (s *appSource) since(ctx context.Context, fleet string) tui.Since {
 		return out
 	}
 	if bad > 0 {
-		out.Why = "some of the ledger's lines don't read"
+		out.Why = "some of the history's lines don't read"
 		return out
 	}
 	ends, err := statusread.Events{State: s.d.State, List: Engine.List, Reads: EngineReads}.OfKind(fleet, spec.SpoolSessionEnd, at, out.Read) //nolint:contextcheck // the event port takes no context and bounds its own wait

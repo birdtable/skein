@@ -163,10 +163,10 @@ func TestTheEngineBookSaysWhatItCouldNotDo(t *testing.T) {
 		t.Error("a line of no fleet was taken")
 	}
 	want := []string{
-		"not recorded in the ledger: skein-engine is not up",
-		"not recorded in the ledger: the database is gone",
-		"not recorded in the ledger: skein-engine is not up",
-		"not recorded in the ledger: " + errNoFleet.Error(),
+		"not recorded in the history: skein-engine is not up",
+		"not recorded in the history: the database is gone",
+		"not recorded in the history: skein-engine is not up",
+		"not recorded in the history: " + errNoFleet.Error(),
 	}
 	if !slices.Equal(*lost, want) {
 		t.Errorf("said %q, want %q", *lost, want)

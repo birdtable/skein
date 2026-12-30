@@ -37,7 +37,7 @@ func compact(ctx context.Context, c Config, name string, db FleetDatabase) {
 		_, herr = db.Append(ctx, b)
 	}
 	if herr != nil {
-		say("%s's ledger does not say what its compaction did: %v", name, herr)
+		say("%s's history does not say what its compaction did: %v", name, herr)
 	}
 }
 

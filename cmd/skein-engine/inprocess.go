@@ -211,10 +211,10 @@ func wireSeams(r *ownRows, state string, say func(format string, a ...any)) {
 func unwired(state string) error {
 	var missing []error
 	if !ledger.Wired() {
-		missing = append(missing, errors.New("the ledger is not wired"))
+		missing = append(missing, errors.New("the history is not wired"))
 	}
 	if ledger.KindOK == nil {
-		missing = append(missing, errors.New("the ledger's kinds are not wired"))
+		missing = append(missing, errors.New("the history's kinds are not wired"))
 	}
 	if _, err := spec.WiredEvents(state); err != nil {
 		missing = append(missing, err)

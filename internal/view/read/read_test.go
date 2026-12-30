@@ -54,7 +54,7 @@ func TestEachAgentsStateIsTheRuntimesOwn(t *testing.T) {
 			t.Errorf("%s is %q (%s), want %q", name, a[name].State, a[name].Why, want)
 		}
 	}
-	if !strings.Contains(a["builder-2"].Why, "run ledger") {
+	if !strings.Contains(a["builder-2"].Why, "the fleet's history") {
 		t.Errorf("builder-2's unknown says %q", a["builder-2"].Why)
 	}
 	if a["builder-3"].Desired != "on demand" {

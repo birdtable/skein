@@ -112,7 +112,7 @@ func Tell(ctx context.Context, project string, facts []Fact, lines []ledger.Line
 			}
 			posted = true
 			if e := p.Record(ctx, l); e != nil {
-				return fmt.Errorf("the note to %s on %s was sent, and its ledger line was not written, so a later start may send it again: %w", p.Lead, f.Agent, e)
+				return fmt.Errorf("the note to %s on %s was sent, and its line in the history was not written, so a later start may send it again: %w", p.Lead, f.Agent, e)
 			}
 			return nil
 		})
@@ -138,7 +138,7 @@ func Run(ctx context.Context, d paths.Dirs, project, lead string, facts []Fact, 
 	}
 	lines, _, err := ledger.ReadPick(d, project, spec.LedgerPick{Actions: []string{Action}})
 	if err != nil {
-		return nil, fmt.Errorf("the ledger, read to send each hook notice once: %w", err)
+		return nil, fmt.Errorf("the history, read to send each hook notice once: %w", err)
 	}
 	in, err := spec.WiredInbox()
 	if err != nil {

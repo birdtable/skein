@@ -99,11 +99,11 @@ func (c *Crew) NotWhole(mark plan.Mark) string {
 		is   bool
 		what string
 	}{
-		{!read, "the ledger was not read"},
+		{!read, "the history was not read"},
 		{w.Unread != "", w.Unread},
 		{w.NoList != "", "the runtime's session list: " + w.NoList},
-		{w.NoLedger != "", "the ledger: " + w.NoLedger},
-		{w.LedgerLater, "the ledger waits for the Engine to start"},
+		{w.NoLedger != "", "the history: " + w.NoLedger},
+		{w.LedgerLater, "the history waits for the Engine to start"},
 		{w.Fleet.Unread != "", "the fleet's sessions: " + w.Fleet.Unread},
 		{w.Fleet.MachineUnread != "", "the machine's sessions: " + w.Fleet.MachineUnread},
 		{w.Fleet.Reserved != 0, "a start admitted this round is not yet settled"},

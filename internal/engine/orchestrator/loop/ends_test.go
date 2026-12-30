@@ -73,7 +73,7 @@ func TestARoundWithAnUnreadLedgerStartsNothing(t *testing.T) {
 	c.markFromLog(&w, host{err: errors.New("skein-engine is not up")})
 	w.Agents = c.Agents
 	p := plan.Make(t.Context(), w, nil, time.Time{})
-	if p.Unread != "" || len(p.Actions) != 1 || p.Actions[0].Do != plan.Refused || p.Actions[0].Reason != "the ledger is unread: skein-engine is not up" {
+	if p.Unread != "" || len(p.Actions) != 1 || p.Actions[0].Do != plan.Refused || p.Actions[0].Reason != "the history is unread: skein-engine is not up" {
 		t.Errorf("unread %q, actions %+v; want the one start refused with why", p.Unread, p.Actions)
 	}
 }

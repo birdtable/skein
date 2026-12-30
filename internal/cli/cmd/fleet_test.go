@@ -701,7 +701,7 @@ func TestAWatchRunsUntilInterrupted(t *testing.T) { //nolint:paralleltest // ser
 	if code != 0 {
 		t.Errorf("exit %d\n%s", code, out)
 	}
-	if got := strings.Join(lines(t), "\n"); !strings.Contains(got, "watch : changed: the ledger") {
+	if got := strings.Join(lines(t), "\n"); !strings.Contains(got, "watch : changed: the history") {
 		t.Errorf("%s", got)
 	}
 }
@@ -1292,7 +1292,7 @@ func TestAWatchReadsTheRosterEachRound(t *testing.T) {
 		}
 		// The round that queued solo fires one more, for its own lines;
 		// the cap is raised once that one is over, and nothing else happens.
-		if !has("watch : changed: the ledger") {
+		if !has("watch : changed: the history") {
 			t.Errorf("no round after the first: %v", lines(t))
 		}
 		if release, ok := loop.Turn(t.Context(), "acme"); ok {

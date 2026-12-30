@@ -51,9 +51,9 @@ func (fl *crew) movedSince(at time.Time) string {
 	picked, bad, err := ledger.ReadPick(fl.Dirs, project, spec.LedgerPick{Since: at})
 	switch {
 	case err != nil:
-		return "its ledger was not read: " + err.Error()
+		return "its history was not read: " + err.Error()
 	case bad > 0:
-		return "a line of its ledger does not read"
+		return "a line of its history does not read"
 	}
 	picked = slices.DeleteFunc(picked, func(l ledger.Line) bool { return l.Action == ledger.Gap })
 	lines := make([]spec.LedgerLine, len(picked))

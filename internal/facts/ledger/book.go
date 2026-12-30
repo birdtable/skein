@@ -34,7 +34,7 @@ type Paster interface {
 
 // ErrUnwired is a ledger no Book was wired for: nothing is written and
 // nothing is read.
-var ErrUnwired = errors.New("the ledger is not wired: nothing was recorded or read")
+var ErrUnwired = errors.New("the history is not wired: nothing was recorded or read")
 
 var wired atomic.Pointer[Book] //nolint:gochecknoglobals // wired once at start, as redact.Use is
 

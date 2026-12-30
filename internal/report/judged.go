@@ -199,7 +199,7 @@ func (r Report) Check(nightMin time.Duration) Verdict {
 	}
 	unread = append(unread, r.Notes.Unread...)
 	if r.PastLimitStarts == nil {
-		unread = append(unread, "starts past the limit: the ledger was not read")
+		unread = append(unread, "starts past the limit: the history was not read")
 	}
 	if r.Numbers.Fleet.LimitsHit == nil {
 		unread = append(unread, "limits hit: unread")

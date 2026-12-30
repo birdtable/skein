@@ -725,7 +725,7 @@ func (p *Plan) sorted(w World, now time.Time) []Action {
 			p.Actions = append(p.Actions, act)
 		case w.NoLedger != "" && act.Starts():
 			act.Do, act.Then, act.Code = Refused, "", ending.Code(ending.Failed)
-			act.Reason = "the ledger is unread: " + w.NoLedger
+			act.Reason = "the history is unread: " + w.NoLedger
 			p.Actions = append(p.Actions, act)
 		case act.Starts() && act.Do != Resume && w.Observed[a.Name].SessionUnread != "" && !a.Fresh:
 			act.Do, act.Then, act.Code = Refused, "", ending.Code(ending.Failed)

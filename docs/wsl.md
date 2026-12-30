@@ -26,7 +26,7 @@ is not on the distro's `PATH`.
 
 Keep skein's state folder and every clone under your home in the distro (`/home/someone`),
 never on a Windows drive (`/mnt/c`). A Windows drive is slow for git and its locks are
-unreliable, and skein's ledger and index take their locks through flock. File
+unreliable, and skein's history and index take their locks through flock. File
 events do not arrive from it either.
 
 `skein doctor` checks this and warns, with the fix beside each warning:
@@ -122,7 +122,7 @@ On Windows skein reads `LOCALAPPDATA` and none of the `XDG_*` variables, so sett
 | what | on Linux and macOS | on Windows |
 | --- | --- | --- |
 | `machine.toml` and the config folder | `~/.config/skein/` | `%LOCALAPPDATA%\skein\` |
-| the state folder (the ledger, the agents' folders, the Engine's lock, log and socket record) | `~/.local/state/skein/` | `%LOCALAPPDATA%\skein\State\` |
+| the state folder (the history, the agents' folders, the Engine's lock, log and socket record) | `~/.local/state/skein/` | `%LOCALAPPDATA%\skein\State\` |
 | the cache | `~/.cache/skein/` | `%LOCALAPPDATA%\skein\Cache\` |
 | the run folder | `$XDG_RUNTIME_DIR/skein/` | `%LOCALAPPDATA%\skein\Run\` |
 | the data folder | `~/.local/share/skein/` | `%LOCALAPPDATA%\skein\` |

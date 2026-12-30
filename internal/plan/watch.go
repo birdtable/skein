@@ -328,7 +328,7 @@ func RunsChanged(poll time.Duration, read Ledger) Trigger {
 			}
 			// after a first read that failed, anything may have landed
 			if moved || last.err != nil {
-				send(ctx, ch, Event{Why: "changed: the ledger"})
+				send(ctx, ch, Event{Why: "changed: the history"})
 			}
 			last = now
 		}

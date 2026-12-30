@@ -51,7 +51,7 @@ type chain struct {
 	bad   int
 }
 
-var errNoFleet = errors.New("it names no fleet, and the ledger is kept by fleet")
+var errNoFleet = errors.New("it names no fleet, and the history is kept by fleet")
 
 // Add sends l to skein-engine, waiting up to appendWait, and returns once
 // it is committed.
@@ -69,7 +69,7 @@ func (e *Engine) Add(ctx context.Context, d paths.Dirs, l Line) error {
 			e.said = map[string]bool{}
 		}
 		e.said[why] = true
-		e.Lost("not recorded in the ledger: " + why)
+		e.Lost("not recorded in the history: " + why)
 	}
 	return err
 }
@@ -89,7 +89,7 @@ func (e *Engine) add(ctx context.Context, d paths.Dirs, l Line) error {
 		return err
 	}
 	if len(b) > MaxLine {
-		return fmt.Errorf("a ledger line of %d bytes is past the %d kept", len(b), MaxLine)
+		return fmt.Errorf("a history line of %d bytes is past the %d kept", len(b), MaxLine)
 	}
 	ctx, cancel := context.WithTimeout(ctx, appendWait)
 	defer cancel()
