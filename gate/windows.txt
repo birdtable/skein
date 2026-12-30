@@ -14,5 +14,7 @@
 60 ./internal/kernel/tomllines
 60 ./internal/domain/brief
 60 ./internal/domain/budget
+60 ./internal/domain/gate
 60 ./internal/domain/identity
 60 ./internal/domain/phase
+60 ./internal/jobs
