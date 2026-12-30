@@ -174,6 +174,13 @@ func (t *Tree) fromRoster(e *Effective, summary string) {
 	if summary != "" {
 		e.Summary, e.Sources[keySummary] = summary, at(LevelAgent, "agents."+e.Agent)
 	}
+	// unset, these two still show a value (WarnShare, RiseWindow), so they name
+	// whose it is. Sources alone: a value set here would move the config's hash.
+	for _, k := range []string{keyContextWarn, keyContextWindow} {
+		if _, ok := e.Sources[k]; !ok {
+			e.Sources[k] = []Source{{Level: LevelBuiltin.String(), File: "skein's default"}}
+		}
+	}
 	e.Limits.Cap = t.Formation.Cap
 	e.Sources["cap"], e.Sources["skein"] = at(LevelProject, "cap"), at(LevelProject, "skein")
 	e.Sources[keyRuntime] = []Source{{Level: LevelBuiltin.String(), File: "skein's default"}}
