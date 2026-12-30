@@ -1,41 +1,14 @@
-# One test, many times over, by hand: pick the test, its package, how many runs, the system, the
-# race detector and the commit. birdtable/ci's go-flake-hunt.yml runs it (docs/go-flake-hunt.md
-# there): count is the runs in each job, shards the jobs, and a job has 10 minutes. It holds no
-# secret and its token reads the contents alone.
+# A throwaway measurement on a branch of its own, never to be merged: what a program of its own that
+# opens the database costs the one that asks it, on each system (internal/engine/store/measure_test.go).
 name: flake-hunt
 
 on:
   workflow_dispatch:
     inputs:
-      test:
-        description: the test, by its whole name (TestX or FuzzX)
+      sessions:
+        description: sessions in the made-up fleet, 1500 model calls each
         type: string
-        required: true
-      package:
-        description: its package, such as ./internal/jobs
-        type: string
-        required: true
-      count:
-        description: how many times each job runs it, from 1 to 1000
-        type: string
-        default: '200'
-      shards:
-        description: how many jobs run it, from 1 to 10
-        type: string
-        default: '1'
-      os:
-        description: the system
-        type: choice
-        options: [ubuntu-latest, macos-latest, windows-latest]
-        default: ubuntu-latest
-      race:
-        description: under the race detector
-        type: boolean
-        default: false
-      sha:
-        description: the commit, 40 hex digits (empty is the branch's head)
-        type: string
-        default: ''
+        default: '480'
 
 permissions:
   contents: read
@@ -56,14 +29,42 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
 
 jobs:
-  hunt:
+  measure:
     if: ${{ !github.event.repository.private }}
-    uses: birdtable/ci/.github/workflows/go-flake-hunt.yml@main
-    with:
-      test: ${{ format('^{0}$', inputs.test) }}
-      packages: ${{ inputs.package }}
-      count: ${{ inputs.count }}
-      shards: ${{ inputs.shards }}
-      systems: ${{ format('["{0}"]', inputs.os) }}
-      race: ${{ inputs.race }}
-      sha: ${{ inputs.sha }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            cold: sync && echo 3 | sudo -n tee /proc/sys/vm/drop_caches
+          - os: macos-latest
+            cold: sync && sudo -n purge
+          - os: windows-latest
+            cold: >-
+              for f in "$@"; do powershell -NoProfile -Command "\$ErrorActionPreference='Stop';
+              [IO.FileStream]::new('$f','Open','Read','ReadWrite',4096,[Enum]::ToObject([IO.FileOptions],0x20000000)).Dispose()" || exit 1; done
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: build
+        env:
+          GOPROXY: https://proxy.golang.org
+          GOFLAGS: -mod=mod
+        run: go test -c -trimpath -ldflags '-s -w' -o measure.test.exe ./internal/engine/store
+      - name: measure
+        env:
+          MEASURE_RUN: '1'
+          MEASURE_COLD: ${{ matrix.cold }}
+          MEASURE_SESSIONS: ${{ inputs.sessions }}
+        run: |
+          mkdir -m 700 "$HOME/m"
+          MEASURE_FOLDER="$HOME/m"
+          if command -v cygpath >/dev/null; then MEASURE_FOLDER=$(cygpath -w "$HOME/m"); fi
+          export MEASURE_FOLDER
+          ./measure.test.exe -test.run '^TestMeasureDatabaseProgram$' -test.v -test.timeout 30m
