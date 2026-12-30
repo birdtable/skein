@@ -1,6 +1,8 @@
 package repo
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -14,7 +16,7 @@ const duckdbMark = "duckdb"
 // engineStore is the module's own DuckDB package, named by its path: read
 // with cgo off it has no file and so no import, and the driver it links
 // with cgo on is not in the closure to find.
-const engineStore = "internal/engine/store"
+const engineStore = "internal/database/store"
 
 // isDuckDB is whether the import d, of module, is a DuckDB package.
 func isDuckDB(module, d string) bool {
@@ -45,24 +47,29 @@ func duckdbFaults(module, root string, closure map[string]string, imports map[st
 	return slices.Compact(out)
 }
 
-// cmd/skein is built without cgo and its hook starts in a few
-// milliseconds, so no package it links may be a DuckDB one, whether the
-// module's own or the driver's. The Engine's own program,
+// cmd/skein and cmd/skein-hook are built without cgo and a hook starts in a
+// few milliseconds, so no package a program of the client links may be a
+// DuckDB one, whether the module's own or the driver's. The Engine's own program,
 // cmd/skein-engine, is the one that opens a DuckDB file. The release's CGO_ENABLED=0 build would
 // fail on a cgo-only package too, but later and without the chain.
 //
 // What it costs when this fails: the hook's start time and the binary's
 // size move, or the release build breaks, and the import that did it is
 // found by reading a build error.
-func TestSkeinLinksNoDuckDB(t *testing.T) {
+func TestTheClientLinksNoDuckDB(t *testing.T) {
 	t.Parallel()
 	module, imports := goImports(t)
-	root := module + "/cmd/skein"
-	if _, ok := imports[root]; !ok {
-		t.Fatalf("go list found no %s, so there is no build to hold", root)
+	if _, err := os.Stat(filepath.Join(root(t), filepath.FromSlash(engineStore), "doc.go")); err != nil {
+		t.Fatalf("the store is not at %s, so a link to it is not seen: %v", engineStore, err)
 	}
-	for _, f := range duckdbFaults(module, root, plainClosure(module, root, imports), imports) {
-		t.Error(f)
+	for _, program := range clientCommands() {
+		from := module + "/" + program
+		if _, ok := imports[from]; !ok {
+			t.Errorf("go list found no %s, so there is no build to hold", from)
+		}
+		for _, f := range duckdbFaults(module, from, plainClosure(module, from, imports), imports) {
+			t.Error(f)
+		}
 	}
 }
 

@@ -18,7 +18,7 @@ import (
 // longRun is how long TestTheWriterHoldsOverALongRun goes on for. Without
 // it the test makes three short sessions, so every run holds the same
 // things in seconds; a long run is
-// go test ./internal/engine/store -run LongRun -timeout 0 -v -longrun 30m.
+// go test ./internal/database/store -run LongRun -timeout 0 -v -longrun 30m.
 var longRun = flag.Duration("longrun", 0, "keep the store's long run going for this long") //nolint:gochecknoglobals // go test reads a flag before any test runs
 
 // One database file takes session after session of a Writer, each with

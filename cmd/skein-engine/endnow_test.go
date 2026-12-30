@@ -21,13 +21,18 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// TestTheHelperRunsOnlyWhenRerun is the child of the test below, and passes
-// at once in any other run: it commits a fact to acme's database under the
-// folder it is given, and ends itself with the database open.
+// TestTheHelperRunsOnlyWhenRerun is the child of the tests that rerun this
+// binary, and passes at once in any other run. Given engineOwns and a state
+// folder it is ownAndWait; given a folder, it commits a fact to acme's
+// database under it, and ends itself with the database open.
 func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 	t.Parallel()
 	args, ok := testkit.Helper()
 	if !ok {
+		return
+	}
+	if args[0] == engineOwns {
+		ownAndWait(t, args[1])
 		return
 	}
 	root := args[0]

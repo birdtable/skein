@@ -31,7 +31,7 @@ internal/app/statusread
 internal/engine/host/process
 internal/engine/host/worker
 internal/engine/orchestrator/loop
-internal/engine/store
+internal/database/store
 internal/facts/event
 internal/facts/inbox
 internal/facts/ledger

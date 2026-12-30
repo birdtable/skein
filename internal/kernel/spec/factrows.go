@@ -68,7 +68,7 @@ type FactRound struct {
 // notes put again change nothing, and a note from past there is refused;
 // a sweep marks each source it finds gone and drops its checkpoint, never a
 // fact.
-type FactRows interface { //nolint:iface // a port: engine/store fills it and app/factfeed calls it, outside spec
+type FactRows interface { //nolint:iface // a port: database/store fills it and app/factfeed calls it, outside spec
 	FactHolds
 	PutFacts(ctx context.Context, project string, notes []FactNote, sweeps []FactSweep) (FactRound, error)
 }

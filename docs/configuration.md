@@ -596,7 +596,7 @@ fleet's. Before a day of them goes, the sweep rolls it up: one row a kind, outco
 with the count of calls, the failures and the median and 99th percentile of a call's time, kept for
 good, so an old day reads as its calls, never as none. A parser's checkpoint is kept only for a
 file read in the last `edge_ok_days`; a file that grows after its checkpoint went is read again
-from its start. Every table's rule, one line each, is `internal/engine/store/keeping.go`.
+from its start. Every table's rule, one line each, is `internal/database/store/keeping.go`.
 `keep_days`, `edge_ok_days` or `edge_failed_days` = 0 keeps those rows for good, an age limit of
 none; `skein fleet check` refuses any of them under 0, a `note_keep_days` under 1 and a `sweep_every` under an
 hour, naming the key.
