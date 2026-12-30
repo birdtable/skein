@@ -299,6 +299,7 @@ func (g *fleet) gatherAgent(ctx context.Context, r *fleetRound, a formation.Agen
 	}
 	g.agents = append(g.agents, ra)
 	wa := watch.Agent{EventsUnread: r.eventsUnread, Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started, IdleSince: s.idleSince, LimitUntil: s.limitUntil, ContextPast: s.ContextRise.PastSince(), PastShare: s.ContextRise.PastShare(s.Context, s.ContextLimit), WarnShare: s.ContextRise.WarnShare(), ContextWords: read.ContextText(s.Context, s.ContextLimit, s.ContextRise)}
+	wa.PastLimit = s.Context != nil && s.ContextLimit > 0 && *s.Context >= s.ContextLimit
 	wa.ContextUnread, wa.RiseUnread = s.Context == nil, s.ContextRise != nil && s.ContextRise.Unread
 	// an agent known to be down has no climb to keep open; one whose state
 	// was not read may be running
