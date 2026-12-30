@@ -1,5 +1,5 @@
 // Package startctx reads what a start puts in an agent's context before any
-// work, part by part, for skein hook floor: skein's brief and skills, which
+// work, part by part, for skein agent brief --size: skein's brief and skills, which
 // skein writes, and what the runtime says of its own (spec.ContextPart). A
 // part's size is an estimate in tokens, its bytes over the roster's
 // [brief] chars_per_token; a part that could not be read says so and is

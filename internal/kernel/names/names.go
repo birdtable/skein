@@ -45,9 +45,9 @@ var (
 	TeamShow = "team show"   // one team: its lead, its agents, its share and what that is of the cap
 
 	Status = Agent          // every agent and its state, as the reporting tree
-	Show   = "agent show"   // the effective config and each value's source
+	Show   = "agent show"   // its status, its effective config with each value's source, and the last its session did
 	Diff   = "agent diff"   // the config against what the agent started with
-	Floor  = "agent brief"  // an agent's start context, by part
+	Floor  = "agent brief"  // the brief a start gives an agent, or with --size its start context, by part
 	Add    = "agent add"    // add an agent to the roster
 	Adopt  = "agent import" // an ad-hoc session into the roster, its conversation kept
 	Remove = "agent remove" // downsize: an agent out of the roster, after its stand-down

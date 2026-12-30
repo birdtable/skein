@@ -3,7 +3,7 @@ package spec
 // What a session's start puts in its context before any work, as far as the
 // runtime can read it: its plugins, the skills of its config home, and the
 // parts that are the runtime's own and not published, each said to be
-// unread, never 0 (R5). skein hook floor reads them beside skein's own
+// unread, never 0 (R5). skein agent brief --size reads them beside skein's own
 // brief and skills.
 
 // A ContextPart is one part of a start's context.

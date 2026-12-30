@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 )
 
-// skein hook floor names an agent's start context by part, through the
+// skein agent brief --size names an agent's start context by part, through the
 // binary: skein's brief and skills and the config home's skills in tokens,
 // the plugins unread where their list does not read, and Claude's tool
 // definitions and system prompt unread, never 0; the total says the start
@@ -58,10 +58,13 @@ func TestBriefFloor(t *testing.T) {
 		return err == nil && engineWrites(rel)
 	}
 	before := snapshot(t, engines, roots...)
-	r := run("agent", "brief", "builder-1")
+	if r := run("agent", "brief", "builder-1"); r.Code != 0 || !strings.Contains(r.Stdout, "you are") || strings.Contains(r.Stdout, "by part") {
+		t.Errorf("agent brief is not the brief alone: exit %d:\n%s", r.Code, r.Out())
+	}
+	r := run("agent", "brief", "builder-1", "--size")
 	out := r.Stdout
 	if r.Code != 0 {
-		t.Fatalf("agent brief: exit %d:\n%s", r.Code, r.Out())
+		t.Fatalf("agent brief --size: exit %d:\n%s", r.Code, r.Out())
 	}
 	for _, want := range []*regexp.Regexp{
 		regexp.MustCompile(`tidy/builder-1's start context, by part`),
