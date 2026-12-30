@@ -2,6 +2,7 @@ package standin
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -107,7 +108,11 @@ func (t tmuxCall) attach(verb string) (int, bool) {
 	if err != nil {
 		return failed(t.sys, err)
 	}
-	return say(t.out, 0, "%s %s, typed %q", verb, name, typed)
+	said := fmt.Sprintf("%s %s, typed %q", verb, name, typed)
+	if t.arg(2) == ";" && t.arg(3) == "display-message" {
+		said += "\nshown: " + t.args[len(t.args)-1]
+	}
+	return say(t.out, 0, "%s", said)
 }
 
 func (t tmuxCall) session(name string) string { return filepath.Join(t.d, "sessions", name) }

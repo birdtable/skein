@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+    - `skein agent attach` from outside tmux shows the keys that bring you back in the session's status line, where the line printed before it was covered at once.
+time: 2026-12-30T21:30:00Z
