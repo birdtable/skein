@@ -182,7 +182,7 @@
 6 internal/domain/brief/dropped_test.go
 1 internal/domain/brief/rolecard_test.go
 1 internal/domain/gate/carried_test.go
-67 internal/domain/gate/dir/dir_test.go
+55 internal/domain/gate/dir/dir_test.go
 6 internal/domain/gate/dir/elsewhere_test.go
 1 internal/domain/gate/land_test.go
 13 internal/domain/gate/named_test.go

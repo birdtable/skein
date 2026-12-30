@@ -56,6 +56,7 @@ func TestEachCommandSaysTheDirectoryItRunsIn(t *testing.T) {
 		{name: "cd to a variable", line: "cd $D && git push", unknown: "cd $D is a word the shell expands"},
 		{name: "cd home", line: "cd && git push", unknown: "cd with no directory goes to the home folder"},
 		{name: "cd -", line: "cd - && git push", unknown: "cd - goes back to a directory the line does not name"},
+		{name: "a folder named +", line: "cd + && git push", dir: "/w/+", maybe: []string{"/w"}},
 		{name: "cd to ~", line: "cd ~/x && git push", unknown: "cd ~/x is a word the shell expands"},
 		{name: "popd", line: "pushd a && popd && git push", unknown: "popd goes back to a directory the line does not name"},
 		{name: "--git-dir", line: "git --git-dir=../o/.git push", unknown: "git --git-dir names a repo apart from the directory"},
@@ -101,28 +102,33 @@ func pushOf(t *testing.T, sys shell.System, cwd, line string) Command {
 // the repo of a folder on the session's drive.
 func TestAFolderOnWindowsIsPlacedOrSaid(t *testing.T) {
 	t.Parallel()
+	const me = `C:\work\me`
 	const bash, none = ", a folder only Git Bash knows", ", which has no folder to start from"
 	for _, tc := range []struct{ cwd, line, dir, unplaced string }{
-		{`C:\work\me`, "git push", `C:\work\me`, ""},
-		{`C:\work\me`, "git -C /c/fleet push", "C:/fleet", ""},
-		{`C:\work\me`, "git -C /D/fleet push", "D:/fleet", ""},
-		{`C:\work\me`, "cd /c && git push", "C:/", ""},
-		{`C:\work\me`, `cd 'D:\b' && git push`, "D:/b", ""},
-		{`C:\work\me`, "cd sub && git push", "C:/work/me/sub", ""},
-		{`C:\work\me`, "cd ../other && git push", "C:/work/me/../other", ""},
-		{`\\host\share\me`, "cd ../other && git push", "//host/share/me/../other", ""},
+		{me, "git push", `C:\work\me`, ""},
+		{me, "git -C /c/fleet push", "C:/fleet", ""},
+		{me, "git -C /D/fleet push", "D:/fleet", ""},
+		{me, "cd /c && git push", "C:/", ""},
+		{me, `cd 'D:\b' && git push`, "D:/b", ""},
+		{me, "cd sub && git push", "C:/work/me/sub", ""},
+		{me, "cd ../other && git push", "C:/work/other", ""},
+		{me, "git -C ../other push", "C:/work/other", ""},
+		{`\\host\share\me`, "cd ../other && git push", "//host/share/other", ""},
 		// placed as written: that it is no folder is the disk's to say
-		{`C:\work\me`, "git -C nul push", "C:/work/me/nul", ""},
-		{`C:\work\me`, "git -C /tmp/x push", "", "/tmp/x" + bash},
-		{`C:\work\me`, "cd / && git push", "", "/" + bash},
-		{`C:\work\me`, "cd /tmp && cd x && git push", "", "/tmp/x" + bash},
-		{`C:\work\me`, "cd /tmp && git -C C:/x push", "C:/x", ""},
-		{`C:\work\me`, "cd ../../../tmp/x && git push", "", "../../../tmp/x" + bash},
-		{`C:\work\me`, "git -C /c/a -C ../../d/b push", "", "../../d/b" + bash},
-		{`C:\work\me`, "git -C C:/../b push", "", "C:/../b" + bash},
-		{`C:\work\me`, "git -C C:x push", "", "C:x" + bash},
+		{me, "git -C nul push", "C:/work/me/nul", ""},
+		{me, "git -C /tmp/x push", "", "/tmp/x" + bash},
+		{me, "cd / && git push", "", "/" + bash},
+		{me, "cd /tmp && cd x && git push", "", "/tmp/x" + bash},
+		{me, "cd /tmp && git -C C:/x push", "C:/x", ""},
+		{me, "cd ../../../tmp/x && git push", "", "../../../tmp/x" + bash},
+		{me, "git -C /c/a -C ../../d/b push", "", "../../d/b" + bash},
+		{me, "git -C C:/../b push", "", "C:/../b" + bash},
+		{me, "git -C C:x push", "", "C:x" + bash},
 		// cd -P goes up from where a link leads, which the system's own .. does not
-		{`C:\work\me`, "cd -P link && cd ../b && git push", "", "../b, a folder above where a link leads"},
+		{me, "cd -P link && cd ../b && git push", "", "../b, a folder above where a link leads"},
+		{me, "cd -P ../b && git push", "", "../b, a folder above where a link leads"},
+		{me, "cd -P link && git -C ../b push", "", "../b, a folder above where a link leads"},
+		{me, "cd -P link && cd C:/x/../b && git push", "C:/b", ""},
 		{"", "cd sub && git push", "", "sub" + none},
 		{"", "git -C /c/x push", "C:/x", ""},
 	} {
@@ -132,6 +138,10 @@ func TestAFolderOnWindowsIsPlacedOrSaid(t *testing.T) {
 	}
 	if c := pushOf(t, shell.SystemWindows, `C:\w`, "cd /tmp/x; cd C:/o; git push"); c.Dir != "C:/o" || !slices.Contains(c.Maybe, Place{Unplaced: "/tmp/x" + bash}) {
 		t.Errorf("a cd to a place not known, had the next one failed: %+v", c)
+	}
+	// pushd takes +1 from the shell's stack: a folder nobody read, so a push there is refused
+	if c := pushOf(t, shell.SystemUnix, "/w", "pushd +1 && git push"); c.Unplaced != "+1, a folder its text alone does not give" || c.Dir != "" {
+		t.Errorf("a pushd to an entry of the stack: %+v", c)
 	}
 	if c := pushOf(t, shell.SystemUnix, "", "cd sub && git push"); c.Unplaced != "sub"+none {
 		t.Errorf("a relative cd from no folder: %+v", c)
