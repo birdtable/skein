@@ -30,7 +30,7 @@ func TestACommandOwnNamesNeedsNoWrapperAndMayHaveNone(t *testing.T) {
 		"npm run verify",
 		"npm run verify -- --all",
 		"npm run push-gate",
-		"cd /srv/acme && GATES=all npm run verify > out.log 2>&1; echo exit=$?",
+		"cd /box/acme && GATES=all npm run verify > out.log 2>&1; echo exit=$?",
 	} {
 		if name, part, ok := Matched(named, cmd); ok {
 			t.Errorf("%q takes its own slot and matched the %s job at %q", cmd, name, part)
@@ -46,7 +46,7 @@ func TestACommandOwnNamesNeedsNoWrapperAndMayHaveNone(t *testing.T) {
 	}
 	for cmd, want := range map[string]string{
 		"skein job check -- npm run verify":                                           "npm run verify",
-		"/opt/skein job heavy-test -- sh -c 'cd /srv/acme && npm run verify > a.log'": "npm run verify",
+		"/box/skein job heavy-test -- sh -c 'cd /box/acme && npm run verify > a.log'": "npm run verify",
 		"skein job check -- npm run race":                                             "",
 		"npm run verify":                                                              "",
 	} {
@@ -75,8 +75,8 @@ func TestTheHooksAnswerRunsWithoutAShell(t *testing.T) {
 		"build":      {Slots: 2, Commands: []string{"Bash(go build *)"}},
 	}
 	for _, c := range []struct{ cmd, want string }{
-		{"node /srv/acme/bin/slot.mjs --first go tool -modfile=tools/task.mod task pre-push",
-			"skein job heavy-test -- node /srv/acme/bin/slot.mjs --first go tool -modfile=tools/task.mod task pre-push"},
+		{"node /box/acme/bin/slot.mjs --first go tool -modfile=tools/task.mod task pre-push",
+			"skein job heavy-test -- node /box/acme/bin/slot.mjs --first go tool -modfile=tools/task.mod task pre-push"},
 		{"cd x; AWS_PROFILE=acme npm run gate > out.log 2>&1", "cd x; AWS_PROFILE=acme skein job heavy-test -- npm run gate > out.log 2>&1"},
 		{"npm run gate -- --grep 'a b' --tag=%x", "skein job heavy-test -- npm run gate -- --grep 'a b' --tag=%x"},
 		{"npm run gate && npm run gates:card", "skein job heavy-test -- npm run gate && skein job heavy-test -- npm run gates:card"},
@@ -171,7 +171,7 @@ func TestAPushIsHeldByAJobThatNamesIt(t *testing.T) {
 	for _, cmd := range []string{
 		"git push origin skein/x",
 		"GOMAXPROCS=4 git push -u origin HEAD:refs/heads/skein/x",
-		"cd /srv/acme && git push",
+		"cd /box/acme && git push",
 		"git add -A && git commit -m x && git push origin x",
 	} {
 		if name, part, ok := Matched(jobs, cmd); !ok || name != "push" || !strings.HasPrefix(part, "git push") {
