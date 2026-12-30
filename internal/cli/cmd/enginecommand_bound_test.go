@@ -152,13 +152,13 @@ func TestACommandStuckInAnActSaysSoAndKeepsTheTurn(t *testing.T) { //nolint:para
 // begun, or nothing says where the Command hung.
 func TestACommandCutOffInsideAnActSaysSo(t *testing.T) { //nolint:paralleltest // serial: it swaps commandRuns' entry, commandLimits and CommandStacks
 	boundOf(t, firstSteps, 10*time.Second)
-	stacks := make(chan string, 2)
-	CommandStacks = func(why string) { stacks <- why }
+	stacks, logged := make(chan string, 2), make(chan struct{}, 2)
+	CommandStacks = func(why string) { stacks <- why; logged <- struct{}{} }
 	t.Cleanup(func() { CommandStacks = nil })
 	swapRun(t, names.VerbUp, func(ctx context.Context, _ string, _ map[string]string) int {
 		_ = step.Act(ctx, func(ctx context.Context) error {
 			<-ctx.Done()
-			time.Sleep(20 * time.Millisecond) // a killed child is reaped
+			<-logged // the act ends after the bound was seen, as a killed child is reaped
 			return ctx.Err()
 		})
 		return 0

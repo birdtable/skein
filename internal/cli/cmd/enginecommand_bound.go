@@ -74,7 +74,7 @@ func inHand(ctx context.Context, c spec.EngineCommand, whose string, do func(con
 	})
 	if p, ok := errors.AsType[*step.Panic](err); ok {
 		warned("%s panicked: %v\n%s", whose, p.Value, p.Stack)
-		panic(p) //nolint:forbidigo // go.errors.3: the Command's own panic, handed on to its fleet's loop, which ends as it does for a round's
+		panic(p) // go.errors.3: the Command's own panic, handed on to its fleet's loop, which ends as it does for a round's
 	}
 	if err == nil {
 		return code, nil
