@@ -80,6 +80,7 @@ func TestTheListReadsEveryVersionsShape(t *testing.T) {
 // What it costs when this fails: a session that waits in the background
 // cannot be named or told from one that ended.
 func TestABackgroundEntryWithNoProcessIsRead(t *testing.T) {
+	t.Parallel()
 	b, err := os.ReadFile(filepath.Join("testdata", "compat", "2.1.358.json"))
 	if err != nil {
 		t.Fatal(err)
