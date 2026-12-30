@@ -273,7 +273,8 @@ func measureSeed(t *testing.T, d paths.Dirs, sessions int, now time.Time) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	db, err := connect(ctx, p)
+	// The rows go in whole, past the bound the measured program keeps.
+	db, _, err := connectHot(ctx, p, spec.DatabaseShare{Threads: 3, Memory: 3 << 30})
 	if err != nil {
 		t.Fatal(err)
 	}
