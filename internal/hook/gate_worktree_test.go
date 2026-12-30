@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
@@ -19,6 +20,12 @@ import (
 // What it costs when this fails: a paused repo's code lands from any session
 // that names its worktree with git -C or cd.
 func TestAPushOfAWorktreeIsJudgedByItsOwnRepo(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folder with t.Setenv
+	// The gate's budget is what one push has to be judged in, and it refuses
+	// past it. A hosted runner's git has taken all of it, which says nothing
+	// of whose repo the push is in, so the budget is long here.
+	kept := margin
+	t.Cleanup(func() { margin = kept })
+	margin = -5 * time.Minute
 	x := newFixture(t, "builder-2", "paused")
 	x.d.Remote, x.outgoing = gitread.Remote, []string{"main.go"}
 	root := isolate.TempDir(t)

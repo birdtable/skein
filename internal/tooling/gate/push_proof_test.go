@@ -188,10 +188,10 @@ func TestAMissingOrFailedProofIsNeverReadAsProven(t *testing.T) {
 	proved := b.commit("proved")
 	b.log(proof(proved, "tidy#1"))
 	// skein proven gives each git read a few seconds, and one a loaded machine
-	// outruns is no proof, rightly. So this yes is asked for again, within a
-	// minute, and what skein proven says is printed where it never comes.
+	// outruns is no proof, rightly. So this yes is asked for again, within
+	// five minutes, since a hosted Intel Mac has outrun a whole one, and what skein proven says is printed where it never comes.
 	got := b.push("refs/heads/main")
-	for by := time.Now().Add(time.Minute); got != "proven" && time.Now().Before(by); {
+	for by := time.Now().Add(5 * time.Minute); got != "proven" && time.Now().Before(by); {
 		got = b.push("refs/heads/main")
 	}
 	if got != "proven" {

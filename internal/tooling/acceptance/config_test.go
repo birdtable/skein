@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/buildname"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -39,12 +40,23 @@ func TestTheAcmeTreeThroughTheBinary(t *testing.T) {
 		{"show-hub-json.golden", []string{"agent", "show", "hub", "--json"}},
 		{"diff-nostart.golden", []string{"agent", "diff", "hub"}},
 	} {
-		r := clitest.Run(t, env, append(c.args, "--file", roster)...)
+		r := pastSlowGit(func() clitest.Result { return clitest.Run(t, env, append(c.args, "--file", roster)...) })
 		configGolden(t, c.golden, r)
 	}
 	if r := clitest.Run(t, env, "agent", "show", "nobody", "--file", roster); r.Code != ending.Code(ending.Usage) {
 		t.Errorf("config show nobody: exit %d", r.Code)
 	}
+}
+
+// pastSlowGit is a read's answer, asked again, within a minute, while it says
+// a git call ran past its deadline: the binary gives a short read a few
+// seconds and says it is unread past them, which a hosted runner has done.
+func pastSlowGit(read func() clitest.Result) clitest.Result {
+	r := read()
+	for by := time.Now().Add(time.Minute); strings.Contains(r.Out(), "context deadline exceeded") && time.Now().Before(by); {
+		r = read()
+	}
+	return r
 }
 
 // banner is the version line every command starts with, which moves with
