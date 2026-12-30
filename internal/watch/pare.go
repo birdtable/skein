@@ -12,6 +12,7 @@ import "github.com/birdtable/skein/internal/kernel/spec"
 var DataKeys = []string{ //nolint:gochecknoglobals // a closed list, read only
 	"background_tasks", "call", "decision", "finding", "from", "guard", "refused", "since",
 	"target", "to", "tool", "type", "until", "why", spec.KeyQuestion,
+	spec.KeyCheck, spec.KeyCheckAt, spec.KeyCheckPrompt, spec.KeyCheckDropped,
 }
 
 // Pare is e with only DataKeys of its data, in a map of its own: the

@@ -1,6 +1,11 @@
 package hooks
 
-import "github.com/birdtable/skein/internal/kernel/spec"
+import (
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/redact"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
 
 // toolAfter adds to a finished tool call's line what the next model call's
 // apportioned share is computed from: the
@@ -14,5 +19,12 @@ func toolAfter(d map[string]any, event string, in spec.Event) {
 	}
 	if event == EvPostToolUseFailure {
 		d["ok"] = false
+	}
+	// A one-shot is kept whole: a closed seat's is sent at its time
+	// (watch.Checks).
+	if c := in.Check; c.ID != "" {
+		d[spec.KeyCheck], d[spec.KeyCheckAt], d[spec.KeyCheckPrompt] = c.ID, c.At.Format(time.RFC3339), redact.Shapes().String(c.Prompt)
+	} else if c.Dropped != "" {
+		d[spec.KeyCheckDropped] = c.Dropped
 	}
 }
