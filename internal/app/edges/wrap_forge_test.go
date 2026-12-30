@@ -35,6 +35,9 @@ func (f fakeForge) Checks(context.Context, string, string) ([]spec.Check, error)
 func (f fakeForge) Runs(context.Context, string, time.Time) ([]spec.CIRun, error) {
 	return []spec.CIRun{{ID: "7", Status: "completed"}}, f.err
 }
+func (f fakeForge) RunList(context.Context, string, time.Time, time.Time) ([]spec.CIRun, error) {
+	return []spec.CIRun{{ID: "8", Status: "queued"}}, f.err
+}
 func (f fakeForge) Run(context.Context, string, string) (spec.CIRun, error) {
 	return spec.CIRun{ID: "7", Status: "completed"}, f.err
 }
@@ -76,6 +79,9 @@ func TestWrapForge(t *testing.T) {
 			{"pulls", func(f spec.Forge) (any, error) { return f.Pulls(ctx, "acme/shop") }},
 			{"runs", func(f spec.Forge) (any, error) { return f.Runs(ctx, "acme/shop", time.Time{}) }},
 			{"run", func(f spec.Forge) (any, error) { return f.Run(ctx, "acme/shop", "7") }},
+			{"run_list", func(f spec.Forge) (any, error) {
+				return f.(spec.RunLists).RunList(ctx, "acme/shop", time.Time{}, time.Time{})
+			}},
 			{"run_log", func(f spec.Forge) (any, error) { return f.RunLog(ctx, "acme/shop", "docs/runs/2026-12-09.md", "") }},
 			{"put_run_log", func(f spec.Forge) (any, error) {
 				return f.PutRunLog(ctx, spec.RunLogPut{Repo: "acme/shop", Runs: "docs/runs", File: "docs/runs/2026-12-09.md", Text: "x\n", Message: "runs: hub"})

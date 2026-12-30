@@ -1,0 +1,3 @@
+body: |-
+    - Added: `skein ci wait <owner/repo> <run-id>…` waits for hosted CI runs and says how each ended. It is for agents, in place of `gh run watch`, which skein refuses: it asks GitHub every 3 minutes, once for all the runs, and a list that has not changed uses up none of the hourly calls that every agent of the login shares.
+time: 2026-12-24T05:30:00Z

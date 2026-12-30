@@ -16,12 +16,13 @@ import (
 // session's hook events, a stop and an instance's run), every file skein
 // wrote in its state folder is a database or its write-ahead log, the
 // Engine's socket or lock, a file an agent's FileChanged hook watches (its
-// wake and its stand-down request), the files its runtime is handed, or a
-// log. An agent's scratch, TMPDIR and shims are the agent's, and are not
-// looked in. What skein once kept in a file beside them (an agent's binding
-// and last launch, the fleet's holds, an instance's record, the fleets the
-// Engine owned) is a row now, and a file of any other kind is named. The
-// files not yet moved to rows are named in notYetRows, which only shrinks.
+// wake and its stand-down request), a line one of its hooks leaves for
+// another (wait and answered), the files its runtime is handed, or a log. An
+// agent's scratch, TMPDIR and shims are the agent's, and are not looked in.
+// What skein once kept in a file beside them (an agent's binding and last
+// launch, the fleet's holds, an instance's record, the fleets the Engine
+// owned) is a row now, and a file of any other kind is named. The files not
+// yet moved to rows are named in notYetRows, which only shrinks.
 //
 // What it costs when this fails: a fact lives in a file beside the
 // databases, a second truth that the databases' backup, export and restore
@@ -56,7 +57,7 @@ func TestAJourneyLeavesOnlyDatabasesInTheStateFolder(t *testing.T) {
 	}
 	state := filepath.Join(env["XDG_STATE_HOME"], "skein")
 	for _, rel := range notTheDatabases(t, state) {
-		t.Errorf("%s is in the state folder, and is no database, Engine's file, watched file, runtime's file or log", rel)
+		t.Errorf("%s is in the state folder, and is no database, Engine's file, watched file, hook's signal, runtime's file or log", rel)
 	}
 }
 
@@ -125,8 +126,10 @@ var notYetRows = map[*regexp.Regexp]string{}
 // the Engine's prune's lock and note, when it last ran and was last cut, and the weights it
 // keeps, each of which it makes again where one is lost, when a fleet's last
 // round ran, which the next round writes again, and the temp file it is written through, an agent's wake file or stand-down request, which its
-// FileChanged hook watches, the settings and MCP servers its runtime is
-// handed, a log, or one of notYetRows.
+// FileChanged hook watches, the one line by which one of its hooks tells
+// another whose wait is the agent's now (wait) or which session's start has its
+// answer (answered), signals and no facts, each written over by the next, the
+// settings and MCP servers its runtime is handed, a log, or one of notYetRows.
 func stateFile(rel string) bool {
 	base, parts := filepath.Base(rel), strings.Split(rel, "/")
 	inAgent := len(parts) == 4 && parts[1] == "agents"
@@ -135,7 +138,7 @@ func stateFile(rel string) bool {
 		rel == "engine/socket", rel == "engine/last-stop.json", rel == "engine.lock", rel == "engine.lock.note", rel == "_machine/room.lock",
 		rel == "pruning", rel == "pruning.note", rel == "pruned", rel == "prune-cut", rel == "prune-weights.json",
 		len(parts) == 2 && (base == "last-round" || lastRoundTemp(base)),
-		inAgent && (base == "wake" || base == "standdown" || base == "settings.json" || base == "mcp.json"),
+		inAgent && (base == "wake" || base == "standdown" || base == "wait" || base == "answered" || base == "settings.json" || base == "mcp.json"),
 		strings.HasSuffix(base, ".log"):
 		return true
 	}

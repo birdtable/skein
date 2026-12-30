@@ -34,10 +34,14 @@ import (
 const Program = "gh"
 
 // gh's words the shim reads and writes more than once: the command that
-// calls an endpoint, and its flag that keeps the answer.
+// calls an endpoint, its flag that keeps the answer, and those a read may
+// carry.
 const (
-	cmdAPI    = "api"
-	flagCache = "--cache"
+	cmdAPI     = "api"
+	flagCache  = "--cache"
+	flagMethod = "--method"
+	flagHeader = "--header"
+	flagJQ     = "--jq"
 )
 
 // CLI is the build's spec.ForgeCLI: gh's arguments read, and the real gh run.
@@ -45,6 +49,16 @@ type CLI struct {
 	// Skein is the skein the shim starts, by its full path, "" for the
 	// running program.
 	Skein string
+	// Kept is the folder where reads are kept to be asked again by their
+	// version (reread.go), "" for none. It is the agent's own, and holds
+	// nothing else: what is in it is let go by age (letGo).
+	Kept string
+	// Terminal is whether this process prints to a terminal, asked as a read
+	// is about to be kept; nil for one that never does.
+	Terminal func() bool
+	// out and errOut are where a kept read is printed, nil for this
+	// process's own streams: a test's.
+	out, errOut *os.File
 }
 
 // graphqlCommands are gh's commands that reach GitHub's GraphQL API for
@@ -83,8 +97,8 @@ func creates(args []string) bool {
 // apiValueFlags are gh api's flags that take a value, so the endpoint is
 // the first argument that is neither one of them nor its value.
 func apiValueFlags() []string {
-	return []string{"-X", "--method", "-f", "--raw-field", "-F", "--field", "--input", "-H", "--header",
-		"-q", "--jq", "-t", "--template", flagCache, "-p", "--preview", "--hostname"}
+	return []string{"-X", flagMethod, "-f", "--raw-field", "-F", "--field", "--input", "-H", flagHeader,
+		"-q", flagJQ, "-t", "--template", flagCache, "-p", "--preview", "--hostname"}
 }
 
 // verbFirst is args with a -R or --repo that stands before gh's verb moved
@@ -226,10 +240,22 @@ func (c CLI) Cached(args []string, ttl time.Duration) []string {
 // environment, forwarding go-proc's default signals to it (an interrupt, a
 // quit, a hangup and a terminate), and is its exit status: 130 for gh an
 // interrupt ended, 1 for another signal, 127 for no gh.
-func (CLI) Run(ctx context.Context, args []string) (int, error) {
+//
+// A read that can be asked by its version is (byVersion), and prints the same.
+func (c CLI) Run(ctx context.Context, args []string) (int, error) {
 	path, err := Real(os.Getenv("PATH")) //nolint:forbidigo // the agent's own PATH, which the shim was found on
 	if err != nil {
 		return 127, err
+	}
+	if c.Kept != "" { // at every call of gh, so a read asked once does not outlive keptFor
+		letGo(c.Kept, time.Now())
+	}
+	if c.byVersion(args) && !c.toATerminal() {
+		code, done, err := c.read(ctx, path, args)
+		if done {
+			return code, err
+		}
+		args = uncached(args)
 	}
 	runcost.Started(runcost.Name("gh", args...))
 	defer runcost.Trace("gh " + strings.Join(args[:min(len(args), 2)], " "))()

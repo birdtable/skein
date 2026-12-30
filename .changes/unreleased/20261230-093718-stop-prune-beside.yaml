@@ -1,0 +1,3 @@
+body: |-
+    - Fixed: a clean stop no longer holds up its fleet while the agent's old scratch is deleted. With thousands of old clones in it that took minutes, and no other agent started or stopped until it was done. It now runs beside the rounds, `skein agent` says so while it runs, and an agent you start again meanwhile keeps its files.
+time: 2026-12-30T09:37:18Z

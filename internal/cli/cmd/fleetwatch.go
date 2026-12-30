@@ -77,6 +77,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	// them, and the watch ends once it has
 	bg := beside.New(ctx, fl.Dirs, fl.Roster.Project, fl.Now, fl.out().Info)
 	defer bg.Wait()
+	defer loop.TakeClosed(fl.Roster.Project)() // a clean stop's prune is its rounds' to start
 	rows := rowsAfter(ctx, &fl, clocks.anchor)
 	var rd *engine.Round
 	// the rounds that fail one after another, said once and told once

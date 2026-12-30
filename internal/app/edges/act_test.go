@@ -35,7 +35,7 @@ func TestNoWrittenEdgeActsForAStepThatWasLeft(t *testing.T) { //nolint:parallelt
 		{l, []string{"Capabilities", "List", "ListAll", "Name", "Open", "Outside", "State", "Unwrap"}, 6},
 		{&gitWriteEdge{g: stubGitWrite{asked: &asked}, r: r}, []string{"Flipped", "Unwrap"}, 7},
 		{&armerEdge{r: r}, []string{"Armed"}, 1}, // with no armer under it, a call is a nil's panic
-		{wrappedForge{rec: r}, []string{"Checks", "DefaultBranch", "HostedProof", "Protection", "Pulls", "Reviews", "Run", "RunLog", "Runs", "State", "States"}, 1},
+		{wrappedForge{rec: r}, []string{"Checks", "DefaultBranch", "HostedProof", "Protection", "Pulls", "Reviews", "Run", "RunList", "RunLog", "Runs", "State", "States"}, 1},
 		{notifier{Notifier: push, rec: r}, []string{"Name", "Routes"}, 1},
 	} {
 		var writes []string

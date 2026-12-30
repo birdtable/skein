@@ -357,7 +357,7 @@ func (c *Crew) closeAsked(ctx context.Context, a plan.Agent) (StopOutcome, error
 	if err != nil {
 		return StopOutcome{}, fmt.Errorf("reading its stand-down request: %w", err)
 	}
-	out := c.CloseStopped(ctx, Stopping{Name: a.Name, Dir: c.Stand.Dir(a), Session: r.Session, Request: r})
+	out := c.CloseStopped(ctx, Stopping{Name: a.Name, Dir: c.Stand.Dir(a), Session: r.Session, PID: c.World.Observed[a.Name].OwnPID, Request: r})
 	if out.Unsaved {
 		c.Stand.Attn("unsaved: " + out.Why)
 	}

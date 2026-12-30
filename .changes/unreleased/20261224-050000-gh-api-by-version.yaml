@@ -1,0 +1,3 @@
+body: |-
+    - Changed: when an agent asks `gh api` for the same thing again, skein asks GitHub only whether it has changed. A read that has not changed no longer uses up the hourly calls that every agent of the login shares.
+time: 2026-12-24T05:00:00Z
