@@ -102,7 +102,26 @@ It only reads.
 		},
 	}
 	ownJSON(c, &asJSON)
-	return noun(c, promoteCmd())
+	return noun(c, teamShowCmd(), promoteCmd())
+}
+
+func teamShowCmd() *cobra.Command {
+	var asJSON bool
+	c := &cobra.Command{
+		Use:   names.Last(names.TeamShow) + " <team>",
+		Short: "One team: its lead, its agents and its share",
+		Long: names.Expand(`The team as skein.toml has it: its lead, the agents on it, and its share of the
+cap, which is how many of them may run at once. It only reads.
+
+  skein {teamshow} core
+  skein {teamshow} core --json`),
+		Args: cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, a []string) error {
+			return withDirs(func(d paths.Dirs) int { return cmd.ShowTeam(d, listed(), a[0], asJSON) })
+		},
+	}
+	ownJSON(c, &asJSON)
+	return c
 }
 
 func kindsCmd() *cobra.Command {
@@ -160,7 +179,7 @@ It only reads.
 		return run(c, a)
 	}
 	return noun(c, startCmd(), stopCmd(), parkCmd(), openCmd(), sendCmd(), runCmd(),
-		addCmd(), adoptCmd(), removeCmd(), renameCmd(), showCmd(false), diffCmd(), floorCmd())
+		addCmd(), adoptCmd(), updateCmd(), removeCmd(), renameCmd(), showCmd(false), diffCmd(), floorCmd())
 }
 
 // flagAllFleets has skein agent read every fleet, so no roster is looked for.

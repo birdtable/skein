@@ -46,12 +46,14 @@ func Team(o TeamOptions) int {
 	if code != 0 {
 		return code
 	}
-	restart := restarter{dirs: d}.restart
 	t, code := loadTree(d, o.File)
 	if t == nil {
 		return code
 	}
 	f := t.Formation
+	if was, ok := f.Teams[o.Team]; ok {
+		return changeTeam(d, t, was, o)
+	}
 	if o.Lead == "" {
 		o.Lead = leadKind
 	}
@@ -100,10 +102,8 @@ func Team(o TeamOptions) int {
 	if after.Formation.Cap != f.Cap {
 		con.Change("set cap in %s  %d → %d", t.Formation.Name(), f.Cap, after.Formation.Cap)
 	}
-	moves := keeps(d, t, after, members)
-	for _, w := range restartWrites(d, o.File, moves) {
-		con.Info("%s", con.Attn("warning: "+w))
-	}
+	change := rosterEdit{dirs: d, file: o.File, before: t, after: after, next: next}
+	moves := change.moves(members)
 	if n := len(after.Formation.Agents); n > after.Formation.Cap {
 		ui.Warn("%d agents and cap %d in %s: the rest wait their turn, or raise the cap with --cap %d", n, after.Formation.Cap, t.Formation.Name(), n)
 	}
@@ -113,14 +113,8 @@ func Team(o TeamOptions) int {
 	if code := writeKindFile(kindFile, leadKind); code != 0 {
 		return code
 	}
-	if err := edit.Save(o.File, next); err != nil {
-		return ui.Die("could not write %s: %v", ui.Name(o.File), err)
-	}
-	if why := restart(context.Background(), after.Formation, moves); why != "" {
-		return ending.As(ending.Refused, ui.End(ui.Refused("wrote "+t.Formation.Name()+", and "+why)))
-	}
-	return ui.End(ui.Done(fmt.Sprintf("%s is a team of %d under %s; %s grows it", o.Team, len(members)+1, o.Lead,
-		names.Expand(names.Tool+" {add} <name> --kind builder --team "+o.Team+""))))
+	return change.write(moves, fmt.Sprintf("%s is a team of %d under %s; %s grows it", o.Team, len(members)+1, o.Lead,
+		names.Expand(names.Tool+" {add} <name> --kind builder --team "+o.Team+"")))
 }
 
 // teamRefusal is the agents that become the team, or why there are none.
@@ -133,10 +127,6 @@ func teamRefusal(t *roster.Tree, o TeamOptions) ([]formation.Agent, string) {
 		return nil, fmt.Sprintf("--share %v is not above 0 and at most 1", o.Share)
 	case o.Cap < 0:
 		return nil, fmt.Sprintf("--cap %d: a cap is at least 1", o.Cap)
-	}
-	if _, ok := f.Teams[o.Team]; ok {
-		return nil, fmt.Sprintf("[teams.%s] is in %s already: %s adds an agent to it", o.Team, t.Formation.Name(),
-			names.Expand(names.Tool+" {add} <name> --kind <kind> --team "+o.Team))
 	}
 	if why := addRefusal(t, AddOptions{Name: o.Lead, Kind: leadKind}); why != "" {
 		if strings.HasSuffix(why, "is in the roster already") {

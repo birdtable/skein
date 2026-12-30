@@ -187,23 +187,36 @@ func promoteCmd() *cobra.Command {
 	var o cmd.TeamOptions
 	c := acts(&cobra.Command{ //nolint:dupl // a command of one argument, as two others are: its words and flags are its own
 		Use:   names.Last(names.Promote) + " <team>",
-		Short: "Make the agents on no team a team, under a new lead",
-		Long: names.Expand(`Promotes a small fleet: writes [teams.<team>] in skein.toml, adds a lead of
-skein's starter kind lead, and puts every agent on no team on the team, under
-the lead. Each keeps its name, its worktree and its session, and its config
-hash: team and reports_to are not in it, so the move restarts nothing. A new --cap changes
-every agent's config, and it then restarts each running one, after its
-stand-down, on the session it had. skein {add} --team grows the team after.
+		Short: "Make a team, or change its lead, share or cap",
+		Long: names.Expand(`For a new team it promotes a small fleet: writes [teams.<team>] in skein.toml,
+adds a lead of skein's starter kind lead, and puts every agent on no team on the
+team, under the lead. skein {add} --team grows the team after.
+
+For a team that is there, --lead names one of its agents, or one on no team, to
+lead it. The new lead reports to whoever the old one did, and the old one and
+the agents under it report to the new one. --share sets the team's share.
+
+Each agent keeps its name, its worktree and its session, and its config hash:
+team and reports_to are not in it, so the move restarts nothing. A new --cap
+changes every agent's config, and it then restarts each running one, after its
+stand-down, on the session it had.
 
   skein {team} core
-  skein {team} core --lead shop-lead --cap 3`),
+  skein {team} core --lead shop-lead --cap 3
+  skein {team} core --lead builder-2`),
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, a []string) error {
 			o.File, o.Team = file(c), a[0]
+			if !c.Flags().Changed("lead") { // a new team's lead is called lead, and one that is there keeps its own
+				o.Lead = ""
+			}
+			if !c.Flags().Changed("share") {
+				o.Share = 0
+			}
 			return exitErr(cmd.Team(o))
 		},
 	})
-	c.Flags().StringVar(&o.Lead, "lead", "lead", "The new lead's name")
+	c.Flags().StringVar(&o.Lead, "lead", "lead", "Who leads the team")
 	c.Flags().Float64Var(&o.Share, "share", 1.0, "The team's share of the cap, above 0 and at most 1")
 	c.Flags().IntVar(&o.Cap, "cap", 0, "The fleet's new cap (default: as it is)")
 	return c
@@ -310,6 +323,29 @@ open pull requests; new work is on skein/<new-name>.
 			return exitErr(cmd.Rename(cmd.RenameOptions{File: file(c), Old: a[0], New: a[1]}))
 		},
 	})
+}
+
+func updateCmd() *cobra.Command {
+	var o cmd.UpdateOptions
+	c := acts(&cobra.Command{
+		Use:   names.Last(names.Update) + " <name> --lead <agent>",
+		Short: "Change who an agent reports to",
+		Long: names.Expand(`Writes the agent's reports_to in skein.toml. --lead operator has it report to
+nobody but you. A lead that is under the agent already is refused, since each
+would report to the other. The agent keeps its team, its worktree and its
+session, and nothing restarts: it reads who it reports to at its next start.
+
+  skein {update} builder-2 --lead shop-lead --dry-run
+  skein {update} builder-2 --lead shop-lead`),
+		Args: cobra.ExactArgs(1),
+		RunE: func(c *cobra.Command, a []string) error {
+			o.File, o.Name = file(c), a[0]
+			return withDirs(func(d paths.Dirs) int { return cmd.Update(d, o) })
+		},
+	})
+	c.Flags().StringVar(&o.Lead, "lead", "", "Who the agent reports to")
+	_ = c.MarkFlagRequired("lead")
+	return c
 }
 
 func upCmd() *cobra.Command {

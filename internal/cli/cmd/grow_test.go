@@ -176,7 +176,8 @@ func TestTeamRefusesWhatItCannotPromote(t *testing.T) {
 		o    TeamOptions
 		want string
 	}{
-		{TeamOptions{Team: "core", Lead: "lead-2"}, "[teams.core] is in skein.toml already"},
+		{TeamOptions{Team: "core"}, "[teams.core] is in skein.toml already"},
+		{TeamOptions{Team: "core", Lead: "lead-2"}, "lead-2 is not in skein.toml"},
 		{TeamOptions{Team: "shop", Lead: "lead-2"}, "every agent is on a team already"},
 	} {
 		c.o.File = roster
