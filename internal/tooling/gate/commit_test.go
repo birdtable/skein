@@ -7,7 +7,8 @@ import (
 
 // Test 28: the commit tier, as hooks/pre-commit runs it, is
 // green for a clean commit and red for a staged conflict marker, a Go file
-// gofmt would change and a secret, each by the member that holds it.
+// gofmt would change, one it cannot parse and a secret, each by the member
+// that holds it.
 //
 // What it costs when this fails: each of those reaches the push tier and is
 // refused there, a round trip later, or a secret is in a commit at all.
@@ -18,6 +19,7 @@ func TestTheCommitTierRefusesEachPlantedRed(t *testing.T) {
 		{"the control: a clean commit", "x/x.go", "package x\n\nfunc X() {}\n", ""},
 		{"a conflict marker", "merge.txt", marker, "markers"},
 		{"a Go file gofmt would change", "x/y.go", "package x\nfunc  Y( ) {}\n", "fmt"},
+		{"a Go file that does not parse", "x/y.go", "package x\n\nfunc Y( {\n", "fmt"},
 		{"a secret", "conf.env", "api_key = \"" + strings.Repeat("q7Zp", 6) + "\"\n", "secrets-staged"},
 	}
 	for _, c := range cases {

@@ -63,6 +63,9 @@ func TestAddWritesAnAgentsSettingsAndCheckAndPlanStayGreen(t *testing.T) {
 	}
 
 	// a value the keys table refuses is refused before anything is written
+	if r := run("agent", "add", "builder-3", "--kind", "Builder", "--apply"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "skein kind lists the kinds there are") {
+		t.Errorf("add of a kind's name it can't take: exit %d, want usage naming skein kind:\n%s", r.Code, r.Out())
+	}
 	if r := run("agent", "add", "builder-3", "--kind", "builder", "--effort", "loud", "--apply"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), `--effort: "loud" is not one of`) || strings.Count(r.Out(), "loud") != 1 {
 		t.Errorf("a bad effort: exit %d:\n%s", r.Code, r.Out())
 	}

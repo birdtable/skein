@@ -16,6 +16,7 @@ import (
 
 	formation "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -47,9 +48,13 @@ const (
 	// floor: its lead is told once while it lasts.
 	DiskWait = "has a job waiting below the disk floor"
 	// ContextNear is an agent whose context stands past its context_warn
-	// share: it and its lead are told once each climb, so it writes its
-	// queue state down before compaction rather than after.
+	// share: it is told once each climb, so it writes its queue state down
+	// before compaction rather than after. Nobody else is.
 	ContextNear = spec.ContextNearWords
+	// ContextStuck is such an agent gone wrong: past its limit, or not
+	// compacted contextGrace after its warning began. Its lead is told, and
+	// nobody further up, once in contextQuiet however often it compacts.
+	ContextStuck = "not compacted"
 	// RestartBound is an agent the restart bound holds: it went down by
 	// itself after each of its last starts, and no round starts it again
 	// until skein start does. Its lead is told once a hold.
@@ -132,8 +137,10 @@ type Agent struct {
 	// first. PastShare says whether it stands past the share now;
 	// ContextWords is its context as status says it, its minutes left with
 	// it where its rate is read, and WarnShare that share in percent.
-	ContextPast  time.Time
-	PastShare    bool
+	ContextPast time.Time
+	PastShare   bool
+	// PastLimit says its context stands at its limit or past it.
+	PastLimit    bool
 	ContextWords string
 	WarnShare    int
 	// ContextLeft is the time left of its limit at the rate it rises now,
@@ -247,7 +254,7 @@ func Minutes(d time.Duration) string {
 // Assess is a's findings now, from its state and its session's events,
 // oldest first.
 func Assess(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) []Finding {
-	return slices.Concat(heldFinding(a, now, th), deafFinding(a, events, now), diskFinding(a), contextFinding(a), questionFindings(a, events),
+	return slices.Concat(heldFinding(a, now, th), deafFinding(a, events, now), diskFinding(a), contextFindings(a, now), questionFindings(a, events),
 		refusedFindings(a, events), shareFinding(a, events, now), assessState(a, events, now, th))
 }
 
@@ -257,21 +264,29 @@ func (a Agent) ClimbUnread() bool {
 	return a.State == contract.Unknown || a.State.Running() && (a.ContextUnread || a.RiseUnread)
 }
 
-// contextFinding is the finding for an agent whose context is warned of:
+// contextGrace is how long after its warning began an agent may go without
+// compacting before its lead hears of it, and contextQuiet how long the
+// lead is then told no more of it.
+const (
+	contextGrace = spec.ContextWarnLead
+	contextQuiet = time.Hour
+)
+
+// oneEpisode dates a finding that is the same episode whenever it began:
+// its row, while it is open, is what keeps it from being told again.
+var oneEpisode = time.Unix(0, 0).UTC() //nolint:gochecknoglobals // a value read, never written
+
+// contextFindings are the findings for an agent whose context is warned of:
 // past its warning's share, or within spec.ContextWarnLead of its limit at
-// the rate it rose, whichever came first. It is told, and its lead, one
-// note each for the climb, which Since dates from the first of the two, so
-// the other coming later tells no one again; a compaction ends the climb,
-// and the next is told again. Only a running session is warned of: one held,
-// parked, exited or never started has a count that no longer moves and
-// nothing to write before a compaction.
-func contextFinding(a Agent) []Finding {
+// the rate it rose, whichever came first. It is told one note for the climb,
+// which Since dates from the first of the two, so the other coming later
+// tells no one again; a compaction ends the climb, and the next is told
+// again. Its lead hears only of one gone wrong (ContextStuck). Only a running
+// session is warned of: one held, parked, exited or never started has a count
+// that no longer moves and nothing to write before a compaction.
+func contextFindings(a Agent, now time.Time) []Finding {
 	if a.ContextPast.IsZero() || !a.State.Running() {
 		return nil
-	}
-	lead := a.Parent
-	if lead == formation.Operator {
-		lead = ""
 	}
 	warning := fmt.Sprintf("past its %d%% warning", a.WarnShare)
 	if !a.PastShare {
@@ -282,8 +297,19 @@ func contextFinding(a Agent) []Finding {
 			warning = "within its " + Minutes(spec.ContextWarnLead) + " warning at this rate"
 		}
 	}
-	return []Finding{{Agent: a.Name, Kind: ContextNear, Since: a.ContextPast, Lead: lead, Senders: []string{a.Name},
+	out := []Finding{{Agent: a.Name, Kind: ContextNear, Since: a.ContextPast, Senders: []string{a.Name},
 		Detail: fmt.Sprintf("%s, %s: write the queue state to the run log now, before compaction", a.ContextWords, warning)}}
+	lead := a.Parent
+	if lead == formation.Operator || lead == "" || !a.PastLimit && now.Sub(a.ContextPast) < contextGrace {
+		return out
+	}
+	why := "warned and still not compacted"
+	if a.PastLimit {
+		why = "past its limit"
+	}
+	return append(out, Finding{Agent: a.Name, Kind: ContextStuck, Since: a.ContextPast, Spell: oneEpisode, Lead: lead,
+		Detail: fmt.Sprintf("%s, %s: ask it to write its queue state to the run log and end its turn (%s %s %s \"...\" --apply), or stand it down (%s agent stop %s --apply)",
+			a.ContextWords, why, names.Tool, names.Send, a.Name, names.Tool, a.Name)})
 }
 
 // heldFinding is the finding for notes waiting in a's inbox past

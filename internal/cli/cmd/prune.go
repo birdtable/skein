@@ -139,8 +139,9 @@ func stoppedDeps(d paths.Dirs, t *roster.Tree) prune.Deps {
 
 // planPrune says each item on to, and is how many go.
 func planPrune(to *look.Session, items []prune.Item) int {
-	n := 0
+	n, held := 0, 0
 	for _, it := range items {
+		held += it.Held
 		size := sizeOf(it.Bytes)
 		if it.About {
 			size = "about " + size
@@ -152,6 +153,9 @@ func planPrune(to *look.Session, items []prune.Item) int {
 			continue
 		}
 		to.Info("keep %s  %s", ui.Name(it.Path), it.Why)
+	}
+	if held > 0 {
+		to.Info("kept for commits no remote holds: %s; prune never deletes such a commit, so push it or delete the folder yourself", plural(held, "repository", "repositories"))
 	}
 	return n
 }

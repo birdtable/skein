@@ -54,6 +54,9 @@ type busyFleet struct {
 	held, outside, unread []string
 }
 
+// engineNotStopped is what a refused engine stop left undone.
+const engineNotStopped = "the Engine was not stopped"
+
 // unreadState is an agent skein read no state for.
 func unreadState(o plan.Observed) bool {
 	return o.State == statecontract.Unknown || o.State == ""
@@ -71,8 +74,8 @@ func mayRun(o plan.Observed) bool {
 // agentsRunning is each of fleets that has an agent that may run, and apart
 // from those each with no readable roster that may have one. A fleet that
 // can't be read is a failure, never a fleet with none. owned is the fleets
-// the Engine keeps.
-func agentsRunning(ctx context.Context, d paths.Dirs, owned, fleets []spec.EngineFleet) ([]busyFleet, []blindFleet, int) {
+// the Engine keeps, and undone what an unread fleet leaves undone.
+func agentsRunning(ctx context.Context, d paths.Dirs, owned, fleets []spec.EngineFleet, undone string) ([]busyFleet, []blindFleet, int) {
 	var out []busyFleet
 	var blind []blindFleet
 	for _, f := range fleets {
@@ -88,7 +91,7 @@ func agentsRunning(ctx context.Context, d paths.Dirs, owned, fleets []spec.Engin
 		}
 		fl.read(ctx)
 		if why := fl.World.Unread + fl.World.NoList; why != "" {
-			return nil, nil, ending.As(ending.Failed, ui.Die("the Engine was not stopped: what %s runs could not be read: %s", f.Name, why))
+			return nil, nil, ending.As(ending.Failed, ui.Die("%s: what %s runs could not be read: %s", undone, f.Name, why))
 		}
 		b := busyFleet{name: f.Name, file: f.File}
 		for _, a := range fl.Agents {
@@ -149,7 +152,7 @@ func sayRunning(busy []busyFleet) int {
 }
 
 func stillRuns(why string) int {
-	return ending.As(ending.Refused, ui.End(ui.Refused("the Engine was not stopped: "+why).Because(reasons.CauseAgentsRunning)))
+	return ending.As(ending.Refused, ui.End(ui.Refused(engineNotStopped+": "+why).Because(reasons.CauseAgentsRunning)))
 }
 
 // agentsFirst is what a stop does about the machine's agents before the
@@ -178,7 +181,7 @@ var standDownFleet = Stop //nolint:gochecknoglobals // a seam the tests set
 // stood down: with it, its agents are left open and the plan says so.
 // 0 once nothing runs, or on a dry run that would.
 func standFirst(ctx context.Context, d paths.Dirs, with, yes bool, owned, fleets []spec.EngineFleet) int {
-	busy, blind, code := agentsRunning(ctx, d, owned, fleets)
+	busy, blind, code := agentsRunning(ctx, d, owned, fleets, engineNotStopped)
 	if code != 0 || len(busy)+len(blind) == 0 {
 		return code
 	}
@@ -209,7 +212,7 @@ func standFirst(ctx context.Context, d paths.Dirs, with, yes bool, owned, fleets
 			return code
 		}
 	}
-	left, _, code := agentsRunning(ctx, d, owned, fleets)
+	left, _, code := agentsRunning(ctx, d, owned, fleets, engineNotStopped)
 	if code != 0 || len(left) == 0 {
 		return code
 	}

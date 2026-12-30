@@ -53,7 +53,7 @@ func TestRunOfAnAgentsNameIsAUsageError(t *testing.T) {
 	_, env, run := oneBuilder(t)
 	for _, kind := range []string{"builder-1", "ghost"} {
 		r := run("agent", "run", kind, "--apply")
-		if r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "tidy declares no kind called "+kind) {
+		if r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "tidy declares no kind called "+kind+": skein kind lists them") {
 			t.Errorf("run %s: exit %d, want usage naming it:\n%s", kind, r.Code, r.Out())
 		}
 	}
