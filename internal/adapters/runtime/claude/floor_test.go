@@ -62,19 +62,21 @@ func TestManagedSettings(t *testing.T) {
 	}
 }
 
-// ManagedPath is Claude's admin location on each system it names one for,
-// and "" elsewhere, never a guess.
+// The managed file has Claude's admin location for each system it names one
+// for, Windows among them, and ManagedPath is this system's.
 func TestManagedPath(t *testing.T) {
 	t.Parallel()
-	for goos, want := range map[string]string{
-		"darwin":  "/Library/Application Support/ClaudeCode/managed-settings.json",
-		"linux":   "/etc/claude-code/managed-settings.json",
-		"windows": `C:\Program Files\ClaudeCode\managed-settings.json`,
-		"freebsd": "",
+	for got, want := range map[string]string{
+		managed.Darwin:  "/Library/Application Support/ClaudeCode/managed-settings.json",
+		managed.Linux:   "/etc/claude-code/managed-settings.json",
+		managed.Windows: `C:\Program Files\ClaudeCode\managed-settings.json`,
 	} {
-		if got := ManagedPath(goos); got != want {
-			t.Errorf("ManagedPath(%q) = %q, want %q", goos, got, want)
+		if got != want {
+			t.Errorf("the managed file's path is %q, want %q", got, want)
 		}
+	}
+	if here, ok := managed.Here(); !ok || ManagedPath() != here {
+		t.Errorf("ManagedPath() = %q, want this system's %q", ManagedPath(), here)
 	}
 }
 

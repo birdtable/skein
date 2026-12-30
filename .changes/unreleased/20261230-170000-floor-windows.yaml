@@ -1,0 +1,4 @@
+body: >-
+  On Windows `skein doctor` names Claude's managed settings file, and with `[floor] write = true` `skein fleet init` and
+  `skein fleet start` write it where you have the rights to its folder; otherwise they say a person must place it.
+time: 2026-12-30T17:00:00.000000+01:00

@@ -22,18 +22,17 @@ import (
 // What it costs when this fails: a person installs a floor that turns bypass
 // off under a roster that runs in it, or none at all, since nothing says
 // where it goes.
-func TestDoctorPrintsTheFloorForAPersonToInstall(t *testing.T) { //nolint:paralleltest // serial: it swaps loginServiceHere and systemdHere, and newProject sets the environment
-	swap(t, &loginServiceHere, true)
-	swap(t, &systemdHere, false)
+func TestDoctorPrintsTheFloorForAPersonToInstall(t *testing.T) { //nolint:paralleltest // serial: it swaps loginServiceHere, and newProject sets the environment
+	swap(t, &loginServiceHere, false) // a system with no login service names its file too, as Windows
 	f := rosterFloor(envDirs(t), newProject(t, fmt.Sprintf(twoAgents, 2)).file)
-	if f == nil || f.Path != claude.ManagedPath("darwin") || len(f.Bypass) > 0 {
+	if f == nil || f.Path != claude.ManagedPath() || len(f.Bypass) > 0 {
 		t.Fatalf("the floor of a roster with no agent in bypass mode: %+v", f)
 	}
 	if f.Content != string(claude.ManagedSettings(contract.FloorOf(false).Values)) {
 		t.Errorf("the floor's content is not the managed file of a roster that keeps bypass off:\n%s", f.Content)
 	}
 	out, _ := capture(t, func() int { printDoctor(DoctorReport{Floor: f}); return 0 })
-	says(t, "doctor", out, "skein writes none: a person installs the file below as admin at "+claude.ManagedPath("darwin"),
+	says(t, "doctor", out, "skein writes none: a person installs the file below as admin at "+claude.ManagedPath(),
 		`"disableBypassPermissionsMode": "disable"`, `"allowManagedHooksOnly": true`)
 
 	b := rosterFloor(envDirs(t), newProject(t, bypassRoster()).file)
@@ -56,7 +55,7 @@ type floorRecorder struct {
 }
 
 func (*floorRecorder) ManagedFile(floor.Values) []byte { return nil }
-func (*floorRecorder) ManagedAt(string) string         { return "" }
+func (*floorRecorder) ManagedAt() string               { return "" }
 func (r *floorRecorder) WriteManaged(path string, _ []byte) error {
 	r.wrote = append(r.wrote, path)
 	return r.err

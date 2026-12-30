@@ -25,11 +25,11 @@ var loginServiceHere bool //nolint:gochecknoglobals // the machine's login servi
 var Service spec.Service
 
 // UseService wires s as the host of the Engine's unit, and whether it drives a login
-// service here, and which, from s's own word.
+// service here, from s's own word.
 func UseService(s spec.Service) {
 	Service = s
 	m := s.Manager()
-	loginServiceHere, systemdHere, serviceWays = m != spec.ManagerNone, m == spec.ManagerSystemd, s.Ways()
+	loginServiceHere, serviceWays = m != spec.ManagerNone, s.Ways()
 }
 
 var launchd = func() spec.Service { return Service } //nolint:gochecknoglobals // a test swaps the Engine's host

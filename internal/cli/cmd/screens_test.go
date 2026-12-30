@@ -15,6 +15,7 @@ import (
 	"github.com/birdtable/go-console/ui"
 
 	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -153,8 +154,6 @@ func TestTheREADMEsScreensAreWhatTheCommandsPrint(t *testing.T) {
 		{"init", "skein fleet init", true, func(t *testing.T) func() int {
 			t.Helper()
 			dryRun(t, true)
-			// a systemd machine's, so every system draws one picture
-			swap(t, &systemdHere, true)
 			swap(t, &loginServiceHere, true)
 			// and a release's, with skein-engine beside skein, so the fleet is registered
 			swap(t, &Runnable, func(string) bool { return true })
@@ -167,7 +166,8 @@ func TestTheREADMEsScreensAreWhatTheCommandsPrint(t *testing.T) {
 	for _, s := range cases {
 		fresh = [2]string{}
 		t.Run(s.name, func(t *testing.T) {
-			out := painted(t, s.hello, s.run(t))
+			// init names the floor's file where this system has it: the picture is a Linux one's
+			out := strings.ReplaceAll(painted(t, s.hello, s.run(t)), claude.ManagedPath(), "/etc/claude-code/managed-settings.json")
 			if !strings.Contains(out, "\x1b[") {
 				t.Fatalf("%s printed no colour:\n%s", s.title, out)
 			}

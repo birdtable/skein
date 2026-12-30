@@ -34,7 +34,7 @@ func readyMachine(d paths.Dirs, t *roster.Tree) ([]string, error) {
 	if err := ensurePlugin(d); err != nil {
 		return nil, fmt.Errorf("could not write skein's plugin: %w", err)
 	}
-	floor := func() []string { return floorSteps(plan.RosterFloor(t, floorSystem(), writesFloor(d))) } // it prints, so after the register line
+	floor := func() []string { return floorSteps(plan.RosterFloor(t, writesFloor(d))) } // it prints, so after the register line
 	if at := noEngineAt(d); at != "" {
 		return append([]string{fmt.Sprintf("put a release's %s at %s: %s is not there, so %s is not registered yet, and %s does it then",
 			engine.Program, ui.Name(at), engine.Program, t.Formation.Project, names.Expand(names.Tool+" {up}"))}, floor()...), nil
@@ -73,7 +73,7 @@ func readyForStart(ctx context.Context, fl *crew) error {
 		return fmt.Errorf("could not register %s: %w", fl.Roster.Project, err)
 	}
 	dropOldUnit(ctx, fl.Roster.Project)
-	f := plan.RosterFloor(fl.Tree, floorSystem(), writesFloor(fl.Dirs))
+	f := plan.RosterFloor(fl.Tree, writesFloor(fl.Dirs))
 	if f == nil || !f.Writes && !con.DryRun() { // it writes none, and init, doctor and a dry run say so: not each start
 		return nil
 	}
