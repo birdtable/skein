@@ -17,17 +17,17 @@ import (
 func TestOnThisOSMakesAConfigOrDataJoinNameSkeinsOwnFolder(t *testing.T) {
 	t.Parallel()
 	env := OnThisOS(t, map[string]string{
-		"XDG_CONFIG_HOME": isolate.TempDir(t), "XDG_STATE_HOME": isolate.TempDir(t), "XDG_DATA_HOME": isolate.TempDir(t),
+		VarConfig: isolate.TempDir(t), VarState: isolate.TempDir(t), VarData: isolate.TempDir(t),
 	})
 	d := Dirs(t, env)
 	for _, c := range []struct {
-		name, xdg, want string
+		name, key, want string
 	}{
-		{"config", "XDG_CONFIG_HOME", d.Config},
-		{"data", "XDG_DATA_HOME", d.Data},
+		{"config", VarConfig, d.Config},
+		{"data", VarData, d.Data},
 	} {
-		if got := filepath.Join(env[c.xdg], names.Tool); got != c.want {
-			t.Errorf("%s: Join(%s, %q) = %s, want Dirs's %s", c.name, c.xdg, names.Tool, got, c.want)
+		if got := filepath.Join(env[c.key], names.Tool); got != c.want {
+			t.Errorf("%s: Join(%s, %q) = %s, want Dirs's %s", c.name, c.key, names.Tool, got, c.want)
 		}
 	}
 }

@@ -20,13 +20,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/go-files/appdirs"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	"github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
-	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
@@ -264,9 +262,10 @@ func run(ctx context.Context, c proc.Cmd) (ran, error) {
 // sessions in, where the case sets no SKEIN_FAKE_TMUX_DIR of its own.
 const FakeTmuxDir = "fake-tmux"
 
-// The variables a case names its folders by, in the env it gives a run, on every
-// system: a run of skein where the system reads another one gets that one too
-// (runEnvFor), so a case names no system. They are written here alone.
+// The keys a case names its folders by, in the env it gives a run, on every
+// system: go-testkit's ChildEnv gives the run whichever variables its own
+// system reads for that folder (folders), so a case names no system. A key is
+// spelled as the variable Linux reads, since cases still write it out by hand.
 const (
 	VarHome   = "HOME"
 	VarConfig = "XDG_CONFIG_HOME"
@@ -274,31 +273,19 @@ const (
 	VarData   = "XDG_DATA_HOME"
 	VarCache  = "XDG_CACHE_HOME"
 	VarRun    = "XDG_RUNTIME_DIR"
-	// VarLocal is the one Windows reads for all of them but the home.
-	VarLocal = "LOCALAPPDATA"
 )
 
 // confined is what a run reads unless the test says otherwise: Claude's
 // session records from an empty folder of the test's own, never the
 // machine's ~/.claude; claude, Superset, launchctl, systemctl and hatch skein's Go stand-ins,
-// and tmux the same, placed for the case, never the machine's; no account switcher and no machine.toml; skein's
-// state folder, and the index in it, of the test's own; git's config only
-// what the test gives it; and no colour.
+// and tmux the same, placed for the case, never the machine's; no account switcher;
+// git's config only what the test gives it; and no colour. Its folders are
+// the test's own too (folders).
 func confined(t testing.TB) map[string]string {
 	t.Helper()
 	home := caseHome(t)
 	stand := standinsFor(t)
 	return map[string]string{
-		// git reads no host config: not the host's ~/.gitconfig, not
-		// $XDG_CONFIG_HOME/git/config, not the system's, whose insteadOf
-		// would send a test to github.com on the host's login. The global
-		// file is the case home's .gitconfig, which skein's git reads through
-		// gitrun's home, with no GIT_CONFIG_ variable; it holds one
-		// rewrite (noRemote).
-		// HOME is the case's own, the same for each of its runs and never
-		// another case's (#823): Main's is the whole package's, and a
-		// ~/.claude.json one case's start writes is not another's to read
-		VarHome:             home,
 		"CLAUDE_CONFIG_DIR": SignedIn(t, t.TempDir()),
 		"SKEIN_CLAUDE":      stand["claude"],
 		// gh is never the machine's: no ticket is read, and a held note is kept
@@ -306,12 +293,7 @@ func confined(t testing.TB) map[string]string {
 		// hatch only ever the fake: a clone reads armed, and nothing is installed
 		"SKEIN_HATCH":     stand["hatch"],
 		"SKEIN_CSWAP_DIR": filepath.Join(home, "no-switcher"),
-		VarConfig:         t.TempDir(),
-		VarState:          t.TempDir(),
-		// skein's plugin and agents land under XDG_DATA_HOME: the harness's
-		// own would be shared by every parallel case
-		VarData:    t.TempDir(),
-		"NO_COLOR": "1",
+		"NO_COLOR":        "1",
 		// tmux only ever the fake, holding its sessions in the case's home,
 		// the same folder for each of the case's runs: the child is no test
 		// binary, so tmuxexec's own guard (testing.Testing) does not reach
@@ -339,6 +321,70 @@ func confined(t testing.TB) map[string]string {
 		"SKEIN_FAKE_SYSTEMCTL_DIR": t.TempDir(),
 		"XPC_SERVICE_NAME":         "",
 	}
+}
+
+// folders is the environment of one run of t under env, its folders by what
+// they are for: each the one env names by its key, else one of t's own. It
+// returns the keys' folders beside it, as the run has them.
+//
+// The home is the case's own, the same for each of its runs and never another
+// case's (#823): Main's is the whole package's, and a ~/.claude.json one
+// case's start writes is not another's to read. git reads no host config: not
+// the host's ~/.gitconfig, not one in its config folder, not the system's,
+// whose insteadOf would send a test to github.com on the host's login. The
+// global file is the case home's .gitconfig, which skein's git reads through
+// gitrun's home, with no GIT_CONFIG_ variable; it holds one rewrite (noRemote).
+//
+// The config, state and data folders are new for each run: the harness's own
+// would be shared by every parallel case. What skein measures again
+// (facts/derived) is in the cache under the run's home, which ChildEnv puts
+// there. The run folder is ChildEnv's too, new for each run and short: an
+// Engine a run starts puts its socket in it, and with none in the package's one
+// temp folder, where the first case's Engine holds the name and every other's
+// ends. The temp folder stays the test process's, linked where that one is.
+//
+// Where the system keeps several of them in one folder, as Windows does, the
+// state folder the case names is that folder, then its config, data, cache and
+// run folder, the first it names: so a case that changes its home, or runs two
+// machines, keeps each one's folders.
+func folders(t testing.TB, env map[string]string) (*testkit.Env, map[string]string) {
+	t.Helper()
+	e := testkit.ChildEnv(t)
+	home := env[VarHome]
+	if _, named := env[VarHome]; !named {
+		home = caseHome(t)
+	}
+	if filepath.IsAbs(home) {
+		e.Set(testkit.Home, home)
+	}
+	e.Set(testkit.Temp, os.TempDir())
+	keys := []struct {
+		key   string
+		role  testkit.Role
+		fresh bool // new for each run, where ChildEnv's own is not
+	}{
+		{VarState, testkit.State, true},
+		{VarConfig, testkit.Config, true},
+		{VarData, testkit.Data, true},
+		{VarCache, testkit.Cache, false},
+		{VarRun, testkit.Runtime, false},
+	}
+	for _, k := range keys {
+		if dir := env[k.key]; filepath.IsAbs(dir) && !e.IsSet(k.role) {
+			e.Set(k.role, dir)
+		}
+	}
+	at := map[string]string{VarHome: home}
+	for _, k := range keys {
+		if k.fresh && !e.IsSet(k.role) {
+			e.Set(k.role, t.TempDir())
+		}
+		at[k.key] = e.Dir(k.role)
+		if dir, named := env[k.key]; named {
+			at[k.key] = dir
+		}
+	}
+	return e, at
 }
 
 // gitconfigs is a lock for each home noRemote writes the .gitconfig of,
@@ -458,50 +504,25 @@ func runEnv(t testing.TB, env map[string]string) []string {
 func runEnvFor(t testing.TB, binDir string, env map[string]string) []string {
 	t.Helper()
 	// Main points git's global file into its own folder; a run's git reads
-	// the case's HOME/.gitconfig instead, and no GIT_ variable.
+	// the case home's .gitconfig instead, and no GIT_ variable.
 	// And no variable naming a build cache, which `go test` hands down: doctor
 	// weighs each one, so every run of it walked the machine's own (#975).
-	out := slices.DeleteFunc(testkit.Clean(os.Environ()), func(kv string) bool {
+	e, homes := folders(t, env)
+	out := slices.DeleteFunc(e.Environ(), func(kv string) bool {
 		k, _, _ := strings.Cut(kv, "=")
 		return strings.HasPrefix(k, "GIT_") || slices.Contains(cacheKeys(), k)
 	})
-	homes := map[string]string{}
 	for k, v := range confined(t) {
 		if _, set := env[k]; !set {
 			out = append(out, k+"="+v)
 			homes[k] = v
 		}
 	}
+	// what the case names comes last, so it wins as written, an empty folder too
 	for k, v := range env {
 		if k != "PATH" {
 			out = append(out, k+"="+v)
 			homes[k] = v
-		}
-	}
-	// what skein measures again (facts/derived) is under the run's own
-	// HOME, as with no XDG_CACHE_HOME: the test binary's is the whole
-	// package's
-	if _, set := env[VarCache]; !set {
-		out = append(out, VarCache+"="+filepath.Join(homes[VarHome], ".cache"))
-	}
-	// An Engine a run starts puts its socket in the run folder, and with none
-	// in the package's one temp folder, where the first case's Engine holds the
-	// name and every other's ends. Each run has its own, as it has its own
-	// state folder: a client reads the socket's place from the state folder.
-	if _, set := env[VarRun]; !set && appdirs.HomeVar == VarHome {
-		out = append(out, VarRun+"="+testkit.ShortDir(t))
-	}
-	// Where appdirs.HomeVar is not HOME, appdirs reads no XDG variable either,
-	// only LOCALAPPDATA: it follows the state folder the case names, so a
-	// case that changes its HOME, or runs two machines, keeps each one's folders.
-	if _, set := homes[appdirs.HomeVar]; !set {
-		out = append(out, appdirs.HomeVar+"="+homes[VarHome])
-		if _, set := env[VarLocal]; !set {
-			base := filepath.Join(caseHome(t), "AppData", "Local")
-			if state, named := env[VarState]; named && filepath.IsAbs(state) {
-				base = filepath.Join(state, "local")
-			}
-			out = append(out, VarLocal+"="+base)
 		}
 	}
 	hold(t, homes)
@@ -530,23 +551,18 @@ func Dirs(t testing.TB, env map[string]string) paths.Dirs {
 	return d
 }
 
-// OnThisOS points env's config and data XDG variables at the folders skein
-// really uses on the system the suite runs, so a case that joins one of them
-// and "skein" lands where skein writes. On Linux and macOS the variables
-// already name those folders, so Dir(folder) is the variable itself and it
-// changes nothing. On Windows skein reads LOCALAPPDATA, not the XDG variables,
-// so config and data are pointed at the parent of skein's real folder and
-// LOCALAPPDATA is pinned to the base, derived from skein's own resolver
-// (Dirs), never from GOOS, so a later read of env names the same base. The
-// state folder is left alone: on Windows it is <base>\skein\State, which no
-// Join of a variable and "skein" can name, so a case reads it through Dirs.
+// OnThisOS points env's config and data keys at the folders skein really uses
+// on the system the suite runs, so a case that joins one of them and "skein"
+// lands where skein writes. On Linux and macOS the keys already name those
+// folders, and it changes nothing. On Windows the two are one folder with the
+// state folder (folders), so both are pointed at it, read from skein's own
+// resolver (Dirs) and never from GOOS. The state folder is left alone: on
+// Windows it is <base>\skein\State, which no Join of a key and "skein" can
+// name, so a case reads it through Dirs.
 // It adjusts env in place and returns it, and is safe to call more than once.
 func OnThisOS(t testing.TB, env map[string]string) map[string]string {
 	t.Helper()
 	d := Dirs(t, env)
-	if filepath.Join(env[VarConfig], names.Tool) != d.Config {
-		env[VarLocal] = filepath.Dir(d.Config)
-	}
 	env[VarConfig] = filepath.Dir(d.Config)
 	env[VarData] = filepath.Dir(d.Data)
 	return env

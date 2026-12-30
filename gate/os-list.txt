@@ -42,16 +42,10 @@ internal/kernel/retired/deny.go end-exe 1 - answered: go-proc's CommandNames giv
 internal/kernel/spec/service.go name-launchd 1 - goes with doctor_floor.go's rows, the one place that asks which manager it is; Ways() answers the rest
 internal/kernel/spec/service.go name-systemd 1 - goes with doctor_floor.go's rows, the one place that asks which manager it is; Ways() answers the rest
 internal/surfaces/cli/root/commands.go env-SHELL 2 - stays: words for a person about one system, or another program's own script
-internal/tooling/clitest/clitest.go env-APPDATA 1 - asked of platform 24 Dec: go-testkit to give a child's environment, its folders set and read by what they are for
-internal/tooling/clitest/clitest.go env-HOME 0 - journey sets a case's home by VarHome: the check can't see it, the name being a constant of clitest's; go-testkit's child environment takes its place
-internal/tooling/clitest/clitest.go env-HOME 1 - asked of platform 24 Dec: go-testkit to give a child's environment, its folders set and read by what they are for
-internal/tooling/clitest/clitest.go env-LOCALAPPDATA 1 - asked of platform 24 Dec: go-testkit to give a child's environment, its folders set and read by what they are for
-internal/tooling/clitest/clitest.go env-XDG 0 - enginetest names a case's folders by VarState, VarRun and VarConfig: the check can't see it, the name being a constant of clitest's; go-testkit's child environment takes its place
-internal/tooling/clitest/clitest.go env-XDG 0 - journey names a case's folders by VarConfig, VarData and VarState: the check can't see it, the name being a constant of clitest's; go-testkit's child environment takes its place
-internal/tooling/clitest/clitest.go env-XDG 5 - asked of platform 24 Dec: go-testkit to give a child's environment, its folders set and read by what they are for
+internal/tooling/clitest/clitest.go env-HOME 1 - the keys the cases name a run's folders by, spelled as Linux does: ChildEnv sets the folders; goes once the cases in acceptance, cli and cmd use the constants
+internal/tooling/clitest/clitest.go env-XDG 5 - the keys the cases name a run's folders by, spelled as Linux does: ChildEnv sets the folders; goes once the cases in acceptance, cli and cmd use the constants
 internal/tooling/clitest/clitest.go prog-launchctl 2 - stays: the stand-ins' own names; go-proc's Tool() gives each only by its manager's name
 internal/tooling/clitest/clitest.go prog-systemctl 2 - stays: the stand-ins' own names; go-proc's Tool() gives each only by its manager's name
-internal/tooling/clitest/clitest.go value-HomeVar 1 - asked of platform 24 Dec: go-testkit to give a child's environment, its folders set and read by what they are for
 internal/tooling/gate/carries.go path-usr 2 - stays: where a Linux package puts the program
 internal/tooling/gate/osreach.go path-dev 2 - stays: git's own words in a diff
 internal/tooling/isolate/home.go env-HOME 1 - stays: the one place a test's home is set, for every system

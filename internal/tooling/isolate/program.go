@@ -2,6 +2,7 @@ package isolate
 
 import (
 	"os"
+	"os/exec"
 	"testing"
 
 	"github.com/birdtable/go-testkit"
@@ -17,4 +18,16 @@ func WriteProgram(t testing.TB, path string, body []byte, mode os.FileMode) {
 	if err := testkit.WriteProgram(path, body, mode); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// Script writes body to path, where nothing is yet, as a shell script this account
+// can run, through WriteProgram. Its first line names the sh PATH finds, so a test
+// writes no system's path to a shell and no mode.
+func Script(t testing.TB, path, body string) {
+	t.Helper()
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	WriteProgram(t, path, []byte("#!"+sh+"\n"+body), os.FileMode(0o700))
 }
