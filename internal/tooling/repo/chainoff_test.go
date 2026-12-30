@@ -260,7 +260,7 @@ func ledgerReads(t *testing.T, r string) []string {
 	calls := map[string][]string{
 		"os": {"Getenv", "LookupEnv", "Environ"},
 	}
-	imports := []string{"internal/app/rostertree", "internal/machine", "internal/formation"}
+	imports := []string{"internal/app/rostertree", "internal/machine", "internal/domain/roster"}
 	fset, files, _ := goFiles(t, r, "internal/facts/ledger")
 	var out []string
 	for _, f := range files {

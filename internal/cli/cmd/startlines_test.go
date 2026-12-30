@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -43,7 +43,7 @@ func startPlays(t *testing.T, in played, code int, e ui.Ending, warnings []strin
 	closes := spec.EngineAction{Action: closingMark + e.Word(), Outcome: spec.EngineActionDone, Reason: closingReason(e)}
 	g.answers = append(g.answers, spec.EngineApplied{Code: code, Actions: append(slices.Clip(acts), closes)})
 	fl := &crew{}
-	fl.Roster = &formation.Formation{Project: "acme"}
+	fl.Roster = &roster.Formation{Project: "acme"}
 	fl.Agents = []plan.Agent{{Name: "hub"}, {Name: "steward", Parent: "hub"}, {Name: "e2e", Parent: "hub"}}
 	for i := len(fl.Agents); i < in.size; i++ {
 		fl.Agents = append(fl.Agents, plan.Agent{Name: "b-" + strconv.Itoa(i), Parent: "hub"})

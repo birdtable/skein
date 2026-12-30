@@ -6,8 +6,8 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/standdowns"
 	"github.com/birdtable/skein/internal/app/statusread"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -27,7 +27,7 @@ func keepResumed(a *AgentStatus) {
 // markAsked notes each running agent asked to stand down whose request no
 // hook has read yet: when it was asked, and why it may not have
 // been. A request a stop refused, or one already said, is not said again.
-func markAsked(f *formation.Formation, r *StatusReport) {
+func markAsked(f *roster.Formation, r *StatusReport) {
 	for i := range r.Agents {
 		a := &r.Agents[i]
 		if !contract.State(a.State).Running() || strings.Contains(a.Note, "stand-down asked") {

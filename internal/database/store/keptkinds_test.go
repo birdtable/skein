@@ -218,7 +218,7 @@ func BenchmarkKeptKindsSize(b *testing.B) {
 				k.given(spec.SpoolEvent{ID: fmt.Sprintf("%s-%d", kind, i), Project: "acme", Src: "hook", Kind: kind,
 					Agent: fmt.Sprintf("builder-%d", i%30), Session: fmt.Sprintf("0b8c2f6e-4d1a-4c3e-9f7a-%012d", i%60),
 					Machine: "box", TS: now.Add(-time.Duration(i) * 10 * time.Second),
-					Data: map[string]any{"rule": "gate", "outcome": "deny", "call": "Bash go test ./internal/engine/store/", "why": "a push to main"}})
+					Data: map[string]any{"rule": "gate", "outcome": "deny", "call": "Bash go test ./internal/database/store/", "why": "a push to main"}})
 				n++
 			}
 		}

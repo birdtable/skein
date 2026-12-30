@@ -14,12 +14,13 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/app/nowline"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -155,7 +156,7 @@ var commandRuns = map[string]func(ctx context.Context, file string, args map[str
 	},
 	names.VerbUp: func(ctx context.Context, file string, args map[string]string) int {
 		past, _ := strconv.ParseBool(args[argPastLimit]) //nolint:errcheck // absent is false
-		return upIn(ctx, PlanOptions{File: file, PastLimit: past, Account: args[accountKey]})
+		return upIn(ctx, PlanOptions{File: file, PastLimit: past, Account: args[accountKey], meant: strings.Fields(args[argMeant])})
 	},
 	names.VerbRun: runFromArgs, names.VerbPark: parkFromArgs, logNowCommand: logNowFromArgs, names.VerbStop: stopFromArgs, lifeLift: liftFromArgs,
 	lifeStandDown: func(ctx context.Context, file string, args map[string]string) int {
@@ -175,7 +176,7 @@ func startArgs(o StartOptions) map[string]string {
 // upArgs is one up round's Command args; its --json is a dry run's, which
 // hands nothing on.
 func upArgs(o PlanOptions) map[string]string {
-	return map[string]string{argPastLimit: strconv.FormatBool(o.PastLimit), accountKey: o.Account}
+	return map[string]string{argPastLimit: strconv.FormatBool(o.PastLimit), accountKey: o.Account, argMeant: strings.Join(o.meant, " ")}
 }
 
 // withCommands is the work of fl's worker, the roster at file: its Commands
@@ -278,7 +279,7 @@ func doCommand(ctx context.Context, file string, c spec.EngineCommand) spec.Engi
 	}
 	// its lines go to the process's log beside every fleet's, so the first
 	// and the last name whose they are
-	whose := fmt.Sprintf("%s's %s, asked by %s", c.Fleet, c.Command, cmp.Or(c.Caller, formation.Operator))
+	whose := fmt.Sprintf("%s's %s, asked by %s", c.Fleet, c.Command, cmp.Or(c.Caller, roster.Operator))
 	con.Info("%s", con.Note(whose+": begins"))
 	code, cut := inHand(context.WithValue(ctx, actingKey{}, a), c, whose, func(ctx context.Context) int { return run(ctx, file, c.Args) })
 	con.Info("%s", con.Note(whose+": ended "+cmp.Or(ending.KindOf(code), strconv.Itoa(code))))

@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -73,7 +73,7 @@ func runlogStuck(fl *crew) func(context.Context, []string, time.Time, string) er
 	return func(ctx context.Context, who []string, since time.Time, why string) error {
 		var leads []string
 		for _, name := range who {
-			if a, ok := fl.Roster.Agent(name); ok && a.Parent() != formation.Operator && !slices.Contains(leads, a.Parent()) {
+			if a, ok := fl.Roster.Agent(name); ok && a.Parent() != roster.Operator && !slices.Contains(leads, a.Parent()) {
 				leads = append(leads, a.Parent())
 			}
 		}

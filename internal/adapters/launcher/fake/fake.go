@@ -214,6 +214,17 @@ func (f *Launcher) linked(h spec.Handle) {
 	f.Links[h.Key] += "session_new"
 }
 
+// OpenDialog has h's session stand at screen, a dialog open before anything
+// is typed into it.
+func (f *Launcher) OpenDialog(h spec.Handle, screen string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.typed == nil {
+		f.typed, f.dialogs = map[string]string{}, map[string][]string{}
+	}
+	f.dialogs[h.Key] = []string{screen}
+}
+
 // Link is h's Remote Control link, "" for none.
 func (f *Launcher) Link(h spec.Handle) string {
 	f.mu.Lock()

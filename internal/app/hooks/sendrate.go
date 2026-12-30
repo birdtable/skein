@@ -13,7 +13,6 @@ import (
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -45,7 +44,7 @@ type RateVerdict struct {
 // is under the ceiling, in one step (spec.SendLog). A person's note is not
 // counted: the limit holds an agent's sends.
 func (s SendRate) Count(ctx context.Context) RateVerdict {
-	if s.DryRun || s.From == "" || s.From == formation.Operator || s.To == "" {
+	if s.DryRun || s.From == "" || s.From == roster.Operator || s.To == "" {
 		return RateVerdict{}
 	}
 	e := roster.Effective{}

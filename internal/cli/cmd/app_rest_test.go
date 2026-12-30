@@ -10,7 +10,6 @@ import (
 
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/runlog"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/tui"
 )
@@ -69,7 +68,7 @@ func TestWhoAFleetsStartBringsUpIsItsDryRuns(t *testing.T) {
 // What it costs when this fails: the app shows another day's lines as today's.
 func TestTheAppReadsTodaysRunLog(t *testing.T) {
 	t.Parallel()
-	f := &formation.Formation{Runs: &roster.Runs{Repo: "acme/fleet", Dir: "docs/runs"}}
+	f := &roster.Formation{Runs: &roster.Runs{Repo: "acme/fleet", Dir: "docs/runs"}}
 	now := time.Date(2026, 12, 10, 12, 30, 0, 0, time.UTC)
 	open := func(files map[string]string) func(*roster.Formation, roster.Runs) (spec.RunSource, error) {
 		return func(*roster.Formation, roster.Runs) (spec.RunSource, error) { return runlog.Fake{Logs: files}, nil }
@@ -78,7 +77,7 @@ func TestTheAppReadsTodaysRunLog(t *testing.T) {
 	if want := []string{"NOW (hub): at work", "NOW (e2e): idle"}; !slices.Equal(lines, want) || why != "" {
 		t.Errorf("today's log reads as %q (%s), not %q", lines, why, want)
 	}
-	if lines, why = dayLogOf(t.Context(), &formation.Formation{}, now, open(nil)); len(lines) != 0 || why == "" {
+	if lines, why = dayLogOf(t.Context(), &roster.Formation{}, now, open(nil)); len(lines) != 0 || why == "" {
 		t.Errorf("with no run log it reads as %q (%q)", lines, why)
 	}
 }

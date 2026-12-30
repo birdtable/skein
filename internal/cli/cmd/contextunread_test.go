@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -18,7 +17,7 @@ import (
 func TestAnUnreadContextReachesTheWatch(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: isolate.TempDir(t)}
-	r := newFleetRound(d, &formation.Formation{Project: "acme"}, roster.Machine{}, window{}, time.Now())
+	r := newFleetRound(d, &roster.Formation{Project: "acme"}, roster.Machine{}, window{}, time.Now())
 	low := 1000
 	var g fleet
 	for name, s := range map[string]AgentStatus{
@@ -30,7 +29,7 @@ func TestAnUnreadContextReachesTheWatch(t *testing.T) {
 		"unknown-but-low": {Context: &low},
 		"rise-unread":     {State: "working", Context: &low, ContextRise: &spec.ContextRise{Unread: true}},
 	} {
-		g.gatherAgent(context.Background(), r, formation.Agent{Name: name}, s)
+		g.gatherAgent(context.Background(), r, roster.Agent{Name: name}, s)
 	}
 	// an agent that is down has no climb to keep open; one whose state was not
 	// read may be running, and is not told twice for it

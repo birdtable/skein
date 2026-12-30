@@ -9,8 +9,8 @@ import (
 
 	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/app/rostertree"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/engine/orchestrator/anchoring"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -59,7 +59,7 @@ func (*madeUpService) Verify(context.Context, spec.Head, spec.Receipt) error { r
 // none, or one that never asked sends its head outside.
 func TestTheWorkersRoundAnchorsTheChain(t *testing.T) { //nolint:paralleltest // serial: it sets anchoring's wiring
 	dir := isolate.TempDir(t)
-	load := func(record string) *formation.Formation {
+	load := func(record string) *roster.Formation {
 		f, err := rostertree.ParseRoster(filepath.Join(dir, "skein.toml"), []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n"+record+"[agents]\ne2e = { kind = \"e2e\", repo = \"acme/hq\" }\n"))
 		if err != nil {
 			t.Fatal(err)
@@ -71,7 +71,7 @@ func TestTheWorkersRoundAnchorsTheChain(t *testing.T) { //nolint:paralleltest //
 	t.Cleanup(func() { anchoring.Door, anchoring.Anchors, anchoring.Keep = wasDoor, wasTo, wasKeep })
 	anchoring.Door = func(string) spec.EngineAnchors { return door }
 	asked := 0
-	anchoring.Anchors = map[string]func(string, string) (spec.Anchor, error){formation.AnchorService: func(string, string) (spec.Anchor, error) {
+	anchoring.Anchors = map[string]func(string, string) (spec.Anchor, error){roster.AnchorService: func(string, string) (spec.Anchor, error) {
 		asked++
 		return service, nil
 	}}

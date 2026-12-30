@@ -114,7 +114,7 @@ func Round(ctx context.Context, project string, findings []Finding, d Deps) ([]S
 	var failed []error
 	r := notice.Round{Project: project, Notify: d.Notify, Now: now, Asks: asks, Store: d.Notices, Unattended: d.Unattended, Tell: d.Tell,
 		Keep: func(n spec.Notice) bool {
-			return d.Only || kept(n.Ask, findings, now) || unreadOf(n.Ask, ContextNear, d.ContextUnread) || unreadOf(n.Ask, QuietOnLive, d.QuietUnread)
+			return d.Only || kept(n.Ask, findings, now) || unreadOf(n.Ask, ContextNear, d.ContextUnread) || unreadOf(n.Ask, ContextStuck, d.ContextUnread) || toldStuck(n, now) || unreadOf(n.Ask, QuietOnLive, d.QuietUnread)
 		},
 		Send: func(ctx context.Context, rows []spec.Notice, text string) error {
 			err := send(ctx, project, rows, text, findingOf(rows[0], byKey), d)
@@ -164,6 +164,9 @@ func ask(f Finding, now time.Time) notice.Ask {
 		kind = formation.NoticeAsk
 	}
 	a := notice.Ask{Key: f.Key(), Agent: f.Agent, Lead: f.Lead, Kind: kind, Text: f.Line(now), NoPerson: f.Kind == ItemBudget}
+	if f.Kind == ContextNear || f.Kind == ContextStuck {
+		a.NoPerson = true // nobody further up than the agent's lead hears of it
+	}
 	if f.Kind == TurnContinue || f.Kind == TurnResumed {
 		// the agent's own continue: its text is the prompt, and no person
 		// is routed it
@@ -206,6 +209,14 @@ func kept(key string, findings []Finding, now time.Time) bool {
 		}
 	}
 	return true
+}
+
+// toldStuck is whether n is a lead's ContextStuck note sent within
+// contextQuiet: it stays open past a compaction, so the next climb's is not
+// told.
+func toldStuck(n spec.Notice, now time.Time) bool {
+	_, rest, ok := strings.Cut(n.Ask, "|")
+	return ok && strings.HasPrefix(rest, ContextStuck+"|") && n.State == spec.NoticeSent && now.Sub(n.Created) < contextQuiet
 }
 
 // unreadOf is whether the ask key is an agent's finding of kind and the
@@ -262,6 +273,9 @@ func send(ctx context.Context, project string, rows []spec.Notice, text string, 
 
 // then is what skein does about f, said after its line to an agent.
 func then(f Finding) string {
+	if f.Kind == ContextNear || f.Kind == ContextStuck {
+		return "" // its line says what to do, and it goes no further up
+	}
 	if isCI(f.Kind) {
 		return ". skein tells you and acts on nothing: read the run and carry on."
 	}

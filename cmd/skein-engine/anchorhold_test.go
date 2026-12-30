@@ -1,6 +1,6 @@
 //go:build cgo
 
-package store
+package main
 
 import (
 	"context"
@@ -8,7 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/database/store"
 	"github.com/birdtable/skein/internal/engine/orchestrator/anchoring"
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -28,6 +30,26 @@ func (s stuck) Anchor(ctx context.Context, _ spec.Head) (spec.Receipt, error) {
 
 func (stuck) Verify(context.Context, spec.Head, spec.Receipt) error { return nil }
 
+// nextLine appends a line of acme's on machine box to w, sealed onto its
+// head, and returns the new head.
+func nextLine(ctx context.Context, t *testing.T, w *store.Writer) spec.Head {
+	t.Helper()
+	head, err := w.Head(ctx, "box")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := ledger.Next(head, ledger.Line{Machine: "box", At: time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC),
+		Project: "acme", Agent: "builder-2", Action: "stop", Reason: "on the roster"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := w.Append(ctx, b)
+	if err != nil {
+		t.Fatalf("the line after %d: %v", head.Seq, err)
+	}
+	return next
+}
+
 // An anchor that does not answer holds no line of the chain back: the
 // writer takes the next line while the send is out, and the send that then
 // fails is a gap over the head it was asked for.
@@ -36,7 +58,7 @@ func (stuck) Verify(context.Context, spec.Head, spec.Receipt) error { return nil
 // the fleet's ledger.
 func TestAnAnchorOutHoldsNoChainLine(t *testing.T) {
 	t.Parallel()
-	w, err := OpenWriter(t.Context(), "")
+	w, err := store.OpenWriter(t.Context(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +67,8 @@ func TestAnAnchorOutHoldsNoChainLine(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	asked := chain(t, w, "acme", 2)
+	nextLine(t.Context(), t, w)
+	asked := nextLine(t.Context(), t, w)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	anchor := stuck{out: make(chan struct{}), fail: make(chan struct{})}
@@ -60,10 +83,7 @@ func TestAnAnchorOutHoldsNoChainLine(t *testing.T) {
 	case err := <-done:
 		t.Fatalf("the round ended without a send: %v", err)
 	}
-	next, err := w.Append(ctx, sealed(t, "acme", 3, "stop", asked.Hash))
-	if err != nil {
-		t.Fatalf("a line while the send is out: %v", err)
-	}
+	next := nextLine(ctx, t, w) // while the send is out
 	close(anchor.fail)
 	if err := <-done; err != nil {
 		t.Fatal(err)

@@ -17,9 +17,9 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/brief"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/facts/runlog"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -281,7 +281,9 @@ func TestEachTeamsBriefReadsItsOwnRepo(t *testing.T) {
 		}
 		return &Project{Tree: tr}, nil
 	}
-	x.d.Runs = func(_ *formation.Formation, r formation.Runs) (runlog.Source, error) { return byRepo[r.Repo], nil }
+	x.d.Runs = func(_ *domainroster.Formation, r domainroster.Runs) (runlog.Source, error) {
+		return byRepo[r.Repo], nil
+	}
 	p, err := x.d.Load("acme")
 	if err != nil {
 		t.Fatal(err)
@@ -355,7 +357,7 @@ func (s staleLogs) Files(ctx context.Context) ([]string, error) {
 // ticket again.
 func TestABriefReadsAStaleRunLogAndSaysSo(t *testing.T) {
 	x := newFixture(t, "builder-2", "building")
-	x.d.Runs = func(*formation.Formation, formation.Runs) (runlog.Source, error) {
+	x.d.Runs = func(*domainroster.Formation, domainroster.Runs) (runlog.Source, error) {
 		return staleLogs{runlog.Fake{Logs: map[string]string{"docs/runs/2026-10-21.md": "- NOW (builder-2): shop#41 at 3f2a9c1\n"}}}, nil
 	}
 	p, err := x.d.Load("acme")

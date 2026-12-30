@@ -38,7 +38,6 @@ If you're looking for something, start here.
                  budget, the ask through a restart, and an unanswered ask handed to skein
     facts/       the architecture design's L2: the stores of what happened, each the one place its file
                  is read and written (below)
-    formation/   domain/roster's names, forwarded until their last reader takes them there
     app/rostertree/  machine.toml, skein.toml, kinds/ and agents/ read from disk, each file once,
                  for domain/roster to merge into one effective config
     domain/state/  the eleven states, derived from what the runtime read (the architecture design, L3)
@@ -54,7 +53,7 @@ If you're looking for something, start here.
                  account once, as a value (kernel/spec.Account), and imports no machine.toml
     facts/registry/  the projects on this machine (rows of the machine's database); which one a
                  command means is app/projectscope's
-    engine/store/ the Store port (kernel/spec.Store) on DuckDB, in one file or in memory, with
+    database/store/ the Store port (kernel/spec.Store) on DuckDB, in one file or in memory, with
                  the download and autoload of extensions off; built with cgo alone, and
                  the only importer of database/sql. One
                  database per fleet, <state>/<fleet>/fleet.duckdb, and the machine's own,
@@ -162,8 +161,6 @@ same session.
 
 ## The rest
 
-    formation/   forward.go: domain/roster's names, as formation named them, until their last reader
-                 takes them there
     domain/roster/  build.go (the roster of a Doc), roster.go (the file's shape and Validate), starter.go (what init writes),
                  machine.go and machine_*.go (machine.toml's tables; BuildMachine makes them of a Doc),
                  keys.go (the settings' table), tree.go (config's files as one tree, each key checked),
@@ -252,7 +249,7 @@ same session.
                  user's one engine lock (lock.go, go-files' lock), open the
                  machine's database and the door, say where it listens, answer until stopped,
                  close every database, and Fleets, the Keeper, a fleet owned with its
-                 database open (Databases, which the program hands in from engine/store) and
+                 database open (Databases, which the program hands in from database/store) and
                  a loop of its own in this process (worker/'s Run), kept in the machine's database's
                  engine_fleets, which a new process owns again before it listens
     view/read/   fills every shape from the readers above, over tooling/readtest's

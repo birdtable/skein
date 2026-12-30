@@ -18,7 +18,7 @@ import (
 )
 
 // A Step is a repo's setup step as the roster declares it
-// (formation.Setup, field for field, so one converts to the other): the
+// (roster.Setup, field for field, so one converts to the other): the
 // command, its job, when it runs, the files whose change runs it again and
 // the environment it is given.
 type Step struct {

@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 )
@@ -45,7 +45,7 @@ func (oneAsk) ListsAsOne() {}
 func TestARoundListsTheLauncherOnce(t *testing.T) {
 	t.Parallel()
 	a := &asks{}
-	c := &Crew{Launcher: oneAsk{a}, Roster: &formation.Formation{Project: "acme"}}
+	c := &Crew{Launcher: oneAsk{a}, Roster: &roster.Formation{Project: "acme"}}
 	held, all, err := c.listOnce(t.Context())
 	if err != nil || all == nil {
 		t.Fatalf("listOnce: %v, listing %v", err, all)
@@ -69,7 +69,7 @@ func TestARoundListsTheLauncherOnce(t *testing.T) {
 func TestALauncherThatIsNotOneAskIsAskedTwice(t *testing.T) {
 	t.Parallel()
 	a := &asks{}
-	c := &Crew{Launcher: a, Roster: &formation.Formation{Project: "acme"}}
+	c := &Crew{Launcher: a, Roster: &roster.Formation{Project: "acme"}}
 	held, all, err := c.listOnce(t.Context())
 	if err != nil || all != nil || len(held) != 1 {
 		t.Fatalf("listOnce: held %v, listing %v, %v", held, all, err)
@@ -90,7 +90,7 @@ func TestALauncherThatIsNotOneAskIsAskedTwice(t *testing.T) {
 func TestARoundsLauncherListCalls(t *testing.T) {
 	t.Parallel()
 	round := func(l spec.Launcher) {
-		c := &Crew{Launcher: l, Roster: &formation.Formation{Project: "acme"}}
+		c := &Crew{Launcher: l, Roster: &roster.Formation{Project: "acme"}}
 		w := plan.World{Observed: map[string]plan.Observed{}}
 		w.Fleet.MachineBy = map[string]int{}
 		_, all, _ := c.listOnce(t.Context())

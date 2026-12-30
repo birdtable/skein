@@ -49,7 +49,7 @@ func shown(t *testing.T) (file string, moves []string) {
 //
 // What it costs when this fails: a person asks what one agent does and is told
 // a part of it, or a script reads a shape that moved.
-func TestGoldenAgentShow(t *testing.T) {
+func TestGoldenAgentShow(t *testing.T) { //nolint:paralleltest // serial: shown sets the environment and swaps the package's seams
 	file, moves := shown(t)
 	o := ConfigOptions{File: file, Agent: "builder-2"}
 	out, code := capture(t, func() int { return AgentShow(t.Context(), envDirs(t), o) })
@@ -97,7 +97,7 @@ func TestAgentShowSaysAnUnreadStatusAndShowsTheRest(t *testing.T) {
 //
 // What it costs when this fails: a stopped agent shows its last start as if it
 // were still up.
-func TestAgentShowOfAnAgentThatIsOff(t *testing.T) {
+func TestAgentShowOfAnAgentThatIsOff(t *testing.T) { //nolint:paralleltest // serial: shown sets the environment and swaps the package's seams
 	file, _ := shown(t)
 	home := os.Getenv("CLAUDE_CONFIG_DIR")
 	if err := os.WriteFile(filepath.Join(home, "fake-agents.json"), []byte("[]"), 0o600); err != nil {
@@ -131,7 +131,7 @@ func TestAgentShowOfAnAgentThatIsOff(t *testing.T) {
 // acme, and its --json holds the same text.
 //
 // What it costs when this fails: a person reads a brief no agent is given.
-func TestGoldenAgentBrief(t *testing.T) {
+func TestGoldenAgentBrief(t *testing.T) { //nolint:paralleltest // serial: shown sets the environment and swaps the package's seams
 	file, moves := shown(t)
 	o := FloorOptions{File: file, Agent: "builder-2"}
 	text, code := capture(t, func() int { return AgentBrief(t.Context(), envDirs(t), o) })

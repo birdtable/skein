@@ -201,6 +201,11 @@
 11 internal/cli/cmd/watchhost_test.go
 2 internal/cli/cmd/withyou_test.go
 8 internal/cli/cmd/workspace_test.go
+2 internal/database/store/backup_test.go
+3 internal/database/store/databases_test.go
+3 internal/database/store/enginefleets_test.go
+7 internal/database/store/factrows_test.go
+6 internal/database/store/projects_test.go
 3 internal/domain/attribution/internal/cause/cli_test.go
 1 internal/domain/brief/contract_test.go
 6 internal/domain/brief/dropped_test.go
@@ -230,12 +235,6 @@
 6 internal/engine/host/process/fleets_test.go
 1 internal/engine/host/worker/worker_test.go
 1 internal/engine/orchestrator/loop/kept_rows_test.go
-2 internal/engine/store/backup_test.go
-3 internal/engine/store/databases_test.go
-3 internal/engine/store/enginefleets_test.go
-7 internal/engine/store/factrows_test.go
-6 internal/engine/store/projects_test.go
-1 internal/engine/store/restart_test.go
 2 internal/facts/inbox/inbox_test.go
 2 internal/facts/ledger/withyou_test.go
 1 internal/facts/roster/read/companions_test.go

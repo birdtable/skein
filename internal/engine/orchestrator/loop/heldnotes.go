@@ -27,7 +27,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/kernel/tickets"
 	"github.com/birdtable/skein/internal/plan"
@@ -166,7 +166,7 @@ func (c *Crew) tellSender(ctx context.Context, agent string, n Note, why string)
 	if n.From == agent {
 		return
 	}
-	if _, ok := c.Roster.Agent(n.From); !ok || n.From == formation.Operator {
+	if _, ok := c.Roster.Agent(n.From); !ok || n.From == roster.Operator {
 		return
 	}
 	at := c.Now()

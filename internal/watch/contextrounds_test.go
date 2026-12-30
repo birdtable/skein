@@ -17,13 +17,16 @@ import (
 
 // inbox keeps the notes posted to it as the fleet's does: a note of an id
 // it holds already changes nothing, and one with no id is a note of its own.
-type inbox struct{ notes []spec.InboxNote }
+type inbox struct {
+	notes []spec.InboxNote
+	to    []string // each note's agent
+}
 
 func (b *inbox) post(_ context.Context, _ paths.Dirs, _, agent string, n spec.InboxNote) error {
 	if n.ID != "" && slices.ContainsFunc(b.notes, func(h spec.InboxNote) bool { return h.ID == n.ID }) {
 		return nil
 	}
-	b.notes = append(b.notes, n)
+	b.notes, b.to = append(b.notes, n), append(b.to, agent)
 	return nil
 }
 

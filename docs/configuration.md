@@ -78,13 +78,23 @@ A turn the switch cuts off ends on "This session belongs to another account, so 
 sent", and the session asks which account to use at its next message. `skein agent` shows such an
 agent as `waiting on you`, with what to do.
 
+`account_dialog` in the roster (`fresh`, `resume` or `report`) applies at a start only. It says what
+a start does with a conversation another account wrote, and changes nothing in a session that
+already runs when the login moves. Such a session stays as it is until a person answers its dialog,
+or until it is paused and started again, when `account_dialog` decides. `approve_moves` is written
+before a start too, never at the moment of a switch. What is typed into the dialog is lost, so skein
+types nothing into a session whose pane shows it: the relink is logged `unlinked`, and `skein agent`
+says the agent waits at the dialog. A note is handed over by the session's hook and never typed, and
+the session reads it once the dialog is answered.
+
 A switch also drops Remote Control from every session that runs with it (`remote_control`).
 After one, skein links each such agent again once it is idle at its prompt, in two steps:
 
 1. The `relink`. skein types `/remote-control` into the session, reads its pane, and presses
    Enter only on "Enable Remote Control" or on the linked panel's "Continue". It logs
    `relinked` once the session's own record holds a link, and `unlinked` with why when none
-   comes. It tries three times for one account, then leaves the agent to you. A link it
+   comes. Where an account is unread it types nothing, and `skein fleet start -n` says which one is.
+   It tries three times for one account, then leaves the agent to you. A link it
    made that is gone later is made again; one your start made, and you turned off, is left. Since Claude Code
    2.1.347 the line takes no name, so the agent comes back as `<agent>`, without its fleet.
    Before that version skein types the full name after it.
@@ -596,7 +606,7 @@ fleet's. Before a day of them goes, the sweep rolls it up: one row a kind, outco
 with the count of calls, the failures and the median and 99th percentile of a call's time, kept for
 good, so an old day reads as its calls, never as none. A parser's checkpoint is kept only for a
 file read in the last `edge_ok_days`; a file that grows after its checkpoint went is read again
-from its start. Every table's rule, one line each, is `internal/engine/store/keeping.go`.
+from its start. Every table's rule, one line each, is `internal/database/store/keeping.go`.
 `keep_days`, `edge_ok_days` or `edge_failed_days` = 0 keeps those rows for good, an age limit of
 none; `skein fleet check` refuses any of them under 0, a `note_keep_days` under 1 and a `sweep_every` under an
 hour, naming the key.
@@ -845,6 +855,7 @@ round starts on:
   `idle_timeout`, `restart_after` or restart gap, its pause for a start that
   waits on room, a stall, a held note, a wait on a person, a turn to
   continue, or the end of your focus on it;
+- a note an idle agent's hook has not taken a few seconds after it was sent;
 - a working agent unheard for `silence_read`.
 
 An agent whose own `skein job` holds or waits for a slot is not idle: no
@@ -866,9 +877,9 @@ most, until one reads it.
 A round starts 5 seconds after the last one ended at the soonest. After a
 round that took long the wait is twice as long as it took, 30 seconds at the
 most, and what happened meanwhile is one round. A command never waits for it,
-and three things end it: a message kept for an agent, an agent `skein agent
-send` paused to resume it with its notes, and a turn that ends in an agent
-asked to stand down. `skein engine` says each fleet's wait.
+and four things end it: a message kept for an agent, a note an idle agent's
+hook did not take, an agent paused to resume it with its notes, and a turn
+that ends in an agent asked to stand down. `skein engine` says each fleet's wait.
 
 A tool call starts no round. `[sweep]` says how often it runs one anyway,
 the safety round, and whether that round starts again an on-demand agent

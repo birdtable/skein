@@ -13,7 +13,6 @@ import (
 
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/roster/edit"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -31,7 +30,7 @@ type rosterEdit struct {
 
 // moves says what the change takes of each agent, members by name whether or
 // not their config changes, and is the agents it restarts.
-func (e rosterEdit) moves(members []formation.Agent) []move {
+func (e rosterEdit) moves(members []roster.Agent) []move {
 	moves := keeps(e.dirs, e.before, e.after, members)
 	for _, w := range restartWrites(e.dirs, e.file, moves) {
 		con.Info("%s", con.Attn("warning: "+w))
@@ -52,7 +51,7 @@ func (e rosterEdit) write(ctx context.Context, moves []move, done string) int {
 
 // changeTeam gives a team that is there what o names: another lead, another
 // share, the fleet another cap.
-func changeTeam(ctx context.Context, d paths.Dirs, t *roster.Tree, was formation.Team, o TeamOptions) int {
+func changeTeam(ctx context.Context, d paths.Dirs, t *roster.Tree, was roster.Team, o TeamOptions) int {
 	f := t.Formation
 	table := "[teams." + o.Team + "]"
 	switch {
@@ -114,7 +113,7 @@ func orNone(name string) string {
 
 // A reporting is an agent and who it reports to from now on.
 type reporting struct {
-	agent formation.Agent
+	agent roster.Agent
 	to    string
 }
 
@@ -122,7 +121,7 @@ type reporting struct {
 // a team that had none: lead reports to whoever was did, was reports to lead,
 // and so does each of the team that reported to was, or to nobody. Where lead
 // is above was already it stays where it is, which keeps the tree a tree.
-func newLead(f *formation.Formation, team, was, lead string) ([]reporting, string) {
+func newLead(f *roster.Formation, team, was, lead string) ([]reporting, string) {
 	a, ok := f.Agent(lead)
 	switch {
 	case !ok:
@@ -130,7 +129,7 @@ func newLead(f *formation.Formation, team, was, lead string) ([]reporting, strin
 	case a.Team != "" && a.Team != team:
 		return nil, fmt.Sprintf("%s is on team %s, and a team's lead is one of its own agents", lead, a.Team)
 	}
-	above := formation.Operator
+	above := roster.Operator
 	if old, ok := f.Agent(was); ok {
 		above = old.Parent()
 	}
@@ -144,7 +143,7 @@ func newLead(f *formation.Formation, team, was, lead string) ([]reporting, strin
 			continue
 		}
 		// one that is above was has the new lead under it, and stays there
-		top := m.Parent() == formation.Operator && !leads(f, m.Name, was)
+		top := m.Parent() == roster.Operator && !leads(f, m.Name, was)
 		if m.Name == was || m.Parent() == was || top {
 			out = append(out, reporting{m, lead})
 		}
@@ -158,7 +157,7 @@ func newLead(f *formation.Formation, team, was, lead string) ([]reporting, strin
 }
 
 // leads is whether name is above agent, at any height.
-func leads(f *formation.Formation, name, agent string) bool {
+func leads(f *roster.Formation, name, agent string) bool {
 	for a, ok := f.Agent(agent); ok; a, ok = f.Agent(a.Parent()) {
 		if a.Parent() == name {
 			return true
@@ -182,7 +181,7 @@ func setReports(src []byte, team string, rs []reporting) ([]byte, error) {
 		}
 		switch {
 		case r.to == r.agent.Parent():
-		case r.to == formation.Operator:
+		case r.to == roster.Operator:
 			unset = append(unset, "reports_to")
 		default:
 			set["reports_to"] = r.to
@@ -202,7 +201,7 @@ func setReports(src []byte, team string, rs []reporting) ([]byte, error) {
 // applyReports says each line e changes of rs, then writes it.
 func applyReports(ctx context.Context, e rosterEdit, rs []reporting, done string) int {
 	f := e.before.Formation
-	var members []formation.Agent
+	var members []roster.Agent
 	for _, r := range rs {
 		if now, ok := e.after.Formation.Agent(r.agent.Name); ok && (now.Parent() != r.agent.Parent() || now.Team != r.agent.Team) {
 			var says []string
@@ -260,15 +259,15 @@ func Update(ctx context.Context, d paths.Dirs, o UpdateOptions) int {
 }
 
 // updateRefusal is the agent o names, or why it can't report to o.Lead.
-func updateRefusal(f *formation.Formation, o UpdateOptions) (formation.Agent, string) {
+func updateRefusal(f *roster.Formation, o UpdateOptions) (roster.Agent, string) {
 	a, ok := f.Agent(o.Name)
 	_, known := f.Agent(o.Lead)
 	switch {
 	case !ok:
 		return a, f.Project + " has no agent called " + o.Name
 	case o.Lead == "":
-		return a, "name who " + o.Name + " reports to: --lead <agent>, or --lead " + formation.Operator + " for nobody"
-	case !known && o.Lead != formation.Operator:
+		return a, "name who " + o.Name + " reports to: --lead <agent>, or --lead " + roster.Operator + " for nobody"
+	case !known && o.Lead != roster.Operator:
 		return a, f.Project + " has no agent called " + o.Lead + " to report to"
 	case o.Lead == o.Name:
 		return a, o.Name + " can't report to itself"

@@ -111,3 +111,29 @@ func TestToolAfterUnread(t *testing.T) {
 		t.Errorf("a failure with no response: %v, want ok false and no size", l.Data)
 	}
 }
+
+// A one-shot's line keeps its id, fire time and redacted prompt, a
+// CronDelete's the id it dropped, and a recurring job's neither (R9).
+func TestAScheduledCheckIsKeptOnItsLine(t *testing.T) {
+	t.Parallel()
+	cron := func(tool string, in, out map[string]any) map[string]any {
+		p := post(hooks.EvPostToolUse, out)
+		p["tool_name"], p["tool_input"] = tool, in
+		return p
+	}
+	in := map[string]any{"cron": "52 4 24 12 *", "prompt": "read the run", "recurring": false}
+	out := map[string]any{"id": "d865be2a", "recurring": false, "nextFireAt": 1798087920000}
+	l, _ := toolAfterLine(t, cron("CronCreate", in, out))
+	if l.Data["check"] != "d865be2a" || l.Data["check_at"] != "2026-12-24T04:52:00Z" || l.Data["check_prompt"] != "read the run" {
+		t.Errorf("a one-shot: %v", l.Data)
+	}
+	l, _ = toolAfterLine(t, cron("CronDelete", map[string]any{"id": "d865be2a"}, map[string]any{"id": "d865be2a"}))
+	if l.Data["check_dropped"] != "d865be2a" || l.Data["check"] != nil {
+		t.Errorf("a delete: %v", l.Data)
+	}
+	out["recurring"] = true
+	l, _ = toolAfterLine(t, cron("CronCreate", in, out))
+	if l.Data["check"] != nil || l.Data["check_prompt"] != nil {
+		t.Errorf("a recurring job: %v", l.Data)
+	}
+}

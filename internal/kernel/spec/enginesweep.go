@@ -31,21 +31,21 @@ type SweepRule struct {
 // A UsedSizer is a database that says how many bytes its rows hold now: its
 // used blocks, which fall as soon as a delete is checkpointed, where its
 // file's size falls only once it is compacted.
-type UsedSizer interface { //nolint:iface // a port: engine/store fills it and the Engine's process calls it, outside spec
+type UsedSizer interface { //nolint:iface // a port: database/store fills it and the Engine's process calls it, outside spec
 	UsedBytes(ctx context.Context) (int64, error)
 }
 
 // An EdgeSweeper is a database that rolls up and deletes the rows of
 // skein's outside calls of the days before okBefore, successful ones, and
 // before failedBefore, failed ones.
-type EdgeSweeper interface { //nolint:iface // a port: engine/store fills it and the Engine's process calls it, outside spec
+type EdgeSweeper interface { //nolint:iface // a port: database/store fills it and the Engine's process calls it, outside spec
 	SweepEdges(ctx context.Context, okBefore, failedBefore time.Time) ([]Swept, error)
 }
 
 // An EdgeTrimmer deletes the rows of skein's outside calls written before
 // a cut-off, to any hour and with no day's rollup, and checkpoints, so what
 // it held is free: a size limit's first step, before any detail goes.
-type EdgeTrimmer interface { //nolint:iface // a port: engine/store fills it and the Engine's process calls it, outside spec
+type EdgeTrimmer interface { //nolint:iface // a port: database/store fills it and the Engine's process calls it, outside spec
 	TrimEdges(ctx context.Context, before time.Time) (Swept, error)
 }
 
@@ -62,13 +62,13 @@ type Swept struct {
 // A Sweeper is a database whose detail ages out: Sweep deletes each detail
 // table's rows written before cutoff, of a session whose total is written
 // or of none, keeping any row a kept row names, and then checkpoints.
-type Sweeper interface { //nolint:iface // a port: engine/store fills it and the Engine's process calls it, outside spec
+type Sweeper interface { //nolint:iface // a port: database/store fills it and the Engine's process calls it, outside spec
 	Sweep(ctx context.Context, cutoff time.Time) ([]Swept, error)
 }
 
 // A NoteKeeper is a database that says whether a long note's file is still
 // needed: named by a note not yet taken, or by one taken at or after since.
-type NoteKeeper interface { //nolint:iface // a port: engine/store fills it and the Engine's process calls it, outside spec
+type NoteKeeper interface { //nolint:iface // a port: database/store fills it and the Engine's process calls it, outside spec
 	NoteNeeded(ctx context.Context, path string, since time.Time) (bool, error)
 }
 
@@ -111,6 +111,6 @@ type Compacted struct {
 // in its place once a delete has freed at least rule's share of it, so the
 // file gives back what the delete left. A compaction that fails leaves the
 // file as it was and says why.
-type Compactor interface { //nolint:iface // a port: engine/store fills it and the Engine's process calls it, outside spec
+type Compactor interface { //nolint:iface // a port: database/store fills it and the Engine's process calls it, outside spec
 	Compact(ctx context.Context, rule CompactRule) (Compacted, error)
 }

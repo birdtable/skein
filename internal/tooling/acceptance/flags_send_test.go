@@ -69,6 +69,9 @@ func inboxOf(t *testing.T, env map[string]string) string {
 	return enginetest.Inbox(t, env, "tidy", "builder-1")
 }
 
+// notePosted opens the ending of a send whose note is stored.
+const notePosted = "the note is posted"
+
 // postedID is the id send says it posted the note as.
 var postedID = regexp.MustCompile(`posted to builder-1's inbox as (send-[0-9a-f]+)`)
 
@@ -122,10 +125,18 @@ func TestSendsFlagsAreRows(t *testing.T) {
 func sendWakes(t *testing.T, _ string, env map[string]string, run func(args ...string) clitest.Result) {
 	r := run("agent", "send", "builder-1", "the review is yours", "--apply")
 	posted(t, r)
-	if r.Code != 0 || strings.Count(calls(t, env), "new-session -d -s tidy_builder-1") != 2 {
-		t.Fatalf("the sleeper was not woken: exit %d:\n%s\n%s", r.Code, r.Out(), calls(t, env))
+	if r.Code != 0 {
+		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
 	}
 	c := calls(t, env)
+	each := time.NewTicker(200 * time.Millisecond)
+	defer each.Stop()
+	for end := time.Now().Add(90 * time.Second); strings.Count(c, "new-session -d -s tidy_builder-1") != 2; c = calls(t, env) { // a round of the fleet's wakes it
+		if time.Now().After(end) {
+			t.Fatalf("the sleeper was not woken:\n%s\n%s\nthe Engine:\n%s", r.Out(), c, enginetest.Output(env))
+		}
+		<-each.C
+	}
 	if !strings.Contains(c[strings.LastIndex(c, "new-session -d -s tidy_builder-1"):], "the review is yours") {
 		t.Errorf("the start does not carry the note:\n%s", c)
 	}

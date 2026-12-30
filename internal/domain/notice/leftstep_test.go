@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/tooling/leftstep"
@@ -20,7 +20,7 @@ import (
 // thing, by a round its fleet gave up on and by the next.
 func TestASendAndItsRowsAreOneActOfTheStep(t *testing.T) {
 	t.Parallel()
-	push := &formation.Notify{Routes: []formation.NotifyRoute{toOperator("", formation.NoticeAsk)}}
+	push := &roster.Notify{Routes: []roster.NotifyRoute{toOperator("", roster.NoticeAsk)}}
 	f := newFleet()
 	round := func(send func()) Round {
 		return Round{Project: "acme", Notify: push, Now: noon(), Asks: []Ask{waiting()}, Store: f.store,

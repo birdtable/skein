@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/rostertree"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/runlog"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	morning "github.com/birdtable/skein/internal/report"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -35,7 +35,7 @@ func TestTheReportReadsEveryTeamsRunLogs(t *testing.T) {
 		"acme/web":  runlog.Fake{Repo: "acme/web", Logs: map[string]string{"logs/2026-10-21.md": "# web\n- E2E (web-e2e): failed web#7 at 9c1d044 — the login page 500s\n"}},
 	}
 	var asked []string
-	open := func(_ *formation.Formation, r formation.Runs) (runlog.Source, error) {
+	open := func(_ *roster.Formation, r roster.Runs) (runlog.Source, error) {
 		asked = append(asked, r.Repo+":"+r.Folder())
 		return byRepo[r.Repo], nil
 	}
@@ -77,7 +77,7 @@ func TestTheReportStillReadsTheProjectsRuns(t *testing.T) {
 	}
 	src := runlog.Fake{Logs: map[string]string{"docs/runs/2026-10-21.md": "E2E (e2e): proven acme#3\n"}}
 	logs, errs := readLogs(context.Background(), f, time.Date(2026, 10, 20, 18, 0, 0, 0, time.UTC),
-		func(*formation.Formation, formation.Runs) (runlog.Source, error) { return src, nil })
+		func(*roster.Formation, roster.Runs) (runlog.Source, error) { return src, nil })
 	if len(errs) != 0 || logs["docs/runs/2026-10-21.md"] == "" || len(logs) != 1 {
 		t.Errorf("%v %v", logs, errs)
 	}
@@ -117,13 +117,13 @@ func TestProvenSaysWhetherEndToEndProvedATree(t *testing.T) {
 	src := runlog.Fake{Logs: map[string]string{"docs/runs/2026-10-23.md": "E2E (e2e): proven #217 at a36f13f — on tree d94de7d (with #220): make verify 374 s\n"}}
 	forged := runlog.Fake{Logs: map[string]string{"docs/runs/2026-10-23.md": "E2E (builder-2): proven #217 at a36f13f — on tree d94de7d: make verify\nE2E (nobody): proven #218 at a36f13f — on tree d94de7d: make verify\n"}}
 	linux := runlog.Fake{Logs: map[string]string{"docs/runs/2026-10-23.md": "E2E (e2e): proven #884 at 1111111 — tree 1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a: go, race, accept, lint, fuzz on the Linux box\nE2E (e2e): proven #885 at 2222222 — tree 2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b: go, race, accept, lint\n"}}
-	open := func(s runlog.Source) func(*formation.Formation, formation.Runs) (runlog.Source, error) {
-		return func(*formation.Formation, formation.Runs) (runlog.Source, error) { return s, nil }
+	open := func(s runlog.Source) func(*roster.Formation, roster.Runs) (runlog.Source, error) {
+		return func(*roster.Formation, roster.Runs) (runlog.Source, error) { return s, nil }
 	}
 	for _, c := range []struct {
 		name string
 		tree string
-		open func(*formation.Formation, formation.Runs) (runlog.Source, error)
+		open func(*roster.Formation, roster.Runs) (runlog.Source, error)
 		want int
 		say  string
 	}{

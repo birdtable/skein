@@ -14,7 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/rostertree"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
 )
@@ -66,7 +66,7 @@ func lockDirs(folders paths.Dirs, file string) []string {
 }
 
 // rosterAt is the roster at file under folders, nil when there is none or it does not load.
-func rosterAt(folders paths.Dirs, file string) *formation.Formation {
+func rosterAt(folders paths.Dirs, file string) *roster.Formation {
 	if _, err := os.Stat(file); file == "" || err != nil {
 		return nil
 	}
@@ -83,7 +83,7 @@ func rosterAt(folders paths.Dirs, file string) *formation.Formation {
 
 // cloneDirs are f's main clones: each agent's repo, the run logs' and the
 // phase's, in the order lockDirs takes them.
-func cloneDirs(folders paths.Dirs, f *formation.Formation) []string {
+func cloneDirs(folders paths.Dirs, f *roster.Formation) []string {
 	var dirs []string
 	clone := func(repo string) {
 		if d, err := f.CloneDir(folders, repo); err == nil {

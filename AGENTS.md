@@ -448,7 +448,6 @@ funny. The CLI can't.
                            the go-console session every command prints through
     internal/surfaces/cli/ui/  skein's style layer: its theme, words, error page and closing words,
                            drawn by go-console
-    internal/formation/    domain/roster's names, forwarded until their last reader takes them there
     internal/domain/state/ the eleven states, derived from what the runtime read, read only
     internal/facts/registry/  the fleets on the machine: a name and a file each
     internal/domain/guard/ R4's checks on a start: the cap, the share, a
@@ -457,7 +456,7 @@ funny. The CLI can't.
     internal/plan/         the reconcile: the plan, Apply, the watch and run --wait
     internal/standdown/    request, its delivery once per nonce, and R3's words
     internal/jobs/         the machine's heavy-job slots: flock per slot, waiters in turn
-    internal/engine/store/ the Store port on DuckDB (cgo), with the extensions' download and
+    internal/database/store/  the Store port on DuckDB (cgo), with the extensions' download and
                            autoload off; the only importer of database/sql;
                            one database per fleet and a small one for the machine. Opened
                            through OpenWriter, its one writer, which commits the writes

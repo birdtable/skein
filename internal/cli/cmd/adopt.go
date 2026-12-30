@@ -23,7 +23,6 @@ import (
 	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/facts/roster/edit"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -61,7 +60,7 @@ type AdoptOptions struct {
 const SourceAdopt = bound.SourceAdopt
 
 // homeLabel is what an account may be: a home's label as the roster holds
-// it (formation's accountOK).
+// it (the roster's accountOK).
 var homeLabel = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
 
 // homeAgents is the folder under a project's home that holds its agents'
@@ -119,7 +118,7 @@ func Adopt(o AdoptOptions) int {
 	}
 	planKindFile(ad.kindFile, ad.kind)
 	if ad.account != "" {
-		con.Change("write %s/%s.toml  account = %q, the config home the session runs in, where its conversation is", formation.AgentsDir, o.As, ad.account)
+		con.Change("write %s/%s.toml  account = %q, the config home the session runs in, where its conversation is", domainroster.AgentsDir, o.As, ad.account)
 	}
 	verb := "bind"
 	if ad.old != nil {
@@ -221,7 +220,7 @@ func planAdopt(t *domainroster.Tree, o AdoptOptions) (adoption, int) {
 
 // adoptBound keeps in ad the binding the agent has to another session, or
 // refuses where that session still runs.
-func adoptBound(f *formation.Formation, o AdoptOptions, reads []spec.SessionRead, ad *adoption) int {
+func adoptBound(f *domainroster.Formation, o AdoptOptions, reads []spec.SessionRead, ad *adoption) int {
 	old, err := bound.Read(rootCtx(), o.dirs, f.Project, o.As)
 	if err != nil || old.SessionID == ad.rd.Record.SessionID {
 		return 0
@@ -237,7 +236,7 @@ func adoptBound(f *formation.Formation, o AdoptOptions, reads []spec.SessionRead
 // adoptFolder is the dir the agent's new line takes, "" for none, and why
 // the session's folder cwd can't be the agent's. declared is the agent's
 // line in the roster, the zero Agent where it has none.
-func adoptFolder(f *formation.Formation, o AdoptOptions, declared formation.Agent, cwd string) (string, string) {
+func adoptFolder(f *domainroster.Formation, o AdoptOptions, declared domainroster.Agent, cwd string) (string, string) {
 	if o.Closed {
 		return "", "" // the resume is by path, so the agent's folder is its own
 	}
@@ -249,7 +248,7 @@ func adoptFolder(f *formation.Formation, o AdoptOptions, declared formation.Agen
 
 // newLineOwner is the repo and the reports_to of the agent's new line: o's own,
 // else the first agent's repo, "" where there is none, and the team's lead.
-func newLineOwner(f *formation.Formation, o AdoptOptions) (repo, to string) {
+func newLineOwner(f *domainroster.Formation, o AdoptOptions) (repo, to string) {
 	repo, to = o.Repo, o.ReportsTo
 	if repo == "" && len(f.Agents) > 0 {
 		repo = f.Agents[0].Repo
@@ -311,9 +310,9 @@ func adoptAccount(t *domainroster.Tree, agent string, ad *adoption) int {
 		return ending.As(ending.Usage, ui.Die("the session runs in the config home %q, a label the roster cannot hold as an account: give that home a label of a-z, 0-9, - and _ in machine.toml", home))
 	}
 	ad.account = home
-	ad.agentFile = filepath.Join(t.Dir(), formation.AgentsDir, agent+".toml")
+	ad.agentFile = filepath.Join(t.Dir(), domainroster.AgentsDir, agent+".toml")
 	if _, err := os.Stat(ad.agentFile); err == nil {
-		return ending.As(ending.Usage, ui.Die("%s/%s.toml is there already, and import writes the session's account into a new one", formation.AgentsDir, agent))
+		return ending.As(ending.Usage, ui.Die("%s/%s.toml is there already, and import writes the session's account into a new one", domainroster.AgentsDir, agent))
 	}
 	return 0
 }
@@ -321,7 +320,7 @@ func adoptAccount(t *domainroster.Tree, agent string, ad *adoption) int {
 // declaredDir is why a session working in cwd can't be the declared agent
 // a, whose line names its dir: a resume runs there, and Claude finds a
 // conversation by its folder. "" when it can.
-func declaredDir(d paths.Dirs, f *formation.Formation, a formation.Agent, cwd string) string {
+func declaredDir(d paths.Dirs, f *domainroster.Formation, a domainroster.Agent, cwd string) string {
 	want, err := f.AgentDir(d, a)
 	if same, serr := lifecycle.SameFolder(want, cwd); err != nil || (same && serr == nil) { // a folder that can't be told is refused
 		return ""
@@ -338,7 +337,7 @@ func writeAdoption(d paths.Dirs, t *domainroster.Tree, o AdoptOptions, ad adopti
 	}
 	if ad.account != "" {
 		if err := os.MkdirAll(filepath.Dir(ad.agentFile), 0o750); err != nil {
-			return ui.Die("could not make %s: %v", formation.AgentsDir, err)
+			return ui.Die("could not make %s: %v", domainroster.AgentsDir, err)
 		}
 		if err := edit.Create(ad.agentFile, fmt.Appendf(nil, "# %s's own: the config home its imported session ran in.\naccount = %q\n", o.As, ad.account)); err != nil {
 			return ui.Die("could not write %s: %v", ui.Name(ad.agentFile), err)
@@ -425,7 +424,7 @@ func closedPlan(o AdoptOptions, ad adoption, roster string) {
 	}
 	planKindFile(ad.kindFile, ad.kind)
 	if ad.account != "" {
-		con.Change("write %s/%s.toml  account = %q, the config home the session ran in, where its conversation is", formation.AgentsDir, o.As, ad.account)
+		con.Change("write %s/%s.toml  account = %q, the config home the session ran in, where its conversation is", domainroster.AgentsDir, o.As, ad.account)
 	}
 	verb := "bind"
 	if ad.old != nil {
@@ -486,7 +485,7 @@ func findSession(reads []spec.SessionRead, unread []string, key string) (spec.Se
 
 // adoptDir is the dir the agent's line takes, "" when the session works in
 // <home>/agents/<as> already, or why the folder can't be the agent's.
-func adoptDir(f *formation.Formation, o AdoptOptions, cwd string) (string, string) {
+func adoptDir(f *domainroster.Formation, o AdoptOptions, cwd string) (string, string) {
 	for _, repo := range slices.Sorted(maps.Keys(f.Clones)) {
 		if c, err := f.CloneDir(o.dirs, repo); err == nil && lifecycle.MaybeSame(c, cwd) { // one that can't be told is refused
 			return "", fmt.Sprintf("the session works in %s, your clone of %s, which no agent works in: start it in a worktree of its own", ui.Name(cwd), repo)

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/app/rostertree"
-	"github.com/birdtable/skein/internal/formation"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/ending"
 )
 
@@ -182,7 +182,7 @@ func TestAnAgentReportsToAnother(t *testing.T) { //nolint:paralleltest // serial
 	was := `web       = { kind = "builder", repo = "me/acme", team = "shop", reports_to = "builder-2" }`
 	for _, c := range []struct{ lead, line string }{
 		{"shop-lead", strings.Replace(was, "builder-2", "shop-lead", 1)},
-		{formation.Operator, strings.Replace(was, `, reports_to = "builder-2"`, "", 1)},
+		{domainroster.Operator, strings.Replace(was, `, reports_to = "builder-2"`, "", 1)},
 	} {
 		if err := os.WriteFile(roster, []byte(ledRoster), 0o600); err != nil {
 			t.Fatal(err)

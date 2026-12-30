@@ -5,12 +5,12 @@ import (
 	"time"
 )
 
-// A Send is the roster's [send] table: how send and release meet the
+// A Send is the roster's [send] table: how a wake for notes meets the
 // fleet's turn.
 type Send struct {
-	// Wait is how long send and release wait for the fleet's turn, which a
-	// round or another command holds, before they leave the note to the
-	// fleet's next round: "" for DefaultSendWait.
+	// Wait is how long send --held, and a send to a fleet with no loop, wait
+	// for the fleet's turn, which a round or another command holds, before
+	// they leave the note to the next round: "" for DefaultSendWait.
 	Wait string `toml:"wait"`
 }
 
@@ -22,7 +22,7 @@ const DefaultSendWait = 30 * time.Second
 // minute on a command is the read and the delivery after the turn.
 const MaxSendWait = 45 * time.Second
 
-// SendWait is how long send and release wait for the fleet's turn.
+// SendWait is how long a wake for notes waits for the fleet's turn.
 func (f *Formation) SendWait() time.Duration {
 	if f.Send != nil {
 		if d, ok := ParseDuration(f.Send.Wait); ok {

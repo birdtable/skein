@@ -7,7 +7,7 @@ import (
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/phase"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/step"
 )
@@ -25,7 +25,7 @@ type PhaseAhead struct {
 }
 
 // AheadPhase begins f's fresh phase read now, nil where f names no phase.
-func AheadPhase(ctx context.Context, f *formation.Formation, dirs paths.Dirs, now func() time.Time, source func(paths.Dirs, *formation.Formation) (observe.PhaseSource, error)) *PhaseAhead {
+func AheadPhase(ctx context.Context, f *roster.Formation, dirs paths.Dirs, now func() time.Time, source func(paths.Dirs, *roster.Formation) (observe.PhaseSource, error)) *PhaseAhead {
 	if f.Phase == nil {
 		return nil
 	}
@@ -67,7 +67,7 @@ type PhaseFirst struct {
 // PhaseGuard is R4's phase check for f, none where f names no phase. A guard
 // fetches and never takes a stale read; first says how its first read is
 // made.
-func PhaseGuard(f *formation.Formation, dirs paths.Dirs, now func() time.Time, first PhaseFirst, source func(paths.Dirs, *formation.Formation) (observe.PhaseSource, error)) guard.Phase {
+func PhaseGuard(f *roster.Formation, dirs paths.Dirs, now func() time.Time, first PhaseFirst, source func(paths.Dirs, *roster.Formation) (observe.PhaseSource, error)) guard.Phase {
 	var ph guard.Phase
 	if f.Phase == nil {
 		return ph
@@ -109,7 +109,7 @@ const unattendedFetch = 8 * time.Second
 // kinds its [states.<name>] tell still sends a person, for a watch round. A
 // phase unread, or none, is attended: whether a person may be told fails
 // open (R9), so the routes tell as they say.
-func Unattended(f *formation.Formation, dirs paths.Dirs, now time.Time, source func(paths.Dirs, *formation.Formation) (observe.PhaseSource, error)) func(context.Context) (bool, []string) {
+func Unattended(f *roster.Formation, dirs paths.Dirs, now time.Time, source func(paths.Dirs, *roster.Formation) (observe.PhaseSource, error)) func(context.Context) (bool, []string) {
 	return func(ctx context.Context) (bool, []string) {
 		if f.Phase == nil {
 			return false, nil

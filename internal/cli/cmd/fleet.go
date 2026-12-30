@@ -1,7 +1,7 @@
 package cmd
 
 // What plan, up, start, run and stop share: the roster resolved through
-// roster.Effective (never formation.Agent's settings), what the
+// roster.Effective (never roster.Agent's settings), what the
 // launcher holds and what Claude says of each session, counted into the
 // World the planner reads, R4's guards in order, and the start's files.
 
@@ -20,7 +20,6 @@ import (
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -49,7 +48,7 @@ var (
 )
 
 // gitPhase is the source of f's phase file, read through GitRead.
-func gitPhase(d paths.Dirs, f *formation.Formation) (observe.PhaseSource, error) {
+func gitPhase(d paths.Dirs, f *roster.Formation) (observe.PhaseSource, error) {
 	return observe.PhaseSourceOf(GitRead, d, f)
 }
 
@@ -102,6 +101,9 @@ type crew struct {
 	treeNote string
 	// starting is a fleet start's lines, said as they land; nil for any other command.
 	starting *startLines
+	// meant is who a fleet start's first plan would have started, where the
+	// fleet moved from it; nil for any other.
+	meant []string
 }
 
 // openFleet reads the project at file: its config, kept while its files
@@ -138,7 +140,7 @@ func openFleetIn(ctx context.Context, d paths.Dirs, file string) (*crew, int) {
 // rosterFolder is the folder a start of a named agent runs in, as spec
 // computes it under dirs, "" for a name the roster does not hold: what a launcher
 // looks an old record's folder up by.
-func rosterFolder(dirs paths.Dirs, f *formation.Formation) func(string) string {
+func rosterFolder(dirs paths.Dirs, f *roster.Formation) func(string) string {
 	return func(agent string) string {
 		ag, ok := f.Agent(agent)
 		if !ok {
@@ -190,7 +192,7 @@ func projectLaunchers(d paths.Dirs, t *roster.Tree) (spec.Launcher, error) {
 // of the Command ctx carries, else this process's.
 func callerOf(ctx context.Context) string {
 	if a := commandOf(ctx); a != nil {
-		return cmp.Or(a.agent, formation.Operator)
+		return cmp.Or(a.agent, roster.Operator)
 	}
 	return caller()
 }
@@ -210,5 +212,5 @@ func caller() string {
 	if a := agentEnv(); a != "" {
 		return a
 	}
-	return formation.Operator
+	return roster.Operator
 }

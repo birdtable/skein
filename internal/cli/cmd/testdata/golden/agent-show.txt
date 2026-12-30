@@ -11,8 +11,8 @@ builder-2  kind builder  config 2ad3768a79b5
   mcp              (Claude's own)
   account          auto → default (account unread)    skein's default
   idle_timeout     30m                                agents/builder-2.toml:4
-  context_warn     80
-  context_window   30m
+  context_warn     80                                 skein's default
+  context_window   30m                                skein's default
   remote_control   true                               skein's default
   start_prompt     Pick up your next ticket from t... agents/builder-2.toml:5
   cap              12                                 skein.toml:4

@@ -15,7 +15,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/app/rostertree"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -124,7 +124,7 @@ func loadsAt(ctx context.Context, d paths.Dirs, project, dir, sub, src string) e
 // agents/.
 func treeFile(file string) bool {
 	d := path.Dir(file)
-	return (d == "." || d == formation.KindsDir || d == formation.AgentsDir) && (strings.HasSuffix(file, ".toml") || strings.HasSuffix(file, ".md"))
+	return (d == "." || d == roster.KindsDir || d == roster.AgentsDir) && (strings.HasSuffix(file, ".toml") || strings.HasSuffix(file, ".md"))
 }
 
 // committed refuses a roster file in sub that dir holds uncommitted.

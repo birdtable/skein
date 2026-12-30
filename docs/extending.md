@@ -59,7 +59,7 @@ by method, and runs its suite.
    (`TestEveryAdapterIsWrapped`). The wrapper carries only `spec.Launcher`'s methods: a
    caller asks for a role (`spec.Mover` and the others) with `spec.RoleOf`, which looks
    through `Unwrap`, never with `l.(spec.Mover)`, which a wrapper answers no.
-3. Add its name to `formation.Launchers`, so `skein fleet check` accepts it.
+3. Add its name to `roster.Launchers`, so `skein fleet check` accepts it.
 4. Copy the tests: `internal/adapters/launcher/tmux`'s (golden argv for a start, a close and
    a list; a handle another launcher wrote is refused; a list keeps only labelled sessions),
    a row in `internal/adapters/launcher/launchertest/launchers_test.go` (each launcher does
@@ -184,8 +184,8 @@ the hook loads it through.
   gate, the ask guard, the brief and the phase check at a start. A guard
   passes `Fetch: true` and never `TakeStale`; the brief passes both. `Reading.Known`,
   `RepoAllowed`, `MayAsk` and `Unattended` are what a caller asks.
-- `runlog.Now` is an agent's `NOW` line and `runlog.Verdicts` the E2E role's verdicts. Where they are read from is `formation.RunsFor(team)` for one
-  agent and `formation.RunLogs()` for every place, and `runlog.SourceWith(git)(f, runs)`
+- `runlog.Now` is an agent's `NOW` line and `runlog.Verdicts` the E2E role's verdicts. Where they are read from is `roster.RunsFor(team)` for one
+  agent and `roster.RunLogs()` for every place, and `runlog.SourceWith(git)(f, runs)`
   opens one, reading the clone through `git`: `gitread.DefaultBranch{}` outside a
   test. A new reader of run logs takes them from there, never from `[runs]` alone.
 - `cmd.WatchRound(ctx, file, notifier, now)` is one round of the watch: the reconcile calls
@@ -222,7 +222,7 @@ one against the fakes.
 Not an extension point, and the one place an agent's settings are read
 from: `rostertree.Load(rostertree.Paths{Roster, Machine})` reads every file,
 and `Tree.Resolve(name)` returns one `roster.Effective` for a roster agent or an instance of
-a kind. Nothing else resolves a setting, and nothing should read `formation.Agent`'s
+a kind. Nothing else resolves a setting, and nothing should read `roster.Agent`'s
 settings, which are empty for an `[agents]` line. A zero string or number is unset:
 Claude's own default holds, and skein passes nothing.
 

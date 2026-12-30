@@ -12,8 +12,8 @@ import (
 	"github.com/birdtable/skein/internal/app/doctor"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/logins"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 )
@@ -74,8 +74,8 @@ func (clones) Ignored(ctx context.Context, dir string) ([]string, error) {
 // Absent is gitread.Absent.
 func (clones) Absent(dir string, files []string) []string { return gitread.Absent(dir, files) }
 
-// branchOf is the branch a's folder is made on: formation's Branch.
-func branchOf(a formation.Agent) string { return a.Branch() }
+// branchOf is the branch a's folder is made on: the agent's Branch.
+func branchOf(a roster.Agent) string { return a.Branch() }
 
 // folderHost is loop's folder ports for fl.
 type folderHost struct{ fl *crew }

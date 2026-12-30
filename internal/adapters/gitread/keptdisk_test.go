@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/fingerprint"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -18,6 +19,7 @@ func newProcess() {
 	defaults = fingerprint.Kept[string, defaultRead]{}
 	onRefs = fingerprint.Kept[string, string]{}
 	pointed = fingerprint.Kept[string, pointsRead]{}
+	holds = fingerprint.Kept[string, spec.Worktree]{}
 	diskHits.Store(0)
 }
 

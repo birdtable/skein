@@ -25,8 +25,8 @@ func ends(out string) []string {
 
 // A send whose note is in the inbox ends once, on words that say it is
 // posted, whatever came of the wake: no loop to take it, a loop that
-// refuses or fails, an Engine that can't be started, or a wake done. The exit
-// code is the wake's own.
+// refuses or fails, an Engine that can't be started, or a wake done. It exits
+// 0 in each: the note is stored.
 //
 // What it costs when this fails: the last line of a send that posted its note
 // says refused, so its sender sends it again and the agent reads it twice.
@@ -39,14 +39,13 @@ func TestASendSaysInOneEndingThatItsNoteIsPosted(t *testing.T) { //nolint:parall
 	for _, c := range []struct { //nolint:paralleltest // serial: each case swaps EngineDoor and the inbox
 		name string
 		door *fakeDoor
-		code int
 		word string
 		says string
 	}{
-		{"no worker", &fakeDoor{upAt: 1}, 4, "needs you", "builder is not woken: the Engine runs no loop for that fleet"},
-		{"the worker refuses", did(5, spec.EngineAction{Action: "refused builder", Outcome: spec.EngineActionRefused, Reason: "the cap"}), 5, "needs you", "refused builder: the cap"},
-		{"the Engine went down after the post, and can't be started", &fakeDoor{upAt: 1, applyErr: spec.ErrEngineDown}, 4, "needs you", "skein engine start"},
-		{"woken", did(0, spec.EngineAction{Action: "started builder", Outcome: spec.EngineActionDone}), 0, "done", "the Engine applied it"},
+		{"no worker", &fakeDoor{upAt: 1}, "needs you", "builder is not woken: the Engine runs no loop for that fleet"},
+		{"the worker refuses", did(5, spec.EngineAction{Action: "refused builder", Outcome: spec.EngineActionRefused, Reason: "the cap"}), "needs you", "refused builder: the cap"},
+		{"the Engine went down after the post, and can't be started", &fakeDoor{upAt: 1, applyErr: spec.ErrEngineDown}, "needs you", "skein engine start"},
+		{"woken", did(0, spec.EngineAction{Action: "started builder", Outcome: spec.EngineActionDone}), "done", "the Engine applied it"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Cleanup(inbox.Register())
@@ -56,8 +55,8 @@ func TestASendSaysInOneEndingThatItsNoteIsPosted(t *testing.T) { //nolint:parall
 			swap(t, &EngineDoor, func(string) spec.EngineDoor { return c.door })
 			out, code := capture(t, func() int { return Send(SendOptions{File: p.file, Name: "builder", Text: "B-1 is yours"}) })
 			got := ends(out)
-			if code != c.code || len(got) != 1 || !strings.HasPrefix(got[0], c.word+" the note is posted") {
-				t.Fatalf("exit %d, want %d; it ends on %q\n%s", code, c.code, got, out)
+			if code != 0 || len(got) != 1 || !strings.HasPrefix(got[0], c.word+" the note is posted") {
+				t.Fatalf("exit %d, want 0; it ends on %q\n%s", code, got, out)
 			}
 			if all := strings.Join(strings.Fields(out), " "); !strings.Contains(all, c.says) || strings.Contains(all, "nothing was done") {
 				t.Errorf("it does not say %q, or says nothing was done:\n%s", c.says, out)

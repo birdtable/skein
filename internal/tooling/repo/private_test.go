@@ -15,6 +15,7 @@ package repo
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -87,10 +88,69 @@ func scanTree(t *testing.T) (string, int) {
 	treeScan.Lock()
 	defer treeScan.Unlock()
 	if !treeScan.done {
-		treeScan.out, treeScan.code = hatchNames(t, root(t), r7List(t), "", r7Args(t)...)
+		out, code := hatchNames(t, root(t), r7List(t), "", r7Args(t)...)
+		treeScan.out, treeScan.code = pastIdentity(out, code)
 		treeScan.done = true
 	}
 	return treeScan.out, treeScan.code
+}
+
+// identityLine is a finding in who a commit is by, and tally the line that counts the findings.
+var (
+	identityLine = regexp.MustCompile(`(?m)^commit [0-9a-f]+: header (?:author|committer):\d+: <name>\n?`)
+	tally        = regexp.MustCompile(`^hatch names: \d+ finding\(s\)$`)
+)
+
+// pastIdentity is hatch names' answer without its findings in a commit's author
+// and committer. hatch reads both since v0.25.0 and takes no exception for them,
+// and a person who builds skein signs their own commits: R7 is over what the
+// repo says, and git publishes who wrote it either way. Every other finding, a
+// commit's message and the lines it adds among them, stays, and so does any
+// other exit.
+func pastIdentity(out string, code int) (string, int) {
+	left := strings.TrimSpace(identityLine.ReplaceAllString(out, ""))
+	if code == 1 && left != strings.TrimSpace(out) && tally.MatchString(left) {
+		return "no name found past the commits' authors and committers", 0
+	}
+	return out, code
+}
+
+// A listed name in a commit's author or committer passes, and the same name in
+// its message, or in a line it adds, is a finding still.
+//
+// What it costs when this fails: nobody whose name is on R7's list can commit to
+// skein, or a private name in a pushed message goes by with their own.
+func TestACommitsOwnAuthorIsNoPrivateName(t *testing.T) {
+	t.Parallel()
+	name := plant("zz~host")
+	for _, c := range []struct {
+		where, subject, body string
+		code                 int
+	}{
+		{"the author alone", "a page", "nothing here\n", 0},
+		{"the message too", "a page for " + name, "nothing here\n", 1},
+		{"an added line too", "a page", "runs on " + name + "\n", 1},
+	} {
+		dir := isolate.TempDir(t)
+		commit := func(author, subject string) {
+			git(t, dir, "add", "-A")
+			git(t, dir, "-c", "user.name="+author, "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", subject)
+		}
+		git(t, dir, "init", "-q", "-b", "main")
+		commit("someone", "the base")
+		git(t, dir, "tag", "base")
+		if err := os.WriteFile(filepath.Join(dir, "page.md"), []byte(c.body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		commit(name, c.subject)
+		raw, rawCode := hatchNames(t, dir, r7names.Lines([]r7names.Name{{Words: []string{name}}}), "", "--base", "base")
+		if rawCode != 1 || !strings.Contains(raw, "header author:1: <name>") {
+			t.Fatalf("%s: hatch names did not read the author (exit %d):\n%s", c.where, rawCode, raw)
+		}
+		if out, code := pastIdentity(raw, rawCode); code != c.code {
+			t.Errorf("%s: exit %d, want %d:\n%s", c.where, code, c.code, out)
+		}
+	}
 }
 
 // What it costs when this fails: the README, a guide or a picture tells a

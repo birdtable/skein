@@ -14,7 +14,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/birdtable/skein/internal/cli/cmd"
-	"github.com/birdtable/skein/internal/formation"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -130,17 +130,17 @@ The folder is <folder>, or the one --file or --fleet names, or this one.
 // fleet only the environment or the registry names is not one: init is of
 // the folder it runs in.
 func initAt(c *cobra.Command, a []string) (roster string, there bool, err error) {
-	roster = formation.FileName
+	roster = domainroster.FileName
 	named := c.Flags().Changed("file") || c.Flags().Changed(flagFleet)
 	switch {
 	case len(a) == 1 && named:
 		return "", false, errors.New("give the folder, or --file or --fleet, and not both")
 	case named:
 		roster = rosterFile
-	case len(a) == 1 && filepath.Base(a[0]) == formation.FileName:
+	case len(a) == 1 && filepath.Base(a[0]) == domainroster.FileName:
 		roster = a[0]
 	case len(a) == 1:
-		roster = filepath.Join(a[0], formation.FileName)
+		roster = filepath.Join(a[0], domainroster.FileName)
 	}
 	switch _, err := os.Stat(roster); {
 	case err == nil:
@@ -921,12 +921,13 @@ that is not running cannot be sent a message any other way. A stop holds an
 agent down: the note waits until it starts. A round of the
 Engine's wakes an on-demand agent for a note too.
 
-send waits for the fleet's turn no longer than the roster's [send] wait (30s
-unless it says, at most 45s, short of the Engine's minute on a command). Past it,
-the note waits in the inbox and the fleet's next round delivers it: it nudges an
-agent idle at its prompt and starts a stopped or paused one, so no second
-command is needed. An agent whose hook does not take a note, idle at its
-prompt, is paused, and the next round resumes it with the note.
+send ends once the note is stored: it says the note is posted, exits 0 and waits
+for no round. The fleet's next round starts a stopped or paused agent with it, so
+no second command is needed. An agent whose hook does not take a note, idle at
+its prompt, is paused, and the next round resumes it with the note. Where the
+note can't be read yet, send says why. Where the Engine runs no loop for the
+fleet, send wakes the agent itself. --held waits for the fleet's turn no longer
+than the roster's [send] wait (30s unless it says, at most 45s).
 
 An agent of another fleet on this machine, named <fleet>/<name> or by
 a name only another registered fleet declares, is refused, naming its
@@ -943,7 +944,7 @@ the agent's inbox and sends a note of its first line and where the rest is.
 
 Several names send the note to each on its own: one that is refused does not
 hold the others, each has its line, and the exit is the first one's that got no
-note, else the first one's that was not woken for it. The last word is the
+note, else 0. The last word is the
 text, unless it is an agent of the roster: with names alone, the text is read
 from stdin, which has 10s to end. --body-file - waits for as long as it takes.
 With --body-file or --held every word is a name, and a last one that is no agent

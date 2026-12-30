@@ -24,7 +24,7 @@ const Version = 1
 
 // MaxFields is the most bytes an event's data holds in its row, and
 // MaxContent the most one piece of content holds: the store's limits
-// (engine/store, maxFields and maxPayload).
+// (database/store, maxFields and maxPayload).
 const (
 	MaxFields  = 8 << 10
 	MaxContent = 64 << 20

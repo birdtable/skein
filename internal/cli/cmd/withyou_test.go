@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -49,7 +49,7 @@ func TestStatusSaysWhoIsWithYou(t *testing.T) {
 	for _, n := range names {
 		r.Agents = append(r.Agents, AgentStatus{Name: n, State: "idle"})
 	}
-	markTalking(&formation.Formation{Project: "acme"}, &r, now)
+	markTalking(&roster.Formation{Project: "acme"}, &r, now)
 	for i, want := range []string{"with you since 10:52Z until 11:22Z", "with you since 10:37Z until 11:37Z", "", "", "", ""} {
 		got := r.Agents[i].Note
 		if (want == "") != (got == "") || !strings.Contains(got, want) {
@@ -71,7 +71,7 @@ func TestAFocusHoldsAgainstTheCommandsOwnCaller(t *testing.T) {
 	t.Cleanup(environ.MustBeCarried())
 	fl := &crew{}
 	fl.Agents = []plan.Agent{{Name: "builder", WithYou: "with you since 10:52Z"}}
-	fl.Dirs, fl.Roster = ownDirs(t), &formation.Formation{Project: "acme"}
+	fl.Dirs, fl.Roster = ownDirs(t), &roster.Formation{Project: "acme"}
 	by := func(agent string) context.Context {
 		return context.WithValue(t.Context(), actingKey{}, &acting{agent: agent, project: "acme"})
 	}

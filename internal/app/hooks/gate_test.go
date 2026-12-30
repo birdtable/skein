@@ -10,8 +10,8 @@ import (
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/brief"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/event"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/fixtures"
@@ -40,7 +40,7 @@ func newGuardWorld(t testing.TB, agent, body string) *guardWorld {
 		Dirs: paths.Dirs{State: isolate.TempDir(t), Data: isolate.TempDir(t)},
 		Now:  func() time.Time { return time.Date(2026, 10, 21, 2, 14, 0, 0, time.UTC) },
 		Load: func(string) (*Project, error) { return &Project{Tree: tr}, nil },
-		Phase: func(*formation.Formation) (observe.PhaseSource, error) {
+		Phase: func(*roster.Formation) (observe.PhaseSource, error) {
 			return w.phase, nil
 		},
 		Remote:   func(context.Context, string) (string, error) { return "", errors.New("no origin") },
@@ -157,8 +157,8 @@ func TestAQuestionFromTheTopOfTheChainIsRecordedAndTheAgentGoesOn(t *testing.T) 
 		t.Fatal(err)
 	}
 	rules := p.Tree.Formation.Phases["paused"]
-	rules.AskMode = formation.AskBlock
-	p.Tree.Formation.Phases = map[string]formation.PhaseRules{"paused": rules, "building": p.Tree.Formation.Phases["building"]}
+	rules.AskMode = roster.AskBlock
+	p.Tree.Formation.Phases = map[string]roster.PhaseRules{"paused": rules, "building": p.Tree.Formation.Phases["building"]}
 	block.d.Load = func(string) (*Project, error) { return p, nil }
 	if r := Ask(q, nil, block.d); r.Deny != "" || len(block.events) != 1 || block.events[0].Data["decision"] != "allow" {
 		t.Errorf("ask_mode block: the hub's question did not wait: %q, %+v", r.Deny, block.events)

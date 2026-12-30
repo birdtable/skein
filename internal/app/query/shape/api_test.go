@@ -20,7 +20,7 @@ import (
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/app/rostertree"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
 )
@@ -40,7 +40,7 @@ var at = time.Date(2026, 10, 21, 13, 0, 0, 0, time.UTC)
 
 func ptr[T any](v T) *T { return &v }
 
-func acme(t *testing.T) *formation.Formation {
+func acme(t *testing.T) *roster.Formation {
 	t.Helper()
 	f, err := rostertree.LoadRoster(paths.Dirs{}, filepath.Join("..", "..", "..", "app", "rostertree", "testdata", "acme.toml"))
 	if err != nil {

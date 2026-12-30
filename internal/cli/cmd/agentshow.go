@@ -17,7 +17,6 @@ import (
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/domain/roster"
 	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -99,7 +98,7 @@ func AgentShow(ctx context.Context, d paths.Dirs, o ConfigOptions) int {
 
 // sessionLog is the last of what agent's session did, as the app's log screen
 // has it. It reads f's own fleet, so a roster nobody registered reads too.
-func sessionLog(ctx context.Context, d paths.Dirs, f *formation.Formation, agent string) tui.AgentLog {
+func sessionLog(ctx context.Context, d paths.Dirs, f *roster.Formation, agent string) tui.AgentLog {
 	cfg, err := machineReaderConfig(d)
 	if err != nil {
 		return tui.AgentLog{Why: account.Pathless(err)}
@@ -129,13 +128,16 @@ func (s AgentShown) runs() bool {
 	return s.Status != nil && statecontract.State(s.Status.State).Running()
 }
 
+// unreadWord stands for a value that could not be read.
+const unreadWord = "unread"
+
 // facts is since when the agent is up, how full its context is and the account
 // it runs on, each unread where it is.
 func (s AgentShown) facts(now time.Time) string {
 	if s.Status != nil && !s.runs() && s.Status.State != string(statecontract.Unknown) {
 		return "not running"
 	}
-	up, full, on := "unread", "unread", "unread"
+	up, full, on := unreadWord, unreadWord, unreadWord
 	if s.UpSince != nil {
 		up = s.UpSince.Local().Format("15:04")
 		if now.Sub(*s.UpSince) >= 24*time.Hour {

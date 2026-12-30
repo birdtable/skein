@@ -12,6 +12,7 @@ const (
 	ClockAccountReset = "account_reset" // the limit that holds its start resets
 	ClockContinue     = "continue"      // its turn, limited or failed, is continued
 	ClockNote         = "note"          // a note not taken for held_after
+	ClockUntaken      = "untaken"       // a note its hook was nudged for is still held
 	ClockSilence      = "silence"       // stalled or silent for stall_after
 	ClockWait         = "wait"          // waiting on a person for wait_after
 	ClockQuiet        = "quiet"         // idle for quiet_after or idle_notice_after
@@ -25,7 +26,7 @@ const (
 // ClockedRules is every clocked rule.
 func ClockedRules() []string {
 	return []string{ClockPark, ClockStandDown, ClockRestart, ClockRestartGap, ClockAccountReset, ClockContinue,
-		ClockNote, ClockSilence, ClockWait, ClockQuiet, ClockUpkeep, ClockFocus, ClockAudit, ClockRetry, ClockSilenceRead}
+		ClockNote, ClockUntaken, ClockSilence, ClockWait, ClockQuiet, ClockUpkeep, ClockFocus, ClockAudit, ClockRetry, ClockSilenceRead}
 }
 
 // A Clocked is the time At a clocked rule comes due for Agent, "" for no

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/go-proc/proc"
 
@@ -50,30 +51,32 @@ func upIn(ctx context.Context, o PlanOptions) int {
 		}
 		defer fl.round(ctx)()
 	}
-	code, moved := upOnce(ctx, fl, o, false)
+	code, moved, meant := upOnce(ctx, fl, o, false)
 	if moved {
+		o.meant = meant
 		// the round of a fleet the Engine owns starts who waits, so a start
 		// typed beside it plans what that round is already doing
 		con.Info("%s", con.Note("the fleet moved since this plan, so nothing of it was applied; planned once more:"))
-		code, _ = upOnce(ctx, fl, o, true)
+		code, _, _ = upOnce(ctx, fl, o, true)
 	}
 	return code
 }
 
 // upOnce is one plan of up's, and its apply. moved is whether the Engine's
 // worker found the fleet moved from it, so nothing was applied and nothing is
-// said. again is the plan after that one: read live, since the world the
+// said, and meant is who it would have started. again is the plan after that one: read live, since the world the
 // first was planned from is what the fleet moved from, and refused where the
 // fleet moved once more. It lifts no stop, as the worker's plan does not
 // (Handed): up lifted those there were, so one made in between holds.
-func upOnce(ctx context.Context, fl *crew, o PlanOptions, again bool) (code int, moved bool) {
+func upOnce(ctx context.Context, fl *crew, o PlanOptions, again bool) (code int, moved bool, meant []string) {
+	fl.meant = o.meant
 	planned := upPlan
 	if again {
 		planned, fl.Handed = planFor, true
 	}
 	p, code := planned(ctx, fl)
 	if code != 0 {
-		return code, false
+		return code, false, nil
 	}
 	if con.DryRun() {
 		toldPlan(p)
@@ -91,11 +94,11 @@ func upOnce(ctx context.Context, fl *crew, o PlanOptions, again bool) (code int,
 	}
 	// before the Engine owns the fleet, so a name another fleet has is refused first
 	if err := readyFor(ctx, fl, p); err != nil {
-		return ui.Die("%v", err), false
+		return ui.Die("%v", err), false, nil
 	}
 	settled, code := ownsUp(ctx, fl, p.Blind())
 	if code != 0 {
-		return code, false
+		return code, false, nil
 	}
 	if fl.starting != nil {
 		fl.starting.engine(ctx)
@@ -105,10 +108,10 @@ func upOnce(ctx context.Context, fl *crew, o PlanOptions, again bool) (code int,
 		if !con.DryRun() {
 			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(ctx, nil))
 		}
-		return settled(blindEnd()), false
+		return settled(blindEnd()), false, nil
 	}
 	if con.DryRun() {
-		return dryRan("nothing started"), false
+		return dryRan("nothing started"), false, nil
 	}
 	c := spec.EngineCommand{Command: names.VerbUp, Args: upArgs(o), Caller: agentEnv()}
 	code, from := handPlan(ctx, fl, c, withMoves(p, moves), func() int {
@@ -120,15 +123,26 @@ func upOnce(ctx context.Context, fl *crew, o PlanOptions, again bool) (code int,
 	})
 	switch {
 	case from != nil && !again:
-		return 0, true
+		return 0, true, meantStarts(p)
 	case from != nil:
 		code = endedAs(*from)
 	}
 	if untaken(code) {
-		return code, false
+		return code, false, nil
 	}
 	toldPaused(p)
-	return settled(code), false
+	return settled(code), false, nil
+}
+
+// meantStarts is who p would start.
+func meantStarts(p plan.Plan) []string {
+	var who []string
+	for _, a := range p.Actions {
+		if a.Starts() {
+			who = append(who, a.Agent)
+		}
+	}
+	return who
 }
 
 // upPlan is up's plan. One the Engine's worker will apply is planned from
@@ -238,7 +252,8 @@ func applyPlan(ctx context.Context, fl *crew, p plan.Plan, prompts map[string]st
 const rosterRuns = "the roster runs"
 
 // startedAll is how a start that held nothing back ends: with the agents it
-// left paused, and what starts one, and with none started, why.
+// left paused, and what starts one, and with none started, why: where an
+// earlier plan of this start meant to start agents that run now, who they are.
 func startedAll(fl *crew, p plan.Plan, started int) string {
 	paused, run := 0, 0
 	for _, a := range p.Actions {
@@ -257,10 +272,21 @@ func startedAll(fl *crew, p plan.Plan, started int) string {
 		return fmt.Sprintf("started %d; %s", started, rosterRuns)
 	case paused > 0:
 		return "nothing was started: " + pausedStay(paused)
+	case len(fl.meant) > 0 && allRun(fl, fl.meant):
+		who := strings.Join(fl.meant, ", ")
+		return who + map[bool]string{true: " was", false: " were"}[len(fl.meant) == 1] + " started while this was planned; " + rosterRuns
 	case run > 0:
 		return "nothing was started: " + plural(run, "agent runs", "agents run") + " already"
 	}
 	return "nothing was started: no agent was due to start"
+}
+
+// allRun is whether each of who runs.
+func allRun(fl *crew, who []string) bool {
+	return !slices.ContainsFunc(who, func(name string) bool {
+		o := fl.World.Observed[name]
+		return o.Dead || !o.State.Running()
+	})
 }
 
 // leftPaused is whether a leaves its agent paused.

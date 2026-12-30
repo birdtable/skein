@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/step"
@@ -95,7 +95,7 @@ type Outside struct {
 	// was told what. Notify is the roster's [notify], which routes a
 	// finding to a person.
 	Notices spec.Notices
-	Notify  *formation.Notify
+	Notify  *roster.Notify
 	// Unattended says whether nobody watches now, and the notice kinds a
 	// person is still sent if so (lifecycle.Unattended); nil is attended.
 	Unattended func(context.Context) (bool, []string)

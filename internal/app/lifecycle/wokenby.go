@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/roster/read"
-	"github.com/birdtable/skein/internal/formation"
 )
 
 // WokenByRefusal is why from may not wake target, whose woken_by the roster
@@ -15,7 +15,7 @@ import (
 // message, no wake: running says whether it does, and is asked only of a
 // sender the list refuses, as it reads the launcher (FAULT).
 func WokenByRefusal(src []byte, show, from, target string, running func() bool) string {
-	if from == formation.Operator {
+	if from == roster.Operator {
 		return ""
 	}
 	all, _, err := read.RosterWokenBy(show, src)

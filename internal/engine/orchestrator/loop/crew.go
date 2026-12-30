@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/workspace"
@@ -20,7 +19,7 @@ type Crew struct {
 	Dirs paths.Dirs
 	// Tree is the project's effective config, and Roster its skein.toml.
 	Tree   *roster.Tree
-	Roster *formation.Formation
+	Roster *roster.Formation
 	// Launcher is the project's launchers as one.
 	Launcher spec.Launcher
 	// SweepOnly is a send's agent: a read counts and kicks no agent's

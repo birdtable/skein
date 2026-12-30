@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
@@ -90,7 +89,7 @@ func TestANoteSentToASleepingAgentWakesIt(t *testing.T) {
 	if r := run("agent", "stop", "builder-1", "--apply", "--wait", "20s"); r.Code != 0 {
 		t.Fatalf("stop: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "send", "builder-1", "ticket 43", "--apply"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "not woken") || !strings.Contains(r.Out(), "waits in its inbox") {
+	if r := run("agent", "send", "builder-1", "ticket 43", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "not woken") || !strings.Contains(r.Out(), "waits in builder-1's inbox") {
 		t.Fatalf("a send to a stopped agent: exit %d:\n%s", r.Code, r.Out())
 	}
 	if c := calls(t, env); strings.Count(c, "new-session -d -s tidy_builder-1") != 2 {

@@ -11,7 +11,6 @@ import (
 	"strconv"
 
 	"github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -89,7 +88,7 @@ func (c *Crew) Spec(ctx context.Context, a plan.Agent, prompt string) (spec.Star
 	if s.Prompt == "" {
 		s.Prompt = e.StartPrompt
 	}
-	s.Roster = filepath.Join(c.Tree.Dir(), formation.FileName)
+	s.Roster = filepath.Join(c.Tree.Dir(), roster.FileName)
 	s.Wake, s.WakeMark = c.Wake(ctx, f.Project, a.Name)
 	if s.MCPConfig, err = c.Start.MCP(ctx, a, at.State); err != nil {
 		return spec.StartSpec{}, err

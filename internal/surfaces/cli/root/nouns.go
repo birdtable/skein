@@ -377,7 +377,7 @@ config home a start runs in and its account now. It only reads.
 			if !kind {
 				return exitErr(cmd.AgentShow(c.Context(), d, o))
 			}
-			return exitErr(cmd.ConfigShow(d, o)) //nolint:contextcheck // it reads files under no context
+			return exitErr(cmd.ConfigShow(d, o))
 		},
 	}
 	ownJSON(c, &o.JSON)
@@ -415,7 +415,7 @@ func floorCmd() *cobra.Command {
 		Short: "What a start tells it",
 		Long: names.Expand(`The brief skein gives the agent as it starts: the phase, who it is and answers
 to, where it works, its run log and its last NOW line, then its instructions. It
-is made now, as a start would make it, and what a start can't read says unread.
+is made now, as a start would write it, and what a start can't read says unread.
 
 --size is the agent's whole start context instead, part by part: skein's brief
 and skills, the plugins and the config home's skills the runtime lists, and the
@@ -435,7 +435,7 @@ skills_enabled in the runtime block of the agent's or its kind's file, and
 		o := cmd.FloorOptions{File: file(c), Agent: a[0], JSON: asJSON}
 		return withDirs(func(d paths.Dirs) int {
 			if size {
-				return cmd.Floor(d, o) //nolint:contextcheck // as on main: its reads are the hook's own
+				return cmd.Floor(d, o)
 			}
 			return cmd.AgentBrief(c.Context(), d, o)
 		})

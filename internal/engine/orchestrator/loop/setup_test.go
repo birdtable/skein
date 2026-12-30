@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 )
 
@@ -16,9 +16,9 @@ import (
 // and nothing says so, or every start runs an install again.
 func TestAStartThatMakesAWorktreeNamesItsSetupStep(t *testing.T) {
 	t.Parallel()
-	f := &formation.Formation{Repos: map[string]formation.RepoSettings{
-		"acme/shop": {Setup: &formation.Setup{Run: []string{"make", "deps"}, Job: "build", When: []string{"create"}}},
-		"acme/docs": {Setup: &formation.Setup{Run: []string{"make", "deps"}, Job: "build", When: []string{"change"}, Inputs: []string{"deps.lock"}}},
+	f := &roster.Formation{Repos: map[string]roster.RepoSettings{
+		"acme/shop": {Setup: &roster.Setup{Run: []string{"make", "deps"}, Job: "build", When: []string{"create"}}},
+		"acme/docs": {Setup: &roster.Setup{Run: []string{"make", "deps"}, Job: "build", When: []string{"change"}, Inputs: []string{"deps.lock"}}},
 	}}
 	made := &workspace.Workspace{Project: "acme", Agent: "builder-2", Repo: "acme/shop", Dir: "/a/builder-2"}
 	s, said := setupAt(f, made)

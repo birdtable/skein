@@ -25,7 +25,7 @@ var Anchors = map[string]func(to, name string) (spec.Anchor, error){} //nolint:g
 var Keep func(folder string) func(context.Context, spec.Receipt) (string, error) //nolint:gochecknoglobals // the binary's wiring
 
 // A Setting is the roster's [record] anchor as a round runs it, converted
-// from formation's AnchorSetting by its caller: the kind of thing To names,
+// from the roster's AnchorSetting by its caller: the kind of thing To names,
 // "" where the roster names no anchor or none skein knows, and how long
 // between sends.
 type Setting struct {

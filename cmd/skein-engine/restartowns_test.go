@@ -1,19 +1,19 @@
 //go:build cgo
 
-package store
+package main
 
-// The Engine's process over this package's databases, killed and run again.
+// The Engine's process over the program's own databases, killed and run again.
 // It runs no worker, so only the restore at its start can own a listed fleet
 // again: no reading of the list follows.
 
 import (
 	"context"
-	"errors"
-	"io/fs"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-testkit"
 
@@ -24,29 +24,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// stateDatabases are the Engine's databases in one state folder.
-type stateDatabases struct{ dirs paths.Dirs }
-
-func (b stateDatabases) Machine(ctx context.Context) (process.MachineDatabase, error) {
-	return OpenMachineWriter(ctx, b.dirs)
-}
-
-func (b stateDatabases) Fleet(ctx context.Context, name string) (process.FleetDatabase, error) {
-	return OpenFleetWriter(ctx, b.dirs, name)
-}
-
-func (b stateDatabases) Has(name string) (bool, error) {
-	p, err := b.dirs.FleetDatabase(name)
-	if err != nil {
-		return false, err
-	}
-	_, err = os.Stat(p)
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
-	}
-	return err == nil, err
-}
-
 // runEngine runs an Engine on state, its socket in a folder there, until
 // ctx ends, and returns once it listens: a client of its door, and where
 // Run's end comes.
@@ -56,7 +33,7 @@ func runEngine(ctx context.Context, t *testing.T, state string, say func(string,
 	c := process.Config{
 		Folder:    door.Dir(state),
 		Lock:      filepath.Join(state, "engine.lock"),
-		Databases: stateDatabases{paths.Dirs{State: state}},
+		Databases: databases{dirs: paths.Dirs{Home: state, State: state, Config: state}},
 		Listening: func(addr string) { listening <- addr },
 		Say:       say,
 	}
@@ -73,8 +50,12 @@ func runEngine(ctx context.Context, t *testing.T, state string, say func(string,
 // rosterOf is the roster of the fleet name in state.
 func rosterOf(state, name string) string { return filepath.Join(state, name+".toml") }
 
-// ownAndWait is the engine-owns child: an Engine on state owns the fleets
-// acme, shop, tidy and web, lets shop go, then the child prints killMarker
+// engineOwns is the first argument of ownAndWait's child, and the line it
+// prints where it is to be killed.
+const engineOwns = "engine-owns"
+
+// ownAndWait is the engineOwns child: an Engine on state owns the fleets
+// acme, shop, tidy and web, lets shop go, then the child prints engineOwns
 // and waits to be killed.
 func ownAndWait(t *testing.T, state string) {
 	t.Helper()
@@ -90,7 +71,7 @@ func ownAndWait(t *testing.T, state string) {
 	if _, err := client.LetGo(t.Context(), "shop"); err != nil {
 		t.Fatal(err)
 	}
-	killHere(t, "engine-owns")
+	fmt.Println(engineOwns) //nolint:forbidigo // the child's own output, which the parent kills it at
 	<-t.Context().Done()
 }
 
@@ -103,7 +84,11 @@ func ownAndWait(t *testing.T, state string) {
 func TestARestartedEngineOwnsEveryFleetAKilledOneOwned(t *testing.T) {
 	t.Parallel()
 	state := testkit.ShortDir(t)
-	killAt(t, "engine-owns", state)
+	killed, cancel := context.WithTimeout(t.Context(), testkit.Scale(t, time.Minute, 5, 0)) // 0: stretched for race alone
+	defer cancel()
+	if out, err := testkit.RerunKillAt(killed, 1<<20, engineOwns, engineOwns, state); err != nil {
+		t.Fatalf("the engine that owns the fleets: %v\n%s", err, out)
+	}
 
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()

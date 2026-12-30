@@ -90,16 +90,18 @@ func contextIn(path string) (int64, time.Time, bool) {
 	return c, whole.Last, ok
 }
 
-// chosen are the transcripts q's agent's context is read from: the one
-// written last in its folders, and its session's own, never one of the
-// sessions other agents hold; own is whether its session's is among them.
+// chosen are the transcripts q's agent's context is read from: its
+// session's own, and the one written last in its folders where that is
+// written after it, never one of the sessions other agents hold; own is
+// whether its session's is among them. An earlier session's transcript is
+// never the reading of the one that runs, even before this one has a reply.
 func chosen(homes []string, q spec.ContextAsk) (out []string, own bool, err error) {
 	others := map[string]bool{}
 	for _, o := range q.Others {
 		others[o] = o != q.Session
 	}
 	var newest string
-	var newestAt time.Time
+	var newestAt, ownAt time.Time
 	files, err := Mains(Folders(homes, q.Dir, boundTranscript(q.Binding)))
 	for _, f := range files {
 		id := strings.TrimSuffix(filepath.Base(f.Path), ".jsonl")
@@ -107,14 +109,14 @@ func chosen(homes []string, q spec.ContextAsk) (out []string, own bool, err erro
 			continue
 		}
 		if q.Session != "" && id == q.Session {
-			out, own = append(out, f.Path), true
+			out, own, ownAt = append(out, f.Path), true, f.Mod
 			continue
 		}
 		if newest == "" || f.Mod.After(newestAt) {
 			newest, newestAt = f.Path, f.Mod
 		}
 	}
-	if newest != "" {
+	if newest != "" && (!own || newestAt.After(ownAt)) {
 		out = append(out, newest)
 	}
 	return out, own, err

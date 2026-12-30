@@ -16,9 +16,9 @@ import (
 	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/app/rostertree"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/facts/runlog"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/contract"
@@ -85,8 +85,8 @@ func newFixture(t *testing.T, agent, ph string) *fixture {
 			return &Project{Tree: tr}, nil
 		},
 		Redaction: hooks.RedactionOf,
-		Phase:     func(*formation.Formation) (observe.PhaseSource, error) { return x.phase, nil },
-		Runs:      func(*formation.Formation, formation.Runs) (runlog.Source, error) { return logs, nil },
+		Phase:     func(*roster.Formation) (observe.PhaseSource, error) { return x.phase, nil },
+		Runs:      func(*roster.Formation, roster.Runs) (runlog.Source, error) { return logs, nil },
 		Proofs:    proofsOf,
 		Outgoing:  func(context.Context, string) ([]string, error) { return x.outgoing, x.outErr },
 		Remote:    func(context.Context, string) (string, error) { return "", errors.New("no origin") },
