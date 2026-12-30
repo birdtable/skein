@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A worktree's own config can name a program: core.fsmonitor is run by git
@@ -24,9 +26,7 @@ func TestAReadOfAWorktreeRunsNothingItsConfigNames(t *testing.T) {
 	root := t.TempDir()
 	wt, marker := filepath.Join(root, "wt"), filepath.Join(root, "marker")
 	script := filepath.Join(root, "monitor.sh")
-	if err := os.WriteFile(script, []byte("#!/bin/sh\necho ran >>"+marker+"\nexit 0\n"), 0o700); err != nil { //nolint:gosec // a script the test runs
-		t.Fatal(err)
-	}
+	isolate.Script(t, script, "echo ran >>"+marker+"\nexit 0\n")
 	gitIn(t, root, "init", "-q", "-b", "main", wt)
 	_ = os.WriteFile(filepath.Join(wt, "a.txt"), []byte("a\n"), 0o600)
 	gitIn(t, wt, "add", ".")
@@ -34,7 +34,7 @@ func TestAReadOfAWorktreeRunsNothingItsConfigNames(t *testing.T) {
 	gitIn(t, wt, "config", "core.fsmonitor", script)
 	hooks := filepath.Join(wt, ".git", "hooks")
 	_ = os.MkdirAll(hooks, 0o700)
-	_ = os.WriteFile(filepath.Join(hooks, "reference-transaction"), []byte("#!/bin/sh\necho hook >>"+marker+"\n"), 0o700) //nolint:gosec // a script the test runs
+	isolate.Script(t, filepath.Join(hooks, "reference-transaction"), "echo hook >>"+marker+"\n")
 
 	// control: git as anyone runs it reads the config and runs the program
 	ctl := exec.Command("git", "-C", wt, "status", "--porcelain")

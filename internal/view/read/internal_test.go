@@ -46,11 +46,11 @@ func TestASecretInAMessageIsRedactedByItsRule(t *testing.T) {
 // letter or a digit made a dash.
 func TestAWorkingFoldersTranscriptsAreWhereClaudePutsThem(t *testing.T) {
 	for cwd, want := range map[string]string{
-		"/acme-home/agents/hub":         "/c/projects/-acme-home-agents-hub",
-		"/Users/someone/src/acme.fleet": "/c/projects/-Users-someone-src-acme-fleet",
-		"/srv/a_b c":                    "/c/projects/-srv-a-b-c",
+		"/acme-home/agents/hub":       "/h/projects/-acme-home-agents-hub",
+		"/box/someone/src/acme.fleet": "/h/projects/-box-someone-src-acme-fleet",
+		"/box/a_b c":                  "/h/projects/-box-a-b-c",
 	} {
-		if got := filepath.ToSlash(ProjectDir("/c", cwd)); got != want {
+		if got := filepath.ToSlash(ProjectDir("/h", cwd)); got != want {
 			t.Errorf("%s: %s, want %s", cwd, got, want)
 		}
 	}

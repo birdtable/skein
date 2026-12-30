@@ -19,9 +19,7 @@ import (
 func writeHook(t *testing.T, clone, event, mark string) {
 	t.Helper()
 	hook := filepath.Join(clone, ".git", "hooks", event)
-	if err := os.WriteFile(hook, []byte("#!/bin/sh\necho "+event+" >>'"+filepath.ToSlash(mark)+"'\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	isolate.Script(t, hook, "echo "+event+" >>'"+filepath.ToSlash(mark)+"'\n")
 }
 
 // ranHook is whether mark names event, and takes mark away for the next ask.

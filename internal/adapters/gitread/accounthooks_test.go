@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // accountHook sets, as the account's global config, a config hook on
@@ -13,9 +15,7 @@ import (
 func accountHook(t *testing.T, event, mark string) {
 	t.Helper()
 	prog := filepath.Join(t.TempDir(), "hook.sh")
-	if err := os.WriteFile(prog, []byte("#!/bin/sh\necho "+event+" >>"+mark+"\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	isolate.Script(t, prog, "echo "+event+" >>"+mark+"\n")
 	gitConfig(t, "hook.check-"+event+".command", prog, "hook.check-"+event+".event", event)
 }
 

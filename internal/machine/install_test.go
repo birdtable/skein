@@ -23,7 +23,7 @@ func TestRunnableIsWhetherThisUserMayRunIt(t *testing.T) {
 	}
 	dir := t.TempDir()
 	for name, mode := range map[string]os.FileMode{"mine": 0o700, "everyone": 0o755, "plain": 0o644, "group-only": 0o610} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"), mode); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("a program\n"), mode); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.Chmod(filepath.Join(dir, name), mode); err != nil { // past the umask

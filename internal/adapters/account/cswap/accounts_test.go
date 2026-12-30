@@ -162,13 +162,13 @@ func TestASessionsAccountComesFromItsFolder(t *testing.T) {
 		sessions string
 		want     int
 	}{
-		{"/home/someone/.claude/sessions", 2},
+		{"/box/someone/.claude/sessions", 2},
 		{"/data/cswap/sessions/3-kim-example-com/sessions", 3},
 		{"/data/cswap/sessions/x-kim/sessions", 0},
 		{"/data/cswap/sessions/3-kim/other", 0},
-		{"/home/someone/.claude-work/sessions", 0},
+		{"/box/someone/.claude-work/sessions", 0},
 	} {
-		if got := r.For(c.sessions, "/home/someone/.claude"); got != c.want {
+		if got := r.For(c.sessions, "/box/someone/.claude"); got != c.want {
 			t.Errorf("%s: %d, want %d", c.sessions, got, c.want)
 		}
 	}

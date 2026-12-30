@@ -23,8 +23,8 @@ import (
 func TestACloneTakesItsFleetsLogin(t *testing.T) {
 	t.Setenv("SSH_AUTH_SOCK", "/own/agent")
 	for _, fleet := range []string{"acme", "tidy"} {
-		ctx := environ.With(t.Context(), "", []string{"PATH=/" + fleet + "/bin", "SSH_AUTH_SOCK=/" + fleet + "/agent"})
-		want := []string{"GCM_INTERACTIVE=never", "PATH=/" + fleet + "/bin", "SSH_AUTH_SOCK=/" + fleet + "/agent"}
+		ctx := environ.With(t.Context(), "", []string{"PATH=" + fleet + "-bin", "SSH_AUTH_SOCK=/" + fleet + "/agent"})
+		want := []string{"GCM_INTERACTIVE=never", "PATH=" + fleet + "-bin", "SSH_AUTH_SOCK=/" + fleet + "/agent"}
 		if got := loginEnv(ctx); !slices.Equal(got, want) {
 			t.Errorf("%s's clone is handed %q, want %q", fleet, got, want)
 		}

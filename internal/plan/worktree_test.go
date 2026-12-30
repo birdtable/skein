@@ -3,6 +3,7 @@ package plan
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -81,7 +82,7 @@ func TestACloneAndAnIncludeHoldTheStartsThatNeedThem(t *testing.T) {
 	}
 	d.Provide = func(context.Context, workspace.Workspace) error { return nil }
 	d.Include = func(_ context.Context, in workspace.Include) ([]string, error) {
-		if in.Dir == "/a/b2" {
+		if filepath.ToSlash(in.Dir) == "/a/b2" {
 			return nil, errors.New("copy .env: permission denied")
 		}
 		return in.Files, nil

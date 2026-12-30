@@ -53,17 +53,21 @@ func TestTheHashTakesThePlatform(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "deps.lock"), []byte("1"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	mac, err := warmed.HashOn("darwin/arm64", root, []string{"deps.lock"})
+	one, err := warmed.HashOn("box/one", root, []string{"deps.lock"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if linux, _ := warmed.HashOn("linux/amd64", root, []string{"deps.lock"}); linux == mac {
+	if two, _ := warmed.HashOn("box/two", root, []string{"deps.lock"}); two == one {
 		t.Error("two platforms hash the same inputs the same")
 	}
 	if p := warmed.Platform(); strings.Count(p, "/") != 1 || p == "unknown" {
 		t.Errorf("a test binary's platform is %q", p)
 	}
-	if here, _ := warmed.Hash(root, []string{"deps.lock"}); here == mac && warmed.Platform() != "darwin/arm64" {
-		t.Error("Hash does not take this binary's platform")
+	own, err := warmed.HashOn(warmed.Platform(), root, []string{"deps.lock"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if here, err := warmed.Hash(root, []string{"deps.lock"}); err != nil || here != own {
+		t.Errorf("Hash is %q, %v, want this binary's platform's, %q", here, err, own)
 	}
 }

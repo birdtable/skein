@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/appdirs"
+	"github.com/birdtable/go-proc/proc"
 	"github.com/zalando/go-keyring"
 
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -71,8 +73,21 @@ func TestUnavailableWritesNoFile(t *testing.T) {
 	dir := isolate.TempDir(t)
 	t.Chdir(dir)
 	isolate.Home(t, dir)
-	t.Setenv("TMPDIR", dir)
-	t.Setenv("XDG_CONFIG_HOME", dir)
+	at, err := appdirs.Sources(appdirs.XDG)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []string{at.Config, at.State, at.Cache, at.Run, at.Data} {
+		t.Setenv(v, dir)
+	}
+	temp, err := proc.TempEnv(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, kv := range temp {
+		k, v, _ := strings.Cut(kv, "=")
+		t.Setenv(k, v)
+	}
 	k := Keychain{}
 	const secret = "tok-example"
 	for name, err := range map[string]error{

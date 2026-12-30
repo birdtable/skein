@@ -219,7 +219,7 @@ func TestThePlanAndTheApplyAgreeWhereTheAcceptanceCannotBeRecorded(t *testing.T)
 // apply then refuses.
 func TestThePlanAndTheApplyAgreeOnAGlobalFileHoldingNull(t *testing.T) {
 	ctx := context.Background()
-	const root = "/srv/acme"
+	const root = "/box/acme"
 	cases := map[string]struct {
 		body    string
 		refused bool

@@ -42,7 +42,7 @@ func refClone(t *testing.T) (clone string, move func()) {
 	gitIn(t, clone, "config", "maintenance.auto", "false")
 	must(t, os.WriteFile(filepath.Join(clone, "skein.toml"), []byte("cap = 1\n"), 0o600))
 	must(t, os.MkdirAll(filepath.Join(clone, "hooks"), 0o700))
-	must(t, os.WriteFile(filepath.Join(clone, "hooks", "pre-push"), []byte("#!/bin/sh\n"), 0o600))
+	must(t, os.WriteFile(filepath.Join(clone, "hooks", "pre-push"), []byte("# a hook\n"), 0o600))
 	gitIn(t, clone, "add", "skein.toml")
 	gitIn(t, clone, "commit", "-q", "-m", "a")
 	gitIn(t, clone, "commit", "-q", "--allow-empty", "-m", "b")

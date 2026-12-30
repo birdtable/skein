@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-testkit/fake"
 
+	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
@@ -30,9 +31,7 @@ func steppedGh(t *testing.T, steps ...fake.Step) {
 func fakeScript(t *testing.T, body string) {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "gh")
-	if err := os.WriteFile(p, []byte("#!/bin/sh\n"+body+"\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	isolate.Script(t, p, body+"\n")
 	t.Setenv("SKEIN_GH", p)
 }
 
@@ -48,7 +47,7 @@ func fakeScript(t *testing.T, body string) {
 func TestAHungGhIsEndedWithItsChildAtTheDeadline(t *testing.T) { //nolint:paralleltest // serial: it sets SKEIN_GH and swaps ghTimeout
 	dir := t.TempDir()
 	fifo, pidFile := filepath.Join(dir, "held"), filepath.Join(dir, "child")
-	filestest.Pipe(t, fifo, 0o600)
+	filestest.Pipe(t, fifo, os.FileMode(0o600))
 	fakeScript(t, "sleep 60 3>"+fifo+" & echo $! > "+pidFile+"\nwait")
 	gone := make(chan error, 1)
 	go func() {
@@ -137,7 +136,7 @@ func TestGhSeesOnlyTheKeptVariables(t *testing.T) {
 // fails, and the phase and the forge read as unread.
 func TestGhKeepsItsProxyAndCertificates(t *testing.T) { //nolint:paralleltest // serial: it sets the proxy and certificate variables
 	steppedGh(t, fake.PrintEnv())
-	want := map[string]string{"HTTPS_PROXY": "http://proxy.example.com:3128", "NO_PROXY": "example.com", "SSL_CERT_FILE": "/etc/acme/ca.pem"}
+	want := map[string]string{"HTTPS_PROXY": "http://proxy.example.com:3128", "NO_PROXY": "example.com", "SSL_CERT_FILE": "/box/acme/ca.pem"}
 	for k, v := range want {
 		t.Setenv(k, v)
 	}
@@ -164,7 +163,7 @@ func TestGhKeepsItsWindowsLogin(t *testing.T) {
 		t.Fatal("ghEnv does not keep APPDATA, where gh's login lives on Windows")
 	}
 	steppedGh(t, fake.PrintEnv())
-	appData := `C:\Users\someone\AppData\Roaming`
+	appData := isolate.TempDir(t)
 	t.Setenv("APPDATA", appData)
 	b, err := run(context.Background(), "acme/shop#62", "api", "repos/acme/shop/issues/62")
 	if err != nil {

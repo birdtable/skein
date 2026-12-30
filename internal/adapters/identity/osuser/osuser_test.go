@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"net"
-	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -13,6 +12,8 @@ import (
 
 	"github.com/birdtable/go-files/trust"
 	"github.com/birdtable/go-socket/peer"
+	"github.com/birdtable/go-testkit"
+
 	"github.com/birdtable/skein/internal/domain/roster/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -67,12 +68,7 @@ func pair(t *testing.T, network string) (srv, cli net.Conn) {
 	t.Helper()
 	addr := "127.0.0.1:0"
 	if network == "unix" {
-		dir, err := os.MkdirTemp("/tmp", "osu") // short, whatever TMPDIR is: a socket's path has a cap of about 100 bytes, and testkit's TMPDIR is a long one
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = os.RemoveAll(dir) })
-		addr = filepath.Join(dir, "s")
+		addr = filepath.Join(testkit.ShortDir(t), "s")
 	}
 	ctx := context.Background()
 	l, err := (&net.ListenConfig{}).Listen(ctx, network, addr)

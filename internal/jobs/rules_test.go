@@ -23,7 +23,7 @@ func TestARuleIsAnchoredAtTheProgramOfEachCommand(t *testing.T) {
 		want      bool
 	}{
 		{"*go test*-race*", "go test -race ./...", true},
-		{"*go test*-race*", "/usr/local/go/bin/go test -race ./x", true},
+		{"*go test*-race*", "/box/go/bin/go test -race ./x", true},
 		{"*go test*-race*", "echo go test -race", false},
 		{"*task* pre-push*", "task pre-push", true},
 		{"*task* pre-push*", "go-task pre-push", true},
@@ -100,7 +100,7 @@ func TestTheHookHoldsOnlyCommandsAndNeverText(t *testing.T) {
 		"skein job heavy-test -- sh -s",
 		"bash <<EOF\nskein job heavy-test -- go test ./...\nEOF",
 		"echo x | sh -c 'wc -l'", "bash scripts/lint.sh", "bash --version",
-		"command -v bash >/dev/null && echo yes",
+		"command -v bash > out.log && echo yes",
 		"ssh box 'bash -s' < deploy.sh",
 	} {
 		if held(cmd) {

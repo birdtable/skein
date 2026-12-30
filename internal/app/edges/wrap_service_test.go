@@ -54,14 +54,14 @@ func (s stubService) Start(_ context.Context, label string) error {
 
 func (s stubService) State(_ context.Context, label string) (spec.ServiceJob, error) {
 	*s.asked = append(*s.asked, "state "+label)
-	return spec.ServiceJob{Installed: true, Phase: spec.PhaseRunning, PID: 4242, Path: "/box/" + label + ".plist"}, s.err
+	return spec.ServiceJob{Installed: true, Phase: spec.PhaseRunning, PID: 4242, Path: "/box/" + label + ".unit"}, s.err
 }
 
 func (stubService) Unit(u spec.ServiceUnit) []byte { return []byte("unit " + u.Label) }
 func (stubService) Units() ([]string, error)       { return nil, nil }
 
 func (stubService) UnitFile(label string) (string, error) {
-	return "/box/" + label + ".plist", nil
+	return "/box/" + label + ".unit", nil
 }
 func (stubService) UnitHolds(path string, body []byte) bool { return path != "" && len(body) > 0 }
 func (stubService) UnitProgram(path string) (string, error) { return "/box/bin/skein", nil }
@@ -128,11 +128,11 @@ func TestWrapService(t *testing.T) { //nolint:paralleltest // serial: freshLinks
 			}
 			// what asks the service manager nothing answers as the bare one, unrecorded
 			if w.Label("acme") != label || string(w.Unit(unit)) != string(bare.Unit(unit)) ||
-				w.UnitPath("/box/bin", "/usr/bin") != bare.UnitPath("/box/bin", "/usr/bin") ||
+				w.UnitPath("/box/bin", "/box/os") != bare.UnitPath("/box/bin", "/box/os") ||
 				!w.UnitHolds("/box/x", []byte("x")) {
 				t.Error("a call that asks the service manager nothing answered otherwise than the bare one")
 			}
-			if f, err := w.UnitFile(label); f != "/box/"+label+".plist" || err != nil {
+			if f, err := w.UnitFile(label); f != "/box/"+label+".unit" || err != nil {
 				t.Errorf("unit file: %q %v", f, err)
 			}
 			if p, err := w.UnitProgram("/box/x"); p != "/box/bin/skein" || err != nil {

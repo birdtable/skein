@@ -150,9 +150,9 @@ func helperCmd(args ...string) *exec.Cmd {
 
 // startHelper starts the helper as mode, the leader of its own process
 // group, with the words of command on its command line, and waits for it
-// to be ready. When the test ends the tree its slot in dir records is
-// ended, and it is killed by its own group.
-func startHelper(t *testing.T, mode, dir, agent, command string) *exec.Cmd {
+// to be ready. When the test ends the tree its slot in dir recorded is
+// ended, a killed helper's too, and it is killed by its own group.
+func startHelper(t *testing.T, mode, dir, agent, command string) *helper {
 	t.Helper()
 	c := helperCmd(append([]string{"-test.run=^TestHelperRun$", "--"}, strings.Fields(command)...)...)
 	c.Env = append(testkit.Clean(os.Environ()), helperEnv+"="+mode, "JOBS_STOP_DIR="+dir, "JOBS_STOP_AGENT="+agent, "JOBS_STOP_COMMAND="+command,
@@ -165,47 +165,64 @@ func startHelper(t *testing.T, mode, dir, agent, command string) *exec.Cmd {
 	if err := c.Start(); err != nil {
 		t.Fatal(err)
 	}
+	h := &helper{Cmd: c, done: make(chan struct{})}
+	var tree string // its command's, read while it holds the slot: once the helper is killed no slot names it
 	t.Cleanup(func() {
-		if st, err := Read(dir, 1); err == nil {
-			for _, h := range st.Holders {
-				if h.Tree != "" && h.PID == c.Process.Pid {
-					_, _ = proc.EndTreeID(proc.TreeID(h.Tree), 0)
-				}
-			}
+		if tree != "" {
+			_, _ = proc.EndTreeID(proc.TreeID(tree), 0)
 		}
-		_ = syscall.Kill(-c.Process.Pid, syscall.SIGKILL)
-		_ = c.Wait()
+		if running(h) {
+			_ = syscall.Kill(-c.Process.Pid, syscall.SIGKILL)
+		}
+		_ = h.Wait()
 	})
 	ready := make(chan string, 1)
 	go func() {
 		s := bufio.NewScanner(out)
 		s.Scan()
 		ready <- s.Text()
+		h.err = c.Wait() // after the read: Wait closes the pipe
+		close(h.done)
 	}()
 	select {
 	case line := <-ready:
 		if line != "ready" {
 			t.Fatalf("the %s helper: %q", mode, line)
 		}
+		if st, err := Read(dir, 1); err == nil {
+			for _, held := range st.Holders {
+				if held.PID == c.Process.Pid {
+					tree = held.Tree
+				}
+			}
+		}
 	case <-time.After(30 * time.Second):
 		t.Fatalf("the %s helper did not start", mode)
 	}
-	return c
+	return h
 }
 
-// running is whether the helper c has not exited.
-func running(c *exec.Cmd) bool {
-	return syscall.Kill(c.Process.Pid, 0) == nil && !exited(c)
+// helper is a helper process that has said it is ready, waited for from then on.
+type helper struct {
+	*exec.Cmd
+	done chan struct{} // closed once it has exited and was reaped
+	err  error         // what its exit gave, read once done is closed
 }
 
-// exited is whether c has exited, reaped or not: a zombie answers kill 0.
-func exited(c *exec.Cmd) bool {
-	b, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(c.Process.Pid), "stat")) //nolint:gosec // the helper's own
-	if err != nil {
+// Wait waits for the helper to exit and says how it did, as often as asked.
+func (h *helper) Wait() error {
+	<-h.done
+	return h.err
+}
+
+// running is whether the helper has not exited.
+func running(h *helper) bool {
+	select {
+	case <-h.done:
+		return false
+	default:
 		return true
 	}
-	f := strings.Fields(string(b))
-	return len(f) > 2 && f[2] == "Z"
 }
 
 // marked is a command with a word no other process on the machine has, so
@@ -245,9 +262,6 @@ func TestStopEndsTheCallersOwnRunAndFreesTheSlot(t *testing.T) {
 // What it costs when this fails: builder-2's stop ends builder-3's gate,
 // the 25 Oct night again by another road.
 func TestStopRefusesANeighboursRunByName(t *testing.T) {
-	if _, err := os.Stat("/proc/self/stat"); err != nil {
-		t.Skip("reads /proc")
-	}
 	dir := t.TempDir()
 	cmd := marked()
 	neighbour := startHelper(t, "hold", dir, "builder-3", cmd)
@@ -367,9 +381,6 @@ func TestStopKillsATreeThatIgnoresTheTerminateAfterStopWait(t *testing.T) { //no
 //
 // What it costs when this fails: the stop is pkill -f by another name.
 func TestStopNeverMatchesByPattern(t *testing.T) {
-	if _, err := os.Stat("/proc/self/stat"); err != nil {
-		t.Skip("reads /proc")
-	}
 	dir := t.TempDir()
 	cmd := marked()
 	run := startHelper(t, "hold", dir, "builder-2", cmd)

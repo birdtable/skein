@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -228,7 +229,7 @@ func TestAWriterThatFailsSaysSoAndTellsTheLeadOnce(t *testing.T) {
 type fullTeam struct{ *runlog.FakeForge }
 
 func (f fullTeam) RunLog(ctx context.Context, repo, file, commit string) (spec.RunLogFile, error) {
-	if file == "docs/runs/shop/2026-12-09.md" {
+	if file == path.Join("docs", "runs", "shop", "2026-12-09.md") {
 		return spec.RunLogFile{}, spec.ErrRunLogFull
 	}
 	return f.FakeForge.RunLog(ctx, repo, file, commit)

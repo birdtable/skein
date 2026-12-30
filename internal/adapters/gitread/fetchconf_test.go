@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A fetch needs the operator's ssh and credentials, but a repo-local config
@@ -46,9 +48,7 @@ func TestAFetchRunsNoProgramTheClonesOwnConfigNames(t *testing.T) {
 		t.Run(tc.key, func(t *testing.T) {
 			root := t.TempDir()
 			marker, script := filepath.Join(root, "marker"), filepath.Join(root, "prog.sh")
-			if err := os.WriteFile(script, []byte("#!/bin/sh\necho ran >>"+marker+"\nexit 1\n"), 0o700); err != nil { //nolint:gosec // a script the test runs
-				t.Fatal(err)
-			}
+			isolate.Script(t, script, "echo ran >>"+marker+"\nexit 1\n")
 			remote := tc.remote
 			if remote == "" {
 				remote = filepath.Join(root, "up")

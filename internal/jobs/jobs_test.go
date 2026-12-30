@@ -76,19 +76,19 @@ func TestMatchHonoursExcept(t *testing.T) {
 
 func TestMatchReadsThePermissionRuleForm(t *testing.T) {
 	for cmd, want := range map[string]string{
-		"npm test":                                        "heavy-test",
-		"npm test -- --run":                               "heavy-test",
-		"  npm test --watch=false  ":                      "heavy-test",
-		"make journeys":                                   "heavy-test",
-		"make journeys SUITE=sell":                        "heavy-test",
-		"make journeystest":                               "",
-		"npm testing":                                     "",
-		"go build ./...":                                  "build",
-		"skein job heavy-test -- npm test":                "",
-		"skein --fleet f job heavy-test -- npm test":      "",
-		"skein --json job heavy-test -- npm test":         "",
-		"/usr/local/bin/skein job heavy-test -- npm test": "",
-		"echo npm test":                                   "",
+		"npm test":                                   "heavy-test",
+		"npm test -- --run":                          "heavy-test",
+		"  npm test --watch=false  ":                 "heavy-test",
+		"make journeys":                              "heavy-test",
+		"make journeys SUITE=sell":                   "heavy-test",
+		"make journeystest":                          "",
+		"npm testing":                                "",
+		"go build ./...":                             "build",
+		"skein job heavy-test -- npm test":           "",
+		"skein --fleet f job heavy-test -- npm test": "",
+		"skein --json job heavy-test -- npm test":    "",
+		"/box/bin/skein job heavy-test -- npm test":  "",
+		"echo npm test":                              "",
 	} {
 		got, _ := Match(heavy, cmd)
 		if got != want {
@@ -110,14 +110,14 @@ func TestTheHookNamesTheWrapper(t *testing.T) {
 	in := ToolUse{ToolName: "Bash"}
 	in.ToolInput.Command = "npm test && npm run lint"
 	since := time.Date(2026, 10, 21, 2, 14, 0, 0, time.UTC)
-	out, ok := Decide(heavy, in, "/opt/skein", func(string) []Holder {
+	out, ok := Decide(heavy, in, "/box/skein", func(string) []Holder {
 		return []Holder{{Project: "acme", Agent: "builder-3", Since: since}}
 	})
 	var raw map[string]map[string]string
 	_ = json.Unmarshal(out, &raw)
 	h := raw["hookSpecificOutput"]
 	if !ok || h["hookEventName"] != "PreToolUse" || h["permissionDecision"] != "deny" ||
-		!strings.Contains(h["permissionDecisionReason"], "/opt/skein job heavy-test -- npm test && npm run lint") ||
+		!strings.Contains(h["permissionDecisionReason"], "/box/skein job heavy-test -- npm test && npm run lint") ||
 		!strings.Contains(h["permissionDecisionReason"], "acme/builder-3 since 02:14Z") {
 		t.Errorf("%s", out)
 	}
@@ -149,8 +149,8 @@ func TestTheHookNamesTheWrapper(t *testing.T) {
 func TestEachPartOfAChainIsMatched(t *testing.T) {
 	jobs := map[string]roster.Job{"heavy-test": {Slots: 1, Commands: []string{"Bash(npm run gate*)"}}}
 	for _, c := range []struct{ cmd, want string }{
-		{"cd /srv/adapter; AWS_PROFILE=acme npm run gate > out.log", "heavy-test"},
-		{"cd /srv/party && npm run gates > out.log", "heavy-test"},
+		{"cd /box/adapter; AWS_PROFILE=acme npm run gate > out.log", "heavy-test"},
+		{"cd /box/party && npm run gates > out.log", "heavy-test"},
 		{"cd x\nnpm run gate", "heavy-test"},
 		{"true || npm run gate", "heavy-test"},
 		{"ls | npm run gate", "heavy-test"},
@@ -197,8 +197,8 @@ func TestTheHookGivesNoAdviceForACommandThatTakesItsOwnSlot(t *testing.T) {
 	for _, cmd := range []string{
 		"make check",
 		"SKEIN_GATE_SET=all make check > out.log 2>&1",
-		"cd /srv/acme && make check -j4; echo exit=$?",
-		"/usr/bin/make verify",
+		"cd /box/acme && make check -j4; echo exit=$?",
+		"/box/bin/make verify",
 		"make check-fast",
 		"skein job check -- make check-fast",
 	} {
@@ -208,7 +208,7 @@ func TestTheHookGivesNoAdviceForACommandThatTakesItsOwnSlot(t *testing.T) {
 	}
 	for _, cmd := range []string{
 		"skein job check -- make check",
-		"/opt/skein job check -- sh -c 'cd /srv/acme && make check > out.log 2>&1'",
+		"/box/skein job check -- sh -c 'cd /box/acme && make check > out.log 2>&1'",
 		"skein job heavy-test -- make verify",
 	} {
 		why, ok := reason(cmd)

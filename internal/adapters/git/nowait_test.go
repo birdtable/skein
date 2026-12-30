@@ -20,7 +20,7 @@ import (
 func TestACopyOfAPipeIsRefusedAtOnceAndAnInCloneLinkIsCopied(t *testing.T) {
 	t.Parallel()
 	clone, dir := includeFolders(t)
-	filestest.Pipe(t, filepath.Join(clone, ".env"), 0o600)
+	filestest.Pipe(t, filepath.Join(clone, ".env"), os.FileMode(0o600))
 	done := make(chan error, 1)
 	go func() {
 		got, err := (Writer{}).Include(context.Background(), clone, dir, []string{".env"})

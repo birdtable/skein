@@ -1,13 +1,12 @@
 package inbox
 
 import (
-	"os"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/birdtable/go-testkit"
+	"github.com/birdtable/go-files/trust/trusttest"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -43,9 +42,7 @@ func TestNotesAreTakenOnce(t *testing.T) {
 		t.Error(w)
 	}
 	p, _ := Path(d, "acme", "hub")
-	if st, _ := os.Stat(p); testkit.KeepsModes(t) && st.Mode().Perm() != 0o600 {
-		t.Error(st.Mode())
-	}
+	trusttest.Perm(t, p, 0o600)
 	if err := Post(t.Context(), d, "Bad", "x", Note{}); err == nil {
 		t.Error("a name that is no name")
 	}

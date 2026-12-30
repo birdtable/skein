@@ -51,7 +51,7 @@ func TestCeilingColumn(t *testing.T) {
 		t.Errorf("asked %+v", e.asks)
 	}
 	if r.Day != "12h" || r.Week != "7d" || r.Unread != "" {
-		t.Errorf("windows %q %q, unread %q", r.Day, r.Week, r.Unread)
+		t.Errorf("the windows read %q %q, unread %q", r.Day, r.Week, r.Unread)
 	}
 	got := map[string]Row{}
 	for _, row := range r.Rows {
