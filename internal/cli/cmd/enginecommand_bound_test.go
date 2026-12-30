@@ -158,7 +158,8 @@ func TestACommandCutOffInsideAnActSaysSo(t *testing.T) { //nolint:paralleltest /
 	swapRun(t, names.VerbUp, func(ctx context.Context, _ string, _ map[string]string) int {
 		_ = step.Act(ctx, func(ctx context.Context) error {
 			<-ctx.Done()
-			<-logged // the act ends after the bound was seen, as a killed child is reaped
+			<-logged                             // the bound was seen
+			<-time.After(200 * time.Millisecond) // and the act counted in flight, as a killed child's is until it is reaped
 			return ctx.Err()
 		})
 		return 0
