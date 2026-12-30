@@ -40,6 +40,10 @@ release-mac take `heavy-test`. Each takes a slot
 once and tells what it runs that it holds it (`SKEIN_CHECK_HELD`, `SKEIN_HEAVY_HELD`), so nothing
 inside waits on its own caller. A branch push and the commit tier take none of those.
 
+Where machine.toml declares a job named `push`, every push's gate that E2E did not prove waits for
+a slot of it first, so pushes side by side stay inside that job's cores. The hook gives the task
+two hours, the wait included.
+
 The linter and the binary's build have jobs of their own, so they are not in the tests' queue: where
 machine.toml declares a job named `lint`, each golangci-lint run of a full push's `lint` member (linux and
 darwin, side by side) takes one of its slots (a branch push's lint is a few packages and takes none), and where it declares `build`, `task build`'s

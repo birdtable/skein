@@ -257,8 +257,10 @@ scrub the hooks' environment, which git runs from a copy it does not wrap, and a
 read, `skein agent` and `doctor` name the clone, `skein fleet start -n` shows the repair, and each round sets the key
 back to false, never while another git holds the clone's `config.lock`.
 
-A push's pre-push gate runs in the pushing process, so the Bash hook sees only `git push`, and
-the gate takes no slot of its own. A machine that wants pushes held to its cores names them in a
+A push's pre-push gate runs in the pushing process, so the Bash hook sees only `git push`. A
+repo's gate may take a slot itself, as skein's does: where machine.toml declares a job named
+`push`, its push hook waits for a slot of it, from any shell, and a push already inside
+`skein job push` takes no second one. For a gate that takes none, a machine that wants pushes held to its cores names them in a
 job of machine.toml:
 
 ```
@@ -281,7 +283,7 @@ set it. `TMPDIR`, `TMP` and `TEMP` in it, and any of skein job's names in small 
 values skein job gives it, and `skein doctor` and `skein fleet check` name the line. The gate inherits them all, so a gate that sizes its workers from `SKEIN_CORES` runs at
 most `slots` x `cores` workers across every push. `Bash(git push*)` would also hold `git pushd`. A gate that takes a slot of its own, as
 skein's full push takes `check`, holds the push's slot while it waits for its own. The run is also told the slot it holds, as `SKEIN_JOB`, which the table cannot set either. A push from a
-person's shell passes no Bash hook and takes no slot.
+person's shell passes no Bash hook, and takes a slot only where the repo's gate does.
 
 How much the push hook runs is the machine's too, for a repo whose gate reads it (skein's own
 does). A machine that carries the load keeps every branch member; one that can't runs only the
