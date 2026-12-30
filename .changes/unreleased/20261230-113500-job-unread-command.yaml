@@ -1,3 +1,0 @@
-body: |-
-  - `skein job` runs nothing where it can't read the script a shell is given, as in `skein job lint -- bash -c '…'`, and says what to write instead.
-time: 2026-12-30T11:35:00Z
