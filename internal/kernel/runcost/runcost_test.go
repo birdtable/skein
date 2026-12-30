@@ -49,10 +49,10 @@ func TestAStartIsNamedByItsProgramAndItsFirstWord(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"/usr/bin/tmux", []string{"list-sessions", "-F", "x"}, "tmux list-sessions"},
-		{"/bin/launchctl", []string{"print", "gui/501/x"}, "launchctl print"},
+		{"/box/bin/tmux", []string{"list-sessions", "-F", "x"}, "tmux list-sessions"},
+		{"/box/bin/acme", []string{"print", "gui/501/x"}, "acme print"},
 		{"claude", []string{"--json", "agents"}, "claude agents"},
-		{"/opt/bin/nvidia-smi", nil, "nvidia-smi"},
+		{"/box/bin/nvidia-smi", nil, "nvidia-smi"},
 	} {
 		if got := Name(c.prog, c.args...); got != c.want {
 			t.Errorf("Name(%q, %q) = %q, want %q", c.prog, c.args, got, c.want)

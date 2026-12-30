@@ -13,7 +13,7 @@ import (
 // or anywhere a crafted SKEIN_AGENT points.
 func TestABindingPathTakesOnlyRosterNames(t *testing.T) {
 	t.Parallel()
-	d := Dirs{Home: "/home/someone", State: "/home/someone/.local/state/skein"}
+	d := Dirs{Home: "/box/someone", State: "/box/someone/.local/state/skein"}
 	for _, c := range [][2]string{{"acme", "../hub"}, {"../acme", "hub"}, {"acme", ""}, {"Acme", "hub"}, {"acme", "hub/x"}} {
 		if _, err := d.Agent(c[0], c[1]); err == nil {
 			t.Errorf("%q %q was given a path", c[0], c[1])
@@ -25,7 +25,7 @@ func TestABindingPathTakesOnlyRosterNames(t *testing.T) {
 	if p, err := d.Agent("acme", "hub"); err != nil || p != filepath.FromSlash(d.State+"/acme/agents/hub") {
 		t.Errorf("%s %v", p, err)
 	}
-	if p, err := d.Scratch("acme", "hub"); err != nil || p != filepath.FromSlash("/home/someone/.local/state/skein/acme/agents/hub/scratch") {
+	if p, err := d.Scratch("acme", "hub"); err != nil || p != filepath.FromSlash("/box/someone/.local/state/skein/acme/agents/hub/scratch") {
 		t.Errorf("%s %v", p, err)
 	}
 	// A state folder that was not read names no path, not one under

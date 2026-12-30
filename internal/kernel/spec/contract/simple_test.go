@@ -71,7 +71,7 @@ func TestAProcessTableKeepsThePort(t *testing.T) {
 	const start = "Sun Nov  1 09:00:00 2026"
 	Processes(t, func(*testing.T) ProcessesCase {
 		return ProcessesCase{Live: 41, LiveStart: start, Dead: 4242, Processes: table{
-			1:  {PID: 1, Name: "launchd", Start: "Sat Oct 31 08:00:00 2026"},
+			1:  {PID: 1, Name: "first", Start: "Sat Oct 31 08:00:00 2026"},
 			41: {PID: 41, PPID: 1, Name: "claude", Start: start},
 			42: {PID: 42, PPID: 41, Name: "node", Start: start},
 		}}
@@ -181,7 +181,7 @@ func (host) Unit(u spec.ServiceUnit) []byte { return []byte(u.Label) }
 func (host) Units() ([]string, error)       { return nil, nil }
 
 func (host) UnitFile(label string) (string, error) {
-	return "/Library/LaunchAgents/" + label + ".plist", nil
+	return "/box/units/" + label, nil
 }
 func (host) UnitHolds(string, []byte) bool                { return false }
 func (host) UnitPath(skein, _ string, _ ...string) string { return skein }
@@ -200,9 +200,9 @@ func (h host) UnitProgram(path string) (string, error) {
 // host loaded nothing, and the fleet does not come back after a reboot.
 func TestAServiceHostKeepsThePort(t *testing.T) {
 	Service(t, func(*testing.T) ServiceCase {
-		return ServiceCase{Label: "com.example.skein.acme", Missing: "/Library/LaunchAgents/com.example.skein.gone.plist", Service: host{
-			units: map[string]string{"/Library/LaunchAgents/com.example.skein.hub.plist": "/usr/local/bin/skein"},
-			jobs:  map[string]spec.ServiceJob{"com.example.skein.hub": {Installed: true, Path: "/Library/LaunchAgents/com.example.skein.hub.plist", PID: 77, Phase: spec.PhaseRunning}},
+		return ServiceCase{Label: "com.example.skein.acme", Missing: "/box/units/com.example.skein.gone", Service: host{
+			units: map[string]string{"/box/units/com.example.skein.hub": "/box/bin/skein"},
+			jobs:  map[string]spec.ServiceJob{"com.example.skein.hub": {Installed: true, Path: "/box/units/com.example.skein.hub", PID: 77, Phase: spec.PhaseRunning}},
 		}}
 	})
 }

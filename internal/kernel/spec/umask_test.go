@@ -16,13 +16,13 @@ import (
 func TestANarrowedCommandSharesNoWrite(t *testing.T) {
 	t.Parallel()
 	for umask, want := range map[string]string{"0002": "22", "0000": "22", "0022": "22", "0077": "77"} {
-		argv := Narrowed([]string{"sh", "-c", `umask; printf '%s\n' "$@"`, "sh", "a  b", `$HOME "x"`, ""})
+		argv := Narrowed([]string{"sh", "-c", `umask; printf '%s\n' "$@"`, "sh", "a  b", `$ACME "x"`, ""})
 		out, err := exec.CommandContext(t.Context(), "sh", append([]string{"-c", "umask " + umask + `; exec "$@"`, "sh"}, argv...)...).CombinedOutput() //nolint:gosec // the test's own words, run by the shell under test
 		if err != nil {
 			t.Fatalf("under %s: %v: %s", umask, err, out)
 		}
 		got := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n")
-		if strings.TrimLeft(got[0], "0") != want || !slices.Equal(got[1:], []string{"a  b", `$HOME "x"`, ""}) {
+		if strings.TrimLeft(got[0], "0") != want || !slices.Equal(got[1:], []string{"a  b", `$ACME "x"`, ""}) {
 			t.Errorf("under %s: %q, want umask %s and its words", umask, got, want)
 		}
 	}

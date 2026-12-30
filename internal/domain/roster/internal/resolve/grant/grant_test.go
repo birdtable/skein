@@ -107,7 +107,7 @@ func TestWhatACeilingEntryCovers(t *testing.T) {
 		{"Bash(go test:*)", "Bash", false},
 		{"Bash(go test ./...)", "Bash(go test:*)", false},
 		{"Read", "Edit", false},
-		{"Read", "Read(/etc/*)", true},
+		{"Read", "Read(/box/*)", true},
 		{"github*", "github-read", true},
 		{"/w/shared/*", "/w/shared/docs", true},
 		{"/w/shared/*", "/w/other", false},

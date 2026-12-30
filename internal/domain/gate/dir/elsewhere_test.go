@@ -44,7 +44,7 @@ func TestAPushWhoseRepoIsSetAsideIsUnknown(t *testing.T) {
 		{"env --chdir", "env --chdir /o git push", true},
 		{"env --chdir=", "env --chdir=/o git push", true},
 		{"env behind a wrapper", "timeout 60 env -C /o git push", true},
-		{"env by its path", "/usr/bin/env -C /o git.exe push", true},
+		{"env by its path", "/box/bin/env -C /o git.exe push", true},
 		{"git by a backslash path", `GIT_DIR=/o/.git 'C:\Git\bin\git.exe' push`, true},
 		{"another variable", "GIT_TRACE=1 git push", false},
 		{"env with another option", "env -u GIT_DIR git push", false},
@@ -66,8 +66,8 @@ func TestAPushWhoseRepoIsSetAsideIsUnknown(t *testing.T) {
 		{"a shell the line expands, by busybox", "busybox $x/sh -c 'git push'", true},
 		{"eval by a path the line expands", "$x/eval 'git push'", true},
 		{"a script the line expands the name of", "bash $x/sh && git push", false},
-		{"a shell of a path as written", "/bin/bash -c 'git push'", false},
-		{"another program the line expands", "$HOME/bin/lint && git push", false},
+		{"a shell of a path as written", "/box/bin/bash -c 'git push'", false},
+		{"another program the line expands", "$x/bin/lint && git push", false},
 		{"env -C before another program", "env -C /o ls && git push", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

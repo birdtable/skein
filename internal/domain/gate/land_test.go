@@ -43,7 +43,7 @@ func TestPushRemoteIsTheFirstWordThatIsNoOption(t *testing.T) {
 	for line, want := range map[string]string{
 		"git push origin main":                   "origin",
 		"git push -o ci.skip --force up main":    "up",
-		"git push --repo=/srv/x.git origin main": "origin",
+		"git push --repo=/box/x.git origin main": "origin",
 		"git push":                               "",
 		"git push --all origin":                  "",
 		"git fetch origin":                       "",

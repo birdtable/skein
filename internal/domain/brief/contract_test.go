@@ -44,7 +44,7 @@ func forms() []form {
 			Worktree: "/w/builder-2", Branch: "skein/builder-2", Scratch: "/s/builder-2", MessageMax: 6, MessageWindow: 10 * time.Minute, MessageCeiling: 30,
 			Now: "NOW (builder-2): ticket #41 gated at 3f2a9c1, review asked of shop-lead  (docs/runs/shop/2026-10-21.md:2)",
 			Instructions: []Instruction{
-				{Level: "machine", Path: "machine.md", File: "/c/machine.md", Text: long(200)},
+				{Level: "machine", Path: "machine.md", File: "/m/machine.md", Text: long(200)},
 				{Level: "kind", Path: "kinds/builder.md", File: "/f/kinds/builder.md", Text: long(400)},
 			}}},
 	}
