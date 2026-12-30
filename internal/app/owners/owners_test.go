@@ -113,8 +113,8 @@ func TestASendToAnotherProjectNamesItsLeadAndYours(t *testing.T) {
 		name, caller string
 		want         []string
 	}{
-		{"shop/builder-a", "builder-2", []string{"acme declares no agent called shop/builder-a", "shop/builder-a is shop's agent, whose lead is shop/lead-b (" + files["shop"] + ")", "scope rule's: send it from here with skein agent send --fleet shop builder-a \"<text>\" --apply"}},
-		{"builder-a", "builder-2", []string{"acme declares no agent called builder-a", "shop/builder-a is shop's agent, whose lead is shop/lead-b", "skein agent send --fleet shop builder-a \"<text>\" --apply"}},
+		{"shop/builder-a", "builder-2", []string{"acme declares no agent called shop/builder-a", "shop/builder-a is shop's agent, whose lead is shop/lead-b (" + files["shop"] + ")", "scope rule's: send it from here with skein agent send --fleet shop builder-a \"<text>\""}},
+		{"builder-a", "builder-2", []string{"acme declares no agent called builder-a", "shop/builder-a is shop's agent, whose lead is shop/lead-b", "skein agent send --fleet shop builder-a \"<text>\""}},
 		{"shop/builder-a", roster.Operator, []string{"whose lead is shop/lead-b", "skein agent send --fleet shop builder-a"}},
 		{"gone/builder-a", "builder-2", []string{"gone/builder-a is gone's agent, whose lead is unread: no fleet called gone is registered on this machine", "ask your own lead, hub"}},
 		{"builder-z", "builder-2", nil},

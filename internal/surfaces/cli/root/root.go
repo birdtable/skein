@@ -166,6 +166,7 @@ func Execute(stamped, commit string) int {
 	cmd.SetConsole(session(t))
 	cmd.Lines = func(string) *look.Session { return session(t) } // a round's, told to the run log as the run's own
 	ui.Run.Quiet, ui.Run.NoInput, ui.Run.NoColour, ui.Run.DryRun = first.quiet, false, first.noColour || first.plain, false
+	ui.Run.JSON = first.json // a line refused before its flags are read asks for it too
 	runcost.Debug(first.debug)
 	ui.Fresh()
 	answering = asking{}
@@ -393,6 +394,7 @@ func newRoot(version, commit string) *cobra.Command {
 	root.AddGroup(&cobra.Group{ID: groupMain, Title: "commands"},
 		&cobra.Group{ID: groupMac, Title: "this computer"}, &cobra.Group{ID: groupAgents, Title: "for agents"})
 	globalFlags(root)
+	root.SetFlagErrorFunc(misflagged)
 	addCommands(root, version, commit)
 	wireAgentNames(root)
 	wireAgentJSON(root)
@@ -422,25 +424,15 @@ const (
 	annotationAsks = "skein.asks"
 )
 
-// flagApply is the flag 0.6 retires: a command acts without it.
-const flagApply = "apply"
-
 // acts marks c as a command that changes something: it does it when typed,
-// and under --dry-run says what it would do and changes nothing (R1). A person's
-// --apply is taken and said to do nothing, until v0.7.
+// and under --dry-run says what it would do and changes nothing (R1).
 func acts(c *cobra.Command) *cobra.Command {
 	marked(c, annotationActs)
-	c.Flags().Bool(flagApply, false, "Not needed: the command acts without it")
-	_ = c.Flags().MarkHidden(flagApply) //nolint:errcheck // it is defined on the line above
 	run := c.RunE
 	c.RunE = func(c *cobra.Command, a []string) error {
 		dry := is(c, flagDryRun)
 		cmd.Console().SetDryRun(dry) // the session outlives a run in the tests
 		cmd.Typed = typedLine(c, a)
-		if is(c, flagApply) && !byAgent() {
-			_, errOut := cmd.Console().Passthrough()
-			_, _ = fmt.Fprintln(errOut, "--apply isn't needed: skein acts without it. From v0.7 it's refused.") //nolint:errcheck // a stderr that fails has no one to tell
-		}
 		// a question under --quiet is still asked, over its plan
 		unasked := c.Annotations[annotationAsks] != "" && !is(c, flagYes)
 		return quietly(!dry && !unasked, func() error { return run(c, a) })
@@ -486,8 +478,7 @@ func answer(c *cobra.Command, set [][2]string) bool {
 
 // typedLine is the line that does what c was asked, as it was typed: its
 // arguments and every flag it was given. --json and --format are a program's
-// forms, and under --dry-run it would not act, so they are left out, and so is
-// --apply but for an agent (unsaid).
+// forms, and under --dry-run it would not act, so they are left out.
 // An argument that begins with a dash goes after --, as it must have come.
 // An argument no shell line carries, a newline or a rune that does not show,
 // is said in words with the argv as Go quotes it, never as a line.
@@ -513,10 +504,6 @@ func typedArgs(c *cobra.Command, args []string) []string {
 		switch f.Name {
 		case flagJSON, "format", flagDryRun:
 			return
-		case flagApply:
-			if !byAgent() { // a person's line needs none, and an agent's is refused without
-				return
-			}
 		}
 		if s, ok := f.Value.(pflag.SliceValue); ok {
 			for _, v := range s.GetSlice() {
@@ -560,7 +547,7 @@ func resolveRoster(c *cobra.Command) error {
 	rosterAsk = cmd.RosterAsk{File: file, FileSet: c.Flags().Changed("file"), Project: fleetNamed(c), Spare: rosterless(c)}
 	if !rosterAsk.FileSet && rosterAsk.Project == "" && !rosterAsk.Spare && personsProject() {
 		if n, ok := retired.Find(retired.Env, "SKEIN_PROJECT"); ok {
-			return refuseName(n, pathOf(c), asksJSON(c))
+			return refuseName(n.Line(), pathOf(c), asksJSON(c))
 		}
 	}
 	picked, countRows = false, 0

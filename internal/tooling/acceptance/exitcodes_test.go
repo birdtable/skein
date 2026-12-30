@@ -46,5 +46,5 @@ func TestEachExitCodeIsWhatAScriptWasTold(t *testing.T) {
 	expect("4, not ready", 4, "broken.toml", "fleet", "show", "--file", broken)
 
 	env["SKEIN_AGENT"] = "builder-1"
-	expect("5, refused", 5, "a person's to give", "fleet", "start", "--past-limit", "--apply")
+	expect("5, refused", 5, "a person's to give", "fleet", "start", "--past-limit")
 }

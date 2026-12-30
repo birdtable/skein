@@ -32,7 +32,6 @@ func flagMeanings() map[string]flagMeaning {
 		"fleet":    {"string", "the registered fleet to act on, never a new one's name", all},
 		"project":  {"string", "the old name of --fleet, refused", all},
 		"dry-run":  {"bool", "say what would happen, and change nothing", all},
-		"apply":    {"bool", "nothing: a command acts without it", all},
 		"yes":      {"bool", "answer the command's question in advance", all},
 		"json":     {"bool", "the machine-readable form", all},
 		"plain":    {"bool", "print as into a pipe", all},

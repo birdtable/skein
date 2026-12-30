@@ -58,7 +58,7 @@ func TestAStartIsListedWithItsHomeThenStartedByApply(t *testing.T) {
 		t.Fatalf("start builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
 	if c := calls(t, env); !strings.Contains(c, "new-session -d -s tidy_builder-1") {
-		t.Errorf("--apply started no session:\n%s", c)
+		t.Errorf("the start started no session:\n%s", c)
 	}
 }
 

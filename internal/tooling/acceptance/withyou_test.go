@@ -70,17 +70,17 @@ func TestAnAgentsNoteAndParkWaitWhileTheOperatorIsFocusedOnTheBuilder(t *testing
 	} {
 		turn(time.Duration(5-i)*time.Minute, head)
 	}
-	if r := run("agent", "send", "builder-1", "62 is yours", "--apply"); r.Code != 0 || strings.Contains(r.Out(), "held:") || strings.Contains(held(), `"hold"`) {
+	if r := run("agent", "send", "builder-1", "62 is yours"); r.Code != 0 || strings.Contains(r.Out(), "held:") || strings.Contains(held(), `"hold"`) {
 		t.Fatalf("a turn held the note: exit %d:\n%s\n%s", r.Code, r.Out(), held())
 	}
 
 	// the operator's /skein:focus, typed 5m ago
 	turn(5*time.Minute, "/skein:focus")
-	r := run("agent", "send", "builder-1", "63 is yours", "--apply")
+	r := run("agent", "send", "builder-1", "63 is yours")
 	if r.Code != 0 || !strings.Contains(r.Out(), "held: builder-1 is with you since") || !strings.Contains(held(), `"hold":"30m0s"`) {
 		t.Fatalf("a note while the operator is focused on it: exit %d:\n%s\n%s", r.Code, r.Out(), held())
 	}
-	r = run("agent", "pause", "builder-1", "--apply")
+	r = run("agent", "pause", "builder-1")
 	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "with you since") || !strings.Contains(r.Out(), "until") {
 		t.Errorf("a park by an agent: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -101,7 +101,7 @@ func TestAnAgentsNoteAndParkWaitWhileTheOperatorIsFocusedOnTheBuilder(t *testing
 	// /skein:unfocus ends it: an agent's note goes through again
 	env["SKEIN_AGENT"] = "scout"
 	turn(time.Minute, "/skein:unfocus")
-	if r := run("agent", "send", "builder-1", "65 is yours", "--apply"); r.Code != 0 || strings.Contains(r.Out(), "held:") {
+	if r := run("agent", "send", "builder-1", "65 is yours"); r.Code != 0 || strings.Contains(r.Out(), "held:") {
 		t.Errorf("a note after /skein:unfocus: exit %d:\n%s", r.Code, r.Out())
 	}
 }

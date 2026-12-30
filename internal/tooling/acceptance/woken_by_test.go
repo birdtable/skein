@@ -100,7 +100,7 @@ func refusedWake(t *testing.T) {
 	if r := as("", "fleet", "check"); r.Code != 0 {
 		t.Fatalf("check of a roster with woken_by: exit %d:\n%s", r.Code, r.Out())
 	}
-	for _, args := range [][]string{{"agent", "send", "reviewer", "review PR 41", "--dry-run"}, {"agent", "send", "reviewer", "review PR 41", "--apply"}} {
+	for _, args := range [][]string{{"agent", "send", "reviewer", "review PR 41", "--dry-run"}, {"agent", "send", "reviewer", "review PR 41"}} {
 		r := as("builder", args...)
 		if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "lead") || !strings.Contains(r.Out(), "woken_by") {
 			t.Errorf("builder %v: exit %d, want refused naming lead and woken_by:\n%s", args, r.Code, r.Out())
@@ -112,7 +112,7 @@ func refusedWake(t *testing.T) {
 	if r := as("", "agent", "send", "reviewer", "review PR 41", "--dry-run"); r.Code != 0 {
 		t.Errorf("a person's dry send: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := as("lead", "agent", "send", "reviewer", "review PR 41", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := as("lead", "agent", "send", "reviewer", "review PR 41"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Errorf("lead's send: exit %d:\n%s", r.Code, r.Out())
 	}
 	if c := calls(t, env); strings.Count(c, "new-session -d -s tidy_reviewer") != 1 {

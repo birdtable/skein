@@ -87,7 +87,7 @@ func applyFailed(started, held, kept int, fell []string) ui.Ending {
 	if len(fell) == 1 {
 		again = names.Tool + " " + names.Start + " " + fell[0]
 	}
-	return ui.TryAgain(what, nextLine(again)).Because(reasons.CauseStartFailed)
+	return ui.TryAgain(what, again).Because(reasons.CauseStartFailed)
 }
 
 // startedWords is a run's starts counted: "3 started, 10 queued".

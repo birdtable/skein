@@ -121,8 +121,8 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 // askedErr is how the last line askedAfter ran ended.
 var askedErr error //nolint:gochecknoglobals // one serial test's line at a time
 
-// init acts when it is typed and asks a person nothing it was told; in an
-// agent's session a bare one is refused, and writes nothing.
+// init acts when it is typed and asks nothing it was told, of a person or an
+// agent; --apply is refused, and writes nothing.
 //
 // What it costs when this fails: a person answers "Apply?" to every command,
 // or an agent's skein waits on a question nobody will answer.
@@ -132,7 +132,7 @@ func TestACommandActsWithNoQuestion(t *testing.T) { //nolint:paralleltest // ser
 		agent string
 		more  []string
 		wrote bool
-	}{{"", nil, true}, {"", []string{"--dry-run"}, false}, {"", []string{"--apply"}, true}, {"builder", nil, false}, {"builder", []string{"--dry-run"}, false}, {"builder", []string{"--apply"}, true}} {
+	}{{"", nil, true}, {"", []string{"--dry-run"}, false}, {"", []string{"--apply"}, false}, {"builder", nil, true}, {"builder", []string{"--dry-run"}, false}, {"builder", []string{"--apply"}, false}} {
 		t.Setenv("SKEIN_AGENT", c.agent)
 		if qs, wrote := asked(t, false, "", append(slices.Clone(line), c.more...)...); len(qs) != 0 || wrote != c.wrote {
 			t.Errorf("SKEIN_AGENT=%q init %v: asked %v, wrote %v, want %v", c.agent, c.more, qs, wrote, c.wrote)
@@ -278,7 +278,7 @@ func TestADryRunAsksNothingAndEndsDone(t *testing.T) {
 	t.Setenv("SKEIN_SEND_WAIT", "0") // send to a held agent would wait for a hook no test runs
 	// The fake tmux is a program, which a loaded machine can hold past the
 	// 10 s of the machine's own tmux while it does nothing wrong: this walks every
-	// command with --apply through it, and failed on that limit at load 18.
+	// command that acts through it, and failed on that limit at load 18.
 	// A hang still fails, at the minute the acceptance suite gives it.
 	t.Setenv("SKEIN_TMUX_TIMEOUT", "60s")
 	// up's R4 reads the machine's disk and memory, and a machine 17 GiB under the
@@ -347,8 +347,8 @@ func TestADryRunAsksNothingAndEndsDone(t *testing.T) {
 	}
 }
 
-// reads is every command that changes nothing, or that --apply never had act:
-// what a command added to the tree must be in, or in reach.
+// reads is every command that changes nothing, or that asks for a word typed
+// out before it does: what a command added to the tree must be in, or in reach.
 //
 //nolint:gochecknoglobals // a fixed list, read only
 var reads = func() map[string]bool {
@@ -361,7 +361,7 @@ var reads = func() map[string]bool {
 		"fleet", "fleet check", "fleet history", "fleet list", "fleet report", "fleet show", "fleet usage",
 		"forge", "help", "hook", "hook claude", "job", "job history", "job wait",
 		"kind", "kind list", "kind show", "open", "proven", "team", "team list", "team show", "version",
-		"data restore", // it writes, on the backup's name typed out or --yes, and never took --apply
+		"data restore", // it writes, on the backup's name typed out or --yes
 	} {
 		m[path] = true
 	}
@@ -400,26 +400,28 @@ func acting(t *testing.T) []*cobra.Command {
 	return out
 }
 
-// An agent that runs a command that acts, and says neither --apply nor
-// --dry-run, is refused as a usage error that names both, and nothing runs:
-// every one of them, --yes or not.
+// --apply is refused by every command that acts, of a person and an agent
+// alike, as a usage error that says what to type, and nothing runs: with
+// --yes or --dry-run beside it, and as --apply=false too.
 //
-// What it costs when this fails: a card that still says a bare verb previews
-// has an agent stop its teammate, and a roster's deny rule on
-// "skein agent stop* --apply*" never sees the stop that goes without it.
-func TestAnAgentsBareVerbIsRefused(t *testing.T) { //nolint:paralleltest // serial: it sets SKEIN_AGENT
+// What it costs when this fails: a stale script or card goes on acting as if
+// the word still meant something, or fails with no fix in the answer.
+func TestApplyIsRefused(t *testing.T) { //nolint:paralleltest // serial: it sets SKEIN_AGENT
 	cmds := acting(t)
 	if len(cmds) != len(reach) {
 		t.Errorf("%d commands act, and reach has %d", len(cmds), len(reach))
 	}
+	const want = "--apply is gone: the command acts without it, and --dry-run previews. Nothing ran"
 	for _, c := range cmds {
 		argv := append(strings.Fields(c.CommandPath())[1:], reach[strings.TrimPrefix(c.CommandPath(), "skein ")].args...)
-		for _, line := range [][]string{argv, append(slices.Clone(argv), "--yes")} {
-			line = append(line, "--file", "no-such-roster.toml")
-			t.Setenv("SKEIN_AGENT", "builder")
-			_, errOut, code := runStreams(t, line)
-			if want := "an agent's " + c.CommandPath() + " needs --apply to act or --dry-run to preview, until v0.7. Nothing ran"; code != 2 || !strings.Contains(errOut, want) {
-				t.Errorf("an agent's skein %v: exit %d, want 2 and %q\n%s", line, code, want, errOut)
+		for _, more := range [][]string{{"--apply"}, {"--yes", "--apply"}, {"--dry-run", "--apply"}, {"--apply=false"}} {
+			line := append(append(slices.Clone(argv), more...), "--file", "no-such-roster.toml")
+			for _, agent := range []string{"", "builder"} {
+				t.Setenv("SKEIN_AGENT", agent)
+				out, errOut, code := runStreams(t, line)
+				if code != 2 || !strings.Contains(out+errOut, want) || !strings.Contains(errOut, "reason: renamed") {
+					t.Errorf("SKEIN_AGENT=%q skein %v: exit %d, want 2 and %q\n%s%s", agent, line, code, want, out, errOut)
+				}
 			}
 		}
 	}

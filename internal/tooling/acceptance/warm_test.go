@@ -52,7 +52,7 @@ func TestWarmMakesAWorktreesSetupOutputsOnlyOnApply(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(wt, "vendor")); err == nil {
 		t.Fatal("the dry run made vendor")
 	}
-	made := clitest.RunIn(t, wt, caller, "warm", "--apply")
+	made := clitest.RunIn(t, wt, caller, "warm")
 	if made.Code != 0 || !strings.Contains(made.Out(), "it has not run in this worktree") {
 		t.Errorf("warm: exit %d\n%s", made.Code, made.Out())
 	}

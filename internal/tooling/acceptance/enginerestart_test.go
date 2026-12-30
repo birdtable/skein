@@ -44,7 +44,7 @@ func TestToolCallsAndSendsOutwaitAPlannedRestart(t *testing.T) {
 			defer close(done)
 			bash = clitest.RunStdin(t, folder, agent, ls, "hook", "claude", "PreToolUse", "gate")
 		}()
-		send = clitest.RunIn(t, folder, agent, "agent", "send", "builder-1", "the review is yours", "--apply")
+		send = clitest.RunIn(t, folder, agent, "agent", "send", "builder-1", "the review is yours")
 		<-done
 		return bash, send
 	}

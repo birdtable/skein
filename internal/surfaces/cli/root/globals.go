@@ -5,7 +5,6 @@ package root
 import (
 	"bytes"
 	"errors"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -130,30 +129,13 @@ func checkGlobals(c *cobra.Command, args []string) error {
 	switch {
 	case is(c, flagJSON) && is(c, flagPlain):
 		return errors.New("--json is a program's form and --plain a person's: give one of them")
-	case is(c, flagDryRun) && is(c, flagApply):
-		return errors.New("--dry-run changes nothing and --apply does it: give one of them")
 	case is(c, flagDryRun) && is(c, flagYes):
 		return errors.New("--dry-run changes nothing and --yes does it: give one of them")
-	case c.Flags().Changed(flagApply) && !is(c, flagApply):
-		return errors.New("--apply=false is no dry run: --dry-run says what the command would do, and changes nothing")
-	case unsaid(c):
-		return errors.New("an agent's " + c.CommandPath() + " needs --apply to act or --dry-run to preview, until v0.7. Nothing ran")
 	case is(c, flagDryRun) && pathOf(c) == names.Job && len(args) > 0:
 		return errors.New("a job has no dry run: skein job runs its command. Leave --dry-run out")
 	}
 	return nil
 }
-
-// unsaid is whether c acts and an agent runs it without saying which it
-// means, --apply or --dry-run. A bare verb was the preview until 0.6, so an
-// agent whose card still says that would act without meaning to, and a
-// roster's deny rule on a verb with --apply would not see it act.
-func unsaid(c *cobra.Command) bool {
-	return c.Flags().Lookup(flagApply) != nil && !is(c, flagApply) && !is(c, flagDryRun) && byAgent()
-}
-
-// byAgent is whether an agent's session runs this.
-func byAgent() bool { return os.Getenv("SKEIN_AGENT") != "" } //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
 
 // fleetNamed is the registered fleet c's line names by --fleet, "" for none.
 func fleetNamed(c *cobra.Command) string {

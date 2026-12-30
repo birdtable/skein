@@ -100,7 +100,7 @@ func TestRunBySomeoneOutsideTheRosterRecordsNoParentB310(t *testing.T) {
 	t.Parallel()
 	_, env, run := oneBuilder(t)
 	env["SKEIN_AGENT"] = "stranger"
-	r := run("agent", "run", "reviewer", "read the diff", "--apply")
+	r := run("agent", "run", "reviewer", "read the diff")
 	name := instanceName(r.Out(), "reviewer")
 	if r.Code != 0 || name == "" || !strings.Contains(r.Out(), "reporting to the operator") {
 		t.Fatalf("run as a stranger: exit %d:\n%s", r.Code, r.Out())

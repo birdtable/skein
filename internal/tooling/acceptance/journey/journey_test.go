@@ -49,13 +49,13 @@ func focusDay(advance time.Duration) []Step {
 		Cmd("fleet", "init").Exits(0),
 		Cmd("agent", "add", "scout", "--kind", "builder").Exits(0),
 		Event(focus),
-		Cmd("agent", "send", "builder-1", "63 is yours", "--apply").As("SKEIN_AGENT", "scout").
+		Cmd("agent", "send", "builder-1", "63 is yours").As("SKEIN_AGENT", "scout").
 			Exits(0).Says("held: builder-1 is with you since").Ledgers(`"action":"with-you"`),
 	}
 	if advance > 0 {
 		steps = append(steps, Advance(advance))
 	}
-	return append(steps, Cmd("agent", "send", "builder-1", "64 is yours", "--apply").As("SKEIN_AGENT", "scout").
+	return append(steps, Cmd("agent", "send", "builder-1", "64 is yours").As("SKEIN_AGENT", "scout").
 		Exits(0).Never("held:"))
 }
 
@@ -82,7 +82,7 @@ func TestAFailingStepNamesItsNumberAndCommand(t *testing.T) {
 	j := New(t)
 	steps := focusDay(0)
 	err := j.play(steps)
-	want := "step 8 (skein agent send builder-1 64 is yours --apply (SKEIN_AGENT=scout)): "
+	want := "step 8 (skein agent send builder-1 64 is yours (SKEIN_AGENT=scout)): "
 	if err == nil || !strings.HasPrefix(err.Error(), want) || !strings.Contains(err.Error(), `the output says "held:"`) {
 		t.Fatalf("a day with no Advance: %v, want it to begin %q and name the held note", err, want)
 	}

@@ -5,12 +5,14 @@ package root
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"os"
 	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -74,15 +76,15 @@ func refuseRetired(words []string) error {
 	if !ok {
 		return unknownCommand(newRoot("", ""), words)
 	}
-	return refuseName(n, words[0], slices.Contains(words, dashJSON) || slices.Contains(words, dashJSON+"=true"))
+	return refuseName(n.Line(), words[0], slices.Contains(words, dashJSON) || slices.Contains(words, dashJSON+"=true"))
 }
 
-// refuseName ends the run of verb on n's line: exit 2, with the reason
-// renamed. One that asked for --json gets its object alone on stdout, the line
+// refuseName ends the run of verb on line, a retired name's: exit 2, with the
+// reason renamed. One that asked for --json gets its object alone on stdout, the line
 // among its lines, and the line goes to stderr too.
-func refuseName(n retired.Name, verb string, asJSON bool) error {
+func refuseName(line, verb string, asJSON bool) error {
 	say := func() error {
-		return exitErr(ending.As(ending.Usage, ui.End(ui.Refused(n.Line()).Because(reasons.CauseRenamed))))
+		return exitErr(ending.As(ending.Usage, ui.End(ui.Refused(line).Because(reasons.CauseRenamed))))
 	}
 	if !asJSON {
 		return say()
@@ -102,6 +104,17 @@ const (
 	given      = "true"
 	rosterName = "skein.toml"
 )
+
+// misflagged answers a flag c does not have. --apply on a command that acts is
+// refused by name, since every script and card from before 0.7 types it.
+func misflagged(c *cobra.Command, err error) error {
+	unknown := new(pflag.NotExistError)
+	if c.Annotations[annotationActs] == "" || !errors.As(err, &unknown) || "--"+unknown.GetSpecifiedName() != retired.Apply {
+		return err
+	}
+	n, _ := retired.Find(retired.Flag, retired.Apply)
+	return refuseName(n.Line()+". Nothing ran", pathOf(c), asksJSON(c) || ui.Run.JSON)
+}
 
 // flagParkFirst is the old name of engine stop's --pause-first, a hidden flag
 // kept so it is refused by its new name and not as an unknown one.
@@ -125,7 +138,7 @@ func refuseFlags(c *cobra.Command) error {
 		old = "engine stop --park-first"
 	}
 	if n, ok := retired.Find(retired.Flag, old); ok {
-		return refuseName(n, pathOf(c), asksJSON(c))
+		return refuseName(n.Line(), pathOf(c), asksJSON(c))
 	}
 	return nil
 }

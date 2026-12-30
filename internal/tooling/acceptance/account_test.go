@@ -214,7 +214,7 @@ func TestPastLimitStartsAHeldAgentAndTheLedgerSaysSo(t *testing.T) {
 		t.Fatalf("held without the flag: exit %d:\n%s", r.Code, r.Out())
 	}
 	env["SKEIN_AGENT"] = "x"
-	if r := run("agent", "start", "builder-1", "--past-limit", "--apply"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "--past-limit is a person's to give") {
+	if r := run("agent", "start", "builder-1", "--past-limit"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "--past-limit is a person's to give") {
 		t.Errorf("an agent's flag: exit %d:\n%s", r.Code, r.Out())
 	}
 	delete(env, "SKEIN_AGENT")
@@ -252,7 +252,7 @@ func TestAccountFlagPutsAStartOnThatHome(t *testing.T) {
 		t.Errorf("an unknown label: exit %d:\n%s", r.Code, r.Out())
 	}
 	env["SKEIN_AGENT"] = "x"
-	if r := run("agent", "start", "builder-1", "--account", "office", "--apply"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "--account is a person's to give") {
+	if r := run("agent", "start", "builder-1", "--account", "office"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "--account is a person's to give") {
 		t.Errorf("an agent's flag: exit %d:\n%s", r.Code, r.Out())
 	}
 	delete(env, "SKEIN_AGENT")

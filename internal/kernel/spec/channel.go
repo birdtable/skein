@@ -58,8 +58,8 @@ func readOnly() []string {
 
 // Allowed is argv as a ReadCommand, when argv is a read-only skein command:
 // a subcommand on the list, with the sub-subcommand the list names where it
-// names one, and no --apply among its arguments, which only a command that writes
-// takes. argv is the subcommand first, without skein's
+// names one, and no --apply among its arguments, which a skein before 0.7
+// on the other machine acts on. argv is the subcommand first, without skein's
 // name: anything else, a shell or another program, is ErrNotReadOnly.
 func Allowed(argv []string) (ReadCommand, error) {
 	if len(argv) == 0 {

@@ -33,8 +33,8 @@ func TestGoldenStopRefused(t *testing.T) { //nolint:paralleltest // serial: it c
 	golden(t, "screen-stop-refused.txt", out.String())
 }
 
-// The lines skein gives an agent to type act when an agent types them: they
-// say --apply, which an agent's command needs until v0.7.
+// The lines skein gives an agent to type act when an agent types them: none
+// writes the --apply that is refused.
 //
 // What it costs when this fails: a lead types the line it was given and is
 // refused for how it was typed.
@@ -43,12 +43,12 @@ func TestTheLinesAnAgentIsGivenActForIt(t *testing.T) {
 	out, _ := capture(t, func() int {
 		return endUnsaved("builder", stopOutcome{Unsaved: true, Why: "1 file is changed"})
 	})
-	for _, want := range []string{"skein agent pause builder --apply\n", `skein agent send builder "push and stand down" --apply` + "\n"} {
+	for _, want := range []string{"skein agent pause builder\n", `skein agent send builder "push and stand down"` + "\n"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("a refused stop in an agent's session lacks %q:\n%s", want, out)
 		}
 	}
-	if got := applyFailed(0, 0, 0, []string{"builder"}).Next(); got != "try again: skein agent start builder --apply" {
+	if got := applyFailed(0, 0, 0, []string{"builder"}).Next(); got != "try again: skein agent start builder" {
 		t.Errorf("a failed start in an agent's session says %q", got)
 	}
 }

@@ -125,7 +125,7 @@ func TestDebugSpeaksOnStderrAlone(t *testing.T) { //nolint:paralleltest // it sw
 // What it costs when this fails: a check of an install starts a fleet.
 func TestVersionRunsNoCommand(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
 	want, _, _ := runStreams(t, []string{"version"})
-	for _, line := range []string{"--version", "fleet start --apply --version", "agent send --version"} {
+	for _, line := range []string{"--version", "fleet start --version", "agent send --version"} {
 		if out, errOut, code := runStreams(t, strings.Fields(line)); code != 0 || out != want {
 			t.Errorf("%s: exit %d\n%q\n%q\nwant %q", line, code, out, errOut, want)
 		}
@@ -145,14 +145,14 @@ func TestVersionRunsNoCommand(t *testing.T) { //nolint:paralleltest // it swaps 
 // Two global flags that say two things are a usage error naming both, before
 // anything runs, and so is a dry run of a job, which has none.
 //
-// What it costs when this fails: --dry-run beside --apply stops an agent, or
+// What it costs when this fails: --dry-run beside --yes stops an agent, or
 // a job's command runs for a person who asked what it would do.
 func TestGlobalFlagsThatDisagreeAreRefused(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
 	for line, want := range map[string][]string{
 		"agent --json --plain":                           {"--json", "--plain"},
-		"agent stop hub --dry-run --apply":               {"--dry-run", "--apply"},
-		"agent stop hub -n --apply":                      {"--dry-run", "--apply"},
-		"agent stop hub --apply=false":                   {"--dry-run", "--apply"},
+		"agent stop hub --dry-run --apply":               {"--apply is gone"},
+		"agent stop hub -n --apply":                      {"--apply is gone"},
+		"agent stop hub --apply=false":                   {"--apply is gone"},
 		"prune --yes --dry-run":                          {"--dry-run", "--yes"},
 		"data restore -y -n":                             {"--dry-run", "--yes"},
 		"engine stop --with-agents -y -n":                {"--dry-run", "--yes"},
@@ -160,7 +160,7 @@ func TestGlobalFlagsThatDisagreeAreRefused(t *testing.T) { //nolint:paralleltest
 		"hook claude Stop -n":                            {"--dry-run"},
 		"job heavy-test -n -- true":                      {"--dry-run"},
 		"agent --fleet acme --project zeta":              {"skein --project: now --fleet"},
-		"agent pause hub --apply -n --json":              {"--dry-run", "--apply"},
+		"agent pause hub --apply -n --json":              {"--apply is gone"},
 		"agent --fleet no-such-fleet":                    nil,
 		"fleet start --fleet acme --project zeta --json": {"skein --project: now --fleet"},
 	} {
@@ -199,7 +199,7 @@ func TestADryRunsLineLeavesDryRunOut(t *testing.T) { //nolint:paralleltest // bu
 // What it costs when this fails: an agent that runs skein quietly can't tell
 // whether to try again.
 func TestQuietKeepsTheReasonAndTheExit(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
-	for _, line := range []string{"agent stop hub --apply", "fleet start --apply", "fleet check", "assign hub 41 --apply"} {
+	for _, line := range []string{"agent stop hub", "fleet start", "fleet check", "assign hub 41"} {
 		args := append(strings.Fields(line), "--file", "no-such-roster.toml")
 		_, wantErr, want := runStreams(t, args)
 		_, errOut, code := runStreams(t, append(args, "-q"))

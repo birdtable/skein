@@ -13,7 +13,7 @@ import (
 // the command that started it ends.
 func TestSkeinsOwnCommandLetsWhatItStartsOutliveIt(t *testing.T) {
 	t.Parallel()
-	args := []string{"start", "builder-2", "--apply"}
+	args := []string{"start", "builder-2"}
 	c := selfCmd("C:/skein/skein.exe", args, time.Minute)
 	if !c.AllowBreakaway {
 		t.Error("the run lets nothing leave its job: a session it starts ends with it")

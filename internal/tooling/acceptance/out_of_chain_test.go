@@ -31,7 +31,7 @@ func outOfChainSend(t *testing.T, sender, agent string) (clitest.Result, int) {
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", agent))
 	env["SKEIN_AGENT"] = sender
-	r := run("agent", "send", agent, "see https://github.com/me/tidy/issues/1", "--apply")
+	r := run("agent", "send", agent, "see https://github.com/me/tidy/issues/1")
 	led := enginetest.Ledger(t, env, "tidy")
 	n := strings.Count(led, `"out-of-chain"`)
 	return r, n

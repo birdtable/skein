@@ -2,7 +2,7 @@ package lifecycle
 
 // A repo's setup step at the start that makes an agent's worktree: the
 // plan names it on the start (R1, loop's setupAt), and the start runs it
-// beside the agent's session, as skein warm --apply in the worktree, so
+// beside the agent's session, as skein warm in the worktree, so
 // the session never waits on a job's slot or the step.
 
 import (
@@ -19,7 +19,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/workspace"
 )
 
-// SetupBeside is a start's setup run: skein warm --apply, skein by its path, in
+// SetupBeside is a start's setup run: skein warm, skein by its path, in
 // the worktree, beside the agent's session h on its launcher, which l is or
 // routes to. The run is marked under way first, through mark, which hands
 // back the mark's undo, so the agent's brief says it runs; a launcher that
@@ -37,7 +37,7 @@ func SetupBeside(l spec.Launcher, skein string, mark func(workspace.Setup) (undo
 		}
 		b, ok := spec.RoleOf[spec.Besider](on)
 		if !ok {
-			return fmt.Errorf("%s runs nothing beside a session: run skein %s --apply in %s", on.Name(), names.Warm, s.Dir)
+			return fmt.Errorf("%s runs nothing beside a session: run skein %s in %s", on.Name(), names.Warm, s.Dir)
 		}
 		return step.Act(ctx, func(ctx context.Context) error { // the run and the mark that says it is under way
 			undo, err := mark(s)
@@ -45,7 +45,7 @@ func SetupBeside(l spec.Launcher, skein string, mark func(workspace.Setup) (undo
 				return err
 			}
 			env := map[string]string{"SKEIN_FLEET": s.Project, "SKEIN_PROJECT": s.Project, "SKEIN_AGENT": s.Agent}
-			if err := b.Beside(ctx, h, s.Dir, env, []string{skein, names.Warm, "--apply", "--again"}); err != nil {
+			if err := b.Beside(ctx, h, s.Dir, env, []string{skein, names.Warm, "--again"}); err != nil {
 				return errors.Join(err, undo())
 			}
 			return nil
@@ -55,8 +55,8 @@ func SetupBeside(l spec.Launcher, skein string, mark func(workspace.Setup) (undo
 
 // SetupGuard is the start's setup check (R4, last), for the guards'
 // registry: an agent of f whose worktree's last run of its repo's setup step
-// failed, as failed reads it, is held until a person runs skein warm --apply
-// and it ends 0.
+// failed, as failed reads it, is held until a person runs skein warm and it
+// ends 0.
 func SetupGuard(f *roster.Formation, failed func(project, agent, repo string, run []string) (string, error)) (string, contract.Guard) {
 	return guard.NameSetup, guard.Setup{Failed: func(project, agent string) (string, error) {
 		a, ok := f.Agent(agent)

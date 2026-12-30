@@ -272,7 +272,7 @@ func TestTheJobSlotIsHeldForTheCommandsLife(t *testing.T) {
 	}
 	// skein-engine answers a hook only for a fleet set up on this machine
 	acme := isolate.TempDir(t)
-	for _, args := range [][]string{{"fleet", "init", "--name", "acme", "--repo", "me/acme", "--apply"}, {"fleet", "init", "--apply"}} {
+	for _, args := range [][]string{{"fleet", "init", "--name", "acme", "--repo", "me/acme"}, {"fleet", "init"}} {
 		if r := clitest.RunIn(t, acme, env, args...); r.Code != 0 {
 			t.Fatalf("%s: exit %d:\n%s", args[0], r.Code, r.Out())
 		}

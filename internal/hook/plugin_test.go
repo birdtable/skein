@@ -115,8 +115,8 @@ func quoted(s string) []string {
 
 // The plugin carries the team skill, skein:team, with the frontmatter
 // Claude loads a skill by, and every command it names is one skein line a
-// lead runs as it is: no brace, cd or chain, and --apply where it changes
-// something. That a lead's park of another team's agent is refused is
+// lead runs as it is: no brace, cd or chain, and no --apply, which is
+// refused. That a lead's park of another team's agent is refused is
 // skein's, held by TestALeadActsOnlyOnTheAgentsUnderIt.
 //
 // What it costs when this fails: a lead has no way to put away the agents
@@ -138,8 +138,8 @@ func TestThePluginCarriesTheTeamSkill(t *testing.T) {
 		}
 		at := names.Typed(f[1:])
 		verbs[at] = true
-		if at != names.Status && !strings.HasSuffix(cmd, " --apply") {
-			t.Errorf("%q changes something and does not end in --apply", cmd)
+		if strings.Contains(cmd, retired.Apply) {
+			t.Errorf("%q writes --apply, which is refused", cmd)
 		}
 	}
 	for _, v := range []string{names.Status, names.Park, names.Stop, names.Send, names.Start} {
@@ -150,7 +150,7 @@ func TestThePluginCarriesTheTeamSkill(t *testing.T) {
 }
 
 // The dispatch skill ships beside standdown, the same in every project, and
-// names a dispatch's steps in order: the ticket, skein agent send --apply, the run
+// names a dispatch's steps in order: the ticket, skein agent send, the run
 // log line. Its commands ask a person about nothing, and it names
 // no project.
 func TestTheDispatchSkillShipsBesideStandDown(t *testing.T) {
@@ -159,7 +159,7 @@ func TestTheDispatchSkillShipsBesideStandDown(t *testing.T) {
 		t.Fatalf("the plugin does not carry the dispatch skill:\n%s", got)
 	}
 	last := -1
-	for _, step := range []string{"Your role card says where tickets live", "skein agent send <agent> <ticket> --apply", "DISPATCH (<your name>)"} {
+	for _, step := range []string{"Your role card says where tickets live", "skein agent send <agent> <ticket>`", "DISPATCH (<your name>)"} {
 		i := strings.Index(got, step)
 		if i < 0 || i < last {
 			t.Errorf("step %q is missing or out of order", step)

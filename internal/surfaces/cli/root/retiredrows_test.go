@@ -8,17 +8,13 @@ import (
 	"github.com/birdtable/skein/internal/kernel/retired"
 )
 
-// notRefusedYet are the rows whose old name still works, and why.
-func notRefusedYet() map[string]string {
-	return map[string]string{
-		"--apply": "the bridge of 0.6: it is refused from v0.7",
-	}
-}
-
 // typed is a row's old name as a person types it, each word in angle brackets
 // a name.
 func typed(old string) []string {
 	words := strings.Fields(strings.NewReplacer("<name>", "hub", "<team>", "core").Replace(old))
+	if old == retired.Apply {
+		return []string{"agent", "stop", "hub", old}
+	}
 	if strings.HasPrefix(old, "--") {
 		return append([]string{"agent"}, words[0], "acme")
 	}
@@ -35,7 +31,6 @@ func typed(old string) []string {
 // person is sent from one name that is refused to another that is unknown.
 func TestEveryRetiredNameIsRefusedForOneThatWorks(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
 	tree := newRoot("", "")
-	left := notRefusedYet()
 	n := 0
 	for _, r := range retired.All() {
 		if r.New != "" && (r.Kind == retired.Command || r.Kind == retired.Flag && !strings.HasPrefix(r.New, "--")) {
@@ -46,21 +41,14 @@ func TestEveryRetiredNameIsRefusedForOneThatWorks(t *testing.T) { //nolint:paral
 		if r.Kind != retired.Command && r.Kind != retired.Flag {
 			continue
 		}
-		if left[r.Old] != "" {
-			delete(left, r.Old)
-			continue
-		}
 		n++
 		out, errOut, code := runStreams(t, typed(r.Old))
-		if code != 2 || !strings.Contains(out, ": now skein ") && !strings.Contains(out, ": now --") && !strings.Contains(out, ": gone in 0.6") || !strings.Contains(errOut, "reason: renamed") {
+		if code != 2 || !strings.Contains(out, r.Line()) && !strings.Contains(out, ": now skein ") && !strings.Contains(out, ": now --") && !strings.Contains(out, ": gone in 0.6") || !strings.Contains(errOut, "reason: renamed") {
 			t.Errorf("skein %s: exit %d\n%s%s", strings.Join(typed(r.Old), " "), code, out, errOut)
 		}
 	}
 	if n < 40 {
 		t.Fatalf("%d rows tried, so this proves little", n)
-	}
-	for old, why := range left {
-		t.Errorf("%s is left out (%s) and is no row: take it out of notRefusedYet", old, why)
 	}
 }
 

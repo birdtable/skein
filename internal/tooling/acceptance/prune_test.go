@@ -45,7 +45,7 @@ func TestPruneDeletesAnOrphanOnlyOnApply(t *testing.T) {
 		{env, []string{"prune"}, 2, "skein prune --yes"},
 		{env, []string{"prune"}, 2, "reason: needs_yes · retry: no"},
 		{env, []string{"prune", "--dry-run"}, 0, "no roster names gone"},
-		{agent, []string{"prune", "--yes", "--apply"}, 5, "builder is an agent"},
+		{agent, []string{"prune", "--yes"}, 5, "builder is an agent"},
 	} {
 		r := clitest.RunIn(t, dir, c.env, c.args...)
 		if _, err := os.Stat(gone); r.Code != c.code || err != nil || !strings.Contains(r.Out(), c.says) {

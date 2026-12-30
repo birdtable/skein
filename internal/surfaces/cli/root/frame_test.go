@@ -257,7 +257,7 @@ func TestEveryCommandShowsHowItIsTyped(t *testing.T) {
 // has it done, or one who typed it is shown a plan and nothing happens.
 func TestOnlyDryRunMakesADryRun(t *testing.T) { //nolint:paralleltest // serial: it runs the tree on the one session
 	ownRun(t)
-	for line, want := range map[string]bool{"": false, "--dry-run": true, "--apply": false} {
+	for line, want := range map[string]bool{"": false, "--dry-run": true} {
 		saw := !want
 		c := acts(&cobra.Command{Use: "x", RunE: func(*cobra.Command, []string) error {
 			saw = cmd.Console().DryRun()
@@ -475,7 +475,7 @@ func TestEveryDryRunsLineKeepsItsFlags(t *testing.T) {
 		for _, k := range c.Commands() {
 			walk(k, append(append([]string(nil), at...), k.Name()))
 		}
-		if c.Flags().Lookup("apply") != nil {
+		if c.Annotations[annotationActs] != "" {
 			paths = append(paths, at)
 		}
 	}
@@ -491,7 +491,7 @@ func TestEveryDryRunsLineKeepsItsFlags(t *testing.T) {
 		args, want := []string{"--file", "it's me"}, []string{` --file 'it'\''s me' `}
 		c.Flags().VisitAll(func(f *pflag.Flag) {
 			switch f.Name {
-			case "apply", "help", "file":
+			case "help", "file":
 				return
 			case "json", "format":
 				args = append(args, "--"+f.Name+"="+map[bool]string{true: "true", false: "x"}[f.Value.Type() == "bool"])
@@ -511,7 +511,7 @@ func TestEveryDryRunsLineKeepsItsFlags(t *testing.T) {
 			t.Fatalf("%s %v: %v", c.CommandPath(), args, err)
 		}
 		got := typedLine(c, []string{"web"}) + " "
-		if !strings.HasPrefix(got, c.CommandPath()+" web ") || strings.Contains(got, " --apply ") {
+		if !strings.HasPrefix(got, c.CommandPath()+" web ") {
 			t.Errorf("%s: %s", c.CommandPath(), got)
 		}
 		for _, w := range want {

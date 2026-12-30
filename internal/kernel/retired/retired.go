@@ -31,6 +31,10 @@ const Reason = "renamed"
 // Exit is the exit code a refused name ends with: 2, a usage error.
 const Exit = 2
 
+// Apply is the flag a command took to act, before it acted when typed. It is
+// refused by itself, on any command that acts.
+const Apply = "--apply"
+
 // A Name is one row: what 0.4 called it and what 0.6 does.
 type Name struct {
 	Kind Kind
@@ -46,7 +50,7 @@ type Name struct {
 	// on the old name holds it too (Denied).
 	Also string
 	// Warns is true for a name read for one release with a warning, not
-	// refused: --apply (decision 4) and skein.toml's project key.
+	// refused: skein.toml's project key.
 	Warns bool
 }
 
@@ -109,7 +113,7 @@ var rows = []Name{ //nolint:gochecknoglobals // the one table, read through All,
 
 	// Flags: the approved names of the 0.6 command line's fixed meanings.
 	{Kind: Flag, Old: "--project", New: "--fleet"},
-	{Kind: Flag, Old: "--apply", New: "", Note: "a command acts, and -n previews", Warns: true},
+	{Kind: Flag, Old: Apply, New: "", Note: "the command acts without it, and --dry-run previews"},
 	{Kind: Flag, Old: "up --watch", New: fleetStart, Note: "which starts what waits or falls from then on"},
 	{Kind: Flag, Old: "up --once", New: fleetStart, Note: "one round is what it makes"},
 	{Kind: Flag, Old: "up --watch-binary", New: "", Note: "a candidate binary never runs the rounds"},
@@ -218,6 +222,9 @@ func hasFlag(words []string, flag string) bool {
 // "skein up: now skein fleet start". It names the replacement, or says
 // that nothing replaces the name, and adds the row's note after a comma.
 func (n Name) Line() string {
+	if n.Kind == Flag && n.Old == Apply {
+		return Apply + " is gone: " + n.Note
+	}
 	old, now := n.Old, n.New
 	if n.Kind == Command || n.Kind == Flag {
 		old = "skein " + old
@@ -235,8 +242,6 @@ func (n Name) Line() string {
 		if n.Warns {
 			line += ", refused from v0.7"
 		}
-	case n.Warns:
-		line += "refused from v0.7"
 	case n.Note != "":
 		line += "gone in 0.6"
 	default:
