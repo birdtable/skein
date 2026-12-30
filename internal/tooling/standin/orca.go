@@ -24,6 +24,9 @@ import (
 //	                        when it is missing
 //	term/<handle>/dead      an exit status: the terminal's program has ended,
 //	                        so list leaves it out and show has it disconnected
+//	term/<handle>/shellless a tab brought back with no shell, as Orca 1.4.328
+//	                        on Linux answers: list says exited, show says
+//	                        unverifiable, and memory names no process
 //	term/<handle>/unopened  a tab nobody opened since the restart: Orca lists
 //	                        and shows no terminal for it
 //	term/<handle>/typed     someone typed in it, so it printed a minute on;
@@ -33,6 +36,7 @@ import (
 //	SKEIN_FAKE_ORCA_FAIL    a word: any call naming it is runtime_error
 //	SKEIN_FAKE_ORCA_SOURCE  what terminal read says it read, screen when unset
 //	SKEIN_FAKE_ORCA_CUT     set: terminal list says it is truncated
+//	SKEIN_FAKE_ORCA_BARE    set: a restart brings each tab back shellless
 //	SKEIN_FAKE_ORCA_MUTE    set: terminal create makes its terminal and prints
 //	                        nothing, as one cut off before its answer
 func orca(s sys, args []string) (int, bool) {
@@ -226,7 +230,12 @@ func (c orcaCall) row(t string) map[string]any {
 		}
 		printed = at.UnixMilli()
 	}
-	return map[string]any{"lastOutputAt": printed, orcaHandle: filepath.Base(t), "incarnationId": firstLine(filepath.Join(t, "incarnation")), "orphaned": false,
+	var incarnation any = firstLine(filepath.Join(t, "incarnation"))
+	verdict := "live"
+	if exists(filepath.Join(t, "shellless")) {
+		live, printed, incarnation, verdict = false, nil, nil, "exited"
+	}
+	return map[string]any{"lastOutputAt": printed, orcaHandle: filepath.Base(t), "incarnationId": incarnation, "orphaned": false, "verdict": verdict,
 		"worktreePath": firstLine(filepath.Join(t, orcaFolder)), orcaTitle: firstLine(filepath.Join(t, orcaTitle)),
 		"tabId": firstLine(filepath.Join(t, orcaTab)), "leafId": firstLine(filepath.Join(t, orcaLeaf)),
 		"connected": live, "writable": live, "executionHostId": orcaHere}
@@ -243,7 +252,7 @@ func paneKey(t string) string {
 func (c orcaCall) memory() (int, bool) {
 	rows := []map[string]any{}
 	for _, t := range c.terms() {
-		if !exists(filepath.Join(t, "dead")) && !exists(filepath.Join(t, "unopened")) {
+		if !exists(filepath.Join(t, "dead")) && !exists(filepath.Join(t, "unopened")) && !exists(filepath.Join(t, "shellless")) {
 			rows = append(rows, map[string]any{"sessionId": orcaFake, "paneKey": paneKey(t), "pid": pidIn(t)})
 		}
 	}
@@ -274,7 +283,11 @@ func (c orcaCall) restart() (int, bool) {
 				return failed(c.sys, err)
 			}
 		}
-		if _, err := begin(c.sys, fresh); err != nil {
+		if c.env("SKEIN_FAKE_ORCA_BARE") != "" {
+			if err := os.WriteFile(filepath.Join(fresh, "shellless"), nil, 0o600); err != nil {
+				return failed(c.sys, err)
+			}
+		} else if _, err := begin(c.sys, fresh); err != nil {
 			return failed(c.sys, err)
 		}
 	}
@@ -315,7 +328,11 @@ func (c orcaCall) show() (int, bool) {
 	if t == "" {
 		return c.stale()
 	}
-	return c.answer(map[string]any{orcaTerminal: c.row(t)})
+	row := c.row(t)
+	if exists(filepath.Join(t, "shellless")) {
+		row["verdict"] = "unverifiable"
+	}
+	return c.answer(map[string]any{orcaTerminal: row})
 }
 
 func (c orcaCall) send() (int, bool) {

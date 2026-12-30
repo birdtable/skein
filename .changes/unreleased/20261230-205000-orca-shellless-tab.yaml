@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+    - Under Orca on Linux an agent starts again after a restart of the machine: skein closes the tab Orca brought back with no shell in it, where it refused every start until a person closed the tab.
+time: 2026-12-30T20:50:00Z
