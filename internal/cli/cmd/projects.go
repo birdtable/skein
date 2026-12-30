@@ -107,7 +107,7 @@ func dead(ps []projectscope.Project) int {
 // ProjectsForget drops name from the registry. Its roster and its state are
 // left as they are. It is refused while an agent of it runs or may.
 func ProjectsForget(ctx context.Context, d paths.Dirs, name string) int {
-	entries, err := registry.Read(d)
+	entries, err := registry.Read(d) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read the list of fleets: %v", err))
 	}
@@ -122,7 +122,7 @@ func ProjectsForget(ctx context.Context, d paths.Dirs, name string) int {
 	if con.DryRun() {
 		return dryRan("nothing written")
 	}
-	if _, err := registry.Forget(d, name); err != nil {
+	if _, err := registry.Forget(d, name); err != nil { //nolint:contextcheck // the registry bounds its own wait on the Engine
 		return ending.As(ending.Failed, ui.Die("could not write the list of fleets: %v", err))
 	}
 	return ui.End(ui.Done("forgot " + name))
@@ -133,7 +133,7 @@ func ProjectsForget(ctx context.Context, d paths.Dirs, name string) int {
 // file is gone or names another fleet has no agents to read, and dropping it is
 // the way to be rid of it.
 func forgetsNoneRunning(ctx context.Context, d paths.Dirs, e registry.Entry) int {
-	ps, err := projectscope.Registered(d) //nolint:contextcheck // the registry bounds its own wait on the Engine
+	ps, err := projectscope.Registered(d)
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read the list of fleets: %v", err))
 	}
