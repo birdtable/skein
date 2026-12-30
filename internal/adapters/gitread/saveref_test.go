@@ -23,8 +23,8 @@ func gatedClone(t *testing.T) (clone, origin string) {
 	writeIn(t, clone, "a.txt")
 	gitIn(t, clone, "add", ".")
 	gitIn(t, clone, "commit", "-q", "-m", "a")
-	gate := "#!/bin/sh\nwhile read local lsha remote rsha; do\n  case \"$remote\" in refs/heads/*) echo \"the gate refuses $remote\" >&2; exit 1;; esac\ndone\nexit 0\n"
-	write(t, filepath.Join(clone, ".git", "hooks", "pre-push"), gate, 0o700)
+	gate := "while read local lsha remote rsha; do\n  case \"$remote\" in refs/heads/*) echo \"the gate refuses $remote\" >&2; exit 1;; esac\ndone\nexit 0\n"
+	script(t, filepath.Join(clone, ".git", "hooks", "pre-push"), gate)
 	return clone, origin
 }
 

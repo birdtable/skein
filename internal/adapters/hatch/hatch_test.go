@@ -38,8 +38,8 @@ func TestArgvRefusesWhatReadsAsAFlag(t *testing.T) {
 
 func TestEnvDropsEveryGitVariable(t *testing.T) {
 	t.Parallel()
-	got := Env([]string{"PATH=/bin", "GIT_DIR=/x", "git_config_count=1", "GIT_CONFIG_KEY_0=core.hooksPath", "HOME=/h"})
-	want := []string{"PATH=/bin", "HOME=/h", "GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0"}
+	got := Env([]string{"PATH=box-bin", "GIT_DIR=/x", "git_config_count=1", "GIT_CONFIG_KEY_0=core.hooksPath", "HELD=1"})
+	want := []string{"PATH=box-bin", "HELD=1", "GIT_CONFIG_NOSYSTEM=1", "GIT_TERMINAL_PROMPT=0"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("Env = %q, want %q", got, want)
 	}

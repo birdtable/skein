@@ -21,7 +21,7 @@ func TestAHookThatIsAFifoIsSaidUnreadableAndNeverBlocks(t *testing.T) {
 	t.Parallel()
 	dir := hookRepo(t)
 	hooks := filepath.Join(dir, ".git", "hooks")
-	filestest.Pipe(t, filepath.Join(hooks, "pre-commit"), 0o755)
+	filestest.Pipe(t, filepath.Join(hooks, "pre-commit"), os.FileMode(0o755))
 	type res struct {
 		h   Hooks
 		err error

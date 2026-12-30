@@ -25,7 +25,7 @@
 1 internal/adapters/disk/disk_test.go link
 1 internal/adapters/forge/github/checks_test.go
 1 internal/adapters/forge/github/contract_test.go
-3 internal/adapters/forge/github/github_test.go
+2 internal/adapters/forge/github/github_test.go
 2 internal/adapters/forge/github/protection_test.go
 3 internal/adapters/forge/github/run_test.go
 5 internal/adapters/forge/github/shim/shim_test.go link

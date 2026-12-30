@@ -28,12 +28,17 @@ func TestArmRefusesAPushLive(t *testing.T) {
 	t.Setenv(Var, live)
 	// arm builds the hooks' hatch from the one on PATH where the ref holds none
 	t.Setenv("PATH", filepath.Dir(live)+string(os.PathListSeparator)+os.Getenv("PATH"))
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gate := "#!" + sh + "\necho gate red >&2\nexit 1\n"
 	for _, tc := range []struct {
 		name  string
 		files map[string]string
 	}{
-		{"plain-shell", map[string]string{".githooks/pre-push": "#!/bin/sh\necho gate red >&2\nexit 1\n"}},
-		{"node", map[string]string{".githooks/pre-push": "#!/bin/sh\necho gate red >&2\nexit 1\n",
+		{"plain-shell", map[string]string{".githooks/pre-push": gate}},
+		{"node", map[string]string{".githooks/pre-push": gate,
 			"package.json": `{"name":"acme","scripts":{"prepare":"git config core.hooksPath .githooks"}}` + "\n"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

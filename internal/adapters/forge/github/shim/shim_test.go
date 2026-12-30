@@ -104,9 +104,7 @@ func TestRealIsTheFirstGhPastTheShim(t *testing.T) {
 		}
 	}
 	for _, f := range []string{self, filepath.Join(bin, Name())} {
-		if err := os.WriteFile(f, []byte("#!/bin/sh\n"), 0o755); err != nil {
-			t.Fatal(err)
-		}
+		isolate.Script(t, f, "exit 0\n")
 	}
 	if err := os.Symlink(self, filepath.Join(shims, Name())); err != nil {
 		t.Fatal(err)
@@ -153,7 +151,7 @@ func TestLinkMakesTheShimOnceAndKeepsWhatIsNotSkeins(t *testing.T) {
 		}
 	}
 	other := t.TempDir()
-	if err := os.WriteFile(filepath.Join(other, Name()), []byte("#!/bin/sh\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(other, Name()), []byte("another gh\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := linkIn(other, self); err == nil {
