@@ -3,6 +3,7 @@ package tmux
 import (
 	"context"
 	"errors"
+	"flag"
 	"io"
 	"os"
 	"path/filepath"
@@ -21,6 +22,44 @@ import (
 // job it is in, as a session host is started, writes to the file it names what
 // came of it, and exits.
 const leavesEnv = "TMUX_TEST_LEAVES"
+
+// outside says this run is the one fromOutside started.
+var outside = flag.Bool("outside", false, "this run sits outside the job the tests were started in")
+
+// fromOutside runs the calling test again in a process outside every job this one is in, and takes
+// its verdict: a hosted runner's own job lets nothing leave, so no run under it can show a program leaving.
+func fromOutside(t *testing.T) {
+	t.Helper()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	script, err := filepath.Abs(filepath.Join("testdata", "outside.bat"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := isolate.TempDir(t)
+	log, done := filepath.Join(dir, "log"), filepath.Join(dir, "done")
+	if out, code := isolate.Exec(t, dir, testkit.Clean(os.Environ()), "", script, exe, t.Name(), log, done); code != 0 {
+		t.Fatalf("starting the run outside: exit %d\n%s", code, out)
+	}
+	for end := time.Now().Add(2 * time.Minute); ; time.Sleep(time.Second) { //nolint:forbidigo // the run is no child of this one, so its end is a file to look for
+		if _, err := os.Stat(done); err == nil {
+			break
+		}
+		if time.Now().After(end) {
+			b, _ := os.ReadFile(log)
+			t.Fatalf("the run outside did not end:\n%s", b)
+		}
+	}
+	b, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), "--- PASS: "+t.Name()) {
+		t.Errorf("the run outside did not pass:\n%s", b)
+	}
+}
 
 // refusedToLeave is what startsAway writes where a job let nothing leave.
 const refusedToLeave = "refused"
@@ -61,6 +100,10 @@ func startsAway(out string) int {
 func TestADetachedRunAloneLetsAProgramLeaveIt(t *testing.T) { //nolint:paralleltest // serial: HoldJob hands on this process's environment, and forwards its interrupt
 	probe, err := startAway()
 	if errors.Is(err, proc.ErrNoBreakaway) {
+		if !*outside {
+			fromOutside(t)
+			return
+		}
 		t.Skip("these tests run in a Windows job that lets nothing leave, as a skein job that is not detached is") //nolint:forbidigo // tests.admission.5: a job that lets nothing leave refuses the start in a detached run too, so the run proves nothing
 	}
 	if err != nil {
