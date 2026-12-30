@@ -253,7 +253,7 @@ func mainClone(dir string) string {
 }
 
 // mark is what t is known by from now on. A terminal whose process is not
-// the terminal host's own child is one Orca would not keep, and is refused.
+// under the terminal host is one Orca would not keep, and is refused.
 func (l *Launcher) mark(ctx context.Context, t terminal, host int) (marks, error) {
 	if host == 0 { // it had exited, and this terminal started it again
 		var err error
@@ -276,10 +276,27 @@ func (l *Launcher) mark(ctx context.Context, t terminal, host int) (marks, error
 		return marks{}, fmt.Errorf("its process, pid %d, is not in the process table", t.PID)
 	case !m.whole():
 		return marks{}, errors.New("orca or the process table left out a mark")
-	case host == 0 || p.PPID != host:
+	case !under(table, p, host):
 		return marks{}, fmt.Errorf("pid %d is not under Orca's terminal host, pid %d, so it would end with Orca", t.PID, host)
 	}
 	return m, nil
+}
+
+// under says whether p descends from host. On Linux, Orca has a process of
+// its own between the terminal host and each shell.
+func under(table spec.ProcTable, p spec.Proc, host int) bool {
+	// bounded: a reused parent pid can make a table's chain a ring
+	for range 4 {
+		if host > 0 && p.PPID == host {
+			return true
+		}
+		up, ok := table[p.PPID]
+		if !ok {
+			break
+		}
+		p = up
+	}
+	return false
 }
 
 // undo closes t, made a moment ago, and is why. The pending record goes only

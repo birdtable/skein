@@ -30,6 +30,7 @@ type held struct {
 	unread bool   // Alive reads nothing
 	shell  string // the name of each terminal's process; "" is a plain shell
 	child  string // the name of a program each shell runs; "" is none
+	mid    bool   // a process of Orca's stands between the host and each shell
 	spec.Processes
 }
 
@@ -59,6 +60,10 @@ func (h held) ReadTable() (spec.ProcTable, error) {
 		parent := h.parent
 		if parent == 0 {
 			parent = os.Getpid()
+		}
+		if h.mid {
+			t[pid+2<<24] = spec.Proc{PID: pid + 2<<24, PPID: parent, Start: at, Name: "orca-terminal-host"}
+			parent = pid + 2<<24
 		}
 		t[pid] = spec.Proc{PID: pid, PPID: parent, Start: at, Name: cmp.Or(h.shell, "pwsh.exe"), Born: i.ModTime()}
 		if h.child != "" {
@@ -358,6 +363,19 @@ func TestAStartIsRefused(t *testing.T) { //nolint:paralleltest // serial: each c
 				t.Errorf("terminal close ran %d times, want %d", n, c.closed)
 			}
 		})
+	}
+}
+
+// On Linux, Orca holds each shell through a process of its own, so the shell
+// is the terminal host's grandchild, and the start is kept.
+//
+// What it costs when this fails: no agent starts under Orca on Linux.
+func TestAShellTwoDownFromTheHostIsKept(t *testing.T) { //nolint:paralleltest // serial: it sets the fake's folder in the environment
+	dir := fakeOrca(t)
+	l := launcher(t, dir)
+	l.Procs = func() (spec.Processes, error) { return held{dir: dir, mid: true}, nil }
+	if _, err := l.Start(t.Context(), "acme", "builder-2", command()); err != nil {
+		t.Errorf("Start: %v", err)
 	}
 }
 
