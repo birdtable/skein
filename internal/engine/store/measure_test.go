@@ -222,7 +222,7 @@ func measureSeed(t *testing.T, d paths.Dirs, sessions int, now time.Time) {
 	for i := range measureAgents {
 		pid := 1000 + i
 		if err := w.PutBinding(ctx, spec.Binding{Project: "acme", Agent: fmt.Sprintf("builder-%d", i), SessionID: fmt.Sprintf("s%d", i),
-			Transcript: "/home/dev/.claude/projects/acme/s.jsonl", Cwd: "/work/acme", PID: &pid, PIDStart: "1", Source: "startup",
+			Transcript: "/work/acme/s.jsonl", Cwd: "/work/acme", PID: &pid, PIDStart: "1", Source: "startup",
 			RunID: fmt.Sprintf("run-builder-%d", i), At: now}); err != nil {
 			t.Fatal(err)
 		}
@@ -557,7 +557,7 @@ func TestMeasureDatabaseProgram(t *testing.T) {
 	now := time.Now().UTC()
 	n, sessions := number(t, "CALLS", 2000), number(t, "SESSIONS", 480)
 	length := time.Duration(number(t, "SECONDS", 40)) * time.Second
-	say("machine %s/%s cpus=%d agents=%d sessions=%d model and tool calls=%d each", runtime.GOOS, runtime.GOARCH, runtime.NumCPU(), measureAgents, sessions, sessions*1500)
+	say("cpus=%d agents=%d sessions=%d model and tool calls=%d each", runtime.NumCPU(), measureAgents, sessions, sessions*1500)
 
 	from := time.Now()
 	measureSeed(t, d, sessions, now)
