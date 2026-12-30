@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 	"time"
 
@@ -299,6 +300,9 @@ func (c *Crew) observeStates(ctx context.Context, w *plan.World, h Host, listErr
 	c.listed = l
 	w.NoList = strings.Join(l.NoList, "; ")
 	c.Reads = l.Reads
+	if listErr == nil {
+		c.heldSince(ctx, w, h, l.Agents)
+	}
 	for _, a := range l.Agents {
 		o := w.Observed[a.Name]
 		o.State = contract.State(a.State)
@@ -321,6 +325,41 @@ func (c *Crew) observeStates(ctx context.Context, w *plan.World, h Host, listErr
 			// A session no launcher of skein's holds still takes a seat:
 			// the plan leaves it, and the cap counts it.
 			c.CountOutside(w, a.Name)
+		}
+	}
+}
+
+// heldSince asks the launcher once more for the agents of seen that run and
+// that it did not hold when it was listed, and puts on w those it holds now:
+// one that came up between that list and the runtime's is in the second
+// alone, and is no session of somebody else's. An adopted session is one, so
+// it is not asked for. A list that fails leaves them as they were read, which
+// starts nothing.
+func (c *Crew) heldSince(ctx context.Context, w *plan.World, h Host, seen []Seen) {
+	late := map[string]bool{}
+	for _, a := range seen {
+		o := w.Observed[a.Name]
+		if !o.Held && !o.Dead && !a.Adopted && contract.State(a.State).Running() {
+			late[a.Name] = true
+		}
+	}
+	if len(late) == 0 {
+		return
+	}
+	held, err := c.Held(ctx)
+	if err != nil {
+		return
+	}
+	held = slices.DeleteFunc(held, func(s spec.Handle) bool { return !late[s.Agent] })
+	team := map[string]string{}
+	for _, a := range c.Agents {
+		team[a.Name] = a.Team
+	}
+	c.countHeld(ctx, w, h, held, team)
+	for _, s := range held {
+		if holds(w.Observed[s.Agent]) { // the first list's count of the machine has it not
+			w.Fleet.Machine++
+			w.Fleet.MachineBy[c.Roster.Project]++
 		}
 	}
 }

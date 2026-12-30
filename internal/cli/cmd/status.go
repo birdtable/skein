@@ -69,7 +69,7 @@ type StatusReport struct {
 	RunLog  string `json:"runLog,omitempty"`  // the run-log lines held too long and why; "" while they go
 	// OrcaDown says Orca is not running, so its agents can't be acted on.
 	OrcaDown string `json:"orcaDown,omitempty"`
-	// ForgeLimit is that GitHub's limit for the login is used up, and until when skein asks nothing; "" while it may.
+	// ForgeLimit is that GitHub's limit for the login is used up, until when skein asks nothing and how many run-log lines wait; "" while it may.
 	ForgeLimit string `json:"forgeLimit,omitempty"`
 	Channel    string `json:"channel,omitempty"` // that no notice reaches the operator, the machine naming no channel; "" while one does
 	// Engine is whether the Engine starts at login and why it is up or down,
@@ -274,10 +274,16 @@ func restingFleet(project string, agents []AgentStatus) string {
 	return plural(len(agents), "agent", "agents") + in + ". Start them: " + con.Action(nextLine(names.Tool+" "+names.Up+" "+project))
 }
 
+// runtimeWithin is how long status waits for the runtime to say its version,
+// a line it leaves out where that is unread.
+const runtimeWithin = 500 * time.Millisecond
+
 // underAgents prints what r says under its agents. What it reads of the
 // machine it reads once, here, so the tree can count its rows before it prints.
 func underAgents(r StatusReport, o StatusOptions) func() {
-	drift := statusread.RuntimeDrift(context.Background()) //nolint:forbidigo // as ReadStatus: the command has no context of its own
+	ctx, cancel := context.WithTimeout(context.Background(), runtimeWithin) //nolint:forbidigo // as ReadStatus: the command has no context of its own
+	defer cancel()
+	drift := statusread.RuntimeDrift(ctx)
 	return func() {
 		printWarnings(r, drift) // status_budgets.go
 		printEach(con.Note, "last round ", slices.DeleteFunc([]string{r.LastRound}, func(s string) bool { return s == "" }))

@@ -90,7 +90,7 @@ func flagMeanings() map[string]flagMeaning {
 		"team":        {"string", "a team's name", []string{names.Agent, names.Agent + " list", names.Stop, names.Add, names.Adopt}},
 		"ticket":      {"string", "the ticket a note is about", []string{names.Send}},
 		"tier":        {"string", "a tier of the gate", []string{names.Proven}},
-		"timeout":     {"duration", "give up watching after this long; what is watched goes on", []string{names.Job + " wait"}},
+		"timeout":     {"duration", "give up watching after this long; what is watched goes on", []string{names.Job + " wait", names.CIWait}},
 		"to":          {"string", "the folder to write to", []string{names.Backup, names.Export}},
 		"unmanaged":   {"bool", "the sessions skein did not start", []string{names.Agent, names.Agent + " list"}},
 		"wait":        {"duration", "how long to wait before giving up", []string{names.Run, names.Stop, names.Down, names.Park}},

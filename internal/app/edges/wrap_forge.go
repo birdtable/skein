@@ -168,3 +168,18 @@ func (w wrappedForge) HostedProof(ctx context.Context, repo, tree string) (spec.
 	})
 	return p, ok, err
 }
+
+// RunList is the forge's, recorded as skein.edge.forge.run_list. A forge that lists no runs is an
+// error, never a repo with none.
+func (w wrappedForge) RunList(ctx context.Context, repo string, from, to time.Time) ([]spec.CIRun, error) {
+	l, can := w.f.(spec.RunLists)
+	if !can {
+		return nil, errors.New("the forge lists no CI runs")
+	}
+	var runs []spec.CIRun
+	err := w.rec.Call(forgeEdge, "run_list", repo, func() (sent Sent, err error) {
+		runs, err = l.RunList(ctx, repo, from, to)
+		return sent, err
+	})
+	return runs, err
+}

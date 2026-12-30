@@ -15,7 +15,6 @@ import (
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
-	"github.com/birdtable/skein/internal/kernel/forgelimit"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -47,7 +46,7 @@ func (sr statusRead) markEngine(ctx context.Context, f *formation.Formation, cha
 	if r.RunLog = nowline.OverdueSaid(lines); lerr != nil {
 		r.Unread = append(r.Unread, "the run-log lines held: "+lerr.Error())
 	}
-	r.ForgeLimit = forgelimit.Line(sr.dirs.State, fleetNow())
+	r.ForgeLimit, _ = nowline.LimitSaid(sr.dirs.State, project, fleetNow())
 	handed, err := statusread.OnList(ctx, Engine.List, sr.dirs.State, project)
 	if err != nil {
 		return []string{"the Engine's list of fleets, so its rows: " + err.Error()}

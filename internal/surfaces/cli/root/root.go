@@ -676,7 +676,7 @@ func rosterless(c *cobra.Command) bool {
 	case names.Agent, names.Agent + " " + names.List:
 		return given(flagAllFleets)
 	}
-	return isUnder(c, names.Engine) || isUnder(c, names.Job) || isUnder(c, nameCompletion)
+	return isUnder(c, names.Engine) || isUnder(c, names.Job) || isUnder(c, names.CI) || isUnder(c, nameCompletion)
 }
 
 // file is the roster every command shares: --file, --fleet and the rest of

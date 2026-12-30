@@ -34,7 +34,7 @@ func TestHelpLinesAreShort(t *testing.T) { //nolint:paralleltest // builds the c
 	if seen == 0 {
 		t.Fatal("the tree shows no command, so this checked nothing")
 	}
-	for _, path := range [][]string{{"hook"}, {"forge"}, {"proven"}, {"assign"}, {"warm"}} {
+	for _, path := range [][]string{{"hook"}, {"forge"}, {"ci"}, {"proven"}, {"assign"}, {"warm"}} {
 		c, _, err := r.Find(path)
 		if err != nil || !c.Hidden {
 			t.Errorf("skein %v is not hidden: %v", path, err)

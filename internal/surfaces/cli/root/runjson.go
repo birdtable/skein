@@ -56,6 +56,7 @@ func noAnswer() map[string]string {
 	return map[string]string{
 		"":             "it opens the app or prints the help; " + names.Tool + " " + names.Agent + " --json is every agent's state",
 		names.Hook:     "its stdout is the runtime's",
+		names.CI:       "it only lists what is under it",
 		names.Log:      "it only lists what is under it",
 		nameCompletion: "it prints a shell's script",
 		nameHelp:       "it prints a page for a person",

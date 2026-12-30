@@ -267,7 +267,7 @@
               "SessionStart",
               "wake"
             ],
-            "timeout": 5,
+            "timeout": 30,
             "asyncRewake": true
           }
         ]

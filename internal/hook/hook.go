@@ -106,7 +106,7 @@ func watcherEntry(event, guard string, in spec.Event, err error, d Deps) (int, b
 	case in.PrintMode:
 		return 0, true // a wake's one turn ends without reading it; a wait would not let a print session end
 	case wake:
-		return wakeWatchers(in, d), true
+		return wakeAtBind(in, d), true
 	}
 	return waitAtStop(in, d), true
 }

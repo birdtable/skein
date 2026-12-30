@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/account"
+	"github.com/birdtable/skein/internal/app/nowline"
 	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -131,6 +132,9 @@ func (s *appSource) read(ctx context.Context, counts bool) tui.World {
 			f.Why, f.Detail = rosterWhy(p.File, p.Err.Error()), p.Err.Error()
 		} else {
 			f.File = p.File
+		}
+		if said, waits := nowline.LimitSaid(s.d.State, p.Name, time.Now()); waits {
+			f.Forge = said
 		}
 		w.Fleets = append(w.Fleets, f)
 	}
