@@ -1468,7 +1468,7 @@ tasks:
       # go test exits 0 when -run matches nothing and when the test skips, so the log is held to the
       # test's own PASS line.
       - >-
-        log=$(mktemp) && go test ./internal/engine/store -run '^TestTheWriterHoldsOverALongRun$' -v -longrun 5m | tee "$log" &&
+        log=$(mktemp) && go test ./internal/database/store -run '^TestTheWriterHoldsOverALongRun$' -v -longrun 5m | tee "$log" &&
         grep -q -e '^--- PASS: TestTheWriterHoldsOverALongRun ' "$log" ||
         { echo "ci-store-long-run: the log shows no PASS of TestTheWriterHoldsOverALongRun"; exit 1; }
   ci-secrets-history:

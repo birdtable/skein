@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/engine/store"
+	"github.com/birdtable/skein/internal/database/store"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"

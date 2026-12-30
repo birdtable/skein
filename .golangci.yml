@@ -787,16 +787,6 @@ linters:
             - github.com/birdtable/skein/internal/adapters/source
             - github.com/birdtable/skein/internal/kernel
             - github.com/birdtable/skein/schema
-        adapter-store:
-          list-mode: lax
-          files: ["**/internal/engine/store/*.go", "!$test"]
-          deny:
-            - pkg: github.com/birdtable/skein
-              desc: "L1 adapter: it imports the kernel, the record schema and itself; another adapter's type comes through kernel/spec"
-          allow:
-            - github.com/birdtable/skein/internal/engine/store$
-            - github.com/birdtable/skein/internal/kernel
-            - github.com/birdtable/skein/schema
         adapter-template:
           list-mode: lax
           files: ["**/internal/adapters/template/**", "!$test"]
@@ -807,6 +797,29 @@ linters:
             - github.com/birdtable/skein/internal/adapters/template
             - github.com/birdtable/skein/internal/kernel
             - github.com/birdtable/skein/schema
+        database-store:
+          list-mode: lax
+          files: ["**/internal/database/store/*.go", "!$test"]
+          deny:
+            - pkg: github.com/birdtable/skein
+              desc: "L1 adapter: it imports the kernel, the record schema and itself; another adapter's type comes through kernel/spec"
+          allow:
+            - github.com/birdtable/skein/internal/database/store$
+            - github.com/birdtable/skein/internal/kernel
+            - github.com/birdtable/skein/schema
+        # The database is to be a program of its own: it takes nothing of the
+        # Engine's, tests included, and until that program runs it only
+        # skein-engine opens it.
+        no-engine-in-database:
+          files: ["**/internal/database/**"]
+          deny:
+            - pkg: github.com/birdtable/skein/internal/engine
+              desc: "the database imports nothing of the Engine's; a test of the two together sits in cmd/skein-engine"
+        no-database-outside:
+          files: ["$all", "!**/internal/database/**", "!**/cmd/skein-engine/*.go", "!**/internal/tooling/**"]
+          deny:
+            - pkg: github.com/birdtable/skein/internal/database
+              desc: "the one store: only cmd/skein-engine and the test tooling import internal/database; ask the Engine, through a port of kernel/spec"
         layer-facts:
           list-mode: lax
           files: ["**/internal/facts/**", "!$test"]
@@ -901,12 +914,12 @@ linters:
               desc: "R8: a program starts only from a package gate/runs.txt names, through its launcher or runtime (AGENTS.md)"
         one-store:
           list-mode: lax
-          files: ["$all", "!**/internal/engine/store/*.go"]
+          files: ["$all", "!**/internal/database/store/*.go"]
           deny:
             - pkg: database/sql
-              desc: "the one store: only internal/engine/store reaches a database"
+              desc: "the one store: only internal/database/store reaches a database"
             - pkg: github.com/duckdb/duckdb-go/v2
-              desc: "the one store: only internal/engine/store reaches a database"
+              desc: "the one store: only internal/database/store reaches a database"
             - pkg: modernc.org/sqlite
               desc: "skein keeps no SQLite database"
         # layer rows end

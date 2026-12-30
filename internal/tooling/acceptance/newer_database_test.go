@@ -25,7 +25,7 @@ import (
 
 // stepsBuilt is the variable a build links to step its databases past the
 // record's last version (store.stepsBuilt), as a newer skein's are.
-const stepsBuilt = "github.com/birdtable/skein/internal/engine/store.stepsBuilt"
+const stepsBuilt = "github.com/birdtable/skein/internal/database/store.stepsBuilt"
 
 // A fleet's database a newer skein wrote, its version past this skein's
 // last step, is refused as the running Engine opens it: status --json
