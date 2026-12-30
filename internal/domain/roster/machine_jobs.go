@@ -41,6 +41,11 @@ type Job struct {
 	// its own choice, with no SKEIN_CORES. CoreErrors holds slots x cores
 	// under the machine's cores less JobCoreReserve.
 	Cores int `toml:"cores"`
+	// Memory is how much memory a run of this job needs free before it
+	// starts, a size: while less is free, and another run holds a slot, it
+	// waits. Unset, it is the most its last runs used, and a job with none
+	// kept does not wait on memory.
+	Memory string `toml:"memory"`
 	// Env is what a run of this job has set in its environment beside
 	// SKEIN_CORES, each value's ${NAME} read from the environment the run
 	// is given, so GOMAXPROCS = "${SKEIN_CORES}" keeps go to the job's
@@ -146,6 +151,9 @@ func (j Job) check(name string) []error {
 	}
 	if j.Cores < 0 {
 		errs = append(errs, fmt.Errorf("jobs.%s: cores is %d, and a run uses 1 core or more (unset leaves it free)", name, j.Cores))
+	}
+	if _, err := ParseSize(j.Memory); j.Memory != "" && err != nil {
+		errs = append(errs, fmt.Errorf("jobs.%s.memory %q is not a size like 5G", name, j.Memory))
 	}
 	errs = append(errs, envErrors(name, j.Env)...)
 	if j.QuickPackages < 0 {

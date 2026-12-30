@@ -311,7 +311,7 @@ func (g Memory) Check(_ context.Context, s contract.Start) contract.Verdict {
 			return unreadV("available: what is available could not be read")
 		}
 		left := *in.Available - reservedOf(s.Fleet) - cost
-		if left < floor && reclaims(in) {
+		if left < floor && in.Reclaims() {
 			return contract.Verdict{Bytes: cost, Reason: fmt.Sprintf("memory: pressure is normal, so the %s floor does not hold: %s available, %s short of it, beside %s inactive, which the system takes back first (%s taken by this round, this start %s)",
 				l.Available.Text, size(*in.Available), size(floor-left), size(*in.Inactive), size(reservedOf(s.Fleet)), how)}
 		}
@@ -322,16 +322,6 @@ func (g Memory) Check(_ context.Context, s contract.Start) contract.Verdict {
 		return contract.Verdict{Bytes: cost, Reason: fmt.Sprintf("memory: %s above the floor after this start, %s", size(left-floor), how)}
 	}
 	return contract.Verdict{Bytes: cost, Reason: "memory: within machine.toml's [memory]"}
-}
-
-// reclaims is whether in's Available leaves out memory the system takes
-// back before its pressure rises, and the pressure reads normal: macOS
-// gives its inactive pages apart from Available and raises its pressure
-// level once it can't take them back. Where the system gives no inactive
-// figure, Linux's MemAvailable among them, Available already counts what
-// it takes back, and the floor holds whatever the pressure.
-func reclaims(in spec.MemoryReading) bool {
-	return in.Inactive != nil && in.Pressure.Word != "" && in.Pressure.Level == spec.PressureLevel(spec.PressureNormal)
 }
 
 // pressureSaid is, after a refusal, the pressure the floor held under

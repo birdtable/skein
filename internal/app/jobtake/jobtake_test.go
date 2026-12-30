@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/contract"
@@ -55,6 +57,33 @@ func TestATakeKeepsItsRunAtTheTakeAndTheRelease(t *testing.T) {
 	tk.Release(t.Context(), func() error { freed = true; return nil }, 0, tell)
 	if n := strings.Count(strings.Join(said, ""), "was not kept in the job history now, and is sent again at the next: skein is not up"); n != 1 || !freed {
 		t.Errorf("a down Engine was said %d times (want 1), freed %v: %q", n, freed, said)
+	}
+}
+
+// The take's line in the ledger says the whole seconds between the ask and the
+// slot, 0 where the slot was free: both times are set here, so no machine's
+// speed is in the count.
+//
+// What it costs when this fails: a queue reads as free while runs wait in it,
+// or as full while none does.
+func TestATakesLineSaysHowLongItWaited(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		wait time.Duration
+		want int64
+	}{{0, 0}, {900 * time.Millisecond, 0}, {90*time.Second + 900*time.Millisecond, 90}} {
+		d := paths.Dirs{State: isolate.TempDir(t)}
+		tk := Ask(d, "acme", "builder-2", "check", "task check")
+		tk.asked, tk.taken = at, at.Add(c.wait)
+		tk.Release(t.Context(), func() error { return nil }, 0, func(f string, a ...any) { t.Errorf(f, a...) })
+		lines, _, err := ledger.Read(d, "acme")
+		if err != nil || len(lines) != 1 || lines[0].Take == nil {
+			t.Fatalf("a wait of %s: ledger lines %+v (%v), want one take", c.wait, lines, err)
+		}
+		if got := lines[0].Take.WaitedS; got != c.want {
+			t.Errorf("a wait of %s is written as %d s, want %d", c.wait, got, c.want)
+		}
 	}
 }
 

@@ -61,7 +61,8 @@ probe finds it at the first start, each session is marked, and its exit status i
     and no file with a system's own code without its row in `gate/exemptions.yaml`
     (`gate oswords`, the words in `gate/os-words.txt`, docs/testing.md), secrets, gofmt and golangci-lint over the changed packages whole, against the preset's pinned revision as the full push lints (dupl compares a new file with its old siblings)
     (the shared lint preset, for linux and darwin, a finding is red; `task lint-counts`
-    counts every line), with no `skein job` slot (a full push's lint takes a `lint` job's slots where machine.toml declares one, docs/testing.md, Slots), and
+    counts every line), the gate in a slot of a `push` job where machine.toml declares one (a full push also takes
+    `check`, and its lint a `lint` job's slots, docs/testing.md, Slots), and
     actionlint over the workflows (`task actionlint`). Such a push reads its change against the
     nearest of origin/main and the origin drain branches, so a branch stacked on a drain checks its
     own commits and not the drain's, and golangci-lint keeps the account's one cache, so a fresh

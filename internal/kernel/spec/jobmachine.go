@@ -1,7 +1,7 @@
 package spec
 
 // A JobMachine is what skein job asks of the machine it runs on: its slots,
-// the room on its disk, the program a command line names, and a line on the
+// the room on its disk and in its memory, the program a command line names, and a line on the
 // end of hatch's clock file. The machine adapter fills it, so the package
 // that decides who gets a slot imports none of it.
 type JobMachine interface {
@@ -9,6 +9,9 @@ type JobMachine interface {
 	// Disk is the free space of the volume the folder state is on: Unread,
 	// never 0, where the system did not say (R5).
 	Disk(state string) DiskReading
+	// Memory is the machine's memory now: a figure the system did not say is
+	// nil, never 0 (R5).
+	Memory() MemoryReading
 	// Program is the full path of the program a command line's first word
 	// names, or the lookup's error.
 	Program(name string) (string, error)

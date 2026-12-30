@@ -1,0 +1,4 @@
+body: |-
+  - `skein job` waits for free memory too, not only for a slot: `waits for memory: 3.1 GB free, needs 5.0`. What a run needs is what the job's last runs used, or `memory = "5G"` on the job in machine.toml. While no other run holds a slot, a run always goes.
+  - A `skein job` run ends when the process that started it is gone, and frees its slot. Before, it could go on for minutes for nobody. A run started with `--detach` goes on.
+time: 2026-12-30T15:45:00Z

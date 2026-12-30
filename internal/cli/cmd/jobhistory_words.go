@@ -4,6 +4,7 @@ package cmd
 // narrowing in words, and where skein job keeps its runs.
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 	"strings"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/app/jobtake"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -79,4 +81,27 @@ func jobHistoryOf(d paths.Dirs, kind string, priority int) jobtake.History {
 		h.Runs = EngineJobHistory(d.State)
 	}
 	return h
+}
+
+// memoryWithin bounds the read of what the last runs used, and memoryPast is
+// how far back it looks.
+const (
+	memoryWithin = 2 * time.Second
+	memoryPast   = 7 * 24 * time.Hour
+)
+
+// memoryNeeds is what a run of each job of all needs free
+// (jobs.MemoryNeeds). A history that can't be read leaves machine.toml's
+// sizes alone (R9).
+func memoryNeeds(ctx context.Context, d paths.Dirs, all map[string]roster.Job) map[string]int64 {
+	if EngineJobHistory == nil {
+		return jobs.MemoryNeeds(all, nil)
+	}
+	ctx, cancel := context.WithTimeout(ctx, memoryWithin)
+	defer cancel()
+	runs, err := EngineJobHistory(d.State).JobRuns(ctx, spec.JobRunsAsk{Machine: agentrows.Machine(), Since: time.Now().Add(-memoryPast)})
+	if err != nil {
+		runs = nil
+	}
+	return jobs.MemoryNeeds(all, runs)
 }

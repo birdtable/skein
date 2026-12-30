@@ -56,6 +56,22 @@ func TestAJobsExamplesKeyReadsAndChecks(t *testing.T) {
 	}
 }
 
+// A [jobs.<name>] takes a memory size, what a run of it needs free, and
+// refuses one that is no size, naming the key.
+//
+// What it costs when this fails: a mistyped size is read as none, and heavy
+// runs start on a machine with no memory left.
+func TestAJobsMemoryIsASize(t *testing.T) {
+	t.Parallel()
+	c, err := parseMachine("machine.toml", []byte("[jobs.t]\nslots = 1\nmemory = \"5G\"\n"))
+	if err != nil || c.Jobs["t"].Memory != "5G" {
+		t.Fatalf("memory was not read: %+v %v", c.Jobs, err)
+	}
+	if _, err := parseMachine("machine.toml", []byte("[jobs.t]\nslots = 1\nmemory = \"lots\"\n")); err == nil || !strings.Contains(err.Error(), `jobs.t.memory "lots" is not a size like 5G`) {
+		t.Errorf("a size that is none: %v", err)
+	}
+}
+
 // A [jobs] commands or except entry that is no Bash(...) rule matches
 // nothing, so a slot the person meant to hold is left free: machine.toml
 // refuses it, naming the entry and the rule it likely meant.

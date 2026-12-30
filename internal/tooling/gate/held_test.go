@@ -67,12 +67,14 @@ func TestHeldTakesEachSlotOnceAndSaysSo(t *testing.T) {
 	}
 }
 
-// Test 26: the pre-push hook's run takes the check slot on a full
-// push alone: a branch push takes none, and a full push of a tree E2E proved
-// takes none, since every member skips.
+// Test 26: the pre-push hook's run takes a push slot, once where the caller
+// holds one, and the check slot on a full push alone: a branch push takes no
+// check slot, and a push of a tree E2E proved takes neither, since every member
+// skips.
 //
-// What it costs when this fails: every branch push queues behind the drain's
-// check for the machine's slot, minutes for a check of seconds.
+// What it costs when this fails: pushes side by side run past the machine's
+// cores, or every branch push queues behind the drain's check for its slot,
+// minutes for a check of seconds.
 func TestThePushTakesTheCheckSlotOnAFullPushAlone(t *testing.T) {
 	t.Parallel()
 	p := newPlant(t, spec{edit: func(s string) string {
@@ -88,8 +90,9 @@ func TestThePushTakesTheCheckSlotOnAFullPushAlone(t *testing.T) {
 		env         []string
 		jobs        string
 	}{
-		{"a push to main", skein, []string{"HATCH_HOOK_FULL=1", pushed("refs/heads/main")}, "check\n"},
-		{"the control: a branch push", skein, []string{"HATCH_HOOK_FULL=0", pushed("refs/heads/x")}, ""},
+		{"a push to main", skein, []string{"HATCH_HOOK_FULL=1", pushed("refs/heads/main")}, "push\ncheck\n"},
+		{"a branch push", skein, []string{"HATCH_HOOK_FULL=0", pushed("refs/heads/x")}, "push\n"},
+		{"a branch push inside skein job push", skein, []string{"HATCH_HOOK_FULL=0", pushed("refs/heads/x"), "SKEIN_JOB=push/0/7"}, ""},
 		{"the control: a push to main of a proven tree", proven, []string{"HATCH_HOOK_FULL=1", pushed("refs/heads/main")}, ""},
 	}
 	for _, c := range cases {

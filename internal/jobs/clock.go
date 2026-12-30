@@ -23,10 +23,11 @@ const budgetClock = "HATCH_BUDGET_CLOCK"
 // waiter ahead, or "disk", and "go" once it ends, with the slot or without
 // it, so the clock is never left paused. A slot got while the disk fell
 // below the floor is let go and waited for again; each wait on the disk is
-// said on s.Waiting's side through tell. With the variable unset, or no
+// said on s.Waiting's side through tell. A wait on memory (room, a Room's
+// Short, nil for none) goes the same way, the clock's word "memory". With the variable unset, or no
 // wait, nothing is written to the clock. A line that can't be written is
 // left: the clock is hatch's, and the job runs either way.
-func AcquireClocked(ctx context.Context, s Spec, getenv func(string) string, below func() string, tell func(string)) (*Held, error) {
+func AcquireClocked(ctx context.Context, s Spec, getenv func(string) string, below func() string, room func(mine *Holder) string, tell func(string)) (*Held, error) {
 	path := getenv(budgetClock)
 	paused := false
 	pause := func(who string) {
@@ -56,18 +57,14 @@ func AcquireClocked(ctx context.Context, s Spec, getenv func(string) string, bel
 		pause(who)
 	}
 	for {
-		var mark *Held
-		err := awaitDisk(ctx, below, func(why string) {
+		if err := awaitRoom(ctx, s, below, room, func(what, why string) {
 			tell(why)
-			pause("disk")
-			mark = onDisk(ctx, s)
-		})
-		_ = mark.Release() //nolint:errcheck // fails open: the lock goes with the process
-		if err != nil {
+			pause(what)
+		}); err != nil {
 			return nil, err
 		}
 		h, err := Acquire(ctx, s)
-		if err != nil || below() == "" {
+		if err != nil || (below() == "" && (room == nil || room(&h.holder) == "")) {
 			return h, err
 		}
 		if err := h.Release(); err != nil {
@@ -105,4 +102,19 @@ func onDisk(ctx context.Context, s Spec) *Held {
 		return nil
 	}
 	return h
+}
+
+// awaitRoom waits for the disk and then for memory, before s asks for its
+// slot, calling wait with what it waits on ("disk", "memory") and why.
+func awaitRoom(ctx context.Context, s Spec, below func() string, room func(*Holder) string, wait func(what, why string)) error {
+	var mark *Held
+	err := awaitDisk(ctx, below, func(why string) {
+		wait("disk", why)
+		mark = onDisk(ctx, s)
+	})
+	_ = mark.Release() //nolint:errcheck // fails open: the lock goes with the process
+	if err != nil || room == nil {
+		return err
+	}
+	return awaitMemory(ctx, s, room, func(why string) { wait("memory", why) })
 }
