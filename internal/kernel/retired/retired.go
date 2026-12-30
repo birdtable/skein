@@ -2,8 +2,9 @@
 // flags, environment variables and skein.toml keys, each beside what
 // replaces it.
 //
-// The refusals and `skein fleet check` read this table and word nothing
-// themselves, so the two never disagree.
+// `skein fleet check`, the deny rules and the suggestion for an unknown
+// command read this table: the names themselves are unknown commands and flags
+// since 0.7, but for --apply, which is refused in its row's words.
 // A name leaves internal/kernel/names only with its row here, which
 // TestEveryNameNamesLeftIsHere holds.
 //
@@ -24,12 +25,6 @@ const (
 	Env     Kind = "environment" // an environment variable skein reads
 	Key     Kind = "config key"  // a key in skein.toml
 )
-
-// Reason is the reason token every refusal of a retired name gives.
-const Reason = "renamed"
-
-// Exit is the exit code a refused name ends with: 2, a usage error.
-const Exit = 2
 
 // Apply is the flag a command took to act, before it acted when typed. It is
 // refused by itself, on any command that acts.
@@ -218,7 +213,7 @@ func hasFlag(words []string, flag string) bool {
 	return false
 }
 
-// Line is the one line a refusal or a warning prints for the row:
+// Line is the one line a finding, a refusal or a warning prints for the row:
 // "skein up: now skein fleet start". It names the replacement, or says
 // that nothing replaces the name, and adds the row's note after a comma.
 func (n Name) Line() string {

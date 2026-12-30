@@ -179,7 +179,7 @@ SKEIN_FLEET=acme skein agent pause builder-2
 ```
 
 Every session skein starts carries `SKEIN_FLEET`, and its old name `SKEIN_PROJECT` for one release. A
-person's `SKEIN_PROJECT` is refused, and so is `--project`, each naming the new one.
+person's `SKEIN_PROJECT` is refused, naming the new one.
 
 The Engine keeps the list of fleets. While it can't be read, a command that `--fleet`
 names a fleet for stops and says so, and so does one that `SKEIN_FLEET` names a fleet for, unless the
@@ -212,8 +212,9 @@ Unset, it prints nothing.
 
 ## Names 0.6 changed
 
-Commands go noun first. An old name is refused, exit 2, with `reason: renamed` and the new one, and
-runs nothing: `skein park: now skein agent pause`. `skein fleet check` finds the old names in what
+Commands go noun first. An old name is an unknown command, exit 2, and runs nothing; where one of
+today's does what it did, the answer names it (`Did you mean agent pause?`). An old flag is an
+unknown flag. `skein fleet check` finds the old names in what
 the fleet's agents read. A deny rule on an old name, `Bash(skein stop*)`, denies the names
 it has now too, `skein agent stop` and `skein fleet stop`, and check says what to write in its
 place. One on `Bash(skein up*)` also denies `skein fleet start -n`, which was `skein plan`. One that holds `--apply`, `Bash(skein agent stop * --apply*)`, denies the

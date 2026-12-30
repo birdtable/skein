@@ -46,7 +46,7 @@ func TestEachCommandExitsWithItsCode(t *testing.T) {
 		says string
 	}{
 		{nil, 0, "An action acts; -n/--dry-run previews"},
-		{[]string{"--help"}, 0, "skein fleet start"},
+		{[]string{"--help"}, 0, "Bare skein opens the app."},
 		{[]string{"fleet", "show", "--help"}, 0, "skein fleet show --json"},
 		{[]string{"fleet", "check", "--file", acme(t)}, 0, "ok  3 agents, 2 teams, 2 kinds, depth 3"},
 		{[]string{"fleet", "check"}, ending.Code(ending.Failed), "skein.toml"},

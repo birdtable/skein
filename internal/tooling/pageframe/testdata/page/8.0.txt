@@ -19,7 +19,3 @@ Without a terminal, a command that would ask fails (exit 2) naming --yes.
 Exits: 0 done (queued too: it starts by itself) ·
 1 failed, or a reading not taken · 2 usage · 3 busy · 4 not ready, the
 Engine among it · 5 refused, nothing touched
-
-Names from before 0.6 refuse, naming the new one:
-skein up: now skein fleet start.  skein fleet check flags old names
-in the roster's skills and allow rules.

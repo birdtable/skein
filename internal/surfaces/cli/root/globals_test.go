@@ -67,7 +67,7 @@ func TestEveryCommandTakesTheGlobalFlags(t *testing.T) { //nolint:paralleltest /
 		if err := c.ParseFlags(nil); err != nil {
 			t.Fatal(err)
 		}
-		for _, name := range []string{"file", "project", flagFleet, flagDryRun, flagQuiet, flagJSON, flagPlain, flagNoColor, flagNoInput, flagYes, flagDebug, flagVersion} {
+		for _, name := range []string{"file", flagFleet, flagDryRun, flagQuiet, flagJSON, flagPlain, flagNoColor, flagNoInput, flagYes, flagDebug, flagVersion} {
 			line := c.CommandPath() + " --" + name
 			if same := c.Flags().Lookup(name) == root.PersistentFlags().Lookup(name); !same {
 				t.Errorf("%s is not the global flag", line)
@@ -149,20 +149,18 @@ func TestVersionRunsNoCommand(t *testing.T) { //nolint:paralleltest // it swaps 
 // a job's command runs for a person who asked what it would do.
 func TestGlobalFlagsThatDisagreeAreRefused(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
 	for line, want := range map[string][]string{
-		"agent --json --plain":                           {"--json", "--plain"},
-		"agent stop hub --dry-run --apply":               {"--apply is gone"},
-		"agent stop hub -n --apply":                      {"--apply is gone"},
-		"agent stop hub --apply=false":                   {"--apply is gone"},
-		"prune --yes --dry-run":                          {"--dry-run", "--yes"},
-		"data restore -y -n":                             {"--dry-run", "--yes"},
-		"engine stop --with-agents -y -n":                {"--dry-run", "--yes"},
-		"agent stop hub -y -n":                           {"--dry-run", "--yes"},
-		"hook claude Stop -n":                            {"--dry-run"},
-		"job heavy-test -n -- true":                      {"--dry-run"},
-		"agent --fleet acme --project zeta":              {"skein --project: now --fleet"},
-		"agent pause hub --apply -n --json":              {"--apply is gone"},
-		"agent --fleet no-such-fleet":                    nil,
-		"fleet start --fleet acme --project zeta --json": {"skein --project: now --fleet"},
+		"agent --json --plain":              {"--json", "--plain"},
+		"agent stop hub --dry-run --apply":  {"--apply is gone"},
+		"agent stop hub -n --apply":         {"--apply is gone"},
+		"agent stop hub --apply=false":      {"--apply is gone"},
+		"prune --yes --dry-run":             {"--dry-run", "--yes"},
+		"data restore -y -n":                {"--dry-run", "--yes"},
+		"engine stop --with-agents -y -n":   {"--dry-run", "--yes"},
+		"agent stop hub -y -n":              {"--dry-run", "--yes"},
+		"hook claude Stop -n":               {"--dry-run"},
+		"job heavy-test -n -- true":         {"--dry-run"},
+		"agent pause hub --apply -n --json": {"--apply is gone"},
+		"agent --fleet no-such-fleet":       nil,
 	} {
 		out, errOut, code := runStreams(t, strings.Fields(line))
 		if code != 2 {

@@ -107,8 +107,7 @@ func closeTo(c *cobra.Command, typed string) []string {
 }
 
 // elsewhere is what typed may stand for where root has no command near it: a
-// noun's verb typed without its noun, and today's form of an old name typed
-// wrong.
+// noun's verb typed without its noun, and today's form of a name 0.6 retired.
 func elsewhere(root *cobra.Command, typed string) []string {
 	if typed == "" {
 		return nil
@@ -125,7 +124,11 @@ func elsewhere(root *cobra.Command, typed string) []string {
 		}
 	}
 	for _, r := range retired.All() {
-		if r.Kind == retired.Command && r.New != "" && near(r.Old) {
+		word, more, _ := strings.Cut(r.Old, " ")
+		if _, alone := retired.Find(retired.Command, word); more != "" && alone {
+			continue // the word's own row says it
+		}
+		if r.Kind == retired.Command && r.New != "" && near(word) {
 			out = append(out, r.New)
 		}
 	}
@@ -330,7 +333,7 @@ func newRoot(version, commit string) *cobra.Command {
 	root := &cobra.Command{
 		Use:           names.Tool,
 		Short:         "Agents that fly in formation: a fleet's AI coding agents declared in a roster, started from it and kept to it",
-		Long:          "Bare skein opens the app.\n\n" + verbsMark + "\n\n" + actsBlock() + "\n\n" + exitLine() + "\n\n" + renamedBlock(),
+		Long:          "Bare skein opens the app.\n\n" + verbsMark + "\n\n" + actsBlock() + "\n\n" + exitLine(),
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Args:          unknownCommand,
@@ -370,9 +373,6 @@ func newRoot(version, commit string) *cobra.Command {
 		}
 		if code := cmd.RefuseRoot(); code != 0 {
 			return exitErr(code)
-		}
-		if err := refuseFlags(c); err != nil {
-			return err
 		}
 		if err := checkGlobals(c, args); err != nil {
 			return err

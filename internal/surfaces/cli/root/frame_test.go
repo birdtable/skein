@@ -18,7 +18,6 @@ import (
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
-	"github.com/birdtable/skein/internal/kernel/retired"
 )
 
 // A command's exit code reaches the process through cobra's error, and any
@@ -96,28 +95,24 @@ func TestBareSkeinOffATerminalIsItsHelp(t *testing.T) {
 }
 
 // Bare skein told a --fleet skein doesn't know is refused as a usage error that names it,
-// and one told the retired --project as one that names --fleet, off a terminal and at one, and prints no help and opens no app.
+// off a terminal and at one, and prints no help and opens no app.
 //
 // What it costs when this fails: a mistyped fleet ends 0 on the help, and a
 // script takes it for an answer.
 func TestBareSkeinRefusesAProjectItDoesNotKnow(t *testing.T) { //nolint:paralleltest // swaps the session's console
 	ownRun(t)
-	for _, run := range []struct {
-		flag, want string
-		at         bool
-	}{{"--project", "skein --project: now --fleet", false}, {"--project", "skein --project: now --fleet", true}, {"--fleet", "ghost: not a registered fleet", false}, {"--fleet", "ghost: not a registered fleet", true}} {
-		at := run.at
+	for _, at := range []bool{false, true} {
 		var out bytes.Buffer
 		useConsole(t, cmd.NewConsole(look.On(look.Terminal{Interactive: at, Accessible: at}), look.In(strings.NewReader("")), look.Out(&out), look.Err(&out)))
 		r := newRoot("", "")
 		r.SetOut(&out)
-		r.SetArgs([]string{run.flag, "ghost"})
+		r.SetArgs([]string{"--fleet", "ghost"})
 		var code exitCode
 		if err := r.Execute(); !errors.As(err, &code) || int(code) != ending.Code(ending.Usage) {
-			t.Errorf("at a terminal %t, skein %s ghost ended %v, want %d:\n%s", at, run.flag, err, ending.Code(ending.Usage), out.String())
+			t.Errorf("at a terminal %t, skein --fleet ghost ended %v, want %d:\n%s", at, err, ending.Code(ending.Usage), out.String())
 		}
-		if s := out.String(); !strings.Contains(s, run.want) || strings.Contains(s, "An action acts; -n/--dry-run previews") {
-			t.Errorf("at a terminal %t, skein %s ghost doesn't refuse ghost by name, or prints the help:\n%s", at, run.flag, s)
+		if s := out.String(); !strings.Contains(s, "ghost: not a registered fleet") || strings.Contains(s, "An action acts; -n/--dry-run previews") {
+			t.Errorf("at a terminal %t, skein --fleet ghost doesn't refuse ghost by name, or prints the help:\n%s", at, s)
 		}
 	}
 }
@@ -169,31 +164,6 @@ func TestRootHelpPrintsEveryCommandOfTheTree(t *testing.T) { //nolint:parallelte
 		if !regexp.MustCompile(`(?m)^\s+` + regexp.QuoteMeta(c.Name()) + `(\s|$)`).MatchString(out.String()) {
 			t.Errorf("skein --help does not list %s:\n%s", c.Name(), out.String())
 		}
-	}
-}
-
-// A retired name is out of the help at every level, and there to refuse with.
-//
-// What it costs when this fails: help offers a name that only says to type
-// another, or an old name is an unknown command.
-func TestHelpHidesEveryRetiredName(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
-	hidden := map[string]bool{}
-	for _, c := range newRoot("", "").Commands() {
-		hidden[c.Name()] = c.Hidden
-	}
-	n := 0
-	for _, r := range retired.All() {
-		word, more, _ := strings.Cut(r.Old, " ")
-		if r.Kind != retired.Command || word == names.Team || word == names.Hook {
-			continue // a noun of today's, or a command: its old forms are refused after it
-		}
-		n++
-		if off, ok := hidden[word]; !ok || !off {
-			t.Errorf("skein %s %s: a command %v, hidden %v, want one that is hidden", word, more, ok, off)
-		}
-	}
-	if n == 0 {
-		t.Error("the table retires no command, so this checked nothing")
 	}
 }
 

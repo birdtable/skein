@@ -20,7 +20,6 @@ import (
 	"github.com/birdtable/skein/internal/adapters/machine"
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/kernel/retired"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/holdfake"
 	"github.com/birdtable/skein/internal/kernel/spec/launchfake"
@@ -368,13 +367,6 @@ var reads = func() map[string]bool {
 	return m
 }()
 
-// isRetired is whether c is a name 0.6 retires, which is refused.
-func isRetired(c *cobra.Command, path string) bool {
-	return c.Hidden && slices.ContainsFunc(retired.All(), func(r retired.Name) bool {
-		return r.Kind == retired.Command && (r.Old == path || strings.HasPrefix(r.Old, path+" "))
-	})
-}
-
 // acting is every command of the tree that acts, each one in reach. A command
 // in neither reach nor reads fails the test.
 func acting(t *testing.T) []*cobra.Command {
@@ -389,7 +381,7 @@ func acting(t *testing.T) []*cobra.Command {
 		_, acts := reach[path]
 		read := reads[path]
 		switch {
-		case !c.Runnable() || isRetired(c, path):
+		case !c.Runnable():
 		case acts == read:
 			t.Errorf("%s is in %s: say in one of them whether it acts", c.CommandPath(), map[bool]string{true: "both reach and reads", false: "neither reach nor reads"}[acts])
 		case acts:

@@ -123,7 +123,7 @@ func unappliedWords(pattern string) string {
 	}
 	line, job, runs := strings.Cut(pattern[at[1]:], jobMark)
 	var out []string
-	for _, w := range strings.Fields(line) {
+	for w := range strings.FieldsSeq(line) {
 		switch flag := strings.Trim(w, star); {
 		case flag != Apply && !strings.HasPrefix(flag, Apply+"="):
 			out = append(out, w)

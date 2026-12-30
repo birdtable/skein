@@ -20,7 +20,6 @@ import (
 // The global flags' names, where more than one place reads one.
 const (
 	flagFleet   = "fleet"
-	flagProject = "project" // --fleet's name before 0.6: hidden, and refused
 	flagDryRun  = "dry-run"
 	flagQuiet   = "quiet"
 	flagPlain   = "plain"
@@ -47,8 +46,6 @@ func globalFlags(root *cobra.Command) {
 	f.BoolP(flagYes, "y", false, "Answer yes in advance, where the command asks before it acts")
 	f.Bool(flagDebug, false, "Say on stderr how long each read and call took")
 	f.Bool(flagVersion, false, "Print this build, and run nothing")
-	f.String(flagProject, "", "Now --"+flagFleet)
-	_ = f.MarkHidden(flagProject) //nolint:errcheck // it is defined on the line above
 }
 
 // early are the global flags that act before the tree reads the line: on the

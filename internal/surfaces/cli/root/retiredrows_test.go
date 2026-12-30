@@ -24,12 +24,13 @@ func typed(old string) []string {
 	return words
 }
 
-// Every name the table retires is refused, exit 2, with the table's own line,
-// and what replaces it is a command or a flag of this build.
+// Every command and flag the table retires is unknown to this build, exit 2
+// and nothing run, and what replaces it is a command or a flag that is not.
+// --apply alone is refused by name.
 //
-// What it costs when this fails: an old name acts under its old meaning, or a
-// person is sent from one name that is refused to another that is unknown.
-func TestEveryRetiredNameIsRefusedForOneThatWorks(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
+// What it costs when this fails: an old name acts under its old meaning, or
+// fleet check sends a person from one name that is refused to another.
+func TestEveryRetiredNameIsUnknown(t *testing.T) { //nolint:paralleltest // it swaps os.Args and the process's streams, as the binary has them
 	tree := newRoot("", "")
 	n := 0
 	for _, r := range retired.All() {
@@ -38,17 +39,44 @@ func TestEveryRetiredNameIsRefusedForOneThatWorks(t *testing.T) { //nolint:paral
 				t.Errorf("%s is now %s, which is not one: %s", r.Old, r.New, why)
 			}
 		}
-		if r.Kind != retired.Command && r.Kind != retired.Flag {
+		if r.Kind != retired.Command && r.Kind != retired.Flag || r.Old == "hook floor" { // one runtime's hook, with no event
 			continue
 		}
 		n++
+		want := "unknown "
+		if r.Old == retired.Apply {
+			want = r.Line()
+		}
 		out, errOut, code := runStreams(t, typed(r.Old))
-		if code != 2 || !strings.Contains(out, r.Line()) && !strings.Contains(out, ": now skein ") && !strings.Contains(out, ": now --") && !strings.Contains(out, ": gone in 0.6") || !strings.Contains(errOut, "reason: renamed") {
-			t.Errorf("skein %s: exit %d\n%s%s", strings.Join(typed(r.Old), " "), code, out, errOut)
+		if code != 2 || !strings.Contains(out+errOut, want) {
+			t.Errorf("skein %s: exit %d, want 2 and %q\n%s%s", strings.Join(typed(r.Old), " "), code, want, out, errOut)
 		}
 	}
 	if n < 40 {
 		t.Fatalf("%d rows tried, so this proves little", n)
+	}
+}
+
+// A line that starts with no command of skein's is answered with that word and
+// what it may stand for, once each, not with the flag that came with it.
+//
+// What it costs when this fails: skein stop --all says --all is unknown, and a
+// person takes the flag out and types stop again.
+func TestAnUnknownCommandIsNamedBeforeItsFlag(t *testing.T) { //nolint:paralleltest // as above
+	for line, want := range map[string]string{
+		"up --watch":               `unknown command "up" for "skein". Did you mean fleet start?`,
+		"park hub --json":          `unknown command "park" for "skein". Did you mean agent pause?`,
+		"stop --all":               `unknown command "stop" for "skein". Did you mean agent stop or engine stop or fleet stop or job stop?`,
+		"lead core --team x":       `unknown command "lead" for "skein". Did you mean team update --lead?`,
+		"tui --frob":               `unknown command "tui" for "skein"` + "\n",
+		"team core --lead hub":     `unknown command "core" for "skein team"`,
+		"agent --frob":             "unknown flag: --frob",
+		"agent --project acme":     "unknown flag: --project",
+		"engine stop --park-first": "unknown flag: --park-first",
+	} {
+		if out, errOut, code := runStreams(t, strings.Fields(line)); code != 2 || !strings.Contains(out+errOut, want) {
+			t.Errorf("skein %s: exit %d, want 2 and %q\n%s%s", line, code, want, out, errOut)
+		}
 	}
 }
 

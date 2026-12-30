@@ -48,3 +48,35 @@ func TestApplyIsRefusedAndTheVerbActs(t *testing.T) {
 		t.Errorf("a card that writes --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 }
+
+// Through the binary: each command 0.6 renamed, and the forms and flags it
+// dropped, is an unknown one, exit 2, naming today's where there is one, and
+// help says nothing of them.
+//
+// What it costs when this fails: an old name acts, or a script on one is told
+// its flag is wrong and not its command.
+func TestTheNamesSixRetiredAreUnknown(t *testing.T) {
+	t.Parallel()
+	_, env, run := fleetMachine(t)
+	for line, want := range map[string]string{
+		"up --watch":               `unknown command "up" for "skein". Did you mean fleet start?`,
+		"down":                     `unknown command "down" for "skein". Did you mean fleet stop?`,
+		"stop --all":               `unknown command "stop" for "skein". Did you mean agent stop`,
+		"park hub --json":          `unknown command "park" for "skein". Did you mean agent pause?`,
+		"projects add .":           `unknown command "projects" for "skein". Did you mean fleet list?`,
+		"tui --file skein.toml":    `unknown command "tui" for "skein"`,
+		"team core --lead hub":     `unknown command "core" for "skein team"`,
+		"agent --project acme":     "unknown flag: --project",
+		"engine stop --park-first": "unknown flag: --park-first",
+	} {
+		if r := run(strings.Fields(line)...); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Stderr, want) || strings.Contains(r.Out(), "renamed") {
+			t.Errorf("skein %s: exit %d, want 2 and %q:\n%s", line, r.Code, want, r.Out())
+		}
+	}
+	if c := calls(t, env); strings.Contains(c, "new-session") {
+		t.Errorf("an old name started a session:\n%s", c)
+	}
+	if r := run("--help"); r.Code != 0 || strings.Contains(r.Out(), "0.6") {
+		t.Errorf("help still tells of the old names: exit %d:\n%s", r.Code, r.Out())
+	}
+}

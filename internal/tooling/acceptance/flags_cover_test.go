@@ -114,7 +114,7 @@ func TestThePendingListIsTheSecondHalf(t *testing.T) {
 // one more line here. readsFlagRows is the reads: status and report, pending
 // commands, and the lists of agent, team and kind, which are not.
 func allFlagRows() []flagRow {
-	return slices.Concat(flagRows, globalFlagRows, runJSONFlagRows, initFlagRows, parkFlagRows, setupFlagRows, stopFlagRows, upFlagRows, agentJSONFlagRows, sendFlagRows, planFlagRows(), readsFlagRows, updateFlagRows, tuiFlagRows, verifyFlagRows)
+	return slices.Concat(flagRows, globalFlagRows, runJSONFlagRows, initFlagRows, parkFlagRows, setupFlagRows, stopFlagRows, upFlagRows, agentJSONFlagRows, sendFlagRows, planFlagRows(), readsFlagRows, updateFlagRows, verifyFlagRows)
 }
 
 // rootFlags are the root's own flags, which every command inherits and its help lists: they are

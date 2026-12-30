@@ -24,8 +24,6 @@ var stopFlagRows = []flagRow{
 		code: ending.Code(ending.Usage), stderr: []string{"skein agent stop: the agent's name is empty. Name one.", "reason: no_name"}},
 	{name: "stop with an empty team stops nobody", args: []string{"agent", "stop", "--team", ""}, flags: []string{"--team"},
 		code: ending.Code(ending.Usage), stderr: []string{"skein agent stop: the team's name is empty. Name one.", "reason: no_name"}},
-	{name: "stop --all is the fleet's, and is refused", args: []string{"stop", "--all"}, flags: []string{"--all"},
-		code: ending.Code(ending.Usage), stdout: []string{"now skein fleet stop"}},
 	{name: "fleet stop takes a fleet's name, never an agent's", args: []string{"fleet", "stop", "builder", "--dry-run"}, flags: []string{"stop"},
 		code: ending.Code(ending.Usage), stdout: []string{"not a registered fleet"}},
 	{name: "fleet stop takes no team", args: []string{"fleet", "stop", "--team", "core", "--dry-run"}, flags: []string{"--team"},

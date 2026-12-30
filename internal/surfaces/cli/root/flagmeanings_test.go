@@ -30,7 +30,6 @@ func flagMeanings() map[string]flagMeaning {
 		// the global ones, and those skein gives a command by what it does
 		"file":     {"string", "the skein.toml to read", all},
 		"fleet":    {"string", "the registered fleet to act on, never a new one's name", all},
-		"project":  {"string", "the old name of --fleet, refused", all},
 		"dry-run":  {"bool", "say what would happen, and change nothing", all},
 		"yes":      {"bool", "answer the command's question in advance", all},
 		"json":     {"bool", "the machine-readable form", all},
@@ -75,7 +74,6 @@ func flagMeanings() map[string]flagMeaning {
 		"name":        {"string", "the name of what is made", []string{names.Init}},
 		"opinion":     {"string", "the agent whose opinion was taken", []string{names.Send}},
 		"past-limit":  {"bool", "start though the account is at its limit", []string{names.Run, names.Start, names.Up}},
-		"park-first":  {"bool", "the old name of --pause-first, refused", []string{names.EngineStop}},
 		"pause-first": {"bool", "pause the idle agents first", []string{names.EngineStop}},
 		"pin":         {"string", "the skein version a fleet pins", []string{names.Init}},
 		"repo":        {"string", "a repo, as owner/name", []string{names.Add, names.Adopt, names.Init}},

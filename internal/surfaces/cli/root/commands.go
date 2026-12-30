@@ -41,7 +41,6 @@ func addCommands(root *cobra.Command, version, commit string) {
 		c.Hidden = true
 		root.AddCommand(c)
 	}
-	addRetired(root)
 }
 
 // stub is a command this build declares and does not do.
@@ -481,7 +480,7 @@ refused, naming the file.
 
 It also reads the cards, skills and allow and deny rules for a name 0.6
 retired, and says each with its file, line and today's name (exit 1). A deny
-rule on an old name denies nothing.
+rule on an old name holds today's name too, and check says what to write.
 
   skein {check}
   skein {check} --file ../fleet/skein.toml`),
@@ -1212,8 +1211,6 @@ func engineCmd() *cobra.Command {
 	var o cmd.EngineStopOptions
 	stop := engineVerb(names.EngineStop, "Stop the Engine until started; refused while agents run", func(ctx context.Context, d paths.Dirs) int { return stopEngine(ctx, d, o) })
 	stop.Flags().BoolVar(&o.Park, "pause-first", false, "Pause each agent idle at its prompt before the Engine stops; one that can't be paused stops nothing")
-	stop.Flags().Bool(flagParkFirst, false, "The old name of --pause-first")
-	_ = stop.Flags().MarkHidden(flagParkFirst) //nolint:errcheck // the line above made it
 	stop.Flags().BoolVar(&o.WithAgents, "with-agents", false, "Stand every running agent down first, after the word stop is typed")
 	stop.PreRunE = func(c *cobra.Command, _ []string) error { o.Yes = is(c, flagYes); return nil }
 	c.AddCommand(stop)
