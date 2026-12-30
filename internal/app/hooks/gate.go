@@ -311,7 +311,8 @@ func prefixed(pat string) string {
 }
 
 // rosterPushes reads each push of the line that lands on a default branch.
-// refused is why one carries a roster that does not load, "" for none.
+// refused is why one carries a roster that does not load, "" for none; a program
+// the shell expands that may push is read as git.
 // repairs is true when the line pushes only rosters that load, each from a
 // directory the line names for certain.
 func rosterPushes(in spec.Event, d Deps) (refused string, repairs bool) {
@@ -325,7 +326,10 @@ func rosterPushes(in spec.Event, d Deps) (refused string, repairs bool) {
 	var t tally
 	for _, c := range cmds {
 		if path.Base(c.Words[0]) != "git" {
-			continue
+			if !gate.MayPush(c.Words) {
+				continue
+			}
+			t.other++ // what it runs is not known, so its roster repairs nothing
 		}
 		t.commits = t.commits || slices.Contains(c.Words, "commit")
 		if i := slices.Index(c.Words, "push"); i > 0 {

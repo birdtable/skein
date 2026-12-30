@@ -11,10 +11,17 @@ import (
 	"github.com/birdtable/skein/internal/kernel/names"
 )
 
-// Read is bash.Commands of line as a guard judges it: each skein job line is followed by the
-// commands after its --, which skein runs. Commands leaves the wrapper whole, since the jobs
-// matcher reads it as a command that needs no job of its own.
-func Read(line string) ([]bash.Command, error) { return read(line, 0) }
+// Read is bash.Commands of line as a guard judges it: each command that runs another it is given,
+// a skein job, xargs or find, is followed by that one (handed.go). Commands leaves the wrapper
+// whole, since the jobs matcher reads a skein job as a command that needs no job of its own.
+func Read(line string) ([]bash.Command, error) {
+	said, err := Said(line)
+	return said.Commands, err
+}
+
+// Said is Read with the names and the options line sets (bash.Read), those of each command handed
+// on among them.
+func Said(line string) (bash.Line, error) { return read(line, 0) }
 
 // Judged are Read's commands, each as Commands words one.
 func Judged(line string) ([][]string, error) {
@@ -29,33 +36,38 @@ func Judged(line string) ([][]string, error) {
 	return out, nil
 }
 
-// read is Read, depth skein jobs inside the line.
-func read(line string, depth int) ([]bash.Command, error) {
+// read is Said, depth commands inside the line.
+func read(line string, depth int) (bash.Line, error) {
 	if depth > MaxDepth {
-		return nil, ErrUnparsed
+		return bash.Line{}, ErrUnparsed
 	}
-	cmds, err := bash.Commands(line, bash.Limits{Depth: MaxDepth, Bytes: MaxCommand})
+	said, err := bash.Read(line, bash.Limits{Depth: MaxDepth, Bytes: MaxCommand})
 	if err != nil {
-		return nil, err
+		return bash.Line{}, err
 	}
-	out := make([]bash.Command, 0, len(cmds))
-	for _, c := range cmds {
+	out := make([]bash.Command, 0, len(said.Commands))
+	for _, c := range said.Commands {
 		out = append(out, c)
-		argv := jobArgv(c.Words)
-		if len(argv) == 0 {
-			continue
+		argvs, asWritten := handed(c.Words)
+		for _, argv := range argvs {
+			script, err := shell.Quote(shell.POSIX, argv)
+			if err != nil {
+				return bash.Line{}, ErrUnparsed
+			}
+			inner, err := read(script, depth+1)
+			if err != nil {
+				return bash.Line{}, err
+			}
+			for i := range inner.Commands {
+				inner.Commands[i].Literal = inner.Commands[i].Literal && asWritten
+			}
+			out = append(out, inner.Commands...)
+			said.Assignments = append(said.Assignments, inner.Assignments...)
+			said.Options = append(said.Options, inner.Options...)
 		}
-		script, err := shell.Quote(shell.POSIX, argv)
-		if err != nil {
-			return nil, ErrUnparsed
-		}
-		inner, err := read(script, depth+1)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, inner...)
 	}
-	return out, nil
+	said.Commands = out
+	return said, nil
 }
 
 // isSkein is whether word names skein, by any command name it can mean.

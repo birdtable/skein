@@ -25,18 +25,28 @@ const maxScripts = 200
 // is read where Bash runs it: as a command's program, in what eval, trap or a
 // shell is given, and, for the substitutions in it, where Bash does a sum. As
 // another word of a command it is that word, and data. A value from a file, a
-// program or an earlier call is not in the line and is not read.
+// program or an earlier call is not in the line: where patterns gate a push and
+// Bash runs it as git's subcommand, as a shell's whole script, or, on a line
+// that says push, as a program the line fills by read or its like, it is
+// UnreadText; any other is not read.
 func Valued(patterns []string, line string) (rule, name string) {
-	if len(patterns) == 0 || !strings.Contains(line, "=") && !loop.MatchString(line) {
+	if len(patterns) == 0 || !strings.ContainsAny(line, "$`") {
 		return "", ""
 	}
-	if _, err := Read(line); err != nil {
+	said, err := Said(line)
+	if err != nil {
 		return "", ""
 	}
-	v := &values{patterns: patterns, line: line, of: map[string][]string{}, seen: map[string]bool{line: true}}
+	v := &values{
+		patterns: patterns, line: line, of: map[string][]string{}, whole: map[string]string{},
+		unsaid: map[string]bool{}, pushes: slices.ContainsFunc(patterns, gatesPush), seen: map[string]bool{line: true},
+	}
 	v.collect(line, 0)
-	if len(v.of) == 0 {
-		return "", ""
+	for _, a := range said.Assignments {
+		name, known := a.Name.Value()
+		if _, read := a.Value.Value(); known && !read && a.Value.Written == "" {
+			v.unsaid[name] = true
+		}
 	}
 	if rule, name = v.runs(line, 0); rule != "" {
 		return rule, name
@@ -50,13 +60,15 @@ type values struct {
 	patterns []string
 	line     string
 	of       map[string][]string
-	ints     []string        // the names declared -i, whose every value is a sum
-	sum      []string        // the texts Bash reads as a sum
-	seen     map[string]bool // the scripts read
+	whole    map[string]string // what each was last set to, an array's elements joined
+	unsaid   map[string]bool   // the names read, printf -v and their like fill
+	pushes   bool              // whether patterns gate a push
+	ints     []string          // the names declared -i, whose every value is a sum
+	sum      []string          // the texts Bash reads as a sum
+	seen     map[string]bool   // the scripts read
 }
 
 var (
-	loop    = regexp.MustCompile(`\b(for|select)\s`)
 	assigns = regexp.MustCompile(`(^|[\s;&|(){}'"])[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?\+?=`)
 	ident   = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
 	intFlag = regexp.MustCompile(`^-[A-Za-z]*i`)
@@ -127,19 +139,23 @@ func (v *values) assign(a *syntax.Assign, src func(from, to syntax.Pos) string) 
 		v.sum = append(v.sum, src(a.Index.Pos(), a.Index.End()))
 	}
 	switch {
+	case a.Value != nil && a.Index != nil:
+		v.element(a.Name.Value, unquoted(src(a.Value.Pos(), a.Value.End())))
 	case a.Value != nil:
 		v.set(a.Name.Value, unquoted(src(a.Value.Pos(), a.Value.End())), a.Append)
 	case a.Array != nil:
-		all := make([]string, 0, len(a.Array.Elems))
-		for _, e := range a.Array.Elems {
-			if e.Value == nil {
-				continue
+		if !a.Append {
+			delete(v.whole, a.Name.Value)
+			if len(a.Array.Elems) == 0 {
+				v.set(a.Name.Value, "", false)
+				delete(v.whole, a.Name.Value)
 			}
-			s := unquoted(src(e.Value.Pos(), e.Value.End()))
-			all = append(all, s)
-			v.set(a.Name.Value, s, false)
 		}
-		v.set(a.Name.Value, strings.Join(all, " "), false)
+		for _, e := range a.Array.Elems {
+			if e.Value != nil {
+				v.element(a.Name.Value, unquoted(src(e.Value.Pos(), e.Value.End())))
+			}
+		}
 	}
 }
 
@@ -174,34 +190,105 @@ func (v *values) param(p *syntax.ParamExp, src func(from, to syntax.Pos) string)
 	}
 }
 
-// set adds text to what name may hold, after what it held last where add is.
+// set adds text to what name may hold, after what it was set to last where add
+// is, which is name's own expansion where the line did not say.
 func (v *values) set(name, text string, add bool) {
-	held := v.of[name]
-	if add && len(held) > 0 {
-		text = held[len(held)-1] + text
+	if add {
+		before, said := v.whole[name]
+		if !said {
+			before = "${" + name + "}"
+		}
+		text = before + text
 	}
-	if !slices.Contains(held, text) {
-		v.of[name] = append(held, text)
+	v.whole[name] = text
+	v.may(name, text)
+}
+
+// element adds text, an element of the array name, to what name may hold: alone,
+// and after the elements before it.
+func (v *values) element(name, text string) {
+	v.may(name, text)
+	if before, said := v.whole[name]; said {
+		text = before + " " + text
+	}
+	v.whole[name] = text
+	v.may(name, text)
+}
+
+func (v *values) may(name, text string) {
+	if !slices.Contains(v.of[name], text) {
+		v.of[name] = append(v.of[name], text)
 	}
 }
 
 // runs is the first rule a command of script runs once the variables in its
 // words are what the line sets them to, and the first variable of that command.
 func (v *values) runs(script string, depth int) (rule, name string) {
-	cmds, err := Read(script)
+	said, err := Said(script)
 	if err != nil {
 		return "", "" // the caller's Gated held it by its words
 	}
-	for _, c := range cmds {
+	for _, c := range said.Commands {
 		w := Words(c.Words)
+		if len(w) == 0 {
+			continue
+		}
+		if name := v.unread(w, said.Options); name != "" {
+			return UnreadText, name
+		}
 		name, n := v.held(w) // a skein job's command is given quoted, so c.Literal says nothing
 		for k := range n {
-			if rule := v.command(v.fill(w, k), ref.MatchString(w[0]), depth); rule != "" {
+			filled := v.fill(w, k)
+			if v.pushes && Program(w[0]) == gitCmd && hiddenSubcommand(filled) != "" {
+				return UnreadText, name
+			}
+			if rule := v.command(filled, ref.MatchString(w[0]), depth); rule != "" {
 				return rule, name
 			}
 		}
 	}
 	return "", ""
+}
+
+// unread is the variable whose text words, a command of a script with options,
+// run where the line does not say that text and it may be a push, "" for none.
+func (v *values) unread(words []string, options []bash.Option) string {
+	if !v.pushes {
+		return ""
+	}
+	if name := alone(words[0]); name != "" {
+		switch {
+		case v.unsaid[name] && listsPush(v.line), len(v.of[name]) == 0 && len(words) == 1 && givenAsScript(words[0], options):
+			return name
+		}
+	}
+	if Program(words[0]) != gitCmd {
+		return ""
+	}
+	if m := ref.FindStringSubmatch(hiddenSubcommand(words)); m != nil {
+		if name := m[1] + m[2]; v.unsaid[name] || len(v.of[name]) == 0 {
+			return name
+		}
+	}
+	return ""
+}
+
+// alone is the variable word is the expansion of and nothing more, "" for none.
+func alone(word string) string {
+	if m := ref.FindStringSubmatch(word); m != nil && m[0] == word {
+		return m[1] + m[2]
+	}
+	return ""
+}
+
+// givenAsScript is whether word is what a shell is given as its script: go-shell
+// gives it as a command in the shell's place, and beside it among options, since
+// it may be one.
+func givenAsScript(word string, options []bash.Option) bool {
+	return slices.ContainsFunc(options, func(o bash.Option) bool {
+		_, known := o.Name.Value()
+		return o.Start && !known && unquoted(o.Name.Written) == word
+	})
 }
 
 // command is the rule words, one command with its variables filled in, is held
@@ -222,8 +309,8 @@ func (v *values) command(words []string, again bool, depth int) string {
 			out[i] = w
 		}
 	}
-	rule := v.reads(strings.Join(out, " "), depth)
-	if rule == UnreadText && !rereads.MatchString(v.line) {
+	rule, broken := v.reads(strings.Join(out, " "), depth)
+	if broken && !rereads.MatchString(v.line) {
 		return v.matched(strings.Fields(strings.Join(words, " ")))
 	}
 	return rule
@@ -238,26 +325,29 @@ func (v *values) matched(words []string) string {
 	return ""
 }
 
-// reads is the rule script is held by, itself or by what its variables hold.
+// reads is the rule script is held by, itself or by what its variables hold,
+// and whether that is for no shell reading it.
 // A script is read once, and past a bound the line is held as an unread one
 // is, by its words.
-func (v *values) reads(script string, depth int) string {
+func (v *values) reads(script string, depth int) (rule string, broken bool) {
 	if v.seen[script] {
-		return ""
+		return "", false
 	}
 	v.seen[script] = true
 	if depth >= MaxDepth || len(v.seen) > maxScripts {
-		return v.worded()
+		return v.worded(), false
 	}
 	rule, _, err := Gated(v.patterns, script)
 	switch {
 	case rule != "":
-		return rule
+		return rule, false
 	case err != nil:
-		return UnreadText
+		return UnreadText, true
+	case Hidden(v.patterns, script) != "":
+		return UnreadText, false
 	}
 	rule, _ = v.runs(script, depth+1)
-	return rule
+	return rule, false
 }
 
 // worded is the first rule whose literal words stand in the line.
@@ -300,7 +390,7 @@ func (v *values) fill(words []string, k int) []string {
 			}
 			return held[min(k, len(held)-1)]
 		})
-		if i == 1 && ref.FindString(w) == w {
+		if i == 1 && ref.FindString(w) == w && !strings.ContainsAny(text, "$`") {
 			out = append(out, strings.Fields(text)...)
 			continue
 		}
@@ -325,7 +415,7 @@ func (v *values) sums() (rule, name string) {
 			for _, text := range v.of[name] {
 				v.sum = append(v.sum, text)
 				// a here-document's body: its substitutions run, its words don't
-				if rule := v.reads(": <<SKEIN_SUM\n"+text+"\nSKEIN_SUM\n", 0); rule != "" {
+				if rule, _ := v.reads(": <<SKEIN_SUM\n"+text+"\nSKEIN_SUM\n", 0); rule != "" {
 					return rule, name
 				}
 			}

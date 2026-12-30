@@ -73,16 +73,17 @@ type step struct {
 // Of says where each simple command of line, given in cwd on sys, runs, in the order the line runs
 // them. A line the gate's reader can't read is gate.ErrUnparsed, with no command.
 func Of(sys shell.System, cwd, line string) ([]Command, error) {
-	cmds, err := gate.Read(line)
+	said, err := gate.Said(line)
 	if err != nil {
 		return nil, err
 	}
+	cmds := said.Commands
 	var cds []step
 	from := startAt(sys, cwd)
-	aside := setAside(cmds)
-	physical, named := cdAside(line, cmds)
+	aside := setAside(said)
+	physical, named := cdAside(said)
 	adrift := "" // why a cd before may not have gone where its text says
-	lineDirs, wrapped := lineGitDirs(cmds), wrapperMoves(cmds)
+	lineDirs, wrapped := lineGitDirs(said), wrapperMoves(cmds)
 	out := make([]Command, 0, len(cmds))
 	for _, c := range cmds {
 		w := gate.Named(c.Words)
@@ -92,12 +93,13 @@ func Of(sys shell.System, cwd, line string) ([]Command, error) {
 		cmd := Command{Words: w}
 		var own []step
 		unknown, next, repo, folder := "", step{}, "", true
-		switch path.Base(w[0]) {
-		case "cd", "pushd":
+		git := path.Base(w[0]) == "git" || gate.MayPush(w)
+		switch base := path.Base(w[0]); {
+		case base == "cd", base == "pushd":
 			next = cdStep(w)
-		case "popd":
+		case base == "popd":
 			next = step{unknown: "popd goes back to a directory the line does not name"}
-		case "git":
+		case git:
 			var apart string
 			own, apart, repo, unknown = gitSteps(w)
 			folder = unknown == ""
@@ -110,7 +112,7 @@ func Of(sys shell.System, cwd, line string) ([]Command, error) {
 		}
 		cmd.Place, cmd.Maybe, cmd.Unknown = where(from, cds, own)
 		cmd.Folder = folder && !wrapped && cmd.Unknown == ""
-		if cmd.Folder && path.Base(w[0]) == "git" {
+		if cmd.Folder && git {
 			cmd.Told, cmd.Own = told(from, cds, own, c, repo, lineDirs)
 		}
 		cmd.Unknown = cmp.Or(cmd.Unknown, unknown, adrift)
