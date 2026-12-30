@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -108,8 +107,7 @@ func TestAStopOfARealEngineWaitsOutALoopStillEnding(t *testing.T) {
 	if err := engineclient.AtSocket(state).Up(t.Context()); !errors.Is(err, spec.ErrEngineDown) {
 		// the stop returns only once the socket refuses and the lock is free, so
 		// who answers or holds it now is what there is to name
-		time.Sleep(10 * time.Second)
-		t.Errorf("the Engine after its stop: %v, want it down\nasked again 10 s on: %v\nthe lock's note: %s\nthe stop said:\n%s\nthe Engine said:\n%s",
+		t.Errorf("the Engine after its stop: %v, want it down\nasked again: %v\nthe lock's note: %s\nthe stop said:\n%s\nthe Engine said:\n%s",
 			err, engineclient.AtSocket(state).Up(t.Context()), readFile(filepath.Join(state, spec.EngineLockName+".note")), r.Out(), enginetest.Output(env))
 	}
 }
