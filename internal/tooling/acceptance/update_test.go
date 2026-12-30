@@ -142,7 +142,7 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 		tool := `{"session_id":"` + session + `","tool_name":"Bash","tool_input":{"command":"ls"}}`
 		r := clitest.RunAtStdin(t, skein, folder("builder-1"), agent, tool, "hook", "claude", "PreToolUse")
 		if r.Code != 0 || strings.Contains(r.Out(), `"deny"`) {
-			t.Errorf("%s, a tool call of the running session: exit %d, want it through:\n%s", when, r.Code, r.Out())
+			t.Errorf("%s, a tool call of the running session: exit %d, want it through:\n%s\nthe Engine said:\n%s", when, r.Code, r.Out(), enginetest.Output(env))
 		}
 		t.Logf("%s, the hook: exit %d\n%s", when, r.Code, r.Out())
 	}
