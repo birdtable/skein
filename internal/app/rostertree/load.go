@@ -26,13 +26,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/pelletier/go-toml/v2"
-
 	domainroster "github.com/birdtable/skein/internal/domain/roster"
+	rosterread "github.com/birdtable/skein/internal/facts/roster/read"
 	"github.com/birdtable/skein/internal/kernel/fingerprint"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/kernel/tomllines"
 )
 
 const (
@@ -168,14 +166,12 @@ func (r reader) parse(f *domainroster.File, b []byte, err error) {
 		return
 	}
 	f.Raw, f.Keys = b, map[string]any{}
-	if err := toml.Unmarshal(b, &f.Keys); err != nil {
-		f.Err = fmt.Errorf("%s: %w", f.Show, err)
-		if de, ok := errors.AsType[*toml.DecodeError](err); ok {
-			row, _ := de.Position()
-			f.Err = fmt.Errorf("%s:%d: %s", f.Show, row, tomllines.Said(de))
-		}
+	keys, err := rosterread.Tree(f.Show, b)
+	if err != nil {
+		f.Err = err
 		return
 	}
+	maps.Copy(f.Keys, keys)
 	f.Lines, f.Tables = r.KeyLines(b), r.TableLines(b)
 }
 

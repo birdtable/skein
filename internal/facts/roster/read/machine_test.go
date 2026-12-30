@@ -5,14 +5,14 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/birdtable/skein/internal/app/rostertree"
+	"github.com/birdtable/skein/internal/kernel/tomllines"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // machine.toml is found in ${XDG_CONFIG_HOME:-~/.config}/skein: a variable
 // that is not an absolute path reads as unset; no file is a Doc that says
-// so and no error; and a syntax error is the text rostertree.ParseMachine gives
-// for the same bytes, path:line and all.
+// so and no error; and a syntax error is the text the walk gives for the same
+// bytes, path:line and all, which rostertree.ParseMachine hands on as it is.
 //
 // What it costs when this fails: a person's machine.toml is read from the
 // wrong folder, or not at all, with no word, or a syntax error loses the
@@ -62,9 +62,9 @@ func TestMachine(t *testing.T) {
 	for _, src := range []string{"cap = \n", "[guards\naccount = false\n", "cap = 1\ncap = 2\n"} {
 		write(src)
 		_, got := Machine(system, home, env(nil))
-		_, want := rostertree.ParseMachine(p, []byte(src))
+		_, want := tomllines.Doc(p, MachineLevel, []byte(src))
 		if got == nil || want == nil || got.Error() != want.Error() {
-			t.Errorf("%q: %v, want today's %v", src, got, want)
+			t.Errorf("%q: %v, want the walk's %v", src, got, want)
 		}
 	}
 }
