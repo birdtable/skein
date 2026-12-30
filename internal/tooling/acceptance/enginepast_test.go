@@ -47,7 +47,7 @@ func TestATypedCommandStartsTheEngineOnlyWhereItNeedsIt(t *testing.T) {
 		{[]string{"fleet", "show"}, "tidy   Engine not started\n", []string{"Engine", "skein-engine", "unread"}},
 		{[]string{"fleet", "show", "--json"}, "", []string{"Engine", "skein-engine", "unread"}},
 	} {
-		r, name := run(c.line...), strings.Join(c.line, " ")
+		r, name := pastSlowGit(func() clitest.Result { return run(c.line...) }), strings.Join(c.line, " ")
 		if r.Code != 0 {
 			t.Errorf("%s with the Engine stopped: exit %d, want 0:\n%s", name, r.Code, r.Out())
 		}
