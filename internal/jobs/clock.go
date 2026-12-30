@@ -63,6 +63,7 @@ func AcquireClocked(ctx context.Context, s Spec, getenv func(string) string, bel
 		}); err != nil {
 			return nil, err
 		}
+		kspec.Mark("disk + NEW memory wait")
 		h, err := Acquire(ctx, s)
 		if err != nil || (below() == "" && (room == nil || room(&h.holder) == "")) {
 			return h, err

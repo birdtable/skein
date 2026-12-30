@@ -113,18 +113,23 @@ func jobRun(d paths.Dirs, o JobOptions) int {
 	s.Waiting = func(held, ahead []jobs.Holder) {
 		tellf("skein: %s; it %s (in turn: %s)\n", jobs.QueuedLine(j.Queue(o.Name), s.Holder.Project, held, ahead), jobs.Why(j, s.Holder), jobs.Order(j))
 	}
+	spec.Mark("ask")
 	take := jobtake.Ask(d, project, agent, o.Name, command).Keeping(jobHistoryOf(d, kind, s.Holder.Priority))
 	if take.Proven(ctx, jobs.Proves(j, o.Argv), o.Again, tellf) {
 		return 0
 	}
+	spec.Mark("history+proven")
 	if h == nil {
-		room := jobs.Room{Dirs: d, Jobs: all, Name: o.Name, Needs: memoryNeeds(ctx, d, all), Mark: os.Getenv(spec.EnvJob), Out: errOut}      //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
+		room := jobs.Room{Dirs: d, Jobs: all, Name: o.Name, Needs: memoryNeeds(ctx, d, all), Mark: os.Getenv(spec.EnvJob), Out: errOut} //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
+		spec.Mark("NEW memory needs")
 		h, err = jobs.AcquireClocked(ctx, s, os.Getenv, jobs.Floor(d, errOut), room.Short(), func(why string) { tellf("skein: %s\n", why) }) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment, and hatch's hang clock pauses while it waits
 	}
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("no %s slot: %v", o.Name, err))
 	}
+	spec.Mark("disk again")
 	take.Taken(ctx, h.Slot, tellf)
+	spec.Mark("after")
 	stop() // the command gets the signals now, through HoldJob, and ends with its caller
 	code, err := jobs.Hold(called, spec.Wired.HoldJob, jobs.Run{Job: o.Name, Argv: o.Argv, Out: errOut, Held: h, Cores: j.Cores, Env: j.Env, Shell: shell, Signals: signals}, h.RecordTree)
 	take.Unconfined(signals.Open)

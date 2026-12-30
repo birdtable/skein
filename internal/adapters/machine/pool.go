@@ -136,14 +136,17 @@ func (JobPool) Acquire(ctx context.Context, s spec.SlotSpec) (spec.HeldSlot, err
 	if err := os.MkdirAll(filepath.Join(s.Dir, waitDir), 0o700); err != nil {
 		return nil, err
 	}
+	spec.Mark("mkdir")
 	root, err := os.OpenRoot(s.Dir)
 	if err != nil {
 		return nil, err
 	}
+	spec.Mark("open root")
 	defer root.Close() //nolint:errcheck // each lock keeps a root of its own; this one only finds the files
 	if h, err := grab(root, s, ""); h != nil || !errors.Is(err, errBusy) {
 		return orNil(h, err)
 	}
+	spec.Mark("BUSY: queued")
 	ticket, name, err := enqueue(ctx, root, s)
 	if err != nil {
 		return nil, err
@@ -192,8 +195,10 @@ func grab(root *os.Root, s spec.SlotSpec, ticket string) (*heldFile, error) {
 	if err := turn(root, s, ticket); err != nil {
 		return nil, err
 	}
+	spec.Mark("turn")
 	locking()
 	l, n, err := slotSet(root, s.Slots).Take()
+	spec.Mark("lock")
 	switch {
 	case lock.IsHeld(err):
 		return nil, errBusy
@@ -206,11 +211,13 @@ func grab(root *os.Root, s spec.SlotSpec, ticket string) (*heldFile, error) {
 	if err := turn(root, s, ticket); err != nil {
 		return nil, errors.Join(err, l.Release())
 	}
+	spec.Mark("turn again")
 	h := s.Holder
 	h.Slot, h.Since = n, time.Now().UTC()
 	if err := l.Note(noted(h)); err != nil {
 		return nil, errors.Join(err, l.Release())
 	}
+	spec.Mark("note")
 	return &heldFile{n: n, l: l, h: h}, nil
 }
 
