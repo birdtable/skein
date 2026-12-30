@@ -18,6 +18,7 @@ import (
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/kernel/reasons"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -135,12 +136,16 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 		}
 		return states
 	}
-	hook := func(when string) {
+	call := func() clitest.Result {
 		t.Helper()
 		agent := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1", "CLAUDE_PID": ""}
 		maps.Copy(agent, env)
 		tool := `{"session_id":"` + session + `","tool_name":"Bash","tool_input":{"command":"ls"}}`
-		r := clitest.RunAtStdin(t, skein, folder("builder-1"), agent, tool, "hook", "claude", "PreToolUse")
+		return clitest.RunAtStdin(t, skein, folder("builder-1"), agent, tool, "hook", "claude", "PreToolUse")
+	}
+	hook := func(when string) {
+		t.Helper()
+		r := call()
 		if r.Code != 0 || strings.Contains(r.Out(), `"deny"`) {
 			t.Errorf("%s, a tool call of the running session: exit %d, want it through:\n%s\nthe Engine said:\n%s", when, r.Code, r.Out(), enginetest.Output(env))
 		}
@@ -190,15 +195,45 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 			read += "\n`skein " + strings.Join(args, " ") + "`\n\n```\n" + person(args...).Out() + "\n```\n"
 		}
 		show(t, read)
-		hook(when)
+		refusedDown(t, when, call())
 	}
 
-	replace(next)
+	replaced(ctx, t, env, func() { replace(next) })
 	between("this tree's programs, the Engine not yet restarted")
 	check("after the update")
-	replace(old)
+	replaced(ctx, t, env, func() { replace(old) })
 	between(release + " put back, the Engine not yet restarted")
 	check("after going back")
+}
+
+// refusedDown holds r, a tool call made with no Engine, to being refused as
+// engine_down.
+func refusedDown(t *testing.T, when string, r clitest.Result) {
+	t.Helper()
+	if !strings.Contains(r.Out(), `"deny"`) || !strings.Contains(r.Out(), string(reasons.CauseEngineDown)) {
+		t.Errorf("%s, a tool call of the running session: exit %d, want it refused as %s:\n%s", when, r.Code, reasons.CauseEngineDown, r.Out())
+	}
+	t.Logf("%s, the hook: exit %d\n%s", when, r.Code, r.Out())
+}
+
+// replaced replaces the programs and waits for the running Engine to end on
+// that, as it does 2 s after. It leaves the next start to the login unit,
+// and this machine has none.
+func replaced(ctx context.Context, t *testing.T, env map[string]string, replace func()) {
+	t.Helper()
+	at := time.Now()
+	replace()
+	for range 120 { // a minute of waits
+		stop, down := enginetest.Ended(ctx, t, env)
+		if down && stop.At.After(at) {
+			if stop.Reason != spec.EngineStopReplaced {
+				t.Fatalf("the Engine stopped for %q, want %q:\n%s", stop.Reason, spec.EngineStopReplaced, enginetest.Output(env))
+			}
+			return
+		}
+		wait(ctx, t, "the Engine to end on its replaced program")
+	}
+	t.Fatalf("the Engine did not end on its replaced program:\n%s", enginetest.Output(env))
 }
 
 // show adds text to the job's page, where there is one.
