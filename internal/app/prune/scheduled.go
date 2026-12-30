@@ -165,6 +165,12 @@ func (s Scheduled) walking(ctx context.Context) (context.Context, context.Cancel
 	if s.Walk != nil {
 		return s.Walk(ctx)
 	}
+	return mostOf(ctx)
+}
+
+// mostOf is ctx with nine tenths of the time it has left, ctx's own end where
+// it has no limit.
+func mostOf(ctx context.Context) (context.Context, context.CancelFunc) {
 	by, ok := ctx.Deadline()
 	if !ok {
 		return context.WithCancel(ctx)

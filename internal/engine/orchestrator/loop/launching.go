@@ -20,11 +20,13 @@ var launching = struct { //nolint:gochecknoglobals // the process's, as its turn
 
 // Claim claims agent's start in project for this process, answering its
 // release, and false, with nothing to release, where a start of agent is
-// in flight already. It is taken and let go in the fleet's turn (Turn).
+// in flight already. It is taken and let go in the fleet's turn (Turn). A
+// prune its last close handed over is not made: the folder is in use again.
 func Claim(ctx context.Context, project, agent string) (release func(), ok bool) {
 	if !claims(project, agent) {
 		return func() {}, false
 	}
+	startsAgain(project, agent)
 	release, err := step.Hold(ctx, func() {
 		launching.Lock()
 		defer launching.Unlock()

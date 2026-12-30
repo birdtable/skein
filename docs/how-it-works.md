@@ -228,6 +228,14 @@ after it have their turn. A running agent's folder is not walked. In a loop's fi
 Each delete takes the fleet's turn. `skein agent` says a prune its fleet's loop runs, and
 since when, and `--json` carries each piece's last run under `background`.
 
+A clean stop's prune of its agent's old scratch runs there too, as `a stop's prune`: the close
+hands it over and the round's end starts it, one agent after another, under the same bound. A
+stop made while one runs is taken by the same run or by the next round's. The agent may start
+again meanwhile, so what goes is only renamed in the fleet's turn, 50 entries at a time, once
+its sessions are read again, and deleted after the turn is let go. An agent that was started
+again, runs, or can't be read keeps the rest, and the Engine's log says so; the Engine's own prune
+takes it later. Where the command you typed makes the close itself, the prune is the command's, as you wait.
+
 **The Engine's own run.** The Engine's door answers `GET /engine-run` with since when this run
 has been going, whether the login service started it or a person did by hand (a run by hand does
 not come back at login, so the answer says `at_login: false`), and its last downtime: from when

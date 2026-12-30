@@ -185,13 +185,14 @@ func (c *workerClocks) pruned(onDisk []string, next time.Time) {
 	c.keepUp(fromPrune, next)
 }
 
-// upkeep runs the prune and the chain's anchoring, each where it is due, for
+// upkeep runs the prunes and the chain's anchoring, each where it is due, for
 // a timer of theirs, and is false for any other event. It runs between
 // rounds, on their goroutine.
 func (c *workerClocks) upkeep(ctx context.Context, fl *crew, e plan.Event, bg *beside.Runner) bool {
 	if e.What != spec.ClockUpkeep {
 		return false
 	}
+	pruneClosed(ctx, fl, bg)
 	c.pruned(c.onDisk, pruneRound(ctx, fl, c.onDisk, bg))
 	c.anchor(fl)
 	return true

@@ -253,7 +253,7 @@ func (o Options) unsaved(ctx context.Context, it Item) string {
 func (o Options) weigh(ctx context.Context, it Item, fresh bool) Item {
 	weigh := o.Weigh
 	if weigh == nil {
-		weigh = walk
+		weigh = Walk
 	}
 	w, kept, err := weigh(ctx, it.Path, fresh)
 	if err != nil {
@@ -264,8 +264,8 @@ func (o Options) weigh(ctx context.Context, it Item, fresh bool) Item {
 	return it
 }
 
-// walk is path's weight from a walk of it.
-func walk(ctx context.Context, path string, _ bool) (agentdir.Weight, bool, error) {
+// Walk is path's weight from a walk of it: the Weigher that keeps nothing.
+func Walk(ctx context.Context, path string, _ bool) (agentdir.Weight, bool, error) {
 	w, err := agentdir.Weigh(ctx, path)
 	return w, false, err
 }
