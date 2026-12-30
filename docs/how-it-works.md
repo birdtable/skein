@@ -216,6 +216,13 @@ a round that nothing it was told started (`[sweep] every`, `"1m"`, unless set; `
 `silence_read` is how long a working agent goes unheard before it is read (`"2m"` unless set; `"off"` for never), and `audit_read` how often what the events said is held against Claude's own list, to count any that never came (`"6h"` unless set; `"off"` for never). `skein agent` says when the fleet's loop last finished
 a round.
 
+A command the fleet's loop has in hand (a start, a stop, a pause) has a bound of its own, shorter than
+the 15 minutes the Engine holds it: 14 minutes for one that may start an agent, 5 for any other, and
+the command's own `--wait` on top, up to 14. Past it the command ends alone, stacks in the Engine's log, and is
+answered as failed: what it did by then is named, and nothing more of it is applied. The fleet's next command is then
+taken. An action that was under way is given 30 seconds more. One that has still not ended may still land, the answer says
+so, and the fleet does nothing else until it ends.
+
 **Slow work beside the round.** Work that walks a tree, the Engine's prune of the agents'
 folders, runs beside a fleet's rounds in its loop, never in one: the round that finds it due
 takes the machine's one prune (a lock in skein's state, so one fleet's loop prunes for all,

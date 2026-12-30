@@ -63,6 +63,10 @@ func TestOpenPrintsALineThePersonsShellRuns(t *testing.T) {
 	if line := lineFor(shell.MSYS, home, posix); !strings.Contains(line, "env ") || !strings.Contains(line, "CLAUDE_CONFIG_DIR=") {
 		t.Errorf("a POSIX shell on a system of drives: %q, want the variable set through env", line)
 	}
+	blank := spec.Command{Argv: []string{"/w/a b/tmux", "ls"}}
+	if line := lineFor(shell.Cmd, blank, posix); line != `"/w/a b/tmux" ls` {
+		t.Errorf("a program in a folder with a blank, at cmd's prompt: %q", line)
+	}
 	bad := spec.Command{Argv: []string{"tmux", "attach-session", "-t", "=acme\nhub"}}
 	if line := lineFor(shell.Windows, bad, posix); !strings.Contains(line, "no line to paste") {
 		t.Errorf("an argv no line carries: %q, want it said in words", line)

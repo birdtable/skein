@@ -122,11 +122,15 @@ func (v verdict) answer(guard string, in spec.Event, d Deps) spec.Reply {
 // push's remote and what the push carries only as far as the line needs
 // them, and hands them to guard.Gate, which decides; a held push to a
 // default branch then meets the landing rule. Every gated command of the
-// line is judged, in the folder it runs in (gatefolder.go).
+// line is judged, in the folder it runs in (gatefolder.go). A line that can't
+// be read is refused before any of it, whatever words it holds.
 func gateVerdict(in spec.Event, perr error, d Deps) verdict {
 	g := guard.GateInput{Payload: perr, Tool: in.Tool, Command: in.Command}
 	if perr != nil || !guard.ReadsLine(in.Tool) {
 		return verdictOf(guard.Gate(g))
+	}
+	if _, err := gate.Judged(in.Command); err != nil {
+		return unreadLine()
 	}
 	refused, repairs := rosterPushes(in, d)
 	if refused != "" {
@@ -138,7 +142,7 @@ func gateVerdict(in spec.Event, perr error, d Deps) verdict {
 			return verdict{held: true, reason: "the roster could not be read, and this push carries one that loads"}
 		}
 		g.Roster = err
-		g.Rule, _, _ = gate.Gated(gate.Patterns(nil, err), in.Command) //nolint:errcheck // R9: an unreadable line is held below
+		g.Rule, _, _ = gate.Gated(gate.Patterns(nil, err), in.Command) //nolint:errcheck // R9: an unreadable line was refused above, and a rule comes with any other error
 		if g.Rule == "" && gate.Hidden(gate.Unread, in.Command) != "" {
 			g.Rule = gate.Unread[0]
 		}

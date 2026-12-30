@@ -184,3 +184,29 @@ func TestAPushIsHeldByAJobThatNamesIt(t *testing.T) {
 		}
 	}
 }
+
+// A job's command is read as the shell would read it: a script of sh -c that
+// can't be read is said so, and a word that only looks like shell text is a
+// word.
+//
+// What it costs when this fails: skein job runs a script it could not read, or
+// refuses an ordinary command for a quote in a word.
+func TestAJobsCommandIsUnreadOnlyWhereItsScriptIs(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		argv   []string
+		unread bool
+	}{
+		{[]string{"sh", "-c", "echo 'a"}, true},
+		{[]string{"bash", "-c", "alias a=ls"}, true},
+		{[]string{"env", "A=1", "bash", "-c", "echo $(# a\nls)", "name"}, true},
+		{[]string{"sh", "-c", "echo 'a'"}, false},
+		{[]string{"echo", "it's", "$(ls", "!(a)"}, false},
+		{[]string{"go", "test", "-run", "^TestA$", "./..."}, false},
+		{[]string{"sh", "script.sh"}, false},
+	} {
+		if err := Unread(c.argv); (err != nil) != c.unread {
+			t.Errorf("%q: %v, want unread %v", c.argv, err, c.unread)
+		}
+	}
+}

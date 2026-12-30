@@ -39,9 +39,7 @@ func stopPlan(project, name, step string) plan.Plan {
 // tell keeps an action the worker's command said as what its Command did.
 func tell(ctx context.Context, outcome, action, reason string) {
 	if a := commandOf(ctx); a != nil {
-		a.mu.Lock()
-		a.told = append(a.told, spec.EngineAction{Action: action, Outcome: outcome, Reason: reason})
-		a.mu.Unlock()
+		a.say(spec.EngineAction{Action: action, Outcome: outcome, Reason: reason})
 	}
 }
 

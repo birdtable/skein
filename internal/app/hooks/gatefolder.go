@@ -107,13 +107,23 @@ func strict(f *formation.Formation) bool {
 	return f.Gate != nil && f.Gate.LandRequires == formation.LandVerdict
 }
 
+// unreadLine refuses a line that can't be read. The reader's own reason is left out: it may quote
+// the line, and the reason is recorded.
+func unreadLine() verdict {
+	return verdict{deny: true, held: true, reason: "skein gate: this line can't be read, so the gate can't tell what it runs. So it is held: close every quote and bracket, put a long text or a script in a file and pass or run the file, and write a push alone, as git -C <path> push <remote> <branch>"}
+}
+
 // unreadProgram refuses a push whose program, or a word a shell is given, is one the shell expands.
 func unreadProgram(word string) verdict {
 	return verdict{deny: true, held: true, reason: fmt.Sprintf("skein gate: this line may push, and the gate can't read %q, which the shell expands. So it is held: write the push out, as git -C <path> push <remote> <branch>", word)}
 }
 
-// commandInValue refuses a command rule gates that stands in the text of the variable name.
+// commandInValue refuses a command rule gates that stands in the text of the variable name, or that
+// text where it can't be read.
 func commandInValue(rule, name string) verdict {
+	if rule == gate.UnreadText {
+		return verdict{deny: true, held: true, reason: fmt.Sprintf("skein gate: this line runs the text of $%s as a command, and the gate can't read that text. So it is held: write the command itself on the line, a push as git -C <path> push <remote> <branch>", name)}
+	}
 	return verdict{deny: true, held: true, reason: fmt.Sprintf("skein gate: this line runs the text of $%s as a command, and %q gates it. So it is held: write the command itself on the line, a push as git -C <path> push <remote> <branch>", name, rule)}
 }
 
