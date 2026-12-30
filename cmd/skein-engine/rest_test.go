@@ -9,7 +9,6 @@ import (
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -31,7 +30,7 @@ func TestTheRestReadsTheMachineFile(t *testing.T) {
 		}
 	}
 	is("no file", roster.DefaultRestAfter, "")
-	path, err := machine.ConfigPath(d)
+	path, err := d.MachineFile()
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -17,14 +17,13 @@ import (
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/app/runlogs"
 	"github.com/birdtable/skein/internal/domain/roster"
+	"github.com/birdtable/skein/internal/facts/registry"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/tickets"
-	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/plan"
-	"github.com/birdtable/skein/internal/registry"
 )
 
 // Env is app/hooks's: the session's identity.
@@ -291,7 +290,7 @@ func loadGiven(d paths.Dirs, name, file string) (*Project, error) {
 }
 
 func loadAt(d paths.Dirs, name, file string) (*Project, error) {
-	mf, err := machine.ConfigPath(d)
+	mf, err := d.MachineFile()
 	if err != nil {
 		return nil, err
 	}

@@ -6,10 +6,10 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/facts/registry"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
 	"github.com/birdtable/skein/internal/machine"
-	"github.com/birdtable/skein/internal/registry"
 )
 
 // TestMain keeps the run's environment out of the tests: only make's

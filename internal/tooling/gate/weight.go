@@ -15,7 +15,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/machine"
+	kernelspec "github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/gate/gatefile"
 )
 
@@ -104,12 +104,12 @@ func machinePush(getenv func(string) string) (roster.Push, error) {
 	if err != nil {
 		return roster.Push{}, fmt.Errorf("skein's folders: %w", err)
 	}
-	path, err := machine.ConfigPath(d)
+	path, err := d.MachineFile()
 	if err != nil {
 		return roster.Push{}, err
 	}
 	c, err := rostertree.ReadMachine(path)
-	if errors.Is(err, machine.ErrNoConfig) {
+	if errors.Is(err, kernelspec.ErrNoMachineFile) {
 		return roster.Push{}, nil
 	}
 	if err != nil {

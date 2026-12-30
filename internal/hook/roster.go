@@ -17,7 +17,6 @@ import (
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // errUncommitted is a line that commits a roster file and pushes in one go:
@@ -105,7 +104,7 @@ func loadsAt(ctx context.Context, d paths.Dirs, project, dir, sub, src string) e
 		return err
 	}
 	defer done()
-	mf, err := machine.ConfigPath(d)
+	mf, err := d.MachineFile()
 	if err != nil {
 		return err
 	}

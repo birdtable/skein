@@ -65,7 +65,7 @@ vars:
     ./internal/adapters/launcher/superset
     ./internal/adapters/runtime/claude ./internal/adapters/runtime/claude/transcript ./internal/app/doctor/location ./internal/app/lifecycle ./internal/app/prune ./internal/cli/cmd
     ./internal/domain/roster/... ./internal/domain/state ./internal/hook ./internal/jobs
-    ./internal/kernel/paths ./internal/registry ./internal/view/read
+    ./internal/facts/registry ./internal/kernel/paths ./internal/view/read
   # The head check's runs take it too, 240 s when it is unset, as linked-tmp's do.
   HEAD_CHECK_TIMEOUT: '{{default "240s" .SKEIN_TEST_TIMEOUT}}'
   # A member's time is not measured with the 1-minute load above 0.7 of the CPUs (R6): the
