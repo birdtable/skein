@@ -76,7 +76,7 @@ func TestSettledDownFoldersAreNotReadAgain(t *testing.T) { //nolint:paralleltest
 		bg.Wait()
 	}
 	served := func() {
-		c, code := openFleet(envDirs(t), p.file)
+		c, code := openFleetIn(ctx, envDirs(t), p.file)
 		if c == nil {
 			t.Fatal(code)
 		}

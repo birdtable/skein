@@ -17,7 +17,7 @@ import (
 //
 // What it costs when this fails: work in a down agent's folder is taken for
 // clean for half an hour, or each fetch has every down folder read again.
-func TestAStampStandsWhileACleanCheckoutDoes(t *testing.T) {
+func TestAStampStandsWhileACleanCheckoutDoes(t *testing.T) { //nolint:paralleltest // serial: it counts the programs the process starts, which a test beside it adds to
 	clone, move := refClone(t)
 	was := runcost.Read(nil)
 	stamp := StampOf(clone)
