@@ -85,8 +85,9 @@ func jobRun(d paths.Dirs, o JobOptions) int {
 	}
 	called, unwatch := context.Background(), func() {} //nolint:forbidigo // the command has no context of its own: this is its root, as signal.NotifyContext was on main
 	if o.RunID == "" {
-		// a detached run outlives the call that started it
 		called, unwatch = jobs.WhileCalled(called)
+	} else { // a detached run outlives the call that started it, and a session host it starts may outlive the run
+		called = spec.LettingLeave(called)
 	}
 	defer unwatch()
 	ctx, stop := proc.StopContext(called)
