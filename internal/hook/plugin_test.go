@@ -25,8 +25,8 @@ import (
 // a skill is written under a name Claude never loads.
 func TestThePluginsSpec(t *testing.T) {
 	t.Parallel()
-	s := Plugin("/usr/local/bin/skein")
-	if s.Program != "/usr/local/bin/skein" || !slices.Equal(s.Events, Events) || s.Contract < 1 {
+	s := Plugin(skeinAt)
+	if s.Program != skeinAt || !slices.Equal(s.Events, Events) || s.Contract < 1 {
 		t.Errorf("spec %+v", s)
 	}
 	for ev, word := range map[string]string{EvSessionStart: WakeAtBind, EvStop: WaitAtStop, EvFileChanged: ""} {
@@ -122,7 +122,7 @@ func quoted(s string) []string {
 // What it costs when this fails: a lead has no way to put away the agents
 // it knows are idle, so their seats stay held while new starts queue.
 func TestThePluginCarriesTheTeamSkill(t *testing.T) {
-	if Plugin("/usr/local/bin/skein").Skills["team"] != TeamSkill {
+	if Plugin(skeinAt).Skills["team"] != TeamSkill {
 		t.Fatal("the plugin does not carry the team skill")
 	}
 	verbs := map[string]bool{}
@@ -154,7 +154,7 @@ func TestThePluginCarriesTheTeamSkill(t *testing.T) {
 // log line. Its commands ask a person about nothing, and it names
 // no project.
 func TestTheDispatchSkillShipsBesideStandDown(t *testing.T) {
-	got := Plugin("/usr/local/bin/skein").Skills["dispatch"]
+	got := Plugin(skeinAt).Skills["dispatch"]
 	if got != DispatchSkill || !strings.HasPrefix(got, "---\nname: dispatch\ndescription: ") {
 		t.Fatalf("the plugin does not carry the dispatch skill:\n%s", got)
 	}
@@ -182,7 +182,7 @@ func TestTheDispatchSkillShipsBesideStandDown(t *testing.T) {
 // so the skill sends the agent to no fetch of the card, the phase or the
 // log, and the brief names the skill.
 func TestPickupSkillTakesTheBriefAsGiven(t *testing.T) {
-	if got := Plugin("/usr/local/bin/skein").Skills["pickup"]; got != PickupSkill || !strings.HasPrefix(got, "---\nname: pickup\ndescription: ") {
+	if got := Plugin(skeinAt).Skills["pickup"]; got != PickupSkill || !strings.HasPrefix(got, "---\nname: pickup\ndescription: ") {
 		t.Fatalf("the plugin does not carry the pickup skill:\n%s", got)
 	}
 	for _, want := range []string{"Do not read the phase or the run log again", "the card was not", "never overrules them", "marks `unread:`", "git fetch", "Read it once, whole", "the way your role\n   card says"} {

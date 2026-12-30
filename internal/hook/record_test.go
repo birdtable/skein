@@ -109,7 +109,7 @@ func TestTheInboxWakesTheAgentOnce(t *testing.T) {
 // failWriter is stderr gone before the wake is written.
 type failWriter struct{}
 
-func (failWriter) Write([]byte) (int, error) { return 0, errors.New("write /dev/stderr: broken pipe") }
+func (failWriter) Write([]byte) (int, error) { return 0, errors.New("write stderr: broken pipe") }
 
 // A hook cut off between reading the inbox and writing its wake leaves the
 // note held: a wake that failed to write, and a read whose process ended

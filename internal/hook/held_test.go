@@ -67,7 +67,7 @@ func TestAMessageToATeammateThatIsDownIsHeldForSkeinToWake(t *testing.T) {
 	if r := send("builder-2"); r != "" {
 		t.Fatalf("a running builder-2: %q", r)
 	}
-	for _, to := range []string{"nobody", "hub", "uds:/tmp/cc-socks/100.sock", "uds:/tmp/cc-socks/999.sock", "uds:/tmp/cc-socks/666.sock"} {
+	for _, to := range []string{"nobody", "hub", socketOf(100), socketOf(999), socketOf(666)} {
 		if r := send(to); r != "" {
 			t.Errorf("%s was held: %q", to, r)
 		}
@@ -92,7 +92,7 @@ func TestAMessageToATeammateThatIsDownIsHeldForSkeinToWake(t *testing.T) {
 	}
 
 	// The socket of the session builder-2 had, now ended.
-	if r := send("uds:/tmp/cc-socks/100.sock"); !strings.HasPrefix(r, "held for builder-2;") {
+	if r := send(socketOf(100)); !strings.HasPrefix(r, "held for builder-2;") {
 		t.Errorf("by its old socket: %q", r)
 	}
 	// e2e has never started, or waits in the queue.
@@ -257,11 +257,11 @@ func TestAMessageBySocketToARunningAgentKeepsToTheFocus(t *testing.T) {
 		return denied(t, x)
 	}
 
-	if r := send("uds:/tmp/cc-socks/100.sock"); r != "" {
+	if r := send(socketOf(100)); r != "" {
 		t.Fatalf("a running builder-2, no focus, by socket: %q", r)
 	}
 	focusOn(t, "builder-2")
-	r := send("uds:/tmp/cc-socks/100.sock")
+	r := send(socketOf(100))
 	if !strings.HasPrefix(r, "held for builder-2: with you since ") || !strings.Contains(r, "the operator's focus is not cut by an agent's message") {
 		t.Fatalf("a focused builder-2, by socket: %q", r)
 	}
@@ -272,13 +272,13 @@ func TestAMessageBySocketToARunningAgentKeepsToTheFocus(t *testing.T) {
 	// not reached by it: their sockets go to SendMessage
 	focusOn(t, "shop-lead")
 	focusOn(t, "e2e")
-	for _, to := range []string{"uds:/tmp/cc-socks/300.sock", "uds:/tmp/cc-socks/999.sock"} {
+	for _, to := range []string{socketOf(300), socketOf(999)} {
 		if r := send(to); r != "" {
 			t.Errorf("%s, no agent's session, was held: %q", to, r)
 		}
 	}
 	delete(alive, 100)
-	if r := send("uds:/tmp/cc-socks/100.sock"); !strings.HasPrefix(r, "held for builder-2") {
+	if r := send(socketOf(100)); !strings.HasPrefix(r, "held for builder-2") {
 		t.Errorf("an ended builder-2, by its socket: %q", r)
 	}
 }
@@ -293,7 +293,7 @@ func TestAMessageBySocketToARunningAgentKeepsToTheFocus(t *testing.T) {
 func TestAMessageThatReachesAFocusedAgentUnheldIsRecorded(t *testing.T) {
 	x := newFixture(t, "builder-2", "building")
 	x.d.Now = time.Now
-	msg := `{"prompt":"<cross-session-message from=\"uds:/tmp/cc-socks/4242.sock\">B-1 is yours</cross-session-message>"}`
+	msg := `{"prompt":"<cross-session-message from=\"` + socketOf(4242) + `\">B-1 is yours</cross-session-message>"}`
 	unheld := func() []ledger.Line {
 		t.Helper()
 		lines, _, _ := ledger.Read(x.d.Dirs, "acme")
@@ -313,8 +313,8 @@ func TestAMessageThatReachesAFocusedAgentUnheldIsRecorded(t *testing.T) {
 	x.run("UserPromptSubmit", "", typed("can you also fix the footer"))
 	x.run("UserPromptSubmit", "", msg)
 	got := unheld()
-	if len(got) != 1 || got[0].Agent != "builder-2" || got[0].By != "uds:/tmp/cc-socks/4242.sock" ||
-		!strings.Contains(got[0].Reason, "unheld message from uds:/tmp/cc-socks/4242.sock: with you since ") || !strings.Contains(got[0].Reason, "sent unheld, or sent before the focus began") {
+	if len(got) != 1 || got[0].Agent != "builder-2" || got[0].By != socketOf(4242) ||
+		!strings.Contains(got[0].Reason, "unheld message from "+socketOf(4242)+": with you since ") || !strings.Contains(got[0].Reason, "sent unheld, or sent before the focus began") {
 		t.Errorf("runs.jsonl: %+v", got)
 	}
 }
