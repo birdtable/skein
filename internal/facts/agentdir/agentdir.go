@@ -141,13 +141,14 @@ func Remove(path string) error {
 	return nil
 }
 
-// Move renames the agent's folder from to to: nothing to do where from is
-// not there, and refused where to is.
+// Move renames the agent's folder, or an entry of it, from to to: nothing to
+// do where from is not there, and refused where to is. A link is moved itself,
+// whatever it leads to.
 func Move(from, to string) error {
-	if _, err := os.Stat(from); errors.Is(err, fs.ErrNotExist) {
+	if _, err := os.Lstat(from); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
-	if _, err := os.Stat(to); err == nil {
+	if _, err := os.Lstat(to); err == nil {
 		return fmt.Errorf("%s is there already", to)
 	}
 	if err := os.Rename(from, to); err != nil { //nolint:forbidigo // a move, not a write: go-files has none (ruled kept)

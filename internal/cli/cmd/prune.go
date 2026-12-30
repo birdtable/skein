@@ -15,6 +15,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/doctor"
 	"github.com/birdtable/skein/internal/app/prune"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -99,12 +100,20 @@ func pruneSaid(agent string, apply bool) func([]prune.Item, error) {
 // of the list, still holding s as its process exits, would not say. Whether
 // another session works in the folder is read afresh, once something would
 // go, and all of it stays for one that does or may.
+//
+// Where the fleet's rounds run in this process the prune is theirs to start
+// beside them (pruneClosed): the walk takes minutes in a large folder, and a
+// close holds the fleet's turn, or its Commands, for as long as it lasts.
 func pruneStopped(ctx context.Context, fl *crew, s loop.Stopping, stood bool) {
 	if !stood {
 		return
 	}
-	f, closed := fl.Roster, func(context.Context, string, string) (bool, string) { return false, "" }
-	items, err := prune.ForStopped(ctx, s.Name, pruneDeps(fl.Dirs, prune.Deps{Project: f.Project, Home: f.Home, Roster: f.Path()}, machineOf(fl.Tree.Machine).ScratchAfter(), closed, declaredIn(fl.Tree)))
+	f := fl.Roster
+	if loop.HandClosed(f.Project, s, fl.Tree) {
+		con.Info("%s", con.Note(s.Name+"'s old scratch is pruned beside the rounds"))
+		return
+	}
+	items, err := prune.ForStopped(ctx, s.Name, stoppedDeps(fl.Dirs, fl.Tree))
 	if err != nil {
 		return // the stop stands; skein prune says what could not be read
 	}
@@ -119,6 +128,13 @@ func pruneStopped(ctx context.Context, fl *crew, s loop.Stopping, stood bool) {
 	for _, err := range prune.Apply(items) {
 		con.Info("%s", con.Attn("not deleted: "+err.Error()))
 	}
+}
+
+// stoppedDeps are what the plan over an agent of t that a stop closed is
+// handed: that the agent is gone is the stop's own reading.
+func stoppedDeps(d paths.Dirs, t *roster.Tree) prune.Deps {
+	f, closed := t.Formation, func(context.Context, string, string) (bool, string) { return false, "" }
+	return pruneDeps(d, prune.Deps{Project: f.Project, Home: f.Home, Roster: f.Path()}, machineOf(t.Machine).ScratchAfter(), closed, declaredIn(t))
 }
 
 // planPrune says each item on to, and is how many go.
