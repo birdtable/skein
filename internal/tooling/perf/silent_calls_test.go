@@ -89,7 +89,7 @@ func TestEachCallsFigureRedsItsPlantedRegression(t *testing.T) {
 	shipped := shippedHooks(t)
 	extra := func(event string) []byte {
 		return []byte(strings.Replace(string(shipped), `"`+event+`": [`,
-			`"`+event+`": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "/opt/acme/skein", "args": ["hook"], "timeout": 5}]},`, 1))
+			`"`+event+`": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "/acme/skein", "args": ["hook"], "timeout": 5}]},`, 1))
 	}
 	childViaSpec := func(ctx context.Context, tool string, run *CallRuns) error {
 		if tool == "Bash" {
@@ -100,7 +100,7 @@ func TestEachCallsFigureRedsItsPlantedRegression(t *testing.T) {
 	}
 	childViaHook := func(ctx context.Context, tool string, run *CallRuns) error {
 		if tool == "Bash" {
-			run.Hook(okHook{}).Run(ctx, hookrunner.Hook{Name: "acme", Argv: []string{"/bin/true"}}, spec.Event{Kind: "PreToolUse"})
+			run.Hook(okHook{}).Run(ctx, hookrunner.Hook{Name: "acme", Argv: []string{"/acme/hook"}}, spec.Event{Kind: "PreToolUse"})
 		}
 		return nil
 	}

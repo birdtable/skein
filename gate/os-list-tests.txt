@@ -2,35 +2,7 @@
 # together: "<count> <test file>", in the order gate oswords -write gives. The count is exact and only
 # falls, as gate/os-list.txt's do, and a test file with no row is allowed none. Its words get reasons,
 # and rows of their own there, in the next step.
-2 cmd/internal/wire/wire_ledger_test.go
-6 cmd/internal/wire/wire_shim_test.go
-15 cmd/skein-engine/binary_test.go
-4 cmd/skein-engine/clock_test.go
-11 cmd/skein-engine/decide_env_test.go
-4 cmd/skein-engine/decide_test.go
-4 cmd/skein-engine/edgesums_test.go
-2 cmd/skein-engine/exits_test.go
-1 cmd/skein-engine/facts_test.go
-2 cmd/skein-engine/follow_test.go
-4 cmd/skein-engine/gap_test.go
-5 cmd/skein-engine/given_test.go
-5 cmd/skein-engine/inbox_test.go
-9 cmd/skein-engine/inprocess_test.go
-4 cmd/skein-engine/ledger_test.go
-4 cmd/skein-engine/letgo_test.go
-3 cmd/skein-engine/looprounds_test.go
-9 cmd/skein-engine/loops_test.go
-5 cmd/skein-engine/message_test.go
-4 cmd/skein-engine/orchestrator_test.go
-6 cmd/skein-engine/placed_test.go
-1 cmd/skein-engine/projects_test.go
-4 cmd/skein-engine/queue_test.go
-4 cmd/skein-engine/read_test.go
-4 cmd/skein-engine/rows_test.go
-4 cmd/skein-engine/run_test.go
-4 cmd/skein-engine/runs_test.go
-6 cmd/skein-engine/workers_test.go
-3 cmd/skein-hook/main_test.go
+1 cmd/skein-engine/binary_test.go
 3 internal/adapters/account/cswap/accounts_test.go
 1 internal/adapters/account/cswap/home_test.go
 1 internal/adapters/account/cswap/nowait_test.go
@@ -210,7 +182,7 @@
 6 internal/domain/brief/dropped_test.go
 1 internal/domain/brief/rolecard_test.go
 1 internal/domain/gate/carried_test.go
-67 internal/domain/gate/dir/dir_test.go
+55 internal/domain/gate/dir/dir_test.go
 6 internal/domain/gate/dir/elsewhere_test.go
 1 internal/domain/gate/land_test.go
 13 internal/domain/gate/named_test.go
@@ -226,14 +198,7 @@
 2 internal/domain/roster/skills_test.go
 1 internal/domain/state/match_test.go
 3 internal/domain/words/reasons_test.go
-5 internal/engine/host/door/commands_test.go
-4 internal/engine/host/door/contexts_test.go
-5 internal/engine/host/door/door_test.go
-4 internal/engine/host/process/decide_test.go
-1 internal/engine/host/process/export_test.go
-6 internal/engine/host/process/fleets_test.go
-1 internal/engine/host/worker/worker_test.go
-1 internal/engine/orchestrator/loop/kept_rows_test.go
+1 internal/engine/host/door/door_test.go
 2 internal/facts/inbox/inbox_test.go
 2 internal/facts/ledger/withyou_test.go
 1 internal/facts/roster/read/companions_test.go
@@ -407,12 +372,7 @@
 1 internal/tooling/acceptance/warm_test.go
 1 internal/tooling/acceptance/withyou_test.go
 1 internal/tooling/acceptance/woken_by_test.go
-8 internal/tooling/clitest/clitest_test.go
-15 internal/tooling/clitest/isolate_test.go
-3 internal/tooling/clitest/leftover_test.go
-5 internal/tooling/clitest/onthisos_test.go
-8 internal/tooling/clitest/run_test.go
-2 internal/tooling/clitest/tmux_test.go
+2 internal/tooling/clitest/clitest_test.go
 7 internal/tooling/gate/baseline_test.go
 15 internal/tooling/gate/carries_test.go
 3 internal/tooling/gate/fleetlive_test.go
@@ -430,10 +390,7 @@
 6 internal/tooling/gate/taskfile_test.go
 2 internal/tooling/gate/tools_test.go
 8 internal/tooling/gate/weight_test.go
-3 internal/tooling/isolate/isolate_test.go
 1 internal/tooling/isolate/tempdir_test.go
-2 internal/tooling/perf/exitnotice_test.go
-2 internal/tooling/perf/silent_calls_test.go
 3 internal/tooling/repo/ciworkflows_test.go
 22 internal/tooling/repo/deb_test.go
 3 internal/tooling/repo/exitcodes_test.go
@@ -452,8 +409,8 @@
 4 internal/tooling/repo/toolpins_test.go
 1 internal/tooling/repo/version_test.go
 1 internal/tooling/repo/windowstests_test.go
-2 internal/tooling/standin/hosts_test.go
-20 internal/tooling/standin/ported_test.go
+1 internal/tooling/standin/hosts_test.go
+4 internal/tooling/standin/ported_test.go
 3 internal/tooling/standin/standin_test.go
 6 internal/view/read/internal_test.go
 2 internal/view/read/machinefile_test.go

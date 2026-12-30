@@ -19,7 +19,7 @@ internal/adapters/launcher/orca/startfile.go path-dev 1 - stays: the script skei
 internal/adapters/launcher/orca/startfile.go prog-cmd 1 - stays: the script skein has Orca run in a terminal, and the shell it tells Orca to use
 internal/adapters/launcher/superset/status.go path-bin 3 - stays: words for a person about one system, or another program's own script
 internal/adapters/launcher/superset/status.go path-dev 1 - stays: words for a person about one system, or another program's own script
-internal/adapters/launcher/tmux/tmuxexec.go code-separator 1 - asked of platform 24 Dec: go-proc to start a child with a narrower umask and say whether it was kept
+internal/adapters/launcher/tmux/tmuxexec.go code-separator 1 - stays: a pane has its server's umask, so its command carries the words that narrow it, and Windows has no umask and may have no sh; go-proc's NarrowUmaskBy narrows the process that calls it, no pane's
 internal/adapters/machine/screen.go prog-ioreg 1 - asked of platform 23 Dec: go-proc to say whether a person is at the screen
 internal/adapters/runtime/claude/floor.go code-drive 1 - stays: Claude Code's documented managed settings folders
 internal/adapters/runtime/claude/floor.go path-etc 1 - stays: Claude Code's documented managed settings folders
@@ -35,23 +35,15 @@ internal/app/install/hookbinary.go code-octal 2 - stays: a permission the writer
 internal/app/lifecycle/agentdirs.go code-octal 1 - stays: a permission the mkdir handed in is given
 internal/app/nowline/nowline.go code-drive 1 - stays: a regular expression's text, no drive
 internal/cli/cmd/send_several.go code-mode 1 - stays: asks whether it is a terminal
-internal/domain/gate/dir/dir.go value-SystemWindows 1 - asked of platform 24 Dec: go-shell to give the folder a cd, a cd -P or a git -C comes to
-internal/domain/gate/dir/dir.go value-answer 2 - asked of platform 24 Dec: go-shell to give the folder a cd, a cd -P or a git -C comes to
-internal/jobs/shell.go env-SHELL 2 - asked of platform 24 Dec: go-shell to give the caller's login shell
-internal/kernel/retired/deny.go end-exe 1 - answered: go-proc's CommandNames gives each name a file has on any system, for a guard under WSL; the gate and listed.go take it from here
-internal/kernel/spec/service.go name-launchd 1 - goes with doctor_floor.go's rows, the one place that asks which manager it is; Ways() answers the rest
-internal/kernel/spec/service.go name-systemd 1 - goes with doctor_floor.go's rows, the one place that asks which manager it is; Ways() answers the rest
+internal/jobs/shell.go env-SHELL 2 - stays: $SHELL is how a person says which shell is theirs, and go-shell leaves that to the caller to read
+internal/kernel/retired/deny.go end-exe 1 - stays: the gate reads a program as the line names it, on every system since a Linux under WSL runs a Windows file, and npm.cmd is another file than npm.exe; a rule that refuses asks go-proc's CommandNames already (gate.CommandWords)
+internal/kernel/spec/service.go name-launchd 1 - goes with internal/cli/cmd's tests that print which manager is here: the kernel then keeps a value of its own, no name
+internal/kernel/spec/service.go name-systemd 1 - goes with internal/cli/cmd's tests that print which manager is here: the kernel then keeps a value of its own, no name
 internal/surfaces/cli/root/commands.go env-SHELL 2 - stays: words for a person about one system, or another program's own script
-internal/tooling/clitest/clitest.go env-APPDATA 1 - asked of platform 24 Dec: go-testkit to give a child's environment, its folders set and read by what they are for
-internal/tooling/clitest/clitest.go env-HOME 0 - journey sets a case's home by VarHome: the check can't see it, the name being a constant of clitest's; go-testkit's child environment takes its place
-internal/tooling/clitest/clitest.go env-HOME 1 - asked of platform 24 Dec: go-testkit to give a child's environment, its folders set and read by what they are for
-internal/tooling/clitest/clitest.go env-LOCALAPPDATA 1 - asked of platform 24 Dec: go-testkit to give a child's environment, its folders set and read by what they are for
-internal/tooling/clitest/clitest.go env-XDG 0 - enginetest names a case's folders by VarState, VarRun and VarConfig: the check can't see it, the name being a constant of clitest's; go-testkit's child environment takes its place
-internal/tooling/clitest/clitest.go env-XDG 0 - journey names a case's folders by VarConfig, VarData and VarState: the check can't see it, the name being a constant of clitest's; go-testkit's child environment takes its place
-internal/tooling/clitest/clitest.go env-XDG 5 - asked of platform 24 Dec: go-testkit to give a child's environment, its folders set and read by what they are for
+internal/tooling/clitest/clitest.go env-HOME 1 - the keys the cases name a run's folders by, spelled as Linux does: ChildEnv sets the folders; goes once the cases in acceptance, cli and cmd use the constants
+internal/tooling/clitest/clitest.go env-XDG 5 - the keys the cases name a run's folders by, spelled as Linux does: ChildEnv sets the folders; goes once the cases in acceptance, cli and cmd use the constants
 internal/tooling/clitest/clitest.go prog-launchctl 2 - stays: the stand-ins' own names; go-proc's Tool() gives each only by its manager's name
 internal/tooling/clitest/clitest.go prog-systemctl 2 - stays: the stand-ins' own names; go-proc's Tool() gives each only by its manager's name
-internal/tooling/clitest/clitest.go value-HomeVar 1 - asked of platform 24 Dec: go-testkit to give a child's environment, its folders set and read by what they are for
 internal/tooling/gate/carries.go path-usr 2 - stays: where a Linux package puts the program
 internal/tooling/gate/osreach.go path-dev 2 - stays: git's own words in a diff
 internal/tooling/isolate/home.go env-HOME 1 - stays: the one place a test's home is set, for every system

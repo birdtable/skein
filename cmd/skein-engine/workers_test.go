@@ -20,17 +20,17 @@ func TestAFleetsLoopRunsTheSkeinBesideIt(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(string(filepath.Separator), "opt", "skein", "bin")
 	for exe, want := range map[string]string{
-		filepath.Join(dir, "skein-engine"):     filepath.Join(dir, "skein"),
-		filepath.Join(dir, "skein-engine.exe"): filepath.Join(dir, "skein.exe"),
+		filepath.Join(dir, "skein-engine"):        filepath.Join(dir, "skein"),
+		filepath.Join(dir, "skein-engine.ending"): filepath.Join(dir, "skein.ending"),
 	} {
 		if got := beside(exe); got != want {
 			t.Errorf("beside %s: %s, want %s", exe, got, want)
 		}
 	}
 	state := filepath.Join(string(filepath.Separator), "s")
-	w := workers(paths.Dirs{State: state}, []string{"HOME=/h"}, nil)
+	w := workers(paths.Dirs{State: state}, []string{"HELD=1"}, nil)
 	f := spec.Fleet{Name: "acme", File: filepath.Join(string(filepath.Separator), "acme", "skein.toml")}
-	if env := w.Env(f); !slices.Contains(env, "SKEIN_ENGINE_FLEET=acme") || !slices.Contains(env, "HOME=/h") {
+	if env := w.Env(f); !slices.Contains(env, "SKEIN_ENGINE_FLEET=acme") || !slices.Contains(env, "HELD=1") {
 		t.Errorf("the worker's environment: %q", env)
 	}
 	if log, err := w.Log(f); err != nil || log != filepath.Join(state, "acme", "watch.crash.log") {
@@ -45,13 +45,13 @@ func TestAFleetsLoopRunsTheSkeinBesideIt(t *testing.T) {
 // runs a worker that refuses itself, over and over.
 func TestTheEngineNamesNoAgentToWhatItStarts(t *testing.T) {
 	t.Parallel()
-	environ := []string{"HOME=/h", "SKEIN_AGENT=builder"}
+	environ := []string{"HELD=1", "SKEIN_AGENT=builder"}
 	d := paths.Dirs{State: filepath.Join(string(filepath.Separator), "s")}
 	f := spec.Fleet{Name: "acme", File: "skein.toml", Env: map[string]string{"SKEIN_AGENT": "hub"}}
 	for name, env := range map[string][]string{
 		"the worker": workers(d, environ, nil).Env(f),
 	} {
-		if slices.ContainsFunc(env, func(kv string) bool { return strings.HasPrefix(kv, "SKEIN_AGENT=") }) || !slices.Contains(env, "HOME=/h") {
+		if slices.ContainsFunc(env, func(kv string) bool { return strings.HasPrefix(kv, "SKEIN_AGENT=") }) || !slices.Contains(env, "HELD=1") {
 			t.Errorf("%s's environment: %q", name, env)
 		}
 	}

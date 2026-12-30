@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -35,7 +34,7 @@ import (
 func TestDoctorReadsAWeekOfCallsTheEngineHolds(t *testing.T) {
 	t.Parallel()
 	home := testkit.ShortDir(t)
-	env := placed(map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_RUNTIME_DIR": filepath.Join(home, "r")})
+	env := envIn(t, home)
 	getenv := func(k string) string { return env[k] }
 	now := time.Now().UTC().Truncate(time.Second)
 	target := strings.Repeat("a", 1200) // a path's digest and more: a row as long as a call's can be

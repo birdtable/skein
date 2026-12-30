@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/database/store"
 	"github.com/birdtable/skein/internal/facts/event"
@@ -69,12 +68,7 @@ func TestAMessageHandedToTheEngineReachesTheSession(t *testing.T) {
 		t.Errorf("a message for a fleet the engine does not own: %v", err)
 	}
 
-	d, err := dirs.ReadHere(func(k string) string {
-		return placed(map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_CONFIG_HOME": filepath.Join(home, "c"), "XDG_RUNTIME_DIR": filepath.Join(home, "r")})[k]
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+	d := foldersIn(t, envIn(t, home))
 	for agent, text := range map[string]string{"builder-2": "take the next ticket", "newbie": "welcome"} {
 		notes, _, err := tableInbox().Held(d, "acme", agent, 0)
 		if err != nil || len(notes) != 1 || notes[0].Text != text || notes[0].From != "hub" {

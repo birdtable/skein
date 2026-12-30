@@ -61,7 +61,7 @@ func TestAnExportReachesItsFleetsDatabaseAlone(t *testing.T) {
 	o := &opened{}
 	f := exporting(t, o, exports{o: o}, "acme", "tidy")
 	got, err := f.Export(t.Context(), "tidy", "first")
-	if err != nil || got.Folder != "/tidy/exports/first" || !slices.Contains(o.said(), "export tidy as first") || slices.Contains(o.said(), "export acme as first") {
+	if err != nil || filepath.ToSlash(got.Folder) != "/tidy/exports/first" || !slices.Contains(o.said(), "export tidy as first") || slices.Contains(o.said(), "export acme as first") {
 		t.Fatalf("Export: %+v, %v, said %v", got, err, o.said())
 	}
 	for fleet, want := range map[string]error{"other": door.ErrNotOwned, "../acme": door.ErrInvalid} {

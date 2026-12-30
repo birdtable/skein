@@ -25,8 +25,8 @@ func TestARunNeverReachesTheMachinesTmux(t *testing.T) {
 	onPath := t.TempDir()
 	reached := filepath.Join(t.TempDir(), "reached")
 	// the PATH's tmux notes the call and answers as tmux with no server does
-	script := "#!/bin/sh\necho \"$*\" >> '" + reached + "'\necho 'no server running' >&2\nexit 1\n"
-	isolate.WriteProgram(t, filepath.Join(onPath, "tmux"), []byte(script), 0o700)
+	script := "echo \"$*\" >> '" + reached + "'\necho 'no server running' >&2\nexit 1\n"
+	isolate.Script(t, filepath.Join(onPath, "tmux"), script)
 	env := map[string]string{"PATH": onPath + string(os.PathListSeparator) + os.Getenv("PATH")}
 	dir := t.TempDir()
 	// by init's own writer: the command starts an Engine too, which this test has no use for

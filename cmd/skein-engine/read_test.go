@@ -30,7 +30,7 @@ import (
 func TestStatusReadsTheRowsTheEngineHolds(t *testing.T) {
 	t.Parallel()
 	home := testkit.ShortDir(t)
-	env := placed(map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_RUNTIME_DIR": filepath.Join(home, "r")})
+	env := envIn(t, home)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	said := &syncBuffer{wrote: make(chan struct{}, 1)}
