@@ -227,6 +227,7 @@ func input(s *syntax.Stmt) (in *syntax.Redirect) {
 			if r.N == nil || r.N.Value == "0" {
 				in = r
 			}
+		default: // a redirect of its output
 		}
 	}
 	return in
