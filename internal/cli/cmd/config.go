@@ -17,7 +17,6 @@ import (
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/app/startconfig"
 	"github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
@@ -128,12 +127,12 @@ func commandAccount(d paths.Dirs, project, agent string) string {
 
 // runsRow is where an agent on team reads its run logs, and the table that
 // says so: config show's "run logs" row, "" when none does.
-func runsRow(f *formation.Formation, team string) [2]string {
+func runsRow(f *roster.Formation, team string) [2]string {
 	r, at, ok := f.RunsFor(team)
 	if !ok {
 		return [2]string{}
 	}
-	return [2]string{r.Repo + ":" + r.Folder(), formation.FileName + " " + at}
+	return [2]string{r.Repo + ":" + r.Folder(), roster.FileName + " " + at}
 }
 
 // Show is config show's text: the set values, each with where it came from,
@@ -150,7 +149,7 @@ func Show(e roster.Effective, runs [2]string, at *account.Place) string {
 	row := func(k, v, from string) {
 		b.WriteString(strings.TrimRight(fmt.Sprintf("  %-16s %-34s %s", k, v, from), " ") + "\n")
 	}
-	row("fleet", e.Project, formation.FileName)
+	row("fleet", e.Project, roster.FileName)
 	for _, f := range roster.Fields(e) {
 		if f.Name == accountKey && at != nil {
 			accountRow(row, e, *at)

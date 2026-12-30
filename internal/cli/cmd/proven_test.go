@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/rostertree"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/runlog"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 )
 
@@ -47,8 +47,8 @@ func TestProvenRefusesALineWhoseCommitIsNotItsTree(t *testing.T) {
 	reportNow = func() time.Time { return time.Date(2026, 10, 24, 9, 0, 0, 0, time.UTC) }
 	t.Cleanup(func() { reportNow = time.Now })
 	const tree = "d94de7d3c1a05b6e8f2a41b7c9d0e3f5a6b7c8d9"
-	logOf := func(line string) func(*formation.Formation, formation.Runs) (runlog.Source, error) {
-		return func(*formation.Formation, formation.Runs) (runlog.Source, error) {
+	logOf := func(line string) func(*roster.Formation, roster.Runs) (runlog.Source, error) {
+		return func(*roster.Formation, roster.Runs) (runlog.Source, error) {
 			return runlog.Fake{Logs: map[string]string{"docs/runs/2026-10-23.md": line + "\n"}}, nil
 		}
 	}

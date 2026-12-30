@@ -10,7 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
@@ -97,7 +97,7 @@ func (m *Model) readyRows(f Fleet) []widgets.PanelRow {
 		line += ": " + some(n.made.Agents)
 	}
 	line += "."
-	if what := n.made.What(); n.committed && what == formation.FileName {
+	if what := n.made.What(); n.committed && what == roster.FileName {
 		line += " " + what + " is committed."
 	} else if n.committed {
 		line += " " + what + " are committed."

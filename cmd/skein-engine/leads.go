@@ -2,7 +2,7 @@ package main
 
 import (
 	"github.com/birdtable/skein/internal/app/rostertree"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -16,7 +16,7 @@ func leads(d paths.Dirs) func(file string) ([]string, error) {
 		}
 		var out []string
 		for _, a := range f.Agents {
-			if a.Parent() == formation.Operator {
+			if a.Parent() == roster.Operator {
 				out = append(out, a.Name)
 			}
 		}

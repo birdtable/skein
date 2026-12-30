@@ -15,7 +15,6 @@ import (
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/roster/edit"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -41,17 +40,19 @@ type TeamOptions struct {
 const leadKind = "lead"
 
 // Team makes the agents on no team a team called o.Team under a new lead.
-func Team(o TeamOptions) int {
+func Team(ctx context.Context, o TeamOptions) int {
 	d, code := ReadFolders()
 	if code != 0 {
 		return code
 	}
-	restart := restarter{dirs: d}.restart
 	t, code := loadTree(d, o.File)
 	if t == nil {
 		return code
 	}
 	f := t.Formation
+	if was, ok := f.Teams[o.Team]; ok {
+		return changeTeam(ctx, d, t, was, o)
+	}
 	if o.Lead == "" {
 		o.Lead = leadKind
 	}
@@ -66,24 +67,9 @@ func Team(o TeamOptions) int {
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read %s: %v", ui.Name(o.File), err))
 	}
-	next, err := edit.AddTeam(src, o.Team, o.Share, o.Lead)
+	next, err := withTeam(src, f, o, members)
 	if err != nil {
 		return ending.As(ending.Usage, ui.Die("%s", err))
-	}
-	next = insertEntry(next, entryLine(AddOptions{Name: o.Lead, Kind: leadKind, Team: o.Team}, "", members[0].Repo))
-	for _, m := range members {
-		set := map[string]string{"team": o.Team}
-		if m.Parent() == formation.Operator {
-			set["reports_to"] = o.Lead
-		}
-		if next, err = edit.SetEntry(next, m.Name, set); err != nil {
-			return ending.As(ending.Usage, ui.Die("%s", err))
-		}
-	}
-	if o.Cap > 0 && o.Cap != f.Cap {
-		if next, err = edit.SetTop(next, "cap", strconv.Itoa(o.Cap)); err != nil {
-			return ending.As(ending.Usage, ui.Die("%s", err))
-		}
 	}
 	after, code := loadNext(d, o.File, next)
 	if after == nil {
@@ -100,10 +86,8 @@ func Team(o TeamOptions) int {
 	if after.Formation.Cap != f.Cap {
 		con.Change("set cap in %s  %d → %d", t.Formation.Name(), f.Cap, after.Formation.Cap)
 	}
-	moves := keeps(d, t, after, members)
-	for _, w := range restartWrites(d, o.File, moves) {
-		con.Info("%s", con.Attn("warning: "+w))
-	}
+	change := rosterEdit{dirs: d, file: o.File, before: t, after: after, next: next}
+	moves := change.moves(members) //nolint:contextcheck // the read of each session bounds its own wait
 	if n := len(after.Formation.Agents); n > after.Formation.Cap {
 		ui.Warn("%d agents and cap %d in %s: the rest wait their turn, or raise the cap with --cap %d", n, after.Formation.Cap, t.Formation.Name(), n)
 	}
@@ -113,18 +97,35 @@ func Team(o TeamOptions) int {
 	if code := writeKindFile(kindFile, leadKind); code != 0 {
 		return code
 	}
-	if err := edit.Save(o.File, next); err != nil {
-		return ui.Die("could not write %s: %v", ui.Name(o.File), err)
+	return change.write(ctx, moves, fmt.Sprintf("%s is a team of %d under %s; %s grows it", o.Team, len(members)+1, o.Lead,
+		names.Expand(names.Tool+" {add} <name> --kind builder --team "+o.Team+"")))
+}
+
+// withTeam is src with the team o names in it, its new lead, members under
+// that lead, and the cap o asks for.
+func withTeam(src []byte, f *roster.Formation, o TeamOptions, members []roster.Agent) ([]byte, error) {
+	next, err := edit.AddTeam(src, o.Team, o.Share, o.Lead)
+	if err != nil {
+		return nil, err
 	}
-	if why := restart(context.Background(), after.Formation, moves); why != "" {
-		return ending.As(ending.Refused, ui.End(ui.Refused("wrote "+t.Formation.Name()+", and "+why)))
+	next = insertEntry(next, entryLine(AddOptions{Name: o.Lead, Kind: leadKind, Team: o.Team}, "", members[0].Repo))
+	for _, m := range members {
+		set := map[string]string{"team": o.Team}
+		if m.Parent() == roster.Operator {
+			set["reports_to"] = o.Lead
+		}
+		if next, err = edit.SetEntry(next, m.Name, set); err != nil {
+			return nil, err
+		}
 	}
-	return ui.End(ui.Done(fmt.Sprintf("%s is a team of %d under %s; %s grows it", o.Team, len(members)+1, o.Lead,
-		names.Expand(names.Tool+" {add} <name> --kind builder --team "+o.Team+""))))
+	if o.Cap > 0 && o.Cap != f.Cap {
+		return edit.SetTop(next, "cap", strconv.Itoa(o.Cap))
+	}
+	return next, nil
 }
 
 // teamRefusal is the agents that become the team, or why there are none.
-func teamRefusal(t *roster.Tree, o TeamOptions) ([]formation.Agent, string) {
+func teamRefusal(t *roster.Tree, o TeamOptions) ([]roster.Agent, string) {
 	f := t.Formation
 	switch {
 	case !agentName.MatchString(o.Team):
@@ -134,17 +135,13 @@ func teamRefusal(t *roster.Tree, o TeamOptions) ([]formation.Agent, string) {
 	case o.Cap < 0:
 		return nil, fmt.Sprintf("--cap %d: a cap is at least 1", o.Cap)
 	}
-	if _, ok := f.Teams[o.Team]; ok {
-		return nil, fmt.Sprintf("[teams.%s] is in %s already: %s adds an agent to it", o.Team, t.Formation.Name(),
-			names.Expand(names.Tool+" {add} <name> --kind <kind> --team "+o.Team))
-	}
 	if why := addRefusal(t, AddOptions{Name: o.Lead, Kind: leadKind}); why != "" {
 		if strings.HasSuffix(why, "is in the roster already") {
 			why += ": --lead names the new lead, who is not in the roster yet"
 		}
 		return nil, why
 	}
-	var members []formation.Agent
+	var members []roster.Agent
 	for _, a := range f.Agents {
 		if a.Team != "" {
 			continue
@@ -157,8 +154,8 @@ func teamRefusal(t *roster.Tree, o TeamOptions) ([]formation.Agent, string) {
 	if len(members) == 0 {
 		return nil, "every agent is on a team already, so there is nobody to promote"
 	}
-	if len(members)+1 > formation.MaxTeam {
-		return nil, fmt.Sprintf("%d agents and a lead is a team of %d, and past %d a team wants a second lead", len(members), len(members)+1, formation.MaxTeam)
+	if len(members)+1 > roster.MaxTeam {
+		return nil, fmt.Sprintf("%d agents and a lead is a team of %d, and past %d a team wants a second lead", len(members), len(members)+1, roster.MaxTeam)
 	}
 	return members, ""
 }
@@ -194,13 +191,13 @@ func loadNext(d paths.Dirs, file string, next []byte) (*roster.Tree, int) {
 
 // A move is one agent whose config changes, and what that takes: a restart, or a resume.
 type move struct {
-	agent   formation.Agent
+	agent   roster.Agent
 	applies string
 }
 
 // keeps says, for each member and each agent whose config changes, what it
 // keeps and what its change takes, and returns the agents that restart.
-func keeps(d paths.Dirs, before, after *roster.Tree, members []formation.Agent) []move {
+func keeps(d paths.Dirs, before, after *roster.Tree, members []roster.Agent) []move {
 	var out []move
 	for _, a := range before.Formation.Agents {
 		member := false
@@ -257,7 +254,7 @@ type restarter struct{ dirs paths.Dirs }
 // restart stands down and starts again each running agent of moves, after
 // the roster is written, and says what it could not do, "" for nothing. One
 // that does not run takes its new config at its next start.
-func (r restarter) restart(ctx context.Context, f *formation.Formation, moves []move) string {
+func (r restarter) restart(ctx context.Context, f *roster.Formation, moves []move) string {
 	var refused []string
 	for _, m := range moves {
 		a, _ := f.Agent(m.agent.Name)

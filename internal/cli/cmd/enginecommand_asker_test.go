@@ -8,8 +8,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -104,7 +104,7 @@ func TestANoteLeftHeldIsItsOwnCallers(t *testing.T) {
 		leftHeld(context.WithValue(t.Context(), actingKey{}, &acting{agent: who, project: "acme"}), d, "acme", "builder-1", "it is held down")
 	}
 	ls, _, err := ledger.Read(d, "acme")
-	if err != nil || len(ls) != 2 || ls[0].By != "hub" || ls[1].By != formation.Operator {
+	if err != nil || len(ls) != 2 || ls[0].By != "hub" || ls[1].By != roster.Operator {
 		t.Errorf("the ledger's lines: %+v %v, want hub's and the operator's", ls, err)
 	}
 }

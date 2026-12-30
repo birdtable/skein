@@ -5,14 +5,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // stall is an info finding: builder-2 has made no progress, told to its
 // lead as a message.
 func stall() Ask {
-	return Ask{Key: "builder-2|stalled|12:00", Agent: "builder-2", Lead: "shop-lead", Kind: formation.NoticeInfo,
+	return Ask{Key: "builder-2|stalled|12:00", Agent: "builder-2", Lead: "shop-lead", Kind: roster.NoticeInfo,
 		Text: "builder-2 is stalled", Agents: []string{"shop-lead"}}
 }
 
@@ -26,10 +26,10 @@ func dialog() Ask {
 
 // unattendedRoutes are the lead's inbox first, then the operator, for both
 // kinds.
-func unattendedRoutes() *formation.Notify {
-	return &formation.Notify{Routes: []formation.NotifyRoute{
-		{Kinds: []string{formation.NoticeAsk}, To: formation.ToLead, Channels: []string{formation.ChannelInbox}, Escalate: "20m"},
-		toOperator("", formation.NoticeAsk, formation.NoticeInfo),
+func unattendedRoutes() *roster.Notify {
+	return &roster.Notify{Routes: []roster.NotifyRoute{
+		{Kinds: []string{roster.NoticeAsk}, To: roster.ToLead, Channels: []string{roster.ChannelInbox}, Escalate: "20m"},
+		toOperator("", roster.NoticeAsk, roster.NoticeInfo),
 	}}
 }
 
@@ -61,7 +61,7 @@ func TestUnattendedADialogAndAStallReachTheLeadAndNoPerson(t *testing.T) {
 	}
 	cut := 0
 	for _, r := range f.store.All() {
-		if r.To != formation.ToOperator {
+		if r.To != roster.ToOperator {
 			continue
 		}
 		cut++
@@ -86,16 +86,16 @@ func TestUnattendedADialogAndAStallReachTheLeadAndNoPerson(t *testing.T) {
 func TestUnattendedTellSendsItsKindsAndAnAttendedPhaseSendsWhatWasHeld(t *testing.T) {
 	t.Parallel()
 	f := newFleet()
-	f.unattended, f.tell = true, []string{formation.NoticeAsk}
+	f.unattended, f.tell = true, []string{roster.NoticeAsk}
 	n := unattendedRoutes()
 	f.round(t, n, noon(), dialog(), stall())
 	f.round(t, n, noon().Add(20*time.Minute), dialog(), stall())
 	var asked, informed int
 	for _, s := range f.sends {
-		if s.to == formation.ToOperator && s.text == dialog().Text {
+		if s.to == roster.ToOperator && s.text == dialog().Text {
 			asked++
 		}
-		if s.to == formation.ToOperator && s.text != dialog().Text {
+		if s.to == roster.ToOperator && s.text != dialog().Text {
 			informed++
 		}
 	}
@@ -105,7 +105,7 @@ func TestUnattendedTellSendsItsKindsAndAnAttendedPhaseSendsWhatWasHeld(t *testin
 	f.unattended = false
 	before := len(f.sends)
 	f.round(t, n, noon().Add(30*time.Minute), dialog(), stall())
-	if len(f.sends) != before+1 || f.sends[before].to != formation.ToOperator {
+	if len(f.sends) != before+1 || f.sends[before].to != roster.ToOperator {
 		t.Errorf("attended again: the held stall was not sent: %+v", f.sends[before:])
 	}
 }

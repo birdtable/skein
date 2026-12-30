@@ -20,7 +20,6 @@ import (
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/registry"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -114,7 +113,7 @@ func nameFree(d paths.Dirs, project, file string) error {
 // hook reads it through, so a session skein starts is briefed: a Change, so
 // a dry run says it would, and says a refusal the real run would make. The
 // name is always the one f's own file holds.
-func registerFor(d paths.Dirs, f *formation.Formation) error {
+func registerFor(d paths.Dirs, f *roster.Formation) error {
 	abs, unread := rosterPath(f), ""
 	switch e, ok, err := registry.Lookup(d, f.Project); {
 	case err != nil && con.DryRun() && errors.Is(err, spec.ErrEngineDown):

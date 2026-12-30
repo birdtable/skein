@@ -18,8 +18,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/step"
@@ -180,7 +180,7 @@ type Starting struct {
 // no inbox to tell, and sends nothing. The start goes on whatever it
 // returns.
 func Start(ctx context.Context, d paths.Dirs, s Starting) ([]spec.InboxNote, error) {
-	if s.Lead == "" || s.Lead == formation.Operator {
+	if s.Lead == "" || s.Lead == roster.Operator {
 		return nil, nil
 	}
 	r, err := spec.WiredHooks()

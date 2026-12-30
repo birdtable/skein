@@ -18,9 +18,9 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/rostertree"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/roster/edit"
 	"github.com/birdtable/skein/internal/facts/starterfile"
-	"github.com/birdtable/skein/internal/formation"
 )
 
 // DefaultPin is the skein version a new project pins where nobody says one.
@@ -39,7 +39,7 @@ type Options struct {
 	// Now is today, for the run log's name. Zero is the clock's.
 	Now time.Time
 	// Team is how many agents to start with: 1, the default, is one builder;
-	// 2 to formation.MaxTeam a lead with builders under it, and from 3 an
+	// 2 to roster.MaxTeam a lead with builders under it, and from 3 an
 	// e2e agent beside them.
 	Team int
 }
@@ -102,7 +102,7 @@ func (e *Failure) Error() string {
 	case FailRead:
 		return fmt.Sprintf("could not read %s: %v", e.Path, e.Cause)
 	case FailTeam:
-		return fmt.Sprintf("--agents %d: a team here is 1 to %d agents, a lead and the rest under it", e.Team, formation.MaxTeam)
+		return fmt.Sprintf("--agents %d: a team here is 1 to %d agents, a lead and the rest under it", e.Team, roster.MaxTeam)
 	case FailCheck:
 	}
 	return fmt.Sprintf("init writes no skein.toml that fails its own check: %v", e.Cause)
@@ -127,19 +127,19 @@ func Make(o Options) (Plan, error) {
 	if now.IsZero() {
 		now = time.Now()
 	}
-	toml := filepath.Join(dir, formation.FileName)
+	toml := filepath.Join(dir, roster.FileName)
 	if there, err := starterfile.Exists(toml); err != nil {
 		return Plan{}, &Failure{Kind: FailRead, Path: toml, Cause: err}
 	} else if there {
 		return Plan{}, &Failure{Kind: FailExists, Path: toml}
 	}
-	body, lead := formation.Starter(project, o.Pin, repo), "1 agent (builder-1)"
+	body, lead := roster.Starter(project, o.Pin, repo), "1 agent (builder-1)"
 	switch {
 	case o.Team == 0 || o.Team == 1:
-	case o.Team < 0 || o.Team > formation.MaxTeam:
+	case o.Team < 0 || o.Team > roster.MaxTeam:
 		return Plan{}, &Failure{Kind: FailTeam, Team: o.Team}
 	default:
-		body = formation.TeamStarter(project, o.Pin, repo, o.Team)
+		body = roster.TeamStarter(project, o.Pin, repo, o.Team)
 		lead = fmt.Sprintf("%d agents (a lead, %s)", o.Team, TeamOf(o.Team))
 	}
 	f, err := rostertree.ParseRoster(toml, body)
@@ -159,7 +159,7 @@ func Make(o Options) (Plan, error) {
 }
 
 // namesOf are the agents f lists, by name.
-func namesOf(f *formation.Formation) []string {
+func namesOf(f *roster.Formation) []string {
 	out := make([]string, len(f.Agents))
 	for i, a := range f.Agents {
 		out[i] = a.Name
@@ -219,7 +219,7 @@ func ProjectOf(dir string) string {
 // it: one builder first.
 func Teams() [][2]string {
 	teams := [][2]string{{"1", "a builder"}}
-	for n := 2; n <= formation.MaxTeam; n++ {
+	for n := 2; n <= roster.MaxTeam; n++ {
 		teams = append(teams, [2]string{strconv.Itoa(n), "a lead, " + TeamOf(n)})
 	}
 	return teams
@@ -238,7 +238,7 @@ func TeamOf(n int) string {
 
 // CheckName refuses a project name the roster's check would.
 func CheckName(s string) error {
-	if !formation.IsName(s) {
+	if !roster.IsName(s) {
 		return errors.New("a-z, 0-9 and hyphens, starting with a letter, at most 40")
 	}
 	return nil
@@ -246,7 +246,7 @@ func CheckName(s string) error {
 
 // CheckRepo refuses a repo that is not owner/name.
 func CheckRepo(s string) error {
-	if !formation.IsRepo(s) {
+	if !roster.IsRepo(s) {
 		return errors.New("owner/name, as me/acme")
 	}
 	return nil

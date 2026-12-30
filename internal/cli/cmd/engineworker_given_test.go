@@ -8,7 +8,6 @@ import (
 
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/fake"
 	"github.com/birdtable/skein/internal/plan"
@@ -23,7 +22,7 @@ func TestTheWorkerSendsEachAgentsConfigurationAsGiven(t *testing.T) {
 	}
 	at := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 	c := &crew{
-		Roster: &formation.Formation{Project: "acme", Cap: 3}, Tree: &roster.Tree{}, Now: func() time.Time { return at },
+		Roster: &roster.Formation{Project: "acme", Cap: 3}, Tree: &roster.Tree{}, Now: func() time.Time { return at },
 		Agents: []plan.Agent{agent("hub"), agent("builder-2"), {Name: "reviewer-1", Instance: true}},
 	}
 	copies := &fake.Given{}
@@ -71,7 +70,7 @@ func TestARoundThatChangedNothingSendsNoConfiguration(t *testing.T) { //nolint:p
 	at := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 	hub := plan.Agent{Name: "hub", Effective: roster.Effective{Project: "acme", Agent: "hub", Runtime: "claude", Model: "opus", Deny: []string{"Bash(deploy *)"}}}
 	c := &crew{
-		Roster: &formation.Formation{Project: "acme", Cap: 3}, Tree: &roster.Tree{}, Now: func() time.Time { return at },
+		Roster: &roster.Formation{Project: "acme", Cap: 3}, Tree: &roster.Tree{}, Now: func() time.Time { return at },
 		Agents: []plan.Agent{hub},
 	}
 	copies := &countedGiven{}
@@ -94,7 +93,7 @@ func TestARoundThatChangedNothingSendsNoConfiguration(t *testing.T) { //nolint:p
 			more.Effective.Deny = []string{"Bash(deploy *)", "Bash(ship *)"}
 			c.Agents = []plan.Agent{more}
 		}, 2},
-		{"another cap", func() { c.Roster = &formation.Formation{Project: "acme", Cap: 4} }, 3},
+		{"another cap", func() { c.Roster = &roster.Formation{Project: "acme", Cap: 4} }, 3},
 		{"a change the Engine did not take", func() { copies.down, c.Agents = true, []plan.Agent{hub} }, 4},
 		{"so it is sent again", func() { copies.down = false }, 5},
 		{"and then no more", func() {}, 5},

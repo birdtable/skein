@@ -12,9 +12,9 @@ import (
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/guard"
 	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
+	"github.com/birdtable/skein/internal/domain/roster"
 	states "github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -190,7 +190,7 @@ func TestAHoldNamesTheGuardAndItsLevel(t *testing.T) {
 	hold := func(a plan.Action) tui.Hold {
 		var out tui.Hold
 		a.Agent = "web-lead"
-		holdOf(&out, "acme", formation.Agent{Team: "shop"}, a)
+		holdOf(&out, "acme", roster.Agent{Team: "shop"}, a)
 		return out
 	}
 	got := hold(plan.Action{Do: plan.Queued, Guard: guard.NameCap, Verdicts: []guardcontract.Verdict{capped, room}})
@@ -227,7 +227,7 @@ func TestOnlyAPauseThatMakesRoomIsOffered(t *testing.T) {
 		at := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC).Add(-time.Duration(mins) * time.Minute)
 		return &at
 	}
-	f := &formation.Formation{Agents: []formation.Agent{
+	f := &roster.Formation{Agents: []roster.Agent{
 		{Name: "hub", Role: "lead"}, {Name: "web-lead", Role: "lead", Team: "web"}, {Name: "web-1", Role: "builder", Team: "web"},
 		{Name: "web-2", Role: "fixer", Team: "web"}, {Name: "ops-1", Role: "fixer", Team: "ops"}, {Name: "ops-2", Role: "fixer", Team: "ops"},
 		{Name: "ops-3", Role: "fixer", Team: "ops"}, {Name: "ops-4", Role: "fixer", Team: "ops"}, {Name: "web-3", Role: "fixer", Team: "web"},

@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/roster/read"
-	"github.com/birdtable/skein/internal/formation"
 )
 
 // A Gated is what the gate holds: command rules in the runtime's Bash(...)
@@ -20,7 +20,7 @@ type Gated struct {
 
 // Rules is what f's gate holds. A table that cannot be read whole is an
 // error, so the gate holds as it does for an unread roster.
-func Rules(f *formation.Formation) (Gated, error) {
+func Rules(f *roster.Formation) (Gated, error) {
 	t, finds, err := read.Irreversible(read.Project, f.Path(), f.Source())
 	if err != nil {
 		return Gated{}, err

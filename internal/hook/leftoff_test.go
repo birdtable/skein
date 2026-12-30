@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/agentdir"
 	"github.com/birdtable/skein/internal/facts/runlog"
-	"github.com/birdtable/skein/internal/formation"
 )
 
 // A renamed agent's brief gives the last NOW line it wrote under a name it had, until it
@@ -38,7 +38,7 @@ func TestARenamedAgentsBriefGivesTheLineItLeftOffAt(t *testing.T) { //nolint:par
 		"the names could not read": {map[string]string{dayOf: "NOW (old): resume at #41"}, []string{"old", ""}, "unread: the names it had before"},
 	} {
 		x := newFixture(t, "builder-2", "building")
-		x.d.Runs = func(*formation.Formation, formation.Runs) (runlog.Source, error) {
+		x.d.Runs = func(*roster.Formation, roster.Runs) (runlog.Source, error) {
 			return runlog.Fake{Logs: c.logs}, nil
 		}
 		dir, err := x.d.Dirs.Agent("acme", "builder-2")

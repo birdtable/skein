@@ -6,8 +6,8 @@ import (
 
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/app/statusread"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/plan"
@@ -64,7 +64,7 @@ func stopHolds(ctx context.Context, d paths.Dirs, project string) map[string]boo
 // an agent's own line sets it rarely, its kind file usually, so reading
 // the line alone left status without the limit the start passes as
 // --autocompact, and context_warn and context_window. A config that can't be read leaves the line's.
-func contextLimits(d paths.Dirs, f *formation.Formation) map[string]statusread.ContextLimit {
+func contextLimits(d paths.Dirs, f *roster.Formation) map[string]statusread.ContextLimit {
 	out := map[string]statusread.ContextLimit{}
 	mf, _ := machine.ConfigPath(d) //nolint:errcheck // no machine.toml is no machine level
 	t, err := rostertree.LoadKept(rostertree.Paths{Roster: f.Path(), Machine: mf, Dirs: d})

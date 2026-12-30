@@ -12,7 +12,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/initfleet"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -64,7 +64,7 @@ func OriginOf(ctx context.Context, dir string) string {
 	ctx, cancel := context.WithTimeout(ctx, versionWait)
 	defer cancel()
 	repo, err := gitread.Remote(ctx, dir)
-	if err != nil || !formation.IsRepo(repo) {
+	if err != nil || !roster.IsRepo(repo) {
 		return ""
 	}
 	return repo

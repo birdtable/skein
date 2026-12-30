@@ -19,7 +19,6 @@ import (
 	"github.com/birdtable/skein/internal/app/prune"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/roster/edit"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/nearest"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -39,7 +38,7 @@ type shrink struct {
 	// collapse is a team left with fewer than two agents: its table goes,
 	// and stay leaves it.
 	collapse bool
-	stay     []formation.Agent
+	stay     []roster.Agent
 }
 
 // Remove takes o.Name out of the roster once it has stood down.
@@ -181,7 +180,7 @@ func settledOrRefuse(name string, s Settle) int {
 }
 
 // removeRefusal is what taking a out does to its team, or why it can't go.
-func removeRefusal(f *formation.Formation, a formation.Agent) (shrink, string) {
+func removeRefusal(f *roster.Formation, a roster.Agent) (shrink, string) {
 	var sh shrink
 	if !a.Entry() {
 		return sh, fmt.Sprintf("%s is an [[agent]] block, and remove edits [agents] lines: write it as an [agents] line first", a.Name)
@@ -201,6 +200,20 @@ func removeRefusal(f *formation.Formation, a formation.Agent) (shrink, string) {
 	if !sh.collapse {
 		sh.stay = nil
 	}
+	if why := kidsRefusal(f, a, sh); why != "" {
+		return sh, why
+	}
+	for _, b := range sh.stay {
+		if !b.Entry() {
+			return sh, fmt.Sprintf("%s would leave team %s, and is an [[agent]] block: write it as an [agents] line first", b.Name, a.Team)
+		}
+	}
+	return sh, ""
+}
+
+// kidsRefusal is why a can't go while others report to it, "" where none
+// does once its team is as sh leaves it.
+func kidsRefusal(f *roster.Formation, a roster.Agent, sh shrink) string {
 	var kids []string
 	for _, b := range f.Agents {
 		if b.ReportsTo != a.Name {
@@ -211,23 +224,18 @@ func removeRefusal(f *formation.Formation, a formation.Agent) (shrink, string) {
 		}
 		kids = append(kids, b.Name)
 	}
-	if len(kids) > 0 {
-		verb, them := "report", "them"
-		if len(kids) == 1 {
-			verb, them = "reports", "it"
-		}
-		return sh, fmt.Sprintf("%s %s to %s: give %s another reports_to first", strings.Join(kids, ", "), verb, a.Name, them)
+	if len(kids) == 0 {
+		return ""
 	}
-	for _, b := range sh.stay {
-		if !b.Entry() {
-			return sh, fmt.Sprintf("%s would leave team %s, and is an [[agent]] block: write it as an [agents] line first", b.Name, a.Team)
-		}
+	verb, them := "report", "them"
+	if len(kids) == 1 {
+		verb, them = "reports", "it"
 	}
-	return sh, ""
+	return fmt.Sprintf("%s %s to %s: give %s another reports_to first", strings.Join(kids, ", "), verb, a.Name, them)
 }
 
 // shrunk is src without a, and with its team gone when it collapses.
-func shrunk(src []byte, f *formation.Formation, a formation.Agent, sh shrink) ([]byte, error) {
+func shrunk(src []byte, f *roster.Formation, a roster.Agent, sh shrink) ([]byte, error) {
 	next, err := edit.RemoveEntry(src, a.Name)
 	if err != nil || !sh.collapse {
 		return next, err
@@ -252,16 +260,16 @@ func shrunk(src []byte, f *formation.Formation, a formation.Agent, sh shrink) ([
 func leftBehind(tree *roster.Tree, t Target) []string {
 	var out []string
 	for _, ext := range []string{".toml", ".md"} {
-		p := filepath.Join(tree.Dir(), formation.AgentsDir, t.Agent.Name+ext)
+		p := filepath.Join(tree.Dir(), roster.AgentsDir, t.Agent.Name+ext)
 		if _, err := os.Stat(p); err == nil {
-			out = append(out, formation.AgentsDir+"/"+t.Agent.Name+ext)
+			out = append(out, roster.AgentsDir+"/"+t.Agent.Name+ext)
 		}
 	}
-	kind := filepath.Join(tree.Dir(), formation.KindsDir, t.Agent.Role+".toml")
-	if _, err := os.Stat(kind); err == nil && len(tree.Formation.Agents) > 0 && !slices.ContainsFunc(tree.Formation.Agents, func(b formation.Agent) bool {
+	kind := filepath.Join(tree.Dir(), roster.KindsDir, t.Agent.Role+".toml")
+	if _, err := os.Stat(kind); err == nil && len(tree.Formation.Agents) > 0 && !slices.ContainsFunc(tree.Formation.Agents, func(b roster.Agent) bool {
 		return b.Name != t.Agent.Name && b.Role == t.Agent.Role
 	}) {
-		out = append(out, formation.KindsDir+"/"+t.Agent.Role+".toml, which no agent is of now")
+		out = append(out, roster.KindsDir+"/"+t.Agent.Role+".toml, which no agent is of now")
 	}
 	return out
 }

@@ -24,7 +24,30 @@ func AddTeam(src []byte, team string, share float64, lead string) ([]byte, error
 		return nil, err
 	}
 	if lead != "" {
-		if err := d.Insert([]string{teamsTable, team, "lead"}, lead); err != nil {
+		if err := d.Insert([]string{teamsTable, team, leadKey}, lead); err != nil {
+			return nil, err
+		}
+	}
+	return []byte(d.String()), nil
+}
+
+// SetTeam is src with [teams.<team>]'s share and lead set, each where it is not
+// zero, and its other keys as they are.
+func SetTeam(src []byte, team string, share float64, lead string) ([]byte, error) {
+	d, err := tomledit.Parse(string(src))
+	if err != nil {
+		return nil, err
+	}
+	if _, ok := d.Get(teamsTable, team); !ok {
+		return nil, fmt.Errorf("there is no [teams.%s] table", team)
+	}
+	if share != 0 {
+		if err := put(d, []string{teamsTable, team, "share"}, share); err != nil {
+			return nil, err
+		}
+	}
+	if lead != "" {
+		if err := put(d, []string{teamsTable, team, leadKey}, lead); err != nil {
 			return nil, err
 		}
 	}

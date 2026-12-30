@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/formation"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -58,13 +58,13 @@ func TestTheMakerWritesWhatInitWould(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := os.ReadFile(filepath.Join(dir, formation.FileName)); err != nil || string(got) != string(want.Body) {
+	if got, err := os.ReadFile(filepath.Join(dir, domainroster.FileName)); err != nil || string(got) != string(want.Body) {
 		t.Errorf("the roster is not init's (%v):\n%s", err, got)
 	}
 	if err := os.Mkdir(filepath.Join(home, "2048-game"), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	for typed, want := range map[string]error{"~/gone": errNoFolder, "~/acme/" + formation.FileName: errFile, "~/acme": errTaken, "~/2048-game": errName} {
+	for typed, want := range map[string]error{"~/gone": errNoFolder, "~/acme/" + domainroster.FileName: errFile, "~/acme": errTaken, "~/2048-game": errName} {
 		if _, _, err := m.Check(Ask{Dir: typed}); !errors.Is(err, want) {
 			t.Errorf("%s is refused with %v, not %v", typed, err, want)
 		}
@@ -92,12 +92,12 @@ func TestTheMakerAddsAFleetThatIsThere(t *testing.T) {
 	if _, err := (Maker{Home: home}).Apply(t.Context(), Ask{Dir: "~/acme", Setup: 1}); err != nil {
 		t.Fatal(err)
 	}
-	roster := filepath.Join(home, "acme", formation.FileName)
+	roster := filepath.Join(home, "acme", domainroster.FileName)
 	was, err := os.ReadFile(roster)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(home, "broken", formation.FileName), []byte("= broken"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(home, "broken", domainroster.FileName), []byte("= broken"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var readied []string
@@ -105,7 +105,7 @@ func TestTheMakerAddsAFleetThatIsThere(t *testing.T) {
 		readied = append(readied, roster)
 		return nil
 	}}
-	for _, typed := range []string{"~/acme", "~/acme/" + formation.FileName} {
+	for _, typed := range []string{"~/acme", "~/acme/" + domainroster.FileName} {
 		if name, shown, err := m.Found(typed); err != nil || name != "acme" || shown != "~/acme" {
 			t.Errorf("%s holds %q at %q, %v", typed, name, shown, err)
 		}
@@ -153,7 +153,7 @@ func TestTheMakerReadiesTheMachineOnceTheFleetIsWritten(t *testing.T) {
 		return errors.New("the Engine is down")
 	}}
 	_, err := m.Apply(t.Context(), Ask{Dir: dir})
-	if asked != filepath.Join(dir, formation.FileName) {
+	if asked != filepath.Join(dir, domainroster.FileName) {
 		t.Errorf("the machine is readied for %q", asked)
 	}
 	if err == nil || !strings.Contains(err.Error(), "the Engine is down") || !strings.Contains(err.Error(), "skein fleet init in "+dir) {
@@ -204,7 +204,7 @@ func TestTheMakerFindsThisFoldersFleet(t *testing.T) { //nolint:paralleltest // 
 	if name, ok := m.Here(); !ok || name != "acme" {
 		t.Errorf("acme's own folder holds the fleet %q, %v", name, ok)
 	}
-	if err := os.WriteFile(filepath.Join(dir, formation.FileName), []byte("= broken"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, domainroster.FileName), []byte("= broken"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if name, ok := m.Here(); ok {

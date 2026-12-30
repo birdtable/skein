@@ -12,9 +12,9 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/app/agentrows"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/event"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/heldfake"
 )
@@ -276,7 +276,7 @@ func TestStatusKeepsDownSinceOfAnAgentAFleetStopFoundOff(t *testing.T) { //nolin
 			a.State, a.Note, a.Engine = string(contract.Exited), "", &EngineAgent{State: row.State, Since: row.Since}
 		}
 	}
-	if err := markAsleep(&formation.Formation{Project: "acme"}, &r); err != nil {
+	if err := markAsleep(&roster.Formation{Project: "acme"}, &r); err != nil {
 		t.Fatal(err)
 	}
 	for _, a := range r.Agents {

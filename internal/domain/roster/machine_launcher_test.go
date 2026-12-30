@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/app/rostertree"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 )
 
 // machine.toml may name each launcher a roster may, and ssh, which is not one
@@ -14,7 +14,7 @@ import (
 // machine.toml, or ssh, which starts nothing, takes the roster's place.
 func TestMachineTomlNamesEachLauncherARosterMay(t *testing.T) {
 	t.Parallel()
-	for _, name := range formation.Launchers() {
+	for _, name := range roster.Launchers() {
 		c, err := rostertree.ParseMachine("machine.toml", []byte("[launcher]\nkind = \""+name+"\"\n"))
 		if err != nil || c.MachineLauncher() != name {
 			t.Errorf("kind = %q names %q: %v", name, c.MachineLauncher(), err)

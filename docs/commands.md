@@ -41,6 +41,7 @@ The whole fleet has commands of its own, `skein fleet start` and `skein fleet st
 | `skein agent` | the reporting tree, each agent with its state and the one fact that matters of it: what it needs of you (`needs` and `needsYou` in `--json`), what holds its start, since when it is down, or its context. A tree taller than the terminal folds a team into one row that counts it. `--team T` shows one team, `--all-fleets` every fleet skein knows, and `--plain` one line an agent, a tab between its name, kind, lead, state and fact; `--unmanaged` lists the sessions skein did not start. Once GitHub says that this login's hourly calls are used up, skein asks it nothing before the reset GitHub names, and `skein agent` (`forgeLimit` in `--json`) and `skein doctor` say until when; `skein agent` says too how many run-log lines wait on this machine for that, and so does the app on a fleet's screen while one waits |
 | `skein agent add NAME --kind KIND` | add an agent to the roster |
 | `skein agent import SESSION --as NAME` | bring a Claude session skein did not start into the roster |
+| `skein agent update NAME --lead AGENT` | change who an agent reports to, `--lead operator` for nobody but you; a lead that is under the agent already is refused, exit 2. Nothing restarts |
 | `skein agent rename OLD NEW` | call an agent something else once it stands down, and no other session works in its folder or below it: its roster lines, files, state, session and worktree move; its branch stays. Its next brief gives the NOW line it left off at under the old name, until it writes one under the new |
 | `skein agent remove NAME` | take an agent out of the roster once it stands down, refusing unsaved work and while another session works in its folder or below it, and archive what its launcher made for it; the files git ignores in a worktree it deletes are named first |
 | `skein agent show NAME` | an agent's effective config, each value with its file and line |
@@ -68,7 +69,8 @@ A top agent and a person act on anyone. It is a guard against a mistake and no b
 | Command | What it does |
 |---|---|
 | `skein team` | each team, its lead, its share of the cap and its agents |
-| `skein team update TEAM` | the agents on no team become a team under a new lead, each keeping its name, worktree, session and config |
+| `skein team show TEAM` | one team: its lead, its agents, and its share of the cap with how many of them that lets run at once |
+| `skein team update TEAM` | for a new team, the agents on no team become it under a new lead. For one that is there, `--lead` names another of its agents to lead it, who then reports to whoever the old lead did, with the old lead and those under it reporting to the new one; `--share` sets its share. Each agent keeps its name, worktree, session and config; `--cap` sets the fleet's cap, which restarts each running agent on its session |
 | `skein kind` | each kind an agent can be of, the fleet's own and skein's starters |
 | `skein kind show KIND` | a kind's effective config, each value with its file and line |
 

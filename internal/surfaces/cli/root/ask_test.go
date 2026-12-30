@@ -169,6 +169,7 @@ var reach = map[string]reachLine{
 	"team update":    {args: []string{"core"}},
 	"agent remove":   {args: []string{"builder"}},
 	"agent rename":   {args: []string{"builder", "fixer-1"}},
+	"agent update":   {args: []string{"builder", "--lead", "operator"}},
 	"fleet init":     {},
 	"fleet start":    {},
 	"agent start":    {args: []string{"hub"}, pushed: true},
@@ -359,7 +360,7 @@ var reads = func() map[string]bool {
 		"data", "doctor", "engine", "engine logs", "engine status",
 		"fleet", "fleet check", "fleet history", "fleet list", "fleet report", "fleet show", "fleet usage",
 		"forge", "help", "hook", "hook claude", "job", "job history", "job wait",
-		"kind", "kind list", "kind show", "open", "proven", "team", "team list", "version",
+		"kind", "kind list", "kind show", "open", "proven", "team", "team list", "team show", "version",
 		"data restore", // it writes, on the backup's name typed out or --yes, and never took --apply
 	} {
 		m[path] = true

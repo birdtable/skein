@@ -9,8 +9,8 @@ import (
 	"strings"
 
 	"github.com/birdtable/skein/internal/app/rostertree"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/starterfile"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -18,8 +18,8 @@ import (
 var (
 	errNoFolder = errors.New("there is no such folder")
 	errFile     = errors.New("that's a file, not a folder")
-	errTaken    = errors.New("this folder already has a " + formation.FileName + ": Add a fleet takes it as it is")
-	errNoRoster = errors.New("this folder has no " + formation.FileName + ": New fleet writes one")
+	errTaken    = errors.New("this folder already has a " + domainroster.FileName + ": Add a fleet takes it as it is")
+	errNoRoster = errors.New("this folder has no " + domainroster.FileName + ": New fleet writes one")
 	errName     = errors.New("the folder's name becomes the fleet's name, and it must start with a letter, a to z")
 	errTyped    = errors.New("a fleet's name is lower case letters, digits and hyphens, and starts with a letter")
 )
@@ -59,7 +59,7 @@ func (Maker) Dir() string {
 // Here is the fleet whose skein.toml is in Dir, and false where there is none
 // or it can't be read: skein check says why, and no fleet is guessed.
 func (m Maker) Here() (string, bool) {
-	f, err := rostertree.LoadRoster(paths.Dirs{Home: m.Home}, filepath.Join(m.Dir(), formation.FileName))
+	f, err := rostertree.LoadRoster(paths.Dirs{Home: m.Home}, filepath.Join(m.Dir(), domainroster.FileName))
 	if err != nil {
 		return "", false
 	}
@@ -106,7 +106,7 @@ func (m Maker) Plan(ctx context.Context, a Ask) ([]Line, error) {
 	if err != nil {
 		return nil, err
 	}
-	lines := []Line{{formation.FileName, "at the folder's top: " + p.Who}}
+	lines := []Line{{domainroster.FileName, "at the folder's top: " + p.Who}}
 	if n := len(p.Kinds); n > 0 {
 		what := fmt.Sprintf("%d files, as %s has them", n, a.From)
 		if n == 1 {
@@ -144,7 +144,7 @@ func (m Maker) Found(dir string) (name, shown string, err error) {
 	}
 	f, err := rostertree.LoadRoster(paths.Dirs{Home: m.Home}, roster)
 	if err != nil {
-		return "", "", fmt.Errorf("its %s can't be used: %w", formation.FileName, err)
+		return "", "", fmt.Errorf("its %s can't be used: %w", domainroster.FileName, err)
 	}
 	if m.Free != nil {
 		if err := m.Free(f.Project, roster); err != nil {
@@ -169,13 +169,13 @@ func (m Maker) Add(ctx context.Context, dir string) error {
 
 // roster is the folder typed and the skein.toml in it, or why there is none.
 func (m Maker) roster(typed string) (dir, roster string, err error) {
-	if in := strings.Trim(typed, `"`); filepath.Base(in) == formation.FileName {
+	if in := strings.Trim(typed, `"`); filepath.Base(in) == domainroster.FileName {
 		typed = filepath.Dir(in)
 	}
 	if dir, err = m.folder(typed); err != nil {
 		return "", "", err
 	}
-	roster = filepath.Join(dir, formation.FileName)
+	roster = filepath.Join(dir, domainroster.FileName)
 	switch there, err := starterfile.Exists(roster); {
 	case err != nil:
 		return "", "", &Failure{Kind: FailRead, Path: roster, Cause: err}
@@ -214,7 +214,7 @@ func (m Maker) plan(a Ask, repo string) (Plan, error) {
 // origin is the repo the agents asked for work in: the folder's origin, "" where
 // none was read as owner/name.
 func (m Maker) origin(ctx context.Context, a Ask) string {
-	if o := m.Repo(ctx, a.Dir).Origin; formation.IsRepo(o) {
+	if o := m.Repo(ctx, a.Dir).Origin; domainroster.IsRepo(o) {
 		return o
 	}
 	return ""

@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -42,7 +42,7 @@ func (g *fleet) gatherChecks(agent string, mine []spec.SpoolEvent, now time.Time
 // note with the check's prompt, which wakes a paused agent. A stand-down or
 // a stop since the check was set drops it. What can't be read sends nothing,
 // and a later round asks again.
-func sendChecks(ctx context.Context, f *formation.Formation, d paths.Dirs, due []dueCheck, now time.Time) {
+func sendChecks(ctx context.Context, f *roster.Formation, d paths.Dirs, due []dueCheck, now time.Time) {
 	if len(due) == 0 {
 		return
 	}
@@ -88,7 +88,7 @@ func (c dueCheck) since(lines []ledger.Line) (done bool, paused []time.Time) {
 }
 
 // postCheck holds c's note, once by its id, and writes its line.
-func postCheck(ctx context.Context, f *formation.Formation, d paths.Dirs, c dueCheck, now time.Time) {
+func postCheck(ctx context.Context, f *roster.Formation, d paths.Dirs, c dueCheck, now time.Time) {
 	id := "cron-" + c.check.ID
 	text := fmt.Sprintf("Your scheduled check was due at %s, with your session closed: %s", c.check.At.UTC().Format("2006-01-02 15:04Z"), c.check.Prompt)
 	if inbox.Long(text) {

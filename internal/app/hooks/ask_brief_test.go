@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/domain/phase"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 )
 
 // The brief says a question is recorded exactly where the ask guard records
@@ -18,24 +18,24 @@ import (
 func TestTheBriefRecordsWhereTheGuardDoes(t *testing.T) {
 	t.Parallel()
 	night := phase.Reading{Configured: true, Rules: phase.Rules{Unattended: true, Ask: []string{"hub"}}}
-	blocks := phase.Reading{Configured: true, Rules: phase.Rules{Unattended: true, Ask: []string{"hub"}, AskMode: formation.AskBlock}}
+	blocks := phase.Reading{Configured: true, Rules: phase.Rules{Unattended: true, Ask: []string{"hub"}, AskMode: roster.AskBlock}}
 	day := phase.Reading{Configured: true, Rules: phase.Rules{}}
-	hub := formation.Agent{Name: "hub", Role: "lead"}
-	builder := formation.Agent{Name: "builder-2", Role: "builder", ReportsTo: "shop-lead"}
-	top := formation.Agent{Name: "builder-9", Role: "builder"}
+	hub := roster.Agent{Name: "hub", Role: "lead"}
+	builder := roster.Agent{Name: "builder-2", Role: "builder", ReportsTo: "shop-lead"}
+	top := roster.Agent{Name: "builder-9", Role: "builder"}
 	for _, c := range []struct {
 		name string
 		r    phase.Reading
-		a    formation.Agent
+		a    roster.Agent
 		mode string
 		want bool
 	}{
 		{"the hub at night", night, hub, "", true},
-		{"the hub at night, its own block", night, hub, formation.AskBlock, false},
+		{"the hub at night, its own block", night, hub, roster.AskBlock, false},
 		{"the hub at night, the state's block", blocks, hub, "", false},
-		{"the hub at night, its own record over the state's block", blocks, hub, formation.AskRecord, true},
+		{"the hub at night, its own record over the state's block", blocks, hub, roster.AskRecord, true},
 		{"a builder with a lead at night", night, builder, "", false},
-		{"a builder with no lead at night", night, top, formation.AskBlock, true},
+		{"a builder with no lead at night", night, top, roster.AskBlock, true},
 		{"the hub by day", day, hub, "", false},
 	} {
 		if got := recordsAsk(c.r, c.a, c.mode); got != c.want {

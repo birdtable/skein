@@ -14,8 +14,8 @@ import (
 	"github.com/birdtable/skein/internal/domain/brief"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/phase"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/event"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -63,7 +63,7 @@ func askVerdict(in spec.Event, perr error, d Deps) (verdict, bool) {
 			}
 			r := d.readPhase(f)
 			a.Configured, a.StateErr, a.State = r.Configured, r.Err, askState(r)
-			a.Block = formation.AskModeOf(r.Rules.AskMode, own) == formation.AskBlock
+			a.Block = roster.AskModeOf(r.Rules.AskMode, own) == roster.AskBlock
 		}
 	}
 	dec := guard.Ask(a)

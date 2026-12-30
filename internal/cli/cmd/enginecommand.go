@@ -20,7 +20,7 @@ import (
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/app/nowline"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -279,7 +279,7 @@ func doCommand(ctx context.Context, file string, c spec.EngineCommand) spec.Engi
 	}
 	// its lines go to the process's log beside every fleet's, so the first
 	// and the last name whose they are
-	whose := fmt.Sprintf("%s's %s, asked by %s", c.Fleet, c.Command, cmp.Or(c.Caller, formation.Operator))
+	whose := fmt.Sprintf("%s's %s, asked by %s", c.Fleet, c.Command, cmp.Or(c.Caller, roster.Operator))
 	con.Info("%s", con.Note(whose+": begins"))
 	code, cut := inHand(context.WithValue(ctx, actingKey{}, a), c, whose, func(ctx context.Context) int { return run(ctx, file, c.Args) })
 	con.Info("%s", con.Note(whose+": ended "+cmp.Or(ending.KindOf(code), strconv.Itoa(code))))

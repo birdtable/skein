@@ -11,8 +11,8 @@ import (
 	"github.com/birdtable/skein/internal/app/observe"
 	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	"github.com/birdtable/skein/internal/app/statusread"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -21,7 +21,7 @@ import (
 )
 
 // readStatus is ReadStatus for a loaded roster, with the homes it read.
-func (sr statusRead) readStatus(ctx context.Context, f *formation.Formation) (StatusReport, []spec.Home, int) {
+func (sr statusRead) readStatus(ctx context.Context, f *roster.Formation) (StatusReport, []spec.Home, int) {
 	found, homes, unread, err := machineHomesIn(ctx, sr.dirs)
 	if err != nil {
 		return StatusReport{}, nil, ending.As(ending.Failed, ui.Die("could not find Claude's config home: %v", err))
@@ -57,7 +57,7 @@ func (sr statusRead) readStatus(ctx context.Context, f *formation.Formation) (St
 // markTalking notes each running agent the operator has focused on, "with you
 // since 10:52Z until 11:22Z": the first place a lead looks before a park
 // Turns that cannot be read are noted the same way.
-func markTalking(f *formation.Formation, r *StatusReport, now time.Time) {
+func markTalking(f *roster.Formation, r *StatusReport, now time.Time) {
 	win, ok := f.TalkWindow()
 	if !ok {
 		return
@@ -80,7 +80,7 @@ func markTalking(f *formation.Formation, r *StatusReport, now time.Time) {
 // markAsleep notes each agent an idle stand-down holds and that no longer
 // runs: asleep, until start wakes it; and each a park holds: parked,
 // until start resumes it.
-func markAsleep(f *formation.Formation, r *StatusReport) error {
+func markAsleep(f *roster.Formation, r *StatusReport) error {
 	holds, err := holdsOf(r.dirs, f.Project).ReadStopped()
 	if err != nil {
 		return err
@@ -109,7 +109,7 @@ func markAsleep(f *formation.Formation, r *StatusReport) error {
 // readContexts fills each agent's context and its rise as skein-engine reads
 // them from its transcripts; with no answer every one is unread, never 0. A
 // report read of some agents (of) asks for those, and keeps the rest's.
-func readContexts(ctx context.Context, f *formation.Formation, r *StatusReport, homes []spec.Home, now time.Time, limits map[string]statusread.ContextLimit) {
+func readContexts(ctx context.Context, f *roster.Formation, r *StatusReport, homes []spec.Home, now time.Time, limits map[string]statusread.ContextLimit) {
 	cands := r.cands
 	if cands == nil {
 		cands, _ = candidates(ctx, r.dirs, f)

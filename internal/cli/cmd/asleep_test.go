@@ -13,9 +13,9 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/proc"
+	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/facts/marks"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/machine"
@@ -117,7 +117,7 @@ func TestAnIdleSleepsHoldNamesSkein(t *testing.T) { //nolint:paralleltest // ser
 	p.idleFor(t, 31*time.Minute)
 	startedFresh(t)
 	dryRun(t, false)
-	if caller() != formation.Operator {
+	if caller() != domainroster.Operator {
 		t.Fatalf("the test's own commands say %q, want the operator's", caller())
 	}
 	before := time.Now().Add(-time.Second)

@@ -12,7 +12,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/runlogs"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/tui"
@@ -84,7 +84,7 @@ func (s *appSource) runLog(ctx context.Context, fleet string) (lines []string, w
 
 // dayLogOf is f's run logs of now's day, by the UTC date in their names as they are
 // written, each headed by its file where there is more than one.
-func dayLogOf(ctx context.Context, f *formation.Formation, now time.Time, open runlogs.Open) (lines []string, why string) {
+func dayLogOf(ctx context.Context, f *roster.Formation, now time.Time, open runlogs.Open) (lines []string, why string) {
 	logs, errs := runlogs.ReadAll(ctx, f, now, open)
 	today := now.UTC().Format(time.DateOnly)
 	maps.DeleteFunc(logs, func(file, _ string) bool { return !strings.Contains(file, today) })

@@ -8,7 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/birdtable/skein/internal/app/rostertree"
-	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/fixtures"
@@ -58,7 +58,7 @@ func TestGatherReadsThroughDeps(t *testing.T) {
 		asked = append(asked, clone)
 		return "not synced: " + clone, true
 	}
-	d.RunLog = func(_ context.Context, _ *formation.Formation, _ formation.Runs, team, agent string) RunLog {
+	d.RunLog = func(_ context.Context, _ *roster.Formation, _ roster.Runs, team, agent string) RunLog {
 		return RunLog{Where: "acme/hq", Log: "docs/runs/" + team + ".md", Now: "NOW (" + agent + "): on #12"}
 	}
 	in, _ = Gather(context.Background(), p, "builder-2", d)
@@ -103,7 +103,7 @@ func TestTheBriefIsCappedAtMaxChars(t *testing.T) {
 	if n := utf8.RuneCountInString(whole); n > spec.BriefMax || n < spec.BriefMax-500 {
 		t.Errorf("unset: the brief is %d characters, want just under %d", n, spec.BriefMax)
 	}
-	tr.Formation.Brief = &formation.Brief{MaxChars: 3_000}
+	tr.Formation.Brief = &roster.Brief{MaxChars: 3_000}
 	cut := Brief(context.Background(), p, "builder-2", d)
 	if n := utf8.RuneCountInString(cut); n > 3_000 || !strings.Contains(cut, "cut:") {
 		t.Errorf("max_chars 3000: the brief is %d characters, and names its cut %v:\n%s", n, strings.Contains(cut, "cut:"), cut)

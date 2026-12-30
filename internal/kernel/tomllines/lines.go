@@ -1,10 +1,9 @@
 package tomllines
 
 // The key-line reader: where a TOML file's keys are, from one walk of
-// go-toml's parser, since the decoder keeps no positions. It is
-// formation's walk, which formation keeps as its own until it stops reading
-// TOML: domain may not import facts, nor facts domain. It is a leaf so the
-// machine file's adapter can hand it to config through spec.ConfigFiles.
+// go-toml's parser, since the decoder keeps no positions. The domain reads no
+// TOML and may not import facts, nor facts domain. It is a leaf so the machine
+// file's adapter can hand it to config through spec.ConfigFiles.
 
 import (
 	"strconv"
@@ -22,7 +21,7 @@ import (
 // block's keys are x[0].k, x[1].k, in the file's order; every table a header
 // or a dotted key opens has the line it is first opened on; a key inside an
 // inline table has its own line. go-toml's parser package is unstable:
-// lines_test.go holds this walk, and formation's keylines_test.go its own.
+// lines_test.go holds this walk, and app/rostertree's keylines_test.go the roster's.
 type Lines struct {
 	Keys, Headers, Tables map[string]int
 	// set are the paths a header or a key=value names whole, without the

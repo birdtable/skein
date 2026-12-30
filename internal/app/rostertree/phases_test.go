@@ -84,9 +84,9 @@ func TestPhasesGateAndRunsAreChecked(t *testing.T) {
 	}
 	// GatePattern and MatchPath are the gate's, and their cases with them
 	// (domain/gate's TestAGateRuleIsItsPatternAndAPathItsGlob); one
-	// of each holds that formation's forwards answer as the gate does.
+	// of each holds that the roster's forwards answer as the gate does.
 	if p, ok := domainroster.GatePattern(" Bash(make deploy *) "); !ok || p != "make deploy *" || !domainroster.MatchPath("docs/**", "docs/runs/a.md") || domainroster.MatchPath("docs/**", "src/docs/a") {
-		t.Errorf("formation's forwards: %q %v", p, ok)
+		t.Errorf("the roster's forwards: %q %v", p, ok)
 	}
 }
 

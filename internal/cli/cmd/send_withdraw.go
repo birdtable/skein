@@ -10,9 +10,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -90,7 +90,7 @@ func withdrawer(ctx context.Context, fl *crew, agent string) func(inbox.Note) bo
 	project, _, err := asker(ctx)
 	leads := err == nil && (project == "" || project == fl.Roster.Project) && under(parents(fl), agent, from)
 	return func(n inbox.Note) bool {
-		return n.From == from || from == formation.Operator || leads && n.From != formation.Operator
+		return n.From == from || from == roster.Operator || leads && n.From != roster.Operator
 	}
 }
 
@@ -116,7 +116,7 @@ func withdraw(ctx context.Context, d paths.Dirs, o SendOptions) int {
 	may := withdrawer(ctx, fl, o.Name)
 	take := slices.DeleteFunc(slices.Clone(asked), func(n inbox.Note) bool { return !may(n) })
 	if len(take) == 0 {
-		if asked[0].From == formation.Operator {
+		if asked[0].From == roster.Operator {
 			return ending.As(ending.Refused, ui.Die("the note %s was sent by a person, and only its sender withdraws it: ask a person to", asked[0].ID))
 		}
 		return ending.As(ending.Refused, ui.Die("the note %s was sent by %s, and only its sender, a lead over %s or a person withdraws it", asked[0].ID, asked[0].From, o.Name))
@@ -127,7 +127,7 @@ func withdraw(ctx context.Context, d paths.Dirs, o SendOptions) int {
 	}
 	if n := len(asked) - len(take); n > 0 {
 		left = fmt.Sprintf("; still held, not yours to withdraw: %s", plural(n, "note", "notes"))
-		if slices.ContainsFunc(asked, func(n inbox.Note) bool { return n.From == formation.Operator }) {
+		if slices.ContainsFunc(asked, func(n inbox.Note) bool { return n.From == roster.Operator }) {
 			left += ", a person's among them"
 		}
 	}

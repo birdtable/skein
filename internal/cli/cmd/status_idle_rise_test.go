@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -33,7 +33,7 @@ func TestAnIdleAgentsContextIsNotSaidToRise(t *testing.T) { //nolint:paralleltes
 	EngineReads = func(string) spec.EngineReads { return risingReads{} }
 	r := &StatusReport{cands: []contract.Candidate{{Agent: "builder-1", Dir: "one"}, {Agent: "builder-2", Dir: "two"}}}
 	r.Agents = []AgentStatus{{Name: "builder-1", State: string(contract.Idle)}, {Name: "builder-2", State: string(contract.Working)}}
-	readContexts(t.Context(), &formation.Formation{Project: "acme"}, r, nil, time.Now(), nil)
+	readContexts(t.Context(), &roster.Formation{Project: "acme"}, r, nil, time.Now(), nil)
 	idle, working := r.Agents[0], r.Agents[1]
 	if idle.Context == nil || idle.ContextRise == nil || idle.ContextRise.PerMinute != 0 {
 		t.Errorf("the idle agent reads %v rising %+v, want its use and no rise", idle.Context, idle.ContextRise)
