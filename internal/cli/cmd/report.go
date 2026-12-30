@@ -157,6 +157,7 @@ type roundStatus struct {
 func watchRound(ctx context.Context, f *formation.Formation, rs roundStatus, n spec.Notifier, now time.Time, extra []watch.Finding) ([]watch.Sent, fleet, error) {
 	st := rs.report
 	g := watchGather(ctx, f, st, rs.ok, rs.from, now)
+	sendChecks(ctx, f, st.dirs, g.checks, now)
 	sent, err := loop.Watch(ctx, st.dirs, f.Project, append(append(g.findings, extra...), budgetFindings(ctx, st)...), loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: engineNotices(st.dirs.State), Notify: f.Notify, Unattended: lifecycle.Unattended(f, st.dirs, now, phaseSource), ContextUnread: g.contextUnread, QuietUnread: g.quietUnread}, now)
 	return sent, g, err
 }
@@ -205,6 +206,8 @@ type fleet struct {
 	// clocks is when each agent's findings come due on their own
 	// (watch.Clocks, watch.IdleClocks), and when its oldest held note runs out
 	clocks []spec.Clocked
+	// checks is each agent's one-shot checks that have come due (sendChecks)
+	checks []dueCheck
 	// heard is each agent's last event's time, no entry for none read
 	heard map[string]time.Time
 	// contextUnread is the running agents whose context was not read, which
@@ -321,6 +324,9 @@ func (g *fleet) gatherAgent(ctx context.Context, r *fleetRound, a formation.Agen
 	}
 	g.findings = append(g.findings, watch.Assess(wa, r.byAgent[a.Name], r.now, r.th)...)
 	g.clocks = append(append(g.clocks, watch.Clocks(wa, r.byAgent[a.Name], r.now, r.th)...), watch.IdleClocks(wa, r.quiet, 0, r.now)...)
+	if !r.eventsUnread {
+		g.gatherChecks(a.Name, r.byAgent[a.Name], r.now)
+	}
 	if ttl, ok := r.f.HeldNoteLimit(); ok && wa.Held > 0 && wa.HeldSince.Add(ttl).After(r.now) {
 		g.clocks = append(g.clocks, spec.Clocked{Agent: a.Name, Rule: spec.ClockNote, Ref: "held_note_ttl", At: wa.HeldSince.Add(ttl), Why: a.Name + " has held a note for held_note_ttl"})
 	}
