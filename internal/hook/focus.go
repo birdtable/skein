@@ -2,9 +2,10 @@ package hook
 
 // The operator's /skein:focus and /skein:unfocus. The command is
 // recorded like every typed prompt, as a turn.start whose head is the line
-// as typed, or on its expansion the command's name and arguments, so the
-// short /focus is read as /skein:focus, and the window is read from
-// that record (internal/talk): nothing
+// as typed, or, on an expansion of skein:focus by that qualified name, the
+// command's name and arguments as /skein:focus 1h. A short /focus is left as
+// typed and opens nothing, since the payload does not say which plugin's it
+// is. The window is read from that record (internal/talk): nothing
 // here opens or closes it, and no model has to choose to run anything. What
 // this adds is the answer: the hook adds one line to the agent's context,
 // as UserPromptExpansion's additionalContext, which the skill tells
