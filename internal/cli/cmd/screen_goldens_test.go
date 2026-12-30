@@ -108,7 +108,7 @@ func TestGoldenDoctor(t *testing.T) { //nolint:paralleltest // serial: it captur
 		{Label: "spare", Source: "machine.toml", Unread: "it is not there", Agents: []string{"e2e"}},
 	}
 	r.Cswap = DoctorCswap{Present: true, Accounts: []string{"work", "spare"}, Active: "work", Windows: []string{"work: session 41%, week 10%", "spare: week 96%"}}
-	r.Machine, r.Plugin.Installed, r.Plugin.From, r.Plugin.HTTPHook = "read", "v0.6.0", "/usr/local/bin/skein", "off"
+	r.Machine, r.Plugin.Installed, r.Plugin.From, r.Plugin.HTTPHook = "read", "v0.6.0", "/box/bin/skein", "off"
 	r.Jobs = []string{"tests catches go test", "build catches go build"}
 	r.Access.Repos = 1
 	at := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)

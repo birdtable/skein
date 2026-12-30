@@ -105,10 +105,8 @@ func TestAnAppliedRunsAnswerHoldsItsChanges(t *testing.T) { //nolint:paralleltes
 //
 // What it costs when this fails: a script that reads every verb's agents
 // finds none after an add, and cannot tell a refused one from a done one.
-func TestAVerbThatChangesAnAgentAnswersItsLine(t *testing.T) { // it swaps os.Args and the process's streams, as the binary has them
-	t.Setenv("XDG_CONFIG_HOME", isolate.TempDir(t))
-	t.Setenv("XDG_STATE_HOME", isolate.TempDir(t))
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+func TestAVerbThatChangesAnAgentAnswersItsLine(t *testing.T) { //nolint:paralleltest // serial: it swaps os.Args and the process's streams, as the binary has them
+	isolate.Folders(t)
 	roster := filepath.Join(isolate.TempDir(t), "skein.toml")
 	if err := os.WriteFile(roster, []byte("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[agents]\nbuilder = { kind = \"builder\", repo = \"me/acme\" }\n"), 0o600); err != nil {
 		t.Fatal(err)

@@ -44,13 +44,6 @@ exemptions:
     exit: internal/jobs/stopcmd_test.go
     owner: skein
     expires: "2027-06-30"
-  - id: os-surfaces-cli-ui-nextstep-test
-    rule: arch.ports.24
-    path: internal/surfaces/cli/ui/nextstep_test.go
-    reason: "holds a /proc/ path as data, a fixture's error text or a check's own words; retired when the platform library takes them from the platform's words in one place"
-    exit: internal/surfaces/cli/ui/nextstep_test.go
-    owner: skein
-    expires: "2027-06-30"
   - id: os-tooling-acceptance-flags-down-test
     rule: arch.ports.24
     path: internal/tooling/acceptance/flags_down_test.go

@@ -7,23 +7,23 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // skein job reads its words as the agent typed them: a name, --, and the
 // command, whose own flags are its, never skein's; anything else is bad
 // usage. With machine.toml naming the job, the command's own exit
-// status is skein's.
+// status is skein's. The disk floor is off, or the run waits for as long as
+// the machine the test is on has little free.
 func TestJobReadsItsCommandAfterTheDash(t *testing.T) {
 	ownRun(t)
-	for _, k := range []string{"XDG_CONFIG_HOME", "XDG_STATE_HOME", "LOCALAPPDATA"} { // the last is where Windows keeps skein's folders
-		t.Setenv(k, t.TempDir())
-	}
+	isolate.Folders(t)
 	d, err := dirs.ReadHere(os.Getenv)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_ = os.MkdirAll(d.Config, 0o700)
-	_ = os.WriteFile(filepath.Join(d.Config, "machine.toml"), []byte("[jobs.heavy-test]\nslots = 1\ncommands = [\"Bash(npm test *)\"]\n"), 0o600)
+	_ = os.WriteFile(filepath.Join(d.Config, "machine.toml"), []byte("[jobs.heavy-test]\nslots = 1\ncommands = [\"Bash(npm test *)\"]\n\n[disk]\navailable = \"0\"\n"), 0o600)
 	for _, c := range []struct {
 		args []string
 		code int

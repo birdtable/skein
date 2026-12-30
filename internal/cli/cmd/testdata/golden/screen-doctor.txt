@@ -3,7 +3,7 @@ default        ~/.claude, account work · autoContinueAtUsageLimit on · 1 setti
 spare          machine.toml · not read: it is not there · starts here: e2e
 cswap          2 accounts, work active · work: session 41%, week 10% · spare: week 96%
 machine.toml   read
-skein          v0.6.0 installed (from /usr/local/bin/skein)
+skein          v0.6.0 installed (from /box/bin/skein)
 http hook      off
   jobs  tests catches go test
   jobs  build catches go build

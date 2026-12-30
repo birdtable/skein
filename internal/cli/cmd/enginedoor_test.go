@@ -119,7 +119,7 @@ func (f *fakeEngineUnit) State(context.Context, string) (spec.ServiceJob, error)
 }
 
 func (f *fakeEngineUnit) UnitFile(label string) (string, error) {
-	return "/box/" + label + ".plist", nil
+	return "/box/" + label + ".unit", nil
 }
 
 func (f *fakeEngineUnit) Unit(spec.ServiceUnit) []byte { return nil }

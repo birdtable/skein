@@ -3,9 +3,12 @@ package cmd
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	gp "github.com/birdtable/go-proc/service"
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -21,22 +24,25 @@ import (
 // What it costs when this fails: a Linux Engine that dies stays dead and a
 // reboot brings none back, or enable fails half-way where systemd can't run.
 func TestTheEnginesSystemdUnitOnLinux(t *testing.T) {
-	if m := Service.Manager(); m != spec.ManagerSystemd {
-		t.Skipf("go-proc/service drives %q here, and systemctl is systemd's", m) //nolint:forbidigo // tests.admission.5: go-proc/service drives the manager it runs under alone
+	if Service.Manager() != spec.ManagerSystemd {
+		t.Skipf("go-proc/service drives %s here, and systemctl is systemd's", gp.HostManager()) //nolint:forbidigo // tests.admission.5: go-proc/service drives the manager it runs under alone
 	}
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	isolate.Home(t, t.TempDir())
-	cfg := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", cfg)
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
 	t.Setenv("USER", "you")
 	bin := filepath.Join(t.TempDir(), "skein")
-	if err := os.WriteFile(bin, []byte("#!/bin/sh\n"), 0o700); err != nil {
+	isolate.Script(t, bin, "")
+	runsAs(t, bin)
+	sh, err := exec.LookPath("sh")
+	if err != nil {
 		t.Fatal(err)
 	}
-	runsAs(t, bin)
-	t.Setenv("PATH", "/usr/bin:/bin")
-	unit := filepath.Join(cfg, "systemd", "user", "skein-engine.service")
+	t.Setenv("PATH", filepath.Dir(sh)) // the system's programs, and no skein
+	label := Service.EngineLabel()
+	unit, err := Service.UnitFile(label)
+	if err != nil || !strings.HasPrefix(unit, p.at.Config+string(filepath.Separator)) {
+		t.Fatalf("the unit's file is %s, not in the test's own config folder %s: %v", unit, p.at.Config, err)
+	}
 	enable := func() (string, int) {
 		t.Helper()
 		out, code := capture(t, func() int { return EngineEnable(t.Context(), envDirs(t)) })
@@ -59,12 +65,12 @@ func TestTheEnginesSystemdUnitOnLinux(t *testing.T) {
 		t.Errorf("engine enable: exit %d\n%s", code, out)
 	}
 	if b, err := os.ReadFile(unit); err != nil || !strings.Contains(string(b), "ExecStart="+engine.Beside(bin)+"\n") ||
-		!strings.Contains(string(b), watchUnitVar+"=skein-engine.service") {
+		!strings.Contains(string(b), watchUnitVar+"="+label) {
 		t.Fatalf("the unit: %v\n%s", err, b)
 	}
 	loadedEngine(t)
 	ownsAcme(t, p.file)
-	if w := strings.Join(watchWarnings(t.Context(), envDirs(t), p.file), "\n"); !strings.Contains(w, "skein-engine.service is running acme's rounds") {
+	if w := strings.Join(watchWarnings(t.Context(), envDirs(t), p.file), "\n"); !strings.Contains(w, label+" is running acme's rounds") {
 		t.Errorf("doctor: %s", w)
 	}
 }

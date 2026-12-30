@@ -19,7 +19,7 @@ func TestTheCommonFailuresSayWhatToTypeNext(t *testing.T) {
 		euid int
 		want string
 	}{
-		{"could not read the processes: open /proc/1/task: permission denied", 1000, "sudo skein audit --for 1m"},
+		{"could not read the processes: open /box/1/task: permission denied", 1000, "sudo skein audit --for 1m"},
 		{"permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock", 1000, "log out and back in"},
 		{"Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?", 0, "sudo systemctl start docker"},
 	} {
@@ -39,7 +39,7 @@ func TestNoAdviceWhereItWouldBeWrongOrRepeated(t *testing.T) {
 		msg  string
 		euid int
 	}{
-		{"open /etc/tmpfiles.d/skein-cpu.conf: permission denied", 0},
+		{"open /box/skein-cpu.conf: permission denied", 0},
 		{"setting up the machine needs root. Run it again as: sudo skein fleet init", 1000},
 		{"there is no tuning called cpus; there are cpu, network, healthchecks", 1000},
 	} {
@@ -55,7 +55,7 @@ func TestDiePrintsTheNextStepUnderTheError(t *testing.T) {
 		t.Skip("the root-only advice is for an account that is not root; this runs as root or on Windows")
 	}
 	plainStreams(t)
-	out := capture(t, &os.Stderr, func() { Die("open /proc/1/stat: permission denied") })
+	out := capture(t, &os.Stderr, func() { Die("open /box/1/stat: permission denied") }) //nolint:forbidigo // the stream Die writes to
 	if !strings.Contains(out, "error:") || !strings.Contains(out, "sudo skein") {
 		t.Errorf("stderr:\n%s", out)
 	}

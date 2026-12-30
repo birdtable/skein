@@ -152,7 +152,7 @@
 1 internal/cli/cmd/status_held_test.go
 4 internal/cli/cmd/status_homes_test.go
 2 internal/cli/cmd/throwaway_test.go
-3 internal/cli/cmd/watchhost_test.go
+2 internal/cli/cmd/watchhost_test.go
 1 internal/domain/guard/guard_test.go
 2 internal/domain/state/holders_test.go link
 2 internal/domain/state/match_test.go link
@@ -188,11 +188,9 @@
 1 internal/plan/plan_test.go
 2 internal/plan/plan_watch_test.go
 1 internal/plan/stopped_test.go
-5 internal/surfaces/cli/root/ask_test.go
-1 internal/surfaces/cli/root/job_test.go
+4 internal/surfaces/cli/root/ask_test.go
 1 internal/surfaces/cli/root/main_test.go
 1 internal/surfaces/cli/root/root_uid_test.go
-1 internal/surfaces/cli/root/runlog_test.go
 5 internal/surfaces/cli/root/wizard_test.go
 2 internal/tooling/acceptance/access_git_test.go
 2 internal/tooling/acceptance/account_reader_test.go

@@ -1,6 +1,7 @@
 package root
 
 import (
+	"errors"
 	"os"
 	"testing"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // TestMain confines every test of the command tree: claude is the fake, there is no
@@ -29,10 +31,15 @@ func TestMain(m *testing.M) {
 		if err != nil {
 			panic(err)
 		}
-		for k, v := range map[string]string{"SKEIN_CLAUDE": claudeStandIn, "SKEIN_CSWAP_DIR": tmp + "/no-switcher", "XDG_CONFIG_HOME": tmp, "XDG_STATE_HOME": tmp + "/state"} {
+		for k, v := range map[string]string{"SKEIN_CLAUDE": claudeStandIn, "SKEIN_CSWAP_DIR": tmp + "/no-switcher"} {
 			if err := os.Setenv(k, v); err != nil {
 				panic(err)
 			}
+		}
+		// skein's folders, each by its own variable or both by one
+		own := isolate.FolderVars()
+		if err := errors.Join(os.Setenv(own.Config, tmp), os.Setenv(own.State, tmp+"/state")); err != nil {
+			panic(err)
 		}
 		// the tests' session, set once before any test, as Execute sets the run's
 		cmd.SetConsole(session(look.Terminal{}))

@@ -128,14 +128,14 @@ func TestTheEngineAndUnreadCounts(t *testing.T) {
 	if f := uitest.Run(uitest.ModelScreen(fleetsModel(w)), 80, 24).Frame; !strings.Contains(f, "unread: claude agents --json") || strings.Contains(f, "nothing running") {
 		t.Errorf("a fleet whose counts were not read is not unread with why:\n%s", f)
 	}
-	w.Fleets = []Fleet{{Name: "broken", Dir: "~/src/broken", Why: "skein.toml line 3 doesn't read", Detail: "/home/me/src/broken/skein.toml:3: cap: a string given for an integer"}}
+	w.Fleets = []Fleet{{Name: "broken", Dir: "~/src/broken", Why: "skein.toml line 3 doesn't read", Detail: "/box/src/broken/skein.toml:3: cap: a string given for an integer"}}
 	for _, counted := range []bool{false, true} {
 		w.Counted = counted
 		s := uitest.ModelScreen(fleetsModel(w))
 		if f := uitest.Run(s, 62, 24).Frame; !strings.Contains(f, "broken       unread: skein.toml line 3 doesn't read ") || strings.Contains(f, "0 agents") {
 			t.Errorf("counts %v: a fleet whose roster was not read counts its agents, or its reason is cut:\n%s", counted, f)
 		}
-		if f := uitest.Run(s, 120, 24, "enter").Frame; !strings.Contains(f, "/home/me/src/broken/skein.toml:3: cap: a string given for an integer") {
+		if f := uitest.Run(s, 120, 24, "enter").Frame; !strings.Contains(f, "/box/src/broken/skein.toml:3: cap: a string given for an integer") {
 			t.Errorf("counts %v: the fleet's own screen does not say the whole reason:\n%s", counted, f)
 		}
 	}

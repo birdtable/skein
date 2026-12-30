@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-files/trust/trusttest"
+	gp "github.com/birdtable/go-proc/service"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -26,8 +27,8 @@ const launchctl = "launchctl"
 // another manager: it renders and runs the one here alone.
 func drives(t *testing.T, m spec.ServiceManager) {
 	t.Helper()
-	if here := manager(); here != m {
-		t.Skipf("go-proc/service drives %q here, not %s", here, m) //nolint:forbidigo // tests.admission.5: a unit of another system is neither rendered nor run here
+	if manager() != m {
+		t.Skipf("go-proc/service drives %s here, not the manager under test", gp.HostManager()) //nolint:forbidigo // tests.admission.5: a unit of another system is neither rendered nor run here
 	}
 }
 
