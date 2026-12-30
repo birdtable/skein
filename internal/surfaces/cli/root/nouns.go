@@ -275,12 +275,13 @@ func forgetCmd() *cobra.Command {
 		Short: "Take a fleet off this computer's list; files stay",
 		Long: names.Expand(`Removes the fleet's entry in the machine's registry and nothing else: its
 skein.toml, its state folder and its worktrees stay. {init} in its folder
-brings it back. It asks first; with no terminal and no --yes it exits 2.
+brings it back. While an agent of the fleet runs, or may, it is refused, exit
+5, and names each. It asks first; with no terminal and no --yes it exits 2.
 
   skein {forget} acme`),
 		Args: cobra.ExactArgs(1),
-		RunE: func(_ *cobra.Command, a []string) error {
-			return withDirs(func(d paths.Dirs) int { return cmd.ProjectsForget(d, a[0]) })
+		RunE: func(c *cobra.Command, a []string) error {
+			return withDirs(func(d paths.Dirs) int { return cmd.ProjectsForget(c.Context(), d, a[0]) })
 		},
 	}, func(a []string) cmd.Question {
 		return cmd.Question{Ask: "drop " + a[0] + " from the list", Noun: "dropping a fleet"}

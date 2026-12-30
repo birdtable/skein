@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -55,7 +56,7 @@ func run(ctx context.Context, o RunOptions) int { //nolint:gocognit // the conte
 		return code
 	}
 	if !slices.Contains(fl.Tree.Kinds(), o.Kind) || slices.Contains(fl.Tree.Agents(), o.Kind) {
-		return ending.As(ending.Usage, ui.Die("%s declares no kind called %s", fl.Roster.Project, o.Kind))
+		return ending.As(ending.Usage, ui.Die("%s declares no kind called %s: %s", fl.Roster.Project, o.Kind, names.Tool+" "+names.Kind+" lists them"))
 	}
 	e, err := fl.Tree.Resolve(o.Kind)
 	if err != nil {

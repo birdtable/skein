@@ -32,7 +32,7 @@ The whole fleet has commands of its own, `skein fleet start` and `skein fleet st
 | `skein fleet report` | the morning report, since you last looked at the fleet in the app (18:00 where you never did, and for `--check`): what needs you, failures, stalls, the night in numbers, tokens and wakes over every session of the window, from skein-engine's records |
 | `skein fleet usage` | each agent's tokens over the day and the week against its ceiling, then the week's by the kind of action that spent them; a budget warns and never stops an agent |
 | `skein fleet history --check` | check the fleet's history as skein-engine keeps it, each machine's chain on its own; exit 1 where one breaks, 4 where the Engine could not be read. It only reads ([the history's chain](ledger-chain.md)) |
-| `skein fleet remove NAME` | take a fleet off the list of those skein knows; its files and state stay |
+| `skein fleet remove NAME` | take a fleet off the list of those skein knows; its files and state stay. It asks first, and is refused, exit 5, while any of its agents runs, naming them |
 
 ## Agents
 
