@@ -17,21 +17,21 @@ import (
 // person's home on the next.
 func TestAnAgentsFolderComesFromHome(t *testing.T) {
 	t.Parallel()
-	d := Dirs{Home: "/home/someone", Data: "/home/someone/.local/share/skein"}
+	d := Dirs{Home: "/box/someone", Data: "/box/someone/.local/share/skein"}
 	for _, c := range []struct{ configured, name, dir, want string }{
-		{"", "hub", "", "/home/someone/.local/share/skein/acme/agents/hub"},
-		{"~/skein/acme", "hub", "", "/home/someone/skein/acme/agents/hub"},
-		{"/srv/acme/", "builder-2", "", "/srv/acme/agents/builder-2"},
-		{"~/skein/acme", "old", "~/old/place", "/home/someone/old/place"},
+		{"", "hub", "", "/box/someone/.local/share/skein/acme/agents/hub"},
+		{"~/skein/acme", "hub", "", "/box/someone/skein/acme/agents/hub"},
+		{"/box/acme/", "builder-2", "", "/box/acme/agents/builder-2"},
+		{"~/skein/acme", "old", "~/old/place", "/box/someone/old/place"},
 	} {
 		if got, err := d.AgentDir("acme", c.configured, c.name, c.dir); err != nil || got != filepath.FromSlash(c.want) {
 			t.Errorf("home %q, %s (dir %q): %s %v, want %s", c.configured, c.name, c.dir, got, err, c.want)
 		}
 	}
-	if got, err := d.ProjectHome("acme", ""); err != nil || got != filepath.FromSlash("/home/someone/.local/share/skein/acme") {
+	if got, err := d.ProjectHome("acme", ""); err != nil || got != filepath.FromSlash("/box/someone/.local/share/skein/acme") {
 		t.Errorf("the data folder's: %s %v", got, err)
 	}
-	if got, err := d.ProjectHome("acme", "~/skein/acme"); err != nil || got != filepath.FromSlash("/home/someone/skein/acme") {
+	if got, err := d.ProjectHome("acme", "~/skein/acme"); err != nil || got != filepath.FromSlash("/box/someone/skein/acme") {
 		t.Errorf("a configured home beats the data folder: %s %v", got, err)
 	}
 	if got, err := (Dirs{}).ProjectHome("acme", ""); err == nil {
@@ -50,18 +50,18 @@ func TestAnAgentsFolderComesFromHome(t *testing.T) {
 // repos/me/docs, a folder its worktree doesn't hold.
 func TestAnAddDirIsUnderTheHomeOrThePersons(t *testing.T) {
 	t.Parallel()
-	d := Dirs{Home: "/home/someone", Data: "/data/skein"}
+	d := Dirs{Home: "/box/someone", Data: "/data/skein"}
 	for entry, want := range map[string]string{
-		"repos/me/docs":           "/data/skein/acme/repos/me/docs",
-		"~/notes":                 "/home/someone/notes",
-		"~":                       "/home/someone",
-		rooted(t, "/srv/shared/"): rooted(t, "/srv/shared"),
+		"repos/me/docs":                "/data/skein/acme/repos/me/docs",
+		"~/notes":                      "/box/someone/notes",
+		"~":                            "/box/someone",
+		rooted(t, "/box/shared") + "/": rooted(t, "/box/shared"),
 	} {
 		if got, err := d.AddDir("acme", "", entry); err != nil || got != filepath.FromSlash(want) {
 			t.Errorf("AddDir(%q) = %s %v, want %s", entry, got, err, want)
 		}
 	}
-	if got, _ := d.AddDir("acme", "/srv/acme", "repos/me/docs"); got != filepath.FromSlash("/srv/acme/repos/me/docs") {
+	if got, _ := d.AddDir("acme", "/box/acme", "repos/me/docs"); got != filepath.FromSlash("/box/acme/repos/me/docs") {
 		t.Errorf("under a configured home: %s", got)
 	}
 	if got, _ := d.Expand("~someone/x"); got != filepath.FromSlash("~someone/x") {
@@ -116,9 +116,9 @@ func TestTildeIsExpandsInverse(t *testing.T) {
 // where a path has one.
 func rooted(t *testing.T, p string) string {
 	t.Helper()
-	wd, err := os.Getwd()
+	abs, err := filepath.Abs(filepath.FromSlash(p))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return filepath.VolumeName(wd) + filepath.FromSlash(p)
+	return abs
 }

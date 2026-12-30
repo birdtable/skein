@@ -10,6 +10,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -20,10 +21,10 @@ import (
 // What it costs when this fails: one fleet's agents start with another's
 // program, or in another's config home, signed in as its account.
 func TestEachFleetsWorkReadsItsOwnEnvironment(t *testing.T) {
-	const tool = "acme-tool.exe" // a name every system takes as a program's
+	tool := proc.LocalFileName("acme-tool")
 	at := func() string {
 		dir := isolate.TempDir(t)
-		if err := os.WriteFile(filepath.Join(dir, tool), []byte("#!/bin/sh\n"), 0o700); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, tool), []byte("a program\n"), 0o700); err != nil {
 			t.Fatal(err)
 		}
 		return dir
@@ -89,11 +90,11 @@ func TestOverLaysACommandsVariablesOnTheEnvironmentCarried(t *testing.T) {
 	if want := []string{"KEPT=yes", "PATH=/caller/bin"}; !slices.Equal(e.List(), want) || e.Dir() != "/fleet" {
 		t.Errorf("the Command runs in %q with %q, want /fleet with %q", e.Dir(), e.List(), want)
 	}
-	windows := With(t.Context(), "", []string{"Path=/fleet/bin", "Temp=/fleet/tmp"})
-	if ctx, err = Over(windows, map[string]string{"PATH": "", "TEMP": "/caller/tmp"}); err != nil {
+	windows := With(t.Context(), "", []string{"Path=/fleet/bin", "Acme_Dir=/fleet/dir"})
+	if ctx, err = Over(windows, map[string]string{"PATH": "", "ACME_DIR": "/caller/dir"}); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := from(t, ctx).List(), []string{"TEMP=/caller/tmp"}; !slices.Equal(got, want) {
+	if got, want := from(t, ctx).List(), []string{"ACME_DIR=/caller/dir"}; !slices.Equal(got, want) {
 		t.Errorf("over names written in another case the Command runs with %q, want %q", got, want)
 	}
 	own, err := Over(t.Context(), map[string]string{"TMUX_TMPDIR": "/caller"})
@@ -120,8 +121,8 @@ func TestOverLaysACommandsVariablesOnTheEnvironmentCarried(t *testing.T) {
 // it was never meant to hold.
 func TestOnlyIsTheVariablesNamed(t *testing.T) {
 	t.Parallel()
-	e := from(t, With(t.Context(), "", []string{"PATH=/bin", "SECRET=x", "BAD=a\x00b"}))
-	if got, want := e.Only("PATH", "UNSET", "BAD"), []string{"PATH=/bin"}; !slices.Equal(got, want) {
+	e := from(t, With(t.Context(), "", []string{"PATH=/box/bin", "SECRET=x", "BAD=a\x00b"}))
+	if got, want := e.Only("PATH", "UNSET", "BAD"), []string{"PATH=/box/bin"}; !slices.Equal(got, want) {
 		t.Errorf("a child is handed %q, want %q", got, want)
 	}
 }
@@ -135,7 +136,7 @@ func TestOnlyHandsOnAVariableOnceAsItIsSet(t *testing.T) {
 	t.Parallel()
 	asked := []string{"PATH", "HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy"}
 	for name, c := range map[string]struct{ set, want []string }{
-		"one of each":               {[]string{"Path=/bin", "HTTPS_PROXY=a", "no_proxy=b"}, []string{"PATH=/bin", "HTTPS_PROXY=a", "no_proxy=b"}},
+		"one of each":               {[]string{"Path=/box/bin", "HTTPS_PROXY=a", "no_proxy=b"}, []string{"PATH=/box/bin", "HTTPS_PROXY=a", "no_proxy=b"}},
 		"both":                      {[]string{"HTTPS_PROXY=a", "https_proxy=b"}, []string{"HTTPS_PROXY=a", "https_proxy=b"}},
 		"in neither spelling asked": {[]string{"Https_Proxy=a"}, []string{"HTTPS_PROXY=a"}},
 	} {

@@ -42,7 +42,7 @@ func TestAProgramIsGatedInAnyCase(t *testing.T) {
 	for _, c := range []struct{ line, rule string }{
 		{"GIT push origin main", pushes},
 		{"Git -C ../shop push", pushes},
-		{"/usr/bin/GIT push", pushes},
+		{"/box/bin/GIT push", pushes},
 		{`'C:\tools\git\cmd\git' push`, pushes},
 		{"env GIT push", pushes},
 		{"GH pr merge 7", merges},
@@ -53,7 +53,7 @@ func TestAProgramIsGatedInAnyCase(t *testing.T) {
 		{"git PUSH", ""},
 		{"gh pr MERGE 7", ""},
 		{"NOTGIT push", ""},
-		{"/usr/bin/GITK push", ""},
+		{"/box/bin/GITK push", ""},
 	} {
 		if rule, _, err := Gated([]string{pushes, merges, builds, clones}, c.line); err != nil || rule != c.rule {
 			t.Errorf("%q: gated by %q (%v), want %q", c.line, rule, err, c.rule)

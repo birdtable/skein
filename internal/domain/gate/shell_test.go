@@ -31,7 +31,7 @@ func TestAPushIsGatedAndAMentionIsNot(t *testing.T) {
 		"echo `git push`",
 		`echo "$(git push)"`,
 		"eval git push",
-		"/usr/bin/git push",
+		"/box/bin/git push",
 		"git push 2>&1 | tee log",
 		"true &&\n  git push",
 		"git push 'unterminated",

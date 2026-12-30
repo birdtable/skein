@@ -14,7 +14,7 @@ import (
 // skein job only ignores makes the whole file an error.
 func TestAJobsEnvTableIsReadAndChecked(t *testing.T) {
 	t.Parallel()
-	c, err := parseMachine("machine.toml", []byte("[jobs.tests]\nslots = 2\ncores = 2\nenv = { GOMAXPROCS = \"${SKEIN_CORES}\", GOFLAGS = \"${GOFLAGS} -p=${SKEIN_CORES}\", TMPDIR = \"/var/x\" }\n"))
+	c, err := parseMachine("machine.toml", []byte("[jobs.tests]\nslots = 2\ncores = 2\nenv = { GOMAXPROCS = \"${SKEIN_CORES}\", GOFLAGS = \"${GOFLAGS} -p=${SKEIN_CORES}\", TMPDIR = \"/box/x\" }\n"))
 	if err != nil {
 		t.Fatal(err)
 	}

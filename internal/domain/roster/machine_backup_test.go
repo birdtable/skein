@@ -26,7 +26,7 @@ func TestBackupNamesAFolderAndKeepsOneOrMore(t *testing.T) {
 	if err != nil || c.Backup.To != "~/backups" || c.BackupKeep() != DefaultBackupKeep {
 		t.Fatalf("to alone: %+v keep %d, %v", c.Backup, c.BackupKeep(), err)
 	}
-	if c, err = read("[backup]\nto = '" + rooted(t, "/mnt/b") + "'\nkeep = 2\n"); err != nil || c.BackupKeep() != 2 {
+	if c, err = read("[backup]\nto = '" + rooted(t, "/box/b") + "'\nkeep = 2\n"); err != nil || c.BackupKeep() != 2 {
 		t.Fatalf("to and keep: keep %d, %v", c.BackupKeep(), err)
 	}
 	for body, want := range map[string]string{
