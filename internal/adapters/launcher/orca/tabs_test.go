@@ -49,6 +49,10 @@ func restarted(t *testing.T) (*Launcher, string) {
 // locks an agent out for it, or starts a second copy of the agent.
 func TestAnOldTabInUseIsLeft(t *testing.T) {
 	node, claude, wsl := proc.LocalFileName("node"), proc.LocalFileName("claude"), proc.LocalFileName("wsl")
+	inWSL, asWSL := wsl, ""
+	if !elsewhere(wsl) { // a program like any other on this system
+		inWSL, asWSL = "", wsl
+	}
 	for name, c := range map[string]struct {
 		procs   held
 		mark    string // a file in the terminal's folder
@@ -62,8 +66,8 @@ func TestAnOldTabInUseIsLeft(t *testing.T) {
 		"a program for the shell": {procs: held{shell: "vim"}, left: "vim"},
 		"the agent's program":     {procs: held{child: claude}, refused: claude},
 		"the agent for the shell": {procs: held{shell: "claude"}, refused: "claude"},
-		"a Linux nobody looks in": {procs: held{child: wsl}, refused: wsl},
-		"a Linux for the shell":   {procs: held{shell: wsl}, refused: wsl},
+		"a Linux nobody looks in": {procs: held{child: wsl}, refused: inWSL, left: asWSL},
+		"a Linux for the shell":   {procs: held{shell: wsl}, refused: inWSL, left: asWSL},
 		"no pid read":             {fail: "diagnostics", refused: "unread"},
 	} {
 		t.Run(name, func(t *testing.T) {

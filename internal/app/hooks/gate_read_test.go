@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -77,11 +78,13 @@ func TestAPushInAVariablesTextIsHeld(t *testing.T) {
 	}{
 		{"x='git push'; $x", true},
 		{`x='git push'; eval "$x"`, true},
-		{"x='a[$(git push)]'; echo $((x))", true},
-		{"x='a[$(git push)]'; [[ x -eq 0 ]]", true},
-		{"x='a[$(git push)]'; declare -i y=x", true},
 		{`m='git push later'; git commit -m "$m"`, false},
 		{"x='git status'; $x", false},
+		{"x='git  push \"a'; eval \"$x\"", true},
+		{"x='{git,a}{b,c} push'; eval \"$x\"", true},
+		{"x='ls $(# a\ntrue)'; bash -c \"$x\"", true},
+		{"x='it is \"so'; echo \"$x\"", false},
+		{"x='/w/a (b)/tool'; \"$x\" run", false},
 	} {
 		t.Run(c.line, func(t *testing.T) {
 			t.Parallel()
@@ -93,6 +96,48 @@ func TestAPushInAVariablesTextIsHeld(t *testing.T) {
 				t.Errorf("%q: the refusal does not name the variable, or what to write: %q", c.line, r.Deny)
 			}
 		})
+	}
+}
+
+// A line that can't be read is held in every phase, with a roster that loads
+// or one that does not, whether or not a word of it names a push, and nothing
+// is read for it. The refusal says what to write instead and quotes nothing of
+// the line, since it is recorded.
+//
+// What it costs when this fails: a push in a line the gate can't read goes
+// out unjudged.
+func TestALineTheGateCannotReadIsHeld(t *testing.T) {
+	t.Parallel()
+	for _, line := range []string{
+		"echo 'hello",
+		"git push origin main 'hello",
+		"hello $(# a\ndate)",
+		"alias hello=ls",
+		"hello='a[$(git push)]'; echo $((hello))",
+		"hello='a[$(git push)]'; [[ hello -eq 0 ]]",
+		"hello='a[$(git push)]'; declare -i y=hello",
+		"skein job a -- bash -c \"echo 'hello\"",
+	} {
+		for _, tool := range []string{ToolBash, guard.MonitorTool} {
+			for _, body := range []string{pausedFile, ""} {
+				w := newGuardWorld(t, "builder-2", body)
+				asked := 0
+				w.d.Default = func(context.Context, string) (string, error) { asked++; return "main", nil }
+				w.d.PushedRoster = func(context.Context, string, string, string, bool) (bool, error) { asked++; return true, nil }
+				if body == "" {
+					w.d.Load = func(string) (*Project, error) { return nil, errors.New("skein.toml does not load") }
+				}
+				in := bashEvent(line)
+				in.Tool = tool
+				r := Gate(in, nil, w.d)
+				if !strings.Contains(r.Deny, "can't be read") || !strings.Contains(r.Deny, "put a long text or a script in a file") || !strings.Contains(r.Deny, "git -C <path> push <remote> <branch>") {
+					t.Errorf("%s %q: %q does not refuse it and say what to write", tool, line, r.Deny)
+				}
+				if strings.Contains(r.Deny, "hello") || asked != 0 || w.phase.Calls != 0 || len(w.events) != 1 {
+					t.Errorf("%s %q: %q, %d reads for its push, the phase %d times, recorded %v", tool, line, r.Deny, asked, w.phase.Calls, w.events)
+				}
+			}
+		}
 	}
 }
 

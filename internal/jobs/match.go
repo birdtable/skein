@@ -207,6 +207,14 @@ func Outside(jobs map[string]roster.Job, name string, argv []string) (Need, bool
 	return Need{}, false
 }
 
+// Unread is why argv, a skein job's command, can't be read as a shell line,
+// nil where it can. Outside can't say which job such a command needs, so
+// skein job runs none.
+func Unread(argv []string) error {
+	_, err := gate.Commands(script(argv))
+	return err
+}
+
 // script is argv as one line a shell reads: a shell's -c script as it is,
 // or each word quoted by go-shell's shell.Quote; a word no line
 // carries leaves the words as they are, for the match alone.

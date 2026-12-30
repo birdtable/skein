@@ -249,7 +249,10 @@ func (l *Launcher) write(project, agent string, d shell.Dialect, text string) (f
 	return startFile{path: filepath.Join(dir, name)}, nil
 }
 
-// run is terminal create's flags that run f.
+// run is terminal create's flags that run f. For cmd the line starts with a
+// double quote where the path needs one, and cmd /c would take that off. Orca
+// never runs it so: it types a line with a double quote in it into the cmd it
+// started, and puts any other after that cmd's own /K (Orca 1.4.259).
 func (f startFile) run(d shell.Dialect) ([]string, error) {
 	if d == shell.Cmd {
 		line, err := shell.Quote(d, []string{f.path})

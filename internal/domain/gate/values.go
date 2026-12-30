@@ -10,11 +10,17 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
+// UnreadText is Valued's answer, in a rule's place, for a variable's text that
+// the line runs and the gate can't read: what it runs is not known, so it is
+// held, never let through.
+const UnreadText = "text that can't be read"
+
 // maxScripts bounds how many scripts Valued makes of a line's variables.
 const maxScripts = 200
 
 // Valued is the first rule of patterns that a command of line runs from the
-// text of a variable the line sets, and the variable's name; "" for none, and
+// text of a variable the line sets, or UnreadText where that text can't be
+// read, and the variable's name; "" for none, and
 // for a line that can't be read, which Gated holds itself. A variable's text
 // is read where Bash runs it: as a command's program, in what eval, trap or a
 // shell is given, and, for the substitutions in it, where Bash does a sum. As
@@ -54,6 +60,8 @@ var (
 	assigns = regexp.MustCompile(`(^|[\s;&|(){}'"])[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?\+?=`)
 	ident   = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
 	intFlag = regexp.MustCompile(`^-[A-Za-z]*i`)
+	// rereads is a line that names what reads a word it is given as a script: a shell, eval, trap or env -S.
+	rereads = regexp.MustCompile(`(?i)(^|[^\w.-])(eval|trap|env|` + strings.Join(Shells(), "|") + `)(\.exe)?($|[^\w.-])`)
 	// ref is a variable's expansion, its name the first group or the second.
 	ref = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)[^{}]*\}|\$([A-Za-z_][A-Za-z0-9_]*)`)
 )
@@ -199,17 +207,14 @@ func (v *values) runs(script string, depth int) (rule, name string) {
 // command is the rule words, one command with its variables filled in, is held
 // by. Only a program that came of a variable, whose text is read again as
 // eval's is, and a shell, which reads a script, are read as a script; any other
-// is matched as it stands.
+// is matched as it stands. Text that can't be read is held only where the line
+// has something that reads it as a script: Bash itself only splits it into words.
 func (v *values) command(words []string, again bool, depth int) string {
 	if len(words) == 0 {
 		return ""
 	}
 	if sh, _ := Shell(words); !again && sh == "" {
-		c := ReadCommand(Words(words))
-		if i := slices.IndexFunc(v.patterns, c.Match); i >= 0 {
-			return v.patterns[i]
-		}
-		return ""
+		return v.matched(words)
 	}
 	out := make([]string, len(words))
 	for i, w := range words {
@@ -217,7 +222,20 @@ func (v *values) command(words []string, again bool, depth int) string {
 			out[i] = w
 		}
 	}
-	return v.reads(strings.Join(out, " "), depth)
+	rule := v.reads(strings.Join(out, " "), depth)
+	if rule == UnreadText && !rereads.MatchString(v.line) {
+		return v.matched(strings.Fields(strings.Join(words, " ")))
+	}
+	return rule
+}
+
+// matched is the first rule that holds words as they stand.
+func (v *values) matched(words []string) string {
+	c := ReadCommand(Words(words))
+	if i := slices.IndexFunc(v.patterns, c.Match); i >= 0 {
+		return v.patterns[i]
+	}
+	return ""
 }
 
 // reads is the rule script is held by, itself or by what its variables hold.
@@ -231,10 +249,14 @@ func (v *values) reads(script string, depth int) string {
 	if depth >= MaxDepth || len(v.seen) > maxScripts {
 		return v.worded()
 	}
-	rule, _, _ := Gated(v.patterns, script) //nolint:errcheck // a script that can't be read is held by its words, which rule says
-	if rule == "" {
-		rule, _ = v.runs(script, depth+1)
+	rule, _, err := Gated(v.patterns, script)
+	switch {
+	case rule != "":
+		return rule
+	case err != nil:
+		return UnreadText
 	}
+	rule, _ = v.runs(script, depth+1)
 	return rule
 }
 
