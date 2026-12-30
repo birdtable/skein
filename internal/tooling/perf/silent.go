@@ -36,10 +36,12 @@ var silentUnits = []struct{ figure, unit string }{ //nolint:gochecknoglobals // 
 }
 
 // The cells a table of perf's prints for a figure not read and for one
-// held to no limit, the budget run's and the silent budget's alike.
+// held to no limit, the budget run's and the silent budget's alike, and for
+// one whose limit is by CPU and has none for this run's.
 const (
 	unreadCell  = "unread"
 	noLimitCell = "no limit"
+	notHeldCell = "not held"
 )
 
 // unitOf is figure's unit, and whether the run measures it.
@@ -67,9 +69,27 @@ type Figure struct {
 // most it may measure, which only falls; and Target, the design's figure,
 // printed beside it and held to nothing. A figure with no Limit is printed
 // and not held.
+//
+// A figure that moves with the machine has a limit for each CPU it was read
+// on instead, ByCPU, by the model's name as RunnerCPU gives it. On picks the
+// run's own, CPU, into Limit.
 type SilentLimit struct {
-	Limit  *float64 `json:"limit,omitempty"`
-	Target *float64 `json:"target,omitempty"`
+	Limit  *float64           `json:"limit,omitempty"`
+	ByCPU  map[string]float64 `json:"limit_by_cpu,omitempty"`
+	Target *float64           `json:"target,omitempty"`
+	CPU    string             `json:"-"`
+}
+
+// notHeld is why a limit by CPU holds nothing in this run, "" where it does,
+// and for a figure whose limit is not by CPU.
+func (l SilentLimit) notHeld() string {
+	switch {
+	case l.Limit != nil || l.ByCPU == nil:
+		return ""
+	case l.CPU == "":
+		return "the runner's CPU was not read, and the limit is by CPU"
+	}
+	return "no limit for the runner's CPU, " + l.CPU
 }
 
 // SilentLimits are the silent budget's limits, by figure, then by whose. A
@@ -91,6 +111,37 @@ func ReadSilentLimits() (SilentLimits, error) {
 	return l, nil
 }
 
+// On is l as a run on cpu is held to it: each limit by CPU is that model's,
+// and none where the model has none or cpu is "", not read. Every other limit
+// is the same on any CPU.
+func (l SilentLimits) On(cpu string) SilentLimits {
+	out := SilentLimits{}
+	for figure, by := range l {
+		out[figure] = map[string]SilentLimit{}
+		for of, lim := range by {
+			if lim.ByCPU != nil {
+				lim.CPU, lim.Limit = cpu, nil
+				if most, ok := lim.ByCPU[cpu]; ok {
+					lim.Limit = &most
+				}
+			}
+			out[figure][of] = lim
+		}
+	}
+	return out
+}
+
+// RunnerCPU is the CPU's model in what lscpu printed, as the hosted run's
+// "runner CPU:" line names it, "" where it says none.
+func RunnerCPU(lscpu string) string {
+	for line := range strings.Lines(lscpu) {
+		if name, ok := strings.CutPrefix(strings.TrimSpace(line), "Model name:"); ok {
+			return strings.TrimSpace(name)
+		}
+	}
+	return ""
+}
+
 // anyTable is the rows' limit of each table silent.json does not name, so a
 // table that starts to grow is over a limit nobody had to write.
 const anyTable = "*"
@@ -107,15 +158,19 @@ func (l SilentLimits) held(f Figure) SilentLimit {
 // CheckSilent is each limit measured breaks, one line each, in measured's
 // order: none is a pass. A figure over its limit breaks it; so does a figure
 // not read that has a limit, since a read that fails would otherwise hold
-// nothing; and so does a limit no figure measured answers, which holds
-// nothing either.
+// nothing; so does a limit by CPU where the CPU was not read; and so does a
+// limit no figure measured answers, which holds nothing either. A CPU that was
+// read and has no limit breaks none: SilentTable says the figure is not held.
 func CheckSilent(measured []Figure, limits SilentLimits) []string {
 	var out []string
 	seen := map[[2]string]bool{}
 	for _, f := range measured {
 		seen[[2]string{f.Name, f.Of}] = true
-		most := limits.held(f).Limit
+		l := limits.held(f)
+		most := l.Limit
 		switch {
+		case most == nil && l.ByCPU != nil && l.CPU == "":
+			out = append(out, fmt.Sprintf("%s %s: %s", f.Of, f.Name, l.notHeld()))
 		case most == nil:
 		case !f.Read:
 			out = append(out, fmt.Sprintf("%s %s: unread (%s), and its limit of %s holds nothing unread", f.Of, f.Name, f.Unread, figureNum(*most)))
@@ -135,7 +190,8 @@ func CheckSilent(measured []Figure, limits SilentLimits) []string {
 }
 
 // SilentTable is the measured figures, a row each: what was measured, its
-// limit and its target, or why it was not read. what names the run.
+// limit and its target, or why it was not read, or not held on this run's CPU.
+// what names the run.
 func SilentTable(what string, measured []Figure, limits SilentLimits) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "silent budget: %s\n", what)
@@ -143,13 +199,20 @@ func SilentTable(what string, measured []Figure, limits SilentLimits) string {
 	for _, f := range measured {
 		l := limits.held(f)
 		unit, _ := unitOf(f.Name)
-		v := unreadCell
+		v, none := unreadCell, noLimitCell
 		if f.Read {
 			v = figureNum(f.Value)
 		}
-		fmt.Fprintf(&b, "%-14s %-8s %12s %10s %10s  %s", f.Name, f.Of, v, orNone(l.Limit, noLimitCell), orNone(l.Target, "-"), unit)
+		why := l.notHeld()
+		if why != "" {
+			none = notHeldCell
+		}
+		fmt.Fprintf(&b, "%-14s %-8s %12s %10s %10s  %s", f.Name, f.Of, v, orNone(l.Limit, none), orNone(l.Target, "-"), unit)
 		if !f.Read {
 			fmt.Fprintf(&b, "  (%s)", f.Unread)
+		}
+		if why != "" {
+			fmt.Fprintf(&b, "  (%s: %s)", notHeldCell, why)
 		}
 		b.WriteString("\n")
 	}
