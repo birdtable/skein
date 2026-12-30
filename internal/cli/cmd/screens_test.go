@@ -15,9 +15,10 @@ import (
 	"github.com/birdtable/go-console/ui"
 
 	"github.com/birdtable/skein/internal/adapters/proc"
-	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/screens"
 )
@@ -155,6 +156,16 @@ func TestTheREADMEsScreensAreWhatTheCommandsPrint(t *testing.T) {
 			t.Helper()
 			dryRun(t, true)
 			swap(t, &loginServiceHere, true)
+			// the floor's file is where a Linux has it, so every system draws one
+			// picture: macOS's path has a space, and wraps on it
+			here := rosterPolicy
+			swap(t, &rosterPolicy, func(tree *roster.Tree, writes bool) *plan.PolicyFloor {
+				f := here(tree, writes)
+				if f != nil {
+					f.Path = "/etc/claude-code/managed-settings.json"
+				}
+				return f
+			})
 			// and a release's, with skein-engine beside skein, so the fleet is registered
 			swap(t, &Runnable, func(string) bool { return true })
 			fresh = [2]string{freshMachine(t), isolate.TempDir(t)}
@@ -166,8 +177,7 @@ func TestTheREADMEsScreensAreWhatTheCommandsPrint(t *testing.T) {
 	for _, s := range cases {
 		fresh = [2]string{}
 		t.Run(s.name, func(t *testing.T) {
-			// init names the floor's file where this system has it: the picture is a Linux one's
-			out := strings.ReplaceAll(painted(t, s.hello, s.run(t)), claude.ManagedPath(), "/etc/claude-code/managed-settings.json")
+			out := painted(t, s.hello, s.run(t))
 			if !strings.Contains(out, "\x1b[") {
 				t.Fatalf("%s printed no colour:\n%s", s.title, out)
 			}
