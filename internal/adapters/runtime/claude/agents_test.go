@@ -48,8 +48,12 @@ func TestTheListReadsEveryVersionsShape(t *testing.T) {
 		{"2.1.312.json", 0, []want{{contract.Working, "", ""}, {contract.Idle, "", ""}}},
 		// The shape read live from 2.1.340, its values made up
 		{"2.1.340.json", 0, []want{{contract.Working, "", ""}, {contract.WaitingOnYou, "dialog open", ""}, {contract.Idle, "", ""}}},
-		// The shape read live from 2.1.355, the release's, its values made up
+		// The shape read live from 2.1.355, its values made up
 		{"2.1.355.json", 0, []want{{contract.Working, "", ""}, {contract.Idle, "", ""}}},
+		// The shape read live from 2.1.358, the release's, its values made up.
+		// Its background entry has no status, which is counted unread; its
+		// state says it waits.
+		{"2.1.358.json", 0, []want{{contract.Working, "", ""}, {contract.Idle, "", ""}, {contract.WaitingOnYou, "", "status"}}},
 		{"2.1.200-older.json", 0, []want{{contract.Working, "", "kind"}, {contract.WaitingOnYou, "", "kind"}}},
 		{"2.2.0-newer.json", 0, []want{{contract.Working, "", ""}, {contract.Idle, state.Parked, ""}, {contract.Unknown, "", ""}, {contract.StoppedUnexpectedly, "", ""}}},
 		{"3.0.0-renamed.json", 1, []want{{contract.Unknown, "", "sessionId,kind,status,pid,startedAt"}, {contract.Idle, "", ""}}},
@@ -68,6 +72,24 @@ func TestTheListReadsEveryVersionsShape(t *testing.T) {
 				t.Errorf("%s #%d: %s %q unread %v (%s), want %s %q %s", tc.file, i, d.State, d.Note, got[i].Unread, d.Why, w.state, w.note, w.unread)
 			}
 		}
+	}
+}
+
+// A background session is read by its id and state, with no process.
+//
+// What it costs when this fails: a session that waits in the background
+// cannot be named or told from one that ended.
+func TestABackgroundEntryWithNoProcessIsRead(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("testdata", "compat", "2.1.358.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := ParseAgents(b)
+	if err != nil || len(got) != 3 {
+		t.Fatalf("%d entries, %v", len(got), err)
+	}
+	if r := got[2].Record; r.Kind != "background" || r.ShortID != "a1b2c3d4" || r.BgState != "blocked" || r.PID != 0 {
+		t.Errorf("read %+v", r)
 	}
 }
 
