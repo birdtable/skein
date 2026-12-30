@@ -38,6 +38,8 @@ func TestAShellIsKnownByAnyNameToTheJobs(t *testing.T) {
 		"cat run.sh | bash -eo pipefail":     true,
 		"cat run.sh | bash -s -- --version":  true,
 		"cat run.sh | bash -eo pipefail a":   false,
+		`bash -c "ls || :"`:                  false,
+		`bash -c "while :; do ls; done"`:     false,
 	} {
 		if got := Needs(js, line); (len(got) == 1 && got[0].Unseen) != unseen || (len(got) > 0) != unseen {
 			t.Errorf("%q needs %+v, want an unseen script's slot %v", line, got, unseen)
@@ -55,5 +57,22 @@ func TestAShellIsKnownByAnyNameToTheJobs(t *testing.T) {
 	}
 	if part := wrapsOwn(js, "skein job check -- bash -c 'echo task verify'"); part != "" {
 		t.Errorf("a run that takes no slot of its own was held: %q", part)
+	}
+}
+
+// A shell given its script by -c reads none from its standard input, whatever
+// commands the script has, the empty command : among them.
+//
+// What it costs when this fails: a light script takes a heavy job's slot, or
+// waits for one.
+func TestAScriptsOwnCommandsAreNotTakenForItsInput(t *testing.T) {
+	t.Parallel()
+	for _, script := range []string{"ls || :", "while :; do ls; done", ":"} {
+		if unseenShell([]string{"bash", "-c", script}) {
+			t.Errorf("bash -c %q is taken for a shell that reads its input", script)
+		}
+	}
+	if !unseenShell([]string{"bash"}) {
+		t.Error("a bare bash is not seen to read its input")
 	}
 }

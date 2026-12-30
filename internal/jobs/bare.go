@@ -15,6 +15,10 @@ import (
 	"github.com/birdtable/skein/internal/domain/roster"
 )
 
+// probe is the command unseenShell's here-string holds: a word no script
+// writes, since a -c script's own commands are read beside it.
+const probe = "skein-reads-its-standard-input"
+
 // unseenShell is whether words, one simple command, is a shell that reads its
 // script from its standard input, or may. go-shell knows each shell's options
 // and the names of that input on every system: it gives a here-string's command
@@ -29,8 +33,8 @@ func unseenShell(words []string) bool {
 	if err != nil {
 		return false // no line carries it
 	}
-	cmds, err := gate.Commands(line + " <<<:")
-	return err != nil || slices.ContainsFunc(cmds, func(c []string) bool { return len(c) == 1 && c[0] == ":" })
+	cmds, err := gate.Commands(line + " <<<" + probe)
+	return err != nil || slices.ContainsFunc(cmds, func(c []string) bool { return len(c) == 1 && c[0] == probe })
 }
 
 // lookup is `command -v name`, which runs nothing: go-shell takes command
