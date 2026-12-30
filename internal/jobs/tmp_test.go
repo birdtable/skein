@@ -33,6 +33,26 @@ func giveTemp(t *testing.T, dir string) {
 	}
 }
 
+// tempVars are the names a system's programs read their temp folder by, as
+// go-proc lists them.
+func tempVars(t *testing.T) []string {
+	t.Helper()
+	vars, err := proc.TempEnv(proc.NeutralDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, kv := range vars {
+		vars[i], _, _ = strings.Cut(kv, "=")
+	}
+	return vars
+}
+
+// tempNow is the temp folder this process is given now.
+func tempNow(t *testing.T) string {
+	t.Helper()
+	return os.Getenv(tempVars(t)[0])
+}
+
 // A heavy run gets a TMPDIR of its own, made under the short root, and
 // once the run ends, killed mid-test among them, that folder is gone with
 // the go-build and testkit folders the run left in it, a read-only one
@@ -47,7 +67,7 @@ func TestAKilledRunLeavesNoTempFolders(t *testing.T) { //nolint:paralleltest // 
 	root := isolate.TempDir(t)
 	var seen string
 	killed := func(context.Context, io.Writer, []string, ...func(string) error) (int, error) {
-		seen = os.Getenv("TMPDIR")
+		seen = tempNow(t)
 		for _, d := range []string{"go-build123/b001", "testkit-456"} {
 			if err := os.MkdirAll(filepath.Join(seen, d), 0o700); err != nil {
 				t.Fatal(err)
@@ -76,7 +96,7 @@ func TestAKilledRunLeavesNoTempFolders(t *testing.T) { //nolint:paralleltest // 
 			t.Errorf("%s holds %v", d, left)
 		}
 	}
-	if got := os.Getenv("TMPDIR"); got != outer {
+	if got := tempNow(t); got != outer {
 		t.Errorf("TMPDIR is %s after the run, want %s", got, outer)
 	}
 
@@ -114,7 +134,7 @@ func TestARunsTMPDIRHoldsAToolsSocket(t *testing.T) { //nolint:paralleltest // s
 	}
 	var socket string
 	tsx := func(context.Context, io.Writer, []string, ...func(string) error) (int, error) {
-		socket = filepath.Join(os.Getenv("TMPDIR"), "tsx-4294967294", "4194304.pipe")
+		socket = filepath.Join(tempNow(t), "tsx-4294967294", "4194304.pipe")
 		return 0, nil
 	}
 	if _, err := Hold(context.Background(), tsx, Run{Job: "heavy-test", Argv: []string{"npx", "tsx", "gate.ts"}}); err != nil {
@@ -138,7 +158,7 @@ func TestARunsTMPDIRHoldsAToolsSocket(t *testing.T) { //nolint:paralleltest // s
 // make a load of 60 on 15 cores, and the Engine's hooks miss their answer.
 func TestAJobsCoresAndEnvReachItsRunAndAreSetBack(t *testing.T) {
 	t.Setenv("GOFLAGS", "-mod=mod")
-	t.Setenv("TMPDIR", isolate.TempDir(t))
+	giveTemp(t, isolate.TempDir(t))
 	t.Setenv(kspec.EnvCores, "2") // the session's, as a start sets it
 	var procs, flags, cores string
 	var hasProcs, hasCores bool
@@ -178,11 +198,11 @@ func TestAJobsCoresAndEnvReachItsRunAndAreSetBack(t *testing.T) {
 // expand reads ${NAME} alone: a bare $ and an unclosed ${ stay as typed.
 func TestAJobsEnvExpandsOnlyBracedNames(t *testing.T) {
 	t.Parallel()
-	get := map[string]string{"SKEIN_CORES": "3", "DIR": "/srv/acme"}
+	get := map[string]string{"SKEIN_CORES": "3", "DIR": "/box/acme"}
 	for in, want := range map[string]string{
 		"${SKEIN_CORES}":        "3",
 		"-p=${SKEIN_CORES} -v":  "-p=3 -v",
-		"${DIR}/x ${UNSET}y":    "/srv/acme/x y",
+		"${DIR}/x ${UNSET}y":    "/box/acme/x y",
 		"$SKEIN_CORES $$ cost$": "$SKEIN_CORES $$ cost$",
 		"a ${SKEIN_CORES":       "a ${SKEIN_CORES",
 	} {
@@ -234,17 +254,17 @@ func TestARunsTempRootIsTheShortFolderElseTheOneGiven(t *testing.T) {
 // What it costs when this fails: a program that reads TEMP alone writes its
 // build and test folders where no run's end removes them, or the command
 // after the run inherits a temp folder that is gone.
-func TestARunsTempFolderIsNamedByEveryVariableAndPutBack(t *testing.T) {
+func TestARunsTempFolderIsNamedByEveryVariableAndPutBack(t *testing.T) { //nolint:paralleltest // serial: giveTemp sets this process's temp folder with t.Setenv
 	outer := isolate.TempDir(t)
-	t.Setenv("TMPDIR", outer)
-	t.Setenv("TMP", outer)
-	t.Setenv("TEMP", "")
-	if err := os.Unsetenv("TEMP"); err != nil {
+	giveTemp(t, outer)
+	vars := tempVars(t)
+	set, unset := vars[:len(vars)-1], vars[len(vars)-1]
+	if err := os.Unsetenv(unset); err != nil { // giveTemp puts it back when the test ends
 		t.Fatal(err)
 	}
 	seen := map[string]string{}
 	run := func(context.Context, io.Writer, []string, ...func(string) error) (int, error) {
-		for _, k := range []string{"TMPDIR", "TMP", "TEMP"} {
+		for _, k := range vars {
 			seen[k] = os.Getenv(k)
 		}
 		return 0, nil
@@ -256,17 +276,17 @@ func TestARunsTempFolderIsNamedByEveryVariableAndPutBack(t *testing.T) {
 		t.Fatalf("the run read %d variables, want 3", len(seen))
 	}
 	for k, v := range seen {
-		if v == "" || v == outer || v != seen["TMPDIR"] {
-			t.Errorf("the run's %s was %q, want the run's own folder %q", k, v, seen["TMPDIR"])
+		if v == "" || v == outer || v != seen[vars[0]] {
+			t.Errorf("the run's %s was %q, want the run's own folder %q", k, v, seen[vars[0]])
 		}
 	}
-	for _, k := range []string{"TMPDIR", "TMP"} {
+	for _, k := range set {
 		if got := os.Getenv(k); got != outer {
 			t.Errorf("%s is %q after the run, want %q", k, got, outer)
 		}
 	}
-	if got, set := os.LookupEnv("TEMP"); set {
-		t.Errorf("TEMP, unset before the run, is %q after it", got)
+	if got, had := os.LookupEnv(unset); had {
+		t.Errorf("%s, unset before the run, is %q after it", unset, got)
 	}
 }
 
@@ -337,7 +357,7 @@ func TestARunKeepsWhatSkeinJobSetsOverTheJobsEnvTable(t *testing.T) { //nolint:p
 // say it waits behind its own wrapper, or a quick run's is told it is inside a
 // slot it does not hold.
 func TestAHeldRunIsToldItsSlotAndAnyOtherNone(t *testing.T) {
-	t.Setenv("TMPDIR", isolate.TempDir(t))
+	giveTemp(t, isolate.TempDir(t))
 	t.Setenv(kspec.EnvJob, "push/0/1") // the caller's own, a run it is inside
 	var mark string
 	var set bool

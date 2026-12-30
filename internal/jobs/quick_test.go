@@ -52,7 +52,7 @@ func TestQuickPackagesIsAFewPackagesOfGoTest(t *testing.T) {
 		{"go test -count=1 -run TestX ./internal/jobs ./internal/machine", true},
 		{"go test -run Foo -timeout 60s ./a ./b ./c", true},
 		{"GOFLAGS=-p=2 go test ./a", true},
-		{"/usr/local/go/bin/go test ./a ./b", true},
+		{"/box/go/bin/go test ./a ./b", true},
 		{"go test ./a ./b ./c ./d", false},
 		{"go test ./...", false},
 		{"go test ./internal/...", false},
