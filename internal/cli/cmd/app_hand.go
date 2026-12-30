@@ -106,7 +106,7 @@ func freeInApp(d paths.Dirs, name, roster string) error {
 	e, ok, err := registry.Lookup(d, name)
 	switch {
 	case errors.Is(err, spec.ErrEngineDown):
-		return fmt.Errorf("the Engine is down, so whether another fleet here is called %s is not known: run %s first", name, names.Tool+" "+names.EngineStart)
+		return fmt.Errorf("the Engine isn't running, so whether another fleet here is called %s is not known: run %s first", name, names.Tool+" "+names.EngineStart)
 	case err != nil:
 		return fmt.Errorf("whether another fleet here is called %s could not be read: %w", name, err)
 	case ok:

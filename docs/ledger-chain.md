@@ -6,7 +6,7 @@ command and a hook write and read it through the Engine's socket. It is the
 one store skein cannot rebuild: the index, its views and the morning report can all be
 thrown away and read again from it. It cannot be read again from anything.
 
-With the Engine down no line is recorded, and the command says so in one line. A read
+With the Engine not running no line is recorded, and the command says so in one line. A read
 then is an error, never an empty history, so nothing is started on it. skein reads no
 `runs.jsonl`: one in its state folder stays where it is.
 

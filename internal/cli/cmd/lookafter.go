@@ -138,7 +138,7 @@ func ownsWith(ctx context.Context, fl *crew, by askedFor) (owning, int) {
 	switch {
 	case errors.Is(err, spec.ErrEngineDown):
 		if con.DryRun() {
-			con.Info("%s", con.Note("the Engine is down, so whether it looks after "+fl.Roster.Project+" already is not read; if it does not, the agents nobody asked for stay off"))
+			con.Info("%s", con.Note("the Engine isn't running, so whether it looks after "+fl.Roster.Project+" already is not read; if it does not, the agents nobody asked for stay off"))
 		}
 		return owning{late: true}, 0
 	case err != nil:

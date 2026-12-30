@@ -47,26 +47,26 @@ type Held struct {
 	Acting bool `json:"acting,omitempty"`
 }
 
-// HeldWords says k, a held fleet's keeping state: "held since
-// 2026-12-15T14:02:00Z, after it ended 5 times", or why it waits where it
-// starts again by itself.
+// HeldWords says k, a held fleet's keeping state: "the Engine stopped keeping
+// acme after it ended 5 times, at 2026-12-15T14:02:00Z", or why it waits where
+// it starts again by itself.
 func HeldWords(k spec.Keeping) string {
 	if k.Acting {
-		return fmt.Sprintf("held since %s, until something its last loop began has ended", clock.Stamp(k.Since))
+		return fmt.Sprintf("the Engine stopped keeping %s at %s, until something its last loop began has ended", k.Fleet, clock.Stamp(k.Since))
 	}
-	return fmt.Sprintf("held since %s, after it ended %d times", clock.Stamp(k.Since), k.Ends)
+	return fmt.Sprintf("the Engine stopped keeping %s after it ended %d times, at %s", k.Fleet, k.Ends, clock.Stamp(k.Since))
 }
 
-// HeldLine is the worker held as status says it, with again, the line that
+// HeldLine is fleet's worker held as status says it, with again, the line that
 // starts it; none where it is not held.
-func (w Worker) HeldLine(again string) []string {
+func (w Worker) HeldLine(fleet, again string) []string {
 	if w.Held == nil {
 		return nil
 	}
 	if w.Held.Acting {
-		return []string{"the fleet's loop is " + HeldWords(spec.Keeping{Since: w.Held.Since, Acting: true}) + ", so no round runs: it starts again by itself then"}
+		return []string{HeldWords(spec.Keeping{Fleet: fleet, Since: w.Held.Since, Acting: true}) + ", so no round runs: it starts again by itself then"}
 	}
-	return []string{"the fleet's loop is " + HeldWords(spec.Keeping{Since: w.Held.Since, Ends: w.Held.Ends}) + ", so no round runs: " + again + " starts it again; the Engine's log says why it ended"}
+	return []string{HeldWords(spec.Keeping{Fleet: fleet, Since: w.Held.Since, Ends: w.Held.Ends}) + ", so no round runs: " + again + " starts it again; the Engine's log says why it ended"}
 }
 
 // CostLine is the worker's cost as status says it, none where it is unknown.

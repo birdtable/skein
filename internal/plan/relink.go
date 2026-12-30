@@ -209,7 +209,7 @@ func relinksFit(ctx context.Context, p *Plan, w World, byName map[string]Agent, 
 			a := byName[act.Agent]
 			fleet := without(w.Fleet, w.Project, a)
 			if first, _ := contract.Check(ctx, guards, startOf(w, a, Action{Do: Resume}, &fleet, pick(a.Name))); first != nil {
-				held = "its restart would be held: " + first.Reason
+				held = "its restart would wait: " + first.Reason
 			}
 		}
 		if held != "" {

@@ -43,7 +43,7 @@ events from skein-engine, so with none running it goes by the list and the recor
 
 `skein agent stop` asks the agent to finish, commit and push, and closes the session only when the
 tree is clean and pushed. A refused stop says what is unsaved. skein never kills a session.
-With the Engine down, `skein agent stop` asks for the stand-down itself, ends the session once the
+With the Engine not running, `skein agent stop` asks for the stand-down itself, ends the session once the
 tree is clean and pushed, and says its lines are not recorded.
 
 ## The Engine
@@ -66,7 +66,7 @@ The unit runs the `skein-engine` in the folder `skein` is in, and never looks fo
 Each fleet's record is a DuckDB database in skein's state folder, written through one writer,
 and the machine has one of its own.
 
-**When the Engine is down.** A person's `skein fleet start`, `skein agent start`, `skein agent run`, `skein agent pause` or `skein agent send` hands its round
+**When the Engine isn't running.** A person's `skein fleet start`, `skein agent start`, `skein agent run`, `skein agent pause` or `skein agent send` hands its round
 to the Engine, and starts the Engine where it does not answer: through its unit where one is
 installed, else the `skein-engine` beside `skein`, which then runs on its own and is not kept
 up at login. That command says so, with `Engine started (0.8 s)` once it answers, and `skein doctor` says it while it runs that
@@ -90,7 +90,7 @@ whether launchd holds the Engine or nothing runs it. The unit's KeepAlive restar
 that was loaded and ended; one that was never loaded has nothing to restart it until your next
 login or `skein engine start`. Command by command:
 
-| Command | With the Engine down |
+| Command | With the Engine not running |
 |---|---|
 | `skein fleet start`, `skein agent start`, `skein agent run`, `skein agent pause`, `skein agent send` | starts the Engine, then hands it the round; a dry run says it would start it |
 | `skein data backup` | starts the Engine, which alone opens the databases; with `--dry-run` it says so and ends failed (exit 1) |
@@ -175,10 +175,10 @@ one pause before each start again (`"60s"` unless set, at least `"5s"`), and `re
 "off"` leaves a dead Engine stopped until the next login. `skein fleet init` writes both
 into an installed unit. A fleet's loop that ends is run again by the Engine after
 `worker_restart_gap` (`"10s"`), doubled for each other end in `worker_restart_window`
-(`"30m"`); one that ended `worker_restart_max` (5) times in it is held, said once in the
+(`"30m"`); one that ended `worker_restart_max` (5) times in it is no longer kept, said once in the
 Engine's log and by `skein agent`, until a person runs
 `skein fleet start`, which counts its ends anew and leaves every other fleet's loop as
-it is, or the Engine starts again. An agent's `skein fleet start` of a held fleet is refused.
+it is, or the Engine starts again. An agent's `skein fleet start` of such a fleet is refused.
 `job_history_days` is how long the Engine keeps `skein job`'s runs, which `skein job history`
 reads (90 unless set, at least 1). `http_hook` has tool calls
 asked over http (below). Starting the Engine at boot with nobody logged in is yours to set up:
@@ -276,7 +276,7 @@ processes started are the whole Engine's over the round, other fleets' and the t
 allocated; worst round 640 ms with 3100 ms cpu, p90 260 ms`: the rounds' CPU over the span from the
 first one's start to now, and a round's mean wall time, its three longest steps and its bytes
 allocated, then the worst round's wall time and CPU and the p90 of the wall times, the burst the
-mean hides, with `cpu unread` where a round's CPU was; `--json` carries them under `cost`. With the Engine down it says no cost.
+mean hides, with `cpu unread` where a round's CPU was; `--json` carries them under `cost`. With the Engine not running it says no cost.
 The line ends
 `cpu, bytes and processes are the whole Engine's` (`shared` in `--json`). A round that
 failed keeps why in `failed`; it planned and applied nothing and wrote no `watch` line. While the
@@ -295,9 +295,9 @@ in the Engine's environment are the Go runtime's own, for the whole Engine.
 
 **A fleet's keeping state.** The Engine's door answers `GET /engine/keeping` with each fleet on its
 list: `kept` since the time its loop started, or `held` since the time it was held after N ends
-(the Engine holds a loop that ended `Most` times within its window, and no agent queued for that
+(the Engine stops keeping a fleet whose loop ended `Most` times within its window, and no agent queued for that
 fleet starts until a person runs `skein fleet start` or the Engine starts again), and when its last round
-finished, left out where none is read. engine.log says a held fleet in the same words. A fleet the
+finished, left out where none is read. engine.log says a `held` fleet in the same words. A fleet the
 Engine was never handed is not in the answer: the CLI lists those from `fleets.json`.
 
 **One loop a fleet.** Every fleet has the same kind of loop, and one at a time. A fleet has
@@ -333,7 +333,7 @@ a database after the Engine's own Go memory (its memory, temporary files, file a
 largest memory tags). A part the
 Engine did not answer says `unread`, never 0. `--json` gives `since`, `answer_ms`, `fleets`, `jobs`,
 `hook_p99_ms`, `waiting`, `databases`, `go_memory`, `cost`, `processes` (a loop's with its last
-`rounds`) and `routes`, null where unread. With the Engine down it prints one line,
+`rounds`) and `routes`, null where unread. With the Engine not running it prints one line,
 `skein engine start`, and ends not ready (4). An agent reads it too, the hub
 first: the read changes nothing. `start`, `stop` and `restart` stay a person's, and an agent is
 refused them.
@@ -365,7 +365,7 @@ started (at login or by hand) and what keeps it up or when it will stop, or how 
 
 The start after such a stop reads no fleet at once: nothing of any was alive, no start waited and no
 timer was set. Each fleet is read at its first event, or at its safety round. It is read at once
-where something moved while the Engine was down (its config, a line of its history, a session), where
+where something moved while the Engine wasn't running (its config, a line of its history, a session), where
 any of that can't be read, and after every other end of the Engine: a person's stop, a crash, or an
 upgrade.
 

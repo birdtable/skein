@@ -14,7 +14,7 @@ import (
 
 // restartHeld begins the reason a plan gives for an agent held by the
 // restart bound.
-const restartHeld = "held: it went down by itself after each of its last"
+const restartHeld = "not started again: it went down by itself after each of its last"
 
 // fullAutoRestart is the restart bound's part of the full-auto case: an agent that goes down by
 // itself after each start is started again, until it has gone down restart_max times in

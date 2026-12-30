@@ -37,7 +37,7 @@ func markWorkerCost(ctx context.Context, state, fleet string, r *StatusReport) {
 	}
 	switch k, err := heldKeeping(ctx, state, fleet); { // asked whatever is listed: a held fleet's loop keeps its last rounds there
 	case err != nil:
-		r.Unread = append(r.Unread, "whether the fleet's loop is held: "+err.Error())
+		r.Unread = append(r.Unread, "whether the Engine still keeps the fleet: "+err.Error())
 	case k != nil:
 		r.Held = &statusread.Held{Since: k.Since, Ends: k.Ends, Acting: k.Acting}
 	}

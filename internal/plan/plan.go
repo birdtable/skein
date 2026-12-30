@@ -950,7 +950,7 @@ func (a Action) Told() bool { return a.Do == Queued && a.Guard == spec.GuardHold
 // RestartHeld begins the reason of an agent held by the restart bound, and
 // RestartWaits of one whose restart waits out its gap.
 const (
-	RestartHeld  = "held: it went down by itself after each of its last"
+	RestartHeld  = "not started again: it went down by itself after each of its last"
 	RestartWaits = "its restart waits"
 )
 

@@ -291,7 +291,7 @@ hub = { kind = "lead", repo = "me/acme" }
 		}
 	}
 	con.SetDryRun(true)
-	if out, code := capture(t, func() int { return Run(t.Context(), RunOptions{File: p.file, Kind: "builder"}) }); code != 0 || !strings.Contains(out, "would be held: cap 2 reached (2 running)") {
+	if out, code := capture(t, func() int { return Run(t.Context(), RunOptions{File: p.file, Kind: "builder"}) }); code != 0 || !strings.Contains(out, "would wait: cap 2 reached (2 running)") {
 		t.Errorf("dry, full: %d\n%s", code, out)
 	}
 }
