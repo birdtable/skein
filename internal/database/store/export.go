@@ -11,7 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
+	"strconv"
 	"sync"
 
 	"github.com/birdtable/go-files/treesum"
@@ -186,9 +186,9 @@ func (s *Store) copyTables(ctx context.Context, data string) (m Manifest, err er
 	}
 	for _, t := range names {
 		f := t + ".parquet"
-		q := fmt.Sprintf(`COPY "%s" TO '%s' (FORMAT parquet)`, // both quoted: COPY binds no parameter
-			strings.ReplaceAll(t, `"`, `""`), strings.ReplaceAll(filepath.Join(data, f), "'", "''"))
-		res, err := tx.ExecContext(ctx, q)
+		// In small groups, as a copy is (exportRows): a table is one file here,
+		// so one of rows past wideValue may still ask more than the bound.
+		res, err := tx.ExecContext(ctx, `COPY `+ident(t)+` TO `+quoted(filepath.Join(data, f))+` (FORMAT parquet, ROW_GROUP_SIZE `+strconv.Itoa(exportRows)+`)`)
 		if err != nil {
 			return m, fmt.Errorf("copy the table %s: %w", t, err)
 		}
