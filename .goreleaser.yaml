@@ -24,8 +24,10 @@ before:
     - go tool -modfile=tools/task.mod task release-times
 
 builds:
+  # On a Mac the programs lie in Skein.app, each under the name the system shows for it. The app's folder
+  # is skein-app, so a line that moves skein and skein-* to a folder on PATH takes the app along.
   - main: ./cmd/skein
-    binary: skein
+    binary: '{{ if eq .Os "darwin" }}skein-app/Skein.app/Contents/MacOS/Skein{{ else }}skein{{ end }}'
     env:
       - CGO_ENABLED=0
     # The first user is on a Mac; Linux is the other system a person runs it on.
@@ -41,7 +43,7 @@ builds:
   # The Engine opens no database and links no C code, so it is built as skein is.
   - main: ./cmd/skein-engine
     id: skein-engine
-    binary: skein-engine
+    binary: '{{ if eq .Os "darwin" }}skein-app/Skein.app/Contents/MacOS/Skein Engine{{ else }}skein-engine{{ end }}'
     env:
       - CGO_ENABLED=0
     goos: [darwin, linux]
@@ -68,6 +70,13 @@ archives:
       # targets it was built for, on a Mac its own alone (task smoke-install); release.yml's build
       # holds every archive to carrying skein-engine and skein-database (task release-carries).
       - {src: '.tools/engine/{{ .Os }}_{{ .Arch }}/skein-database*', strip_parent: true, info: {mode: 0755, mtime: '{{ .CommitDate }}'}}
+      # What a Mac's archive alone holds, from packaging/darwin: the rest of Skein.app, whose skein-database
+      # the engine job names Skein Database, and beside the app a link to each program by its plain name:
+      # skein is typed by one, and a login item from before the app runs the Engine by another. A pattern that
+      # finds nothing for a system is a line in the log; release-carries holds each archive to all of it.
+      - {src: '.tools/engine/{{ .Os }}_{{ .Arch }}/Skein Database*', dst: skein-app/Skein.app/Contents/MacOS, strip_parent: true, info: {mode: 0755, mtime: '{{ .CommitDate }}'}}
+      - {src: 'packaging/{{ .Os }}/skein-app/**/*', dst: skein-app/Skein.app/Contents, info: {mode: 0644, mtime: '{{ .CommitDate }}'}}
+      - {src: 'packaging/{{ .Os }}/links/*', strip_parent: true, info: {mtime: '{{ .CommitDate }}'}}
 
 # The Linux packages: a .deb and an .rpm of skein, skein-hook, skein-engine and skein-database, for
 # amd64 and arm64, from one stanza. skein-hook is skein's own hook command, which `skein setup` copies into the

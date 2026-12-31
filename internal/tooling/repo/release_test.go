@@ -144,7 +144,7 @@ func TestTheReleaseChecksItsArchivesBeforeItPublishes(t *testing.T) {
 	if want := "    - env SKEIN_GATE_DIR=gate-goreleaser go tool -modfile=tools/task.mod task run IDS=licences\n"; !strings.Contains(g, want) {
 		t.Errorf(".goreleaser.yaml lacks %q", want)
 	}
-	if files, want := archiveFiles([]byte(g)), []string{"README.md", "CHANGELOG.md", "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES", ".tools/engine/{{ .Os }}_{{ .Arch }}/skein-database*"}; !slices.Equal(files, want) {
+	if files, want := archiveFiles([]byte(g)), append([]string{"README.md", "CHANGELOG.md", "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES", ".tools/engine/{{ .Os }}_{{ .Arch }}/skein-database*"}, macFiles...); !slices.Equal(files, want) {
 		t.Errorf(".goreleaser.yaml's archives carry %v, want %v", files, want)
 	}
 	wf := readRepoFile(t, ".github/workflows/release.yml")

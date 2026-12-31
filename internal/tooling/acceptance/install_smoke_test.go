@@ -148,21 +148,32 @@ func untar(f io.Reader, dir string) error {
 		if err != nil {
 			return err
 		}
-		if h.Typeflag == tar.TypeReg {
-			if err := place(dir, h.Name, os.FileMode(h.Mode).Perm(), tr); err != nil {
-				return err
+		switch h.Typeflag {
+		case tar.TypeReg:
+			err = place(dir, h.Name, os.FileMode(h.Mode).Perm(), tr)
+		case tar.TypeSymlink: // to a program in Skein.app, in a Mac's
+			if !filepath.IsLocal(h.Name) || !filepath.IsLocal(h.Linkname) {
+				return fmt.Errorf("the archive's link %s leads out of it, to %s", h.Name, h.Linkname)
 			}
+			err = os.Symlink(filepath.FromSlash(h.Linkname), filepath.Join(dir, filepath.FromSlash(h.Name)))
+		}
+		if err != nil {
+			return err
 		}
 	}
 }
 
-// place writes one of the archive's files under dir. The release's files
-// are at its root, so one in a folder is not skein's and is left out.
+// place writes one of the archive's files under dir, in the folder the
+// archive has it in.
 func place(dir, name string, mode os.FileMode, r io.Reader) error {
-	if name != filepath.Base(name) {
-		return nil
+	if !filepath.IsLocal(name) {
+		return fmt.Errorf("the archive's file %s lies outside it", name)
 	}
-	out, err := os.OpenFile(filepath.Join(dir, name), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode|0o600)
+	at := filepath.Join(dir, filepath.FromSlash(name))
+	if err := os.MkdirAll(filepath.Dir(at), 0o750); err != nil {
+		return err
+	}
+	out, err := os.OpenFile(at, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode|0o600)
 	if err != nil {
 		return err
 	}

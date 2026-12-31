@@ -6,13 +6,16 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-proc/proc"
+
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // The skein a fleet's loop starts its agents with is the one beside
-// skein-engine, with its extension; the loop's environment names the fleet,
-// and its panics go to the fleet's crash log.
+// skein-engine; the loop's environment names the fleet, and its panics go to
+// the fleet's crash log.
 //
 // What it costs when this fails: the hooks of every agent a round starts run
 // a skein of another release, or none.
@@ -20,8 +23,7 @@ func TestAFleetsLoopRunsTheSkeinBesideIt(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(string(filepath.Separator), "opt", "skein", "bin")
 	for exe, want := range map[string]string{
-		filepath.Join(dir, "skein-engine"):        filepath.Join(dir, "skein"),
-		filepath.Join(dir, "skein-engine.ending"): filepath.Join(dir, "skein.ending"),
+		filepath.Join(dir, proc.LocalFileName(spec.EngineProgram)): filepath.Join(dir, proc.LocalFileName(names.Tool)),
 	} {
 		if got := beside(exe); got != want {
 			t.Errorf("beside %s: %s, want %s", exe, got, want)

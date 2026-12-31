@@ -19,18 +19,14 @@ import (
 	"github.com/birdtable/skein/internal/app/httphook"
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/programs"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/plan"
 )
 
 // resolved is p by its real path, or p as given when that can't be read.
-func resolved(p string) string {
-	if r, err := filepath.EvalSymlinks(p); err == nil {
-		return r
-	}
-	return p
-}
+func resolved(p string) string { return programs.Real(p) }
 
 // pluginRuns is the skein the plugin at dir runs.
 func pluginRuns(dir string) (string, error) {

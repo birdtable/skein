@@ -7,6 +7,7 @@ import (
 	"debug/elf"
 	"encoding/binary"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -34,6 +35,9 @@ func elfProgram(t *testing.T, typ elf.ProgType) []byte {
 	return b.Bytes()
 }
 
+// linkTo is an entry of tarBytes that is a link, by where it leads.
+const linkTo = "link to "
+
 // tarBytes is a gzipped tar of files, each name with its bytes.
 func tarBytes(t *testing.T, files map[string][]byte) []byte {
 	t.Helper()
@@ -41,7 +45,11 @@ func tarBytes(t *testing.T, files map[string][]byte) []byte {
 	z := gzip.NewWriter(&b)
 	w := tar.NewWriter(z)
 	for name, body := range files {
-		if err := w.WriteHeader(&tar.Header{Name: name, Mode: 0o755, Size: int64(len(body))}); err != nil {
+		h := &tar.Header{Name: name, Mode: 0o755, Size: int64(len(body))}
+		if to, ok := strings.CutPrefix(string(body), linkTo); ok {
+			h.Typeflag, h.Linkname, h.Size, body = tar.TypeSymlink, to, 0, nil
+		}
+		if err := w.WriteHeader(h); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := w.Write(body); err != nil {
@@ -136,11 +144,35 @@ func rpm(paths ...string) []byte {
 	return append(append(lead, sig...), rpmHeaderBytes(paths)...)
 }
 
+// packaging is the repo's own folder of what a system's archive adds.
+var packaging = filepath.Join("..", "..", "..", "packaging") //nolint:gochecknoglobals // a path
+
+// appArchive is what the archive a holds by its layout in packaging, with a
+// stand-in for each program, and where the Engine and the app's list are in it.
+func appArchive(t *testing.T, a string) (files map[string][]byte, engine, list string) {
+	t.Helper()
+	l, err := readLayout(layoutFor(packaging, a))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files = map[string][]byte{"README.md": nil}
+	for name, b := range l.files {
+		if files[name] = b; bytes.Contains(b, []byte("CFBundleIdentifier")) {
+			list = name
+		}
+	}
+	for name, to := range l.links {
+		files[name], files[to] = []byte(linkTo+to), []byte("a program")
+	}
+	return files, l.links["skein-engine"], list
+}
+
 // A release carries skein-engine, which GoReleaser builds, and skein-database,
 // built on each system's runner and joined in, and gate carries holds it: four
 // archives each with skein and both at the top, each Linux one statically
 // linked, and a .deb and an .rpm for each Linux arch putting both in /usr/bin.
-// The plants, for each of the two: an archive without it, a Linux one that
+// One with a layout in packaging holds the
+// three in its app, with its name, icon and identifier, and a link to each at its top. The plants, for each of the two: an archive without it, a Linux one that
 // names an interpreter, a .deb and an .rpm without it; and an archive without
 // skein, and a package missing.
 //
@@ -155,10 +187,11 @@ func TestEveryArchiveAndPackageCarriesBothProgramsAndLinuxsAreStatic(t *testing.
 	}
 	hook, engine := "/usr/bin/skein-hook", "/usr/bin/skein-engine"
 	database := path.Join(path.Dir(engine), "skein-database")
-	mach := []byte("mach-o")
+	const inApp = "skein_1.0.0_darwin_arm64.tar.gz"
+	app, appEngine, appList := appArchive(t, inApp)
 	whole := map[string][]byte{
-		"skein_1.0.0_darwin_amd64.tar.gz": tarBytes(t, map[string][]byte{"skein": nil, "skein-engine": mach, "skein-database": mach, "README.md": nil}),
-		"skein_1.0.0_darwin_arm64.tar.gz": tarBytes(t, map[string][]byte{"skein": nil, "skein-engine": mach, "skein-database": mach}),
+		"skein_1.0.0_darwin_amd64.tar.gz": tarBytes(t, app),
+		inApp:                             tarBytes(t, app),
 		"skein_1.0.0_linux_amd64.tar.gz":  tarBytes(t, map[string][]byte{"skein": nil, "skein-engine": static, "skein-database": static}),
 		"skein_1.0.0_linux_arm64.tar.gz":  tarBytes(t, map[string][]byte{"./skein": nil, "./skein-engine": static, "./skein-database": static}),
 		"skein_1.0.0_linux_amd64.deb":     deb(t, hook, engine, database),
@@ -184,7 +217,7 @@ func TestEveryArchiveAndPackageCarriesBothProgramsAndLinuxsAreStatic(t *testing.
 			}
 		}
 		var out, errs bytes.Buffer
-		code := carries(dist, &lines{w: &out}, &lines{w: &errs})
+		code := carries(dist, packaging, &lines{w: &out}, &lines{w: &errs})
 		t.Logf("%s: exit %d\n%s%s", name, code, out.String(), errs.String())
 		return code, errs.String()
 	}
@@ -197,20 +230,61 @@ func TestEveryArchiveAndPackageCarriesBothProgramsAndLinuxsAreStatic(t *testing.
 		want   string
 	}
 	plants := []plant{
-		{"an archive without skein", map[string][]byte{"skein_1.0.0_darwin_arm64.tar.gz": tarBytes(t, map[string][]byte{"skein-engine": mach, "skein-database": mach})}, "darwin_arm64.tar.gz does not carry skein at its top"},
+		{"an archive without skein", map[string][]byte{"skein_1.0.0_linux_arm64.tar.gz": tarBytes(t, map[string][]byte{"skein-engine": static, "skein-database": static})}, "linux_arm64.tar.gz does not carry skein at its top"},
 		{"an .rpm missing", map[string][]byte{"skein_1.0.0_linux_arm64.rpm": nil}, "holds 3 .deb and .rpm, want 4"},
 	}
 	for _, two := range [][2]string{{engine, database}, {database, engine}} {
 		gone, kept := path.Base(two[0]), path.Base(two[1])
 		plants = append(plants,
-			plant{"an archive without " + gone, map[string][]byte{"skein_1.0.0_darwin_arm64.tar.gz": tarBytes(t, map[string][]byte{"skein": nil, kept: mach})}, "arm64.tar.gz does not carry " + gone + " at its top"},
+			plant{"an archive without " + gone, map[string][]byte{"skein_1.0.0_linux_arm64.tar.gz": tarBytes(t, map[string][]byte{"skein": nil, kept: static})}, "arm64.tar.gz does not carry " + gone + " at its top"},
 			plant{"a Linux " + gone + " with an interpreter", map[string][]byte{"skein_1.0.0_linux_amd64.tar.gz": tarBytes(t, map[string][]byte{"skein": nil, gone: dynamic, kept: static})}, "amd64.tar.gz's " + gone + " is not statically linked: it names an interpreter"},
 			plant{"a .deb without " + gone, map[string][]byte{"skein_1.0.0_linux_arm64.deb": deb(t, hook, two[1])}, "arm64.deb puts no " + two[0]},
 			plant{"an .rpm without " + gone, map[string][]byte{"skein_1.0.0_linux_amd64.rpm": rpm(hook, two[1])}, "amd64.rpm puts no " + two[0]})
 	}
+	// each part of the app and each link beside it, taken out of an archive or changed in it
+	without := func(name string, instead []byte) map[string][]byte {
+		files := maps.Clone(app)
+		if delete(files, name); instead != nil {
+			files[name] = instead
+		}
+		return map[string][]byte{inApp: tarBytes(t, files)}
+	}
+	plants = append(plants,
+		plant{"no Engine in the app", without(appEngine, nil), "does not carry " + appEngine},
+		plant{"no link for an old login item", without("skein-engine", nil), "does not carry skein-engine at its top as a link"},
+		plant{"a link that leads elsewhere", without("skein", []byte(linkTo+"Skein")), `it leads to "Skein"`},
+		plant{"another list", without(appList, []byte("<plist/>")), "does not carry " + appList})
 	for _, plant := range plants {
 		if code, said := run(plant.name, plant.change); code != 1 || !strings.Contains(said, plant.want) || strings.Count(said, "\n") != 1 {
 			t.Errorf("%s: exit %d, want 1 naming %q and nothing else:\n%s", plant.name, code, plant.want, said)
+		}
+	}
+}
+
+// The app's own name, icon and identifier are read out of the archive's
+// files, and each one missing or changed is named.
+//
+// What it costs when this fails: an app under another identifier or with no
+// icon is released, and a person allows skein to run at login all over again.
+func TestAnAppSaysItsNameIconAndIdentifier(t *testing.T) {
+	t.Parallel()
+	files, _, list := appArchive(t, "skein_1.0.0_darwin_arm64.tar.gz")
+	if err := saysItsApp(files); err != nil {
+		t.Errorf("the repo's own: %v", err)
+	}
+	for _, c := range []struct{ old, to, want string }{
+		{"dev.skein", "dev.other", `CFBundleIdentifier is "dev.other"`},
+		{"<key>CFBundleName</key>", "<key>Other</key>", `CFBundleName is ""`},
+		{"<key>CFBundleIconFile</key>", "<key>Other</key>", "no icon is called"},
+		{"CFBundleIdentifier", "Other", "nothing in it says"},
+		{"</dict>", "", "can't be read"},
+	} {
+		changed := maps.Clone(files)
+		if changed[list] = bytes.Replace(files[list], []byte(c.old), []byte(c.to), 1); bytes.Equal(changed[list], files[list]) {
+			t.Fatalf("the list holds no %q", c.old)
+		}
+		if err := saysItsApp(changed); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q as %q: %v, want %q", c.old, c.to, err, c.want)
 		}
 	}
 }
