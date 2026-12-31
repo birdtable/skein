@@ -9,7 +9,8 @@ package main
 // own drops what it may have moved before its caller is answered (stored),
 // skein-database's stream drops what any commit moved (Moved), and a restore,
 // a close and an open drop all of it (database.dropHeld). A read that failed
-// is never held.
+// is never held. What is asked with a time that moves each round, the ledger's
+// end and the events, is in kepttimed.go.
 
 import (
 	"context"
@@ -31,6 +32,12 @@ type kept struct {
 	notices  heldRows[spec.Notice]
 	queue    heldRows[spec.Queued]
 	starts   heldRows[spec.HostQueued]
+
+	ledger heldRows[tailRead]         // the end of a machine's chain
+	hooks  heldRows[hooksRead]        // each session's last hook event
+	ends   heldRows[spec.EventCursor] // where the events of a kind end
+	counts heldRows[int]              // the events up to a cursor
+	kinds  heldRows[eventsRead]       // the events of one kind
 }
 
 // The lists whose writes skein-database's stream does not tell of: the
@@ -47,6 +54,16 @@ func (k *kept) tables() heldTables {
 		spec.MovedBindings: &k.bindings, spec.MovedAgentStates: &k.agents, spec.MovedAgentShown: &k.shown,
 		spec.MovedInbox: &k.notes, spec.MovedLaunches: &k.launches, spec.MovedConfigs: &k.configs, spec.MovedHolds: &k.holds,
 		noticesHeld: &k.notices, queueHeld: &k.queue, startsHeld: &k.starts,
+		spec.MovedLedger: &k.ledger, spec.MovedEvents: several{&k.hooks, &k.ends, &k.counts, &k.kinds},
+	}
+}
+
+// several are the lists one table's moves drop together.
+type several []interface{ drop() }
+
+func (s several) drop() {
+	for _, h := range s {
+		h.drop()
 	}
 }
 
@@ -57,9 +74,10 @@ func (k *kept) tables() heldTables {
 var movedBy = map[string][]string{
 	"DropHostTimer": {}, "PutFacts": {}, "PutHostTimer": {}, "PutTimer": {},
 	"EndSession": {spec.MovedAgentStates}, "PutAgentRound": {spec.MovedAgentStates}, "PutAgentState": {spec.MovedAgentStates},
-	"PutEvent": {spec.MovedAgentStates}, "PutEventLater": {spec.MovedAgentStates}, "RecordLine": {spec.MovedAgentStates},
-	"SeeAgent":  {spec.MovedAgentStates},
-	"DropShown": {spec.MovedAgentShown}, "ShowAgents": {spec.MovedAgentShown},
+	"PutEvent": {spec.MovedAgentStates, spec.MovedEvents}, "PutEventLater": {spec.MovedAgentStates, spec.MovedEvents},
+	"RecordLine": {spec.MovedAgentStates, spec.MovedLedger},
+	"SeeAgent":   {spec.MovedAgentStates},
+	"DropShown":  {spec.MovedAgentShown}, "ShowAgents": {spec.MovedAgentShown},
 	"DropNotes": {spec.MovedInbox}, "HandNotes": {spec.MovedInbox}, "HoldNote": {spec.MovedInbox},
 	"PutLaunch":   {spec.MovedLaunches},
 	"MoveConfigs": {spec.MovedConfigs}, "PutConfig": {spec.MovedConfigs},
@@ -221,6 +239,10 @@ func first[T any](rows []T, is func(T) bool) (row T, ok bool) {
 	return row, false
 }
 
+// heldKeys is how many asks' rows one list holds at most: past it, what is
+// held goes, and each is read again as it is asked for.
+const heldKeys = 64
+
 // heldRows is one table's rows, by what was asked for them.
 type heldRows[T any] struct {
 	mu    sync.Mutex
@@ -232,10 +254,7 @@ type heldRows[T any] struct {
 // commit moved the table while it read. They are every reader's, never
 // changed.
 func (h *heldRows[T]) read(key string, load func() ([]T, error)) ([]T, error) {
-	h.mu.Lock()
-	rows, ok := h.rows[key]
-	drops := h.drops
-	h.mu.Unlock()
+	rows, ok, drops := h.held(key)
 	if ok {
 		return rows, nil
 	}
@@ -243,15 +262,31 @@ func (h *heldRows[T]) read(key string, load func() ([]T, error)) ([]T, error) {
 	if err != nil {
 		return nil, err
 	}
+	h.hold(key, rows, drops)
+	return rows, nil
+}
+
+// held is key's rows, whether any are held, and the drops so far, which hold
+// is given with what is read next.
+func (h *heldRows[T]) held(key string) (rows []T, ok bool, drops uint64) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.drops == drops {
-		if h.rows == nil {
-			h.rows = map[string][]T{}
-		}
-		h.rows[key] = rows
+	rows, ok = h.rows[key]
+	return rows, ok, h.drops
+}
+
+// hold holds rows as key's, read when drops was the count, unless a commit
+// moved the table since.
+func (h *heldRows[T]) hold(key string, rows []T, drops uint64) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.drops != drops {
+		return
 	}
-	return rows, nil
+	if _, ok := h.rows[key]; h.rows == nil || (!ok && len(h.rows) >= heldKeys) {
+		h.rows = map[string][]T{}
+	}
+	h.rows[key] = rows
 }
 
 func (h *heldRows[T]) drop() {

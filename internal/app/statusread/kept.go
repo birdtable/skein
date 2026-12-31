@@ -45,9 +45,14 @@ type WindowRows interface {
 
 // kept is the rows of a window by agent, each agent's oldest first as the
 // store orders them, and the window's last row. keep numbers it, so a read
-// that extends it knows whether another read kept the project since.
+// that extends it knows whether another read kept the project since. The rows
+// up to last are counted from counted, the window's start when a row last came,
+// and gone is how many of them the window has slid past since: while no row
+// comes the count is asked for in the same words, which its holder can answer.
 type kept struct {
 	from, to time.Time
+	counted  time.Time
+	gone     int
 	last     spec.EventCursor
 	keep     uint64
 	by       map[string][]spec.SpoolEvent
@@ -117,7 +122,7 @@ func (k *KeptEvents) reads() any {
 // page decodes, so the window is held once; where they do not, it is
 // OfKind's one slice split by agent, a second copy of every row.
 func (k *KeptEvents) first(project string, from, to time.Time) (kept, spec.SpoolRead, error) {
-	w := kept{from: from, to: to}
+	w := kept{from: from, to: to, counted: from}
 	pages, ok := k.reads().(spec.EngineEventPages)
 	if !ok {
 		got, err := k.OfKind(project, "", from, to)
@@ -166,12 +171,12 @@ func (k *KeptEvents) first(project string, from, to time.Time) (kept, spec.Spool
 
 // after is the window from from to to as prev and the rows past its last
 // one make it, and whether it is: false where prev keeps no row in it, the
-// Engine reads no cursor, or its count differs from the rows prev keeps
-// from from.
+// Engine reads no cursor, or its count differs from the rows prev counted.
 func (k *KeptEvents) after(project string, prev kept, from, to time.Time) (Split, bool) {
 	held := 0
 	for _, rows := range prev.by {
-		held += len(rows) - firstFrom(rows, from)
+		i := firstFrom(rows, from)
+		held, prev.gone = held+len(rows)-i, prev.gone+i
 	}
 	inc, ok := k.reads().(spec.EngineEventIncrements)
 	if held == 0 || !ok {
@@ -189,7 +194,7 @@ func (k *KeptEvents) after(project string, prev kept, from, to time.Time) (Split
 		counted bool
 	}
 	got, err := within(ctx, wait, func(ctx context.Context) (past, error) {
-		rows, n, counted, err := inc.EventsAfter(ctx, project, "", from, to, prev.last)
+		rows, n, counted, err := inc.EventsAfter(ctx, project, "", prev.counted, to, prev.last)
 		return past{rows, n, counted}, err
 	})
 	if ctx.Err() != nil {
@@ -198,7 +203,7 @@ func (k *KeptEvents) after(project string, prev kept, from, to time.Time) (Split
 	if err != nil {
 		return Split{Unread: []string{"skein-engine's event rows: " + err.Error()}}, true
 	}
-	if !got.counted || got.n != held {
+	if !got.counted || got.n != held+prev.gone {
 		return Split{}, false
 	}
 	return Split{ByAgent: k.extend(project, prev, from, to, got.rows)}, true
@@ -213,7 +218,7 @@ func (k *KeptEvents) extend(project string, prev kept, from, to time.Time, past 
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	inPlace := k.held[project].keep == prev.keep
-	w := kept{from: from, to: to, last: prev.last, by: make(map[string][]spec.SpoolEvent, len(prev.by))}
+	w := kept{from: from, to: to, counted: prev.counted, gone: prev.gone, last: prev.last, by: make(map[string][]spec.SpoolEvent, len(prev.by))}
 	for agent, rows := range prev.by {
 		rows = rows[firstFrom(rows, from):]
 		if len(rows) == 0 {
@@ -228,7 +233,7 @@ func (k *KeptEvents) extend(project string, prev kept, from, to time.Time, past 
 		w.by[e.Agent] = append(w.by[e.Agent], k.pare(e))
 	}
 	if n := len(past); n > 0 {
-		w.last = cursorOf(past[n-1])
+		w.last, w.counted, w.gone = cursorOf(past[n-1]), from, 0
 	}
 	return k.keep(project, w)
 }
