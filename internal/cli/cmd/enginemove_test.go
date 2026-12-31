@@ -84,6 +84,7 @@ func TestTheLoginItemFollowsTheApp(t *testing.T) { //nolint:paralleltest // seri
 		what       string
 		do         func() int
 		down, dry  bool
+		unloaded   bool // turned on since the last login
 		runs, then string
 		beside     string // this skein's Engine, program where empty
 		calls      []string
@@ -92,6 +93,8 @@ func TestTheLoginItemFollowsTheApp(t *testing.T) { //nolint:paralleltest // seri
 		{what: "a restart after the update", do: restart, runs: link, then: program, calls: []string{"install"}, says: true},
 		{what: "a start after the update", do: start, down: true, runs: link, then: program, calls: []string{"install"}, says: true},
 		{what: "a dry run of the restart", do: restart, dry: true, runs: link, then: link, says: true},
+		{what: "a restart, the item not loaded", do: restart, unloaded: true, runs: link, then: program, calls: []string{"enable"}, says: true},
+		{what: "the way back, the item not loaded", do: back, unloaded: true, runs: program, then: link, calls: []string{"enable"}, says: true},
 		{what: "a restart after that", do: restart, runs: program, then: program},
 		{what: "another Engine's item", do: restart, runs: other, then: other},
 		{what: "plain programs put over the links", do: restart, beside: plain, runs: old, then: plain, calls: []string{"install"}, says: true},
@@ -105,7 +108,7 @@ func TestTheLoginItemFollowsTheApp(t *testing.T) { //nolint:paralleltest // seri
 			if c.down {
 				door.upAt = 0
 			}
-			unit := &itemUnit{fakeEngineUnit: &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Enabled: true, Phase: spec.PhaseStopped}}, runs: c.runs}
+			unit := &itemUnit{fakeEngineUnit: &fakeEngineUnit{job: spec.ServiceJob{Installed: !c.unloaded, Enabled: true, Phase: spec.PhaseStopped}}, runs: c.runs}
 			engineHere(t, door, unit.fakeEngineUnit)
 			swap(t, &launchd, func() spec.Service { return unit })
 			swap(t, &Database, DatabaseProgram{
@@ -115,6 +118,10 @@ func TestTheLoginItemFollowsTheApp(t *testing.T) { //nolint:paralleltest // seri
 				},
 			})
 			swap(t, &EngineBeside, func(string) string { return cmp.Or(c.beside, program) })
+			swap(t, &RunEngine, func(string, string, []string) (spec.EngineStarted, error) {
+				door.upAt = door.ups + 1
+				return spec.EngineStarted{PID: 42}, nil
+			})
 			dryRun(t, c.dry)
 			out, code := capture(t, c.do)
 			if code != 0 || unit.runs != c.then || !slices.Equal(unit.calls, c.calls) {

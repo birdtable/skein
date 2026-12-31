@@ -51,8 +51,8 @@ func sayDatabases(ctx context.Context, d paths.Dirs, again bool, release string)
 // sayDatabasesBack is what a stop on the way back to release says of the
 // login item and the databases before it acts, and in a dry run.
 func sayDatabasesBack(ctx context.Context, d paths.Dirs, release string) {
-	if unit, back := itemBack(ctx, d); back {
-		con.Change("write %s  the login item runs %s", unit.Label, ui.Name(unit.Skein))
+	if i, back := itemBack(ctx, d); back {
+		con.Change("write %s  the login item runs %s", i.unit.Label, ui.Name(i.unit.Skein))
 	}
 	todo, err := Database.OnDisk(d)
 	if err != nil {
