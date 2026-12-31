@@ -27,20 +27,22 @@ func DatabaseReads() []string {
 	}
 }
 
-// DatabaseWrites are the Engine's writes that answer with nothing but their
-// refusal, so one sent again is stored once (SentWrite) and has nothing to
-// answer a second time. A write that answers with a value, or refuses with
-// what stands in its way, is named where that can cross.
+// DatabaseWrites are the Engine's writes. One sent again is stored once
+// (SentWrite) and answers as it first did: the database keeps the answer of a
+// write that has one beside the message's number. A refused write stored
+// nothing, so it is made again, and its refusal carries what stood in its way.
 func DatabaseWrites() []string {
 	return []string{
 		// a fleet's database
-		"DoneQueued", "DropHostTimer", "DropNotes", "DropShown", "DropStart", "HandNotes", "HoldMessage",
-		"HoldNote", "HoldQueued", "HoldStart", "PutAgentState", "PutAnchor", "PutAppLook", "PutBinding",
-		"PutConfig", "PutGiven", "PutHolds", "PutHostTimer", "PutInstance", "PutLaunch", "PutNotice",
-		"PutOrchestrator", "PutProbe", "PutQueued", "PutTimer", "PutWait", "RemoveWait", "SeeAgent",
-		"ShowAgents",
+		"AddNotice", "DenyDecision", "DoneQueued", "DropHostTimer", "DropNotes", "DropShown",
+		"DropStart", "HandNotes", "HoldMessage", "HoldNote", "HoldQueued", "HoldStart", "MoveBinding",
+		"MoveConfigs", "PutAgentState", "PutAnchor", "PutAppLook", "PutBinding", "PutConfig", "PutDecision",
+		"PutEvent", "PutEventLater", "PutFacts", "PutGiven", "PutHolds", "PutHostTimer", "PutInstance",
+		"PutLaunch", "PutNotice", "PutOrchestrator", "PutProbe", "PutQueued", "PutTimer", "PutWait",
+		"RecordLine", "ReleaseHolds", "RemoveWait", "SeeAgent", "ShowAgents",
 		// the machine's
-		"KeepJobRun", "PutEngineRun", "PutProject", "PutUpkeepSettings", "ReleaseRoom",
+		"CountSend", "ForgetProject", "HoldRoom", "KeepJobRun", "PutEngineRun", "PutMachineEvents", "PutProject",
+		"PutUpkeepSettings", "ReleaseRoom",
 	}
 }
 
