@@ -125,7 +125,10 @@ call, rows an hour and memory. Each figure's limit and the design's target are i
 in the job summary and fails on a figure over its limit. A figure with no limit is printed and not
 held; a table with no limit of its own is held to `*`, no row at all. `agent_shown`, what a screen
 shows of each agent, is written over in place and gains no row by it, so its figure is the values
-written since the window began, by the time each one holds: none in a quiet fleet. The limits are the hosted
+written since the window began, by the time each one holds: none in a quiet fleet. `memory_mb` is read
+with the fleet's database open. `memory_idle_mb` is read last, with both programs started again: the run lets the fleet
+go, waits for skein-database to close its database from disuse (ten minutes and a look), and reads both three minutes
+after. It is unread, and red, where the database stays open or is opened again. The limits are the hosted
 Linux runner's numbers: a run on another system prints beside them and says nothing of a red.
 
 Each side runs on a runner of its own, and GitHub hands out more than one kind of CPU. The table
