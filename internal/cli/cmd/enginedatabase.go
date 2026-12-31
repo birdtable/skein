@@ -27,6 +27,11 @@ type DatabaseProgram struct {
 	Stop func(ctx context.Context, state string) (int, error)
 	// Health is what one that runs says of itself.
 	Health func(ctx context.Context, state string) (spec.DatabaseHealth, error)
+	// OnDisk names the databases the state folder holds.
+	OnDisk func(d paths.Dirs) ([]string, error)
+	// Step has program, a skein-database, bring each of names in state to its
+	// own layout, and ends it: databaseclient's Step.
+	Step func(ctx context.Context, state, program string, names []string) ([]spec.BrokenDatabase, error)
 }
 
 // Database is the binary's DatabaseProgram; unwired, nothing is said of

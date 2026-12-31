@@ -43,17 +43,21 @@ type DatabaseRefusal struct {
 func databaseErrorKinds() map[string]error {
 	return map[string]error{
 		"at_bound": ErrDatabaseAtBound, "no_agent_state": ErrNoAgentState, "no_binding": ErrNoBinding,
-		"no_config": ErrNoConfig, "not_closed": ErrNotClosed, "not_yet": ErrNotYet,
+		"no_config": ErrNoConfig, "not_closed": ErrNotClosed, "not_stepped": ErrNotStepped, "not_yet": ErrNotYet,
 		"notice_exists": ErrNoticeExists, "refused_row": ErrRefusedRow,
 	}
 }
 
-// RefusalOf is err as an answer carries it.
+// RefusalOf is err as an answer carries it. A failed step whose database
+// did not close either is ErrNotStepped: that one holds the Engine's start.
 func RefusalOf(err error) *DatabaseRefusal {
 	r := &DatabaseRefusal{Text: err.Error()}
 	for kind, is := range databaseErrorKinds() {
 		if errors.Is(err, is) {
 			r.Kind = kind
+			if is == ErrNotStepped { //nolint:errorlint // the table's own value, not a chain
+				break
+			}
 		}
 	}
 	if e, ok := errors.AsType[*NoticeTaken](err); ok {

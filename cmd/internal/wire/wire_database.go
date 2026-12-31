@@ -2,14 +2,17 @@ package wire
 
 // skein-database, as a person's engine stop ends it, each stop recorded, and
 // as doctor reads it: whether one holds its lock, and what it says of itself.
+// A start of another release's Engine has it step the databases first.
 
 import (
 	"context"
+	"path/filepath"
 
 	"github.com/birdtable/skein/internal/adapters/databaseclient"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/edges"
 	"github.com/birdtable/skein/internal/cli/cmd"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -20,14 +23,41 @@ func wireDatabase() {
 	if err != nil {
 		panic(err)
 	}
+	step, err := edges.WrapDatabaseStep(stepDatabases, recorder, databaseStepLink())
+	if err != nil {
+		panic(err)
+	}
 	cmd.Database = cmd.DatabaseProgram{
-		Held: databaseclient.Held,
-		Stop: stop,
+		OnDisk: databaseclient.OnDisk,
+		Step:   step,
+		Held:   databaseclient.Held,
+		Stop:   stop,
 		Health: func(ctx context.Context, state string) (spec.DatabaseHealth, error) {
 			p := databaseclient.At(state)
 			defer p.Close() // a connection left open keeps it from its rest
 			return p.Health(ctx)
 		},
+	}
+}
+
+// stepDatabases has program step the databases names of state.
+func stepDatabases(ctx context.Context, state, program string, databases []string) ([]spec.BrokenDatabase, error) {
+	log := filepath.Join(state, names.Engine, spec.DatabasePanicFile)
+	return databaseclient.Starter{
+		State: state,
+		Start: func() (spec.EngineStarted, error) { return proc.StartDatabase(program, log, nil) },
+		End:   proc.EndDatabase,
+	}.Step(ctx, databases, proc.StopDatabase)
+}
+
+// databaseStepLink is the databases' step's row: skein-database started,
+// asked over its socket to open each one, and ended.
+func databaseStepLink() edges.Link {
+	return edges.Link{
+		Adapter:   "proc/database-step",
+		Direction: localExec,
+		Protocol:  "process: skein-database started, asked on its socket to open each database on disk, and ended",
+		R9:        "closed for the command: a step not made starts no Engine, names the database, and exits failed",
 	}
 }
 

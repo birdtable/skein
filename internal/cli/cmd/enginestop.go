@@ -96,6 +96,9 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 	}
 	con.Change("%s the Engine", verb)
 	sayStopPlan(ctx, d, again, fleets)
+	if again {
+		sayDatabaseSteps(d)
+	}
 	if con.DryRun() {
 		return dryRan("nothing " + past)
 	}
@@ -122,6 +125,10 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 		return saysStopped(ctx, d.State, stay+wasOther(d.State, other)+wentWrong(d.State))
 	}
 	ended := lastBuild(d.State)
+	if code := stepDatabases(ctx, d); code != 0 {
+		mark.notBack()
+		return code
+	}
 	code = startEngine(ctx, d, EngineDoor(d.State), label, spec.Service.Restart, func() string {
 		return releases(d.State, ended, other) + sayResumed(ctx, d, func(r fleetRuns) string { return r.resumed(before) })
 	})
