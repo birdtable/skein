@@ -251,7 +251,7 @@ skein is a fact skein has to keep right by itself, on systems the writer may not
 is not a hit, and a word split over a `+` is read whole, through constants too. Three files hold it:
 - `gate/os-words.txt` is the table: each word, how it matches, why it is there and what to use instead. It grows.
 - `gate/os-list.txt` has a row for each product and tooling file and word, with its count and what removes it. It only falls.
-- `gate/os-list-tests.txt` has one count for each test file, of all the words together. It only falls too.
+- `gate/os-list-tests.txt` has a row for each test file: one count of all the words together, and why they stay. It only falls too, and a row with no reason is refused.
 
 A file that carries a system's own code (its file name or build line is one system's, it reads
 `runtime.GOOS`, imports `syscall`, or names `/proc` or `sysctl`) also has a row in

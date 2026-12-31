@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -60,7 +61,7 @@ func runsOver(checks []spec.Check, checksErr error) *Runs {
 			return checks, checksErr
 		},
 		Tree: func(_ context.Context, dir, rev string) (string, error) {
-			if dir == "/box/acme" && rev == sha {
+			if filepath.ToSlash(dir) == "/box/acme" && rev == sha {
 				return tree, nil
 			}
 			return "", errors.New("no such commit in the clone")

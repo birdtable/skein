@@ -192,8 +192,13 @@ func TestTheOSScanRefusesWhatItCannotRead(t *testing.T) {
 	if _, err := osRows([]byte("p/a.go path-etc 1 -\n")); err == nil {
 		t.Error("a row with no words for what removes it is taken")
 	}
-	if _, err := osCounts([]byte("0 p/a_test.go\n")); err == nil {
+	if _, err := osCounts([]byte("0 p/a_test.go why\n"), false); err == nil {
 		t.Error("a test file's row of 0 is taken")
+	}
+	for _, row := range []string{"1 p/a_test.go\n", "1 p/a_test.go -\n"} {
+		if _, err := osCounts([]byte(row), false); err == nil || !strings.Contains(err.Error(), "line 1 gives no reason") {
+			t.Errorf("a test file's row with no reason, %q: %v, want it refused", row, err)
+		}
 	}
 }
 
@@ -255,7 +260,7 @@ func TestTheOSListsAreExactAndOnlyFall(t *testing.T) {
 		want             string // "" is green
 		git              string // what git says was added or moved since the base
 	}{
-		{"exact", map[string]string{"p/a.go": one, "p/a_test.go": two}, lists(etc, row("p/a.go", "1"), "2 p/a_test.go\n"), nil, "", ""},
+		{"exact", map[string]string{"p/a.go": one, "p/a_test.go": two}, lists(etc, row("p/a.go", "1"), "2 p/a_test.go why\n"), nil, "", ""},
 		{"no row", map[string]string{"p/a.go": one}, lists(etc, "", ""), nil, `its row allows 0:` + "\n" + `    line 3, path-etc "/zz/x": Unix's settings. Use appdirs.System`, ""},
 		{"above its row", map[string]string{"p/a.go": two}, lists(etc, row("p/a.go", "1"), ""), nil, "2 times, and its row allows 1", ""},
 		{"below its row", map[string]string{"p/a.go": one}, lists(etc, row("p/a.go", "2"), ""), nil, "now holds 1: lower the row", ""},
@@ -270,7 +275,9 @@ func TestTheOSListsAreExactAndOnlyFall(t *testing.T) {
 		{"fallen", map[string]string{"p/a.go": one}, lists(etc, row("p/a.go", "1"), ""), lists(etc, row("p/a.go", "2")+row("p/b.go", "1"), ""), "", ""},
 		{"a count that rose", map[string]string{"p/a.go": two}, lists(etc, row("p/a.go", "2"), ""), lists(etc, row("p/a.go", "1"), ""), "p/a.go path-etc: 1 more than the list at the merge base allows", ""},
 		{"a row the base lacks", map[string]string{"p/a.go": one, "p/b.go": one}, lists(etc, row("p/a.go", "1")+row("p/b.go", "1"), ""), lists(etc, row("p/a.go", "1"), ""), "p/b.go path-etc: 1 more than", "A\tp/b.go\n"},
-		{"a test's count that rose", map[string]string{"p/a_test.go": two}, lists(etc, "", "2 p/a_test.go\n"), lists(etc, "", "1 p/a_test.go\n"), "p/a_test.go: 1 more than", ""},
+		{"a test's count that rose", map[string]string{"p/a_test.go": two}, lists(etc, "", "2 p/a_test.go why\n"), lists(etc, "", "1 p/a_test.go why\n"), "p/a_test.go: 1 more than", ""},
+		{"a test's row the base gave no reason", map[string]string{"p/a_test.go": one}, lists(etc, "", "1 p/a_test.go why\n"), lists(etc, "", "2 p/a_test.go\n"), "", ""},
+		{"a test's count that rose over a row with no reason", map[string]string{"p/a_test.go": two}, lists(etc, "", "2 p/a_test.go why\n"), lists(etc, "", "1 p/a_test.go\n"), "p/a_test.go: 1 more than", ""},
 		{"a swap in one file", map[string]string{"p/a.go": other}, lists(etc+linux, "p/a.go name-linux 1 - x\n", ""), lists(etc+linux, row("p/a.go", "1"), ""), "p/a.go name-linux: 1 more than", ""},
 		{"a file that moved", map[string]string{"q/a.go": one}, lists(etc, row("q/a.go", "1"), ""), lists(etc, row("p/a.go", "1"), ""), "", "R090\tp/a.go\tq/a.go\n"},
 		{"a file that moved and grew", map[string]string{"q/a.go": two}, lists(etc, row("q/a.go", "2"), ""), lists(etc, row("p/a.go", "1"), ""), "q/a.go path-etc: 1 more than", "R090\tp/a.go\tq/a.go\n"},
@@ -283,22 +290,22 @@ func TestTheOSListsAreExactAndOnlyFall(t *testing.T) {
 		{"a system's code that moved", map[string]string{"q/a.go": calls}, code("q/a.go", "q/a.go"), code("p/a.go", "p/a.go"), "", "R090\tp/a.go\tq/a.go\n"},
 		{"a file that was split", map[string]string{"p/a.go": one, "p/b.go": one}, lists(etc, row("p/a.go", "1")+row("p/b.go", "1"), ""), lists(etc, row("p/a.go", "2"), ""), "", "A\tp/b.go\n"},
 		{"a split that grew", map[string]string{"p/a.go": one, "p/b.go": two}, lists(etc, row("p/a.go", "1")+row("p/b.go", "2"), ""), lists(etc, row("p/a.go", "2"), ""), "p/b.go path-etc: 2 more than", "A\tp/b.go\n"},
-		{"a new test file whose word waits", map[string]string{"p/a_test.go": other}, lists(linux+wait, "", "1 p/a_test.go\n"), lists(linux+wait, "", ""), "", "A\tp/a_test.go\n"},
-		{"a new test file with another word too", map[string]string{"p/a_test.go": other + "\nvar b = \"/zz\"\n"}, lists(etc+linux+wait, "", "2 p/a_test.go\n"), lists(etc+linux+wait, "", ""), "p/a_test.go: 2 more than", "A\tp/a_test.go\n"},
-		{"an old test file whose word waits", map[string]string{"p/a_test.go": other + "\nvar b = \"yy\"\n"}, lists(linux+wait, "", "2 p/a_test.go\n"), lists(linux+wait, "", "1 p/a_test.go\n"), "p/a_test.go: 1 more than", ""},
-		{"a new test file that sets a word that waits for itself", map[string]string{"p/a_test.go": "package p\n\nfunc TestA(t *testing.T) { t.Setenv(\"yy\", \"\") }\n"}, lists(linux+wait+"test-yy | code | yy zz | home | - | why | use\n", "", "2 p/a_test.go\n"), lists(linux+wait+"test-yy | code | yy zz | home | - | why | use\n", "", ""), "p/a_test.go: 2 more than", "A\tp/a_test.go\n"},
-		{"a new test file that asks a mode", map[string]string{"p/a_test.go": "package p\n\nvar m = fi.Mode()\n\nvar b = m.Perm()\n"}, lists("code-mode | code | Mode | mode | - | why | use\n", "", "1 p/a_test.go\n"), lists("code-mode | code | Mode | mode | - | why | use\n", "", ""), "p/a_test.go: 1 more than", "A\tp/a_test.go\n"},
-		{"a new test file that starts an Engine by hand", map[string]string{"p/a_test.go": "package p\n\nvar env = map[string]string{\"XX\": dir}\n"}, lists("env-x | environment | XX | env | - | why | use\nnew-test | waits | env-x | id | - | why | until\n"+start, "", "2 p/a_test.go\n"), lists("env-x | environment | XX | env | - | why | use\nnew-test | waits | env-x | id | - | why | until\n"+start, "", ""), "p/a_test.go: 2 more than", "A\tp/a_test.go\n"},
+		{"a new test file whose word waits", map[string]string{"p/a_test.go": other}, lists(linux+wait, "", "1 p/a_test.go why\n"), lists(linux+wait, "", ""), "", "A\tp/a_test.go\n"},
+		{"a new test file with another word too", map[string]string{"p/a_test.go": other + "\nvar b = \"/zz\"\n"}, lists(etc+linux+wait, "", "2 p/a_test.go why\n"), lists(etc+linux+wait, "", ""), "p/a_test.go: 2 more than", "A\tp/a_test.go\n"},
+		{"an old test file whose word waits", map[string]string{"p/a_test.go": other + "\nvar b = \"yy\"\n"}, lists(linux+wait, "", "2 p/a_test.go why\n"), lists(linux+wait, "", "1 p/a_test.go why\n"), "p/a_test.go: 1 more than", ""},
+		{"a new test file that sets a word that waits for itself", map[string]string{"p/a_test.go": "package p\n\nfunc TestA(t *testing.T) { t.Setenv(\"yy\", \"\") }\n"}, lists(linux+wait+"test-yy | code | yy zz | home | - | why | use\n", "", "2 p/a_test.go why\n"), lists(linux+wait+"test-yy | code | yy zz | home | - | why | use\n", "", ""), "p/a_test.go: 2 more than", "A\tp/a_test.go\n"},
+		{"a new test file that asks a mode", map[string]string{"p/a_test.go": "package p\n\nvar m = fi.Mode()\n\nvar b = m.Perm()\n"}, lists("code-mode | code | Mode | mode | - | why | use\n", "", "1 p/a_test.go why\n"), lists("code-mode | code | Mode | mode | - | why | use\n", "", ""), "p/a_test.go: 1 more than", "A\tp/a_test.go\n"},
+		{"a new test file that starts an Engine by hand", map[string]string{"p/a_test.go": "package p\n\nvar env = map[string]string{\"XX\": dir}\n"}, lists("env-x | environment | XX | env | - | why | use\nnew-test | waits | env-x | id | - | why | until\n"+start, "", "2 p/a_test.go why\n"), lists("env-x | environment | XX | env | - | why | use\nnew-test | waits | env-x | id | - | why | until\n"+start, "", ""), "p/a_test.go: 2 more than", "A\tp/a_test.go\n"},
 		{"a Taskfile's program with no row", map[string]string{"Taskfile.yml": "tasks:\n  a:\n    cmds: [go build -o x ./x]\n"}, lists("build-exe | program | go build -o | output | - | why | {{exeExt}}\n", "", ""), nil, `line 3, build-exe "x": why. Use {{exeExt}}`, ""},
 		{"a word new to the table", map[string]string{"p/a.go": other}, lists(etc+linux, "p/a.go name-linux 1 - x\n", ""), lists(etc, "", ""), "", ""},
-		{"a word new to the table, in a test", map[string]string{"p/a_test.go": other}, lists(etc+linux, "", "1 p/a_test.go\n"), lists(etc, "", ""), "", ""},
-		{"a word new to the table, in a new test", map[string]string{"p/a_test.go": other}, lists(etc+linux, "", "1 p/a_test.go\n"), lists(etc, "", ""), "p/a_test.go: 1 more than", "A\tp/a_test.go\n"},
-		{"a word new to the table frees no test's count", map[string]string{"p/a_test.go": two}, lists(etc+linux, "", "2 p/a_test.go\n"), lists(etc, "", "1 p/a_test.go\n"), "p/a_test.go: 1 more than", ""},
-		{"a word new to the table frees no new test", map[string]string{"p/a_test.go": one}, lists(etc+linux, "", "1 p/a_test.go\n"), lists(etc, "", ""), "p/a_test.go: 1 more than", "A\tp/a_test.go\n"},
+		{"a word new to the table, in a test", map[string]string{"p/a_test.go": other}, lists(etc+linux, "", "1 p/a_test.go why\n"), lists(etc, "", ""), "", ""},
+		{"a word new to the table, in a new test", map[string]string{"p/a_test.go": other}, lists(etc+linux, "", "1 p/a_test.go why\n"), lists(etc, "", ""), "p/a_test.go: 1 more than", "A\tp/a_test.go\n"},
+		{"a word new to the table frees no test's count", map[string]string{"p/a_test.go": two}, lists(etc+linux, "", "2 p/a_test.go why\n"), lists(etc, "", "1 p/a_test.go why\n"), "p/a_test.go: 1 more than", ""},
+		{"a word new to the table frees no new test", map[string]string{"p/a_test.go": one}, lists(etc+linux, "", "1 p/a_test.go why\n"), lists(etc, "", ""), "p/a_test.go: 1 more than", "A\tp/a_test.go\n"},
 		{"a word that changed frees no other's count", map[string]string{"p/a.go": two}, lists(etc+linux, row("p/a.go", "2"), ""), lists(etc+strings.Replace(linux, "yy", "xx", 1), row("p/a.go", "1"), ""), "p/a.go path-etc: 1 more than", ""},
-		{"a test that went gives a new one nothing", map[string]string{"p/b_test.go": other}, lists(etc+linux, "", "1 p/b_test.go\n"), lists(etc+linux, "", "2 p/a_test.go\n"), "p/b_test.go: 1 more than", "A\tp/b_test.go\n"},
-		{"a test that fell gives a new one nothing", map[string]string{"p/a_test.go": one, "p/b_test.go": one}, lists(etc, "", "1 p/a_test.go\n1 p/b_test.go\n"), lists(etc, "", "2 p/a_test.go\n"), "p/b_test.go: 1 more than", "A\tp/b_test.go\n"},
-		{"a test that moved", map[string]string{"q/a_test.go": two}, lists(etc, "", "2 q/a_test.go\n"), lists(etc, "", "2 p/a_test.go\n"), "", "R090\tp/a_test.go\tq/a_test.go\n"},
+		{"a test that went gives a new one nothing", map[string]string{"p/b_test.go": other}, lists(etc+linux, "", "1 p/b_test.go why\n"), lists(etc+linux, "", "2 p/a_test.go why\n"), "p/b_test.go: 1 more than", "A\tp/b_test.go\n"},
+		{"a test that fell gives a new one nothing", map[string]string{"p/a_test.go": one, "p/b_test.go": one}, lists(etc, "", "1 p/a_test.go why\n1 p/b_test.go why\n"), lists(etc, "", "2 p/a_test.go why\n"), "p/b_test.go: 1 more than", "A\tp/b_test.go\n"},
+		{"a test that moved", map[string]string{"q/a_test.go": two}, lists(etc, "", "2 q/a_test.go why\n"), lists(etc, "", "2 p/a_test.go why\n"), "", "R090\tp/a_test.go\tq/a_test.go\n"},
 		{"a file that went gives another nothing", map[string]string{"q/b.go": one}, lists(etc, row("q/b.go", "1"), ""), lists(etc, row("p/a.go", "1"), ""), "q/b.go path-etc: 1 more than", "A\tq/b.go\n"},
 		{"a split into the folder below", map[string]string{"p/a.go": one, "p/q/b.go": one}, lists(etc, row("p/a.go", "1")+row("p/q/b.go", "1"), ""), lists(etc, row("p/a.go", "2"), ""), "", "A\tp/q/b.go\n"},
 		{"a split into another folder", map[string]string{"p/a.go": one, "q/b.go": one}, lists(etc, row("p/a.go", "1")+row("q/b.go", "1"), ""), lists(etc, row("p/a.go", "2"), ""), "q/b.go path-etc: 1 more than", "A\tq/b.go\n"},
@@ -388,22 +395,30 @@ func TestTheHostedRunHoldsTheOSLists(t *testing.T) {
 }
 
 // oswords -write keeps the rows of 0, which no hit of the scan's would bring back, each once and in
-// its place.
+// its place, and a test file's reason beside its new count. A test file with no row gets one that
+// asks for its reason.
 func TestTheOSListIsWrittenWithThePlacesItCannotSee(t *testing.T) {
 	t.Parallel()
 	root := isolate.TempDir(t)
 	rows := "# head\np/a.go path-etc 0 - one\np/a.go path-etc 0 - two\np/a.go path-etc 5 - why\np/b.go path-etc 0 - three\n"
 	for p, text := range map[string]string{
-		"p/a.go": "package p\n\nvar a = \"/zz/x\"\n", "p/b.go": "package p\n", osListFile: rows, osTestsFile: "# tests\n",
+		"p/a.go": "package p\n\nvar a = \"/zz/x\"\n", "p/b.go": "package p\n", osListFile: rows, osTestsFile: "# tests\n2 p/a_test.go the subject\n",
+		"p/a_test.go": "package p\n\nvar a = \"/zz/x\"\n", "p/b_test.go": "package p\n\nvar b = \"/zz/x\"\n",
 		osTableFile: "path-etc | path | /zz | rooted | - | why | use\n",
 	} {
 		write(t, root, p, text)
 	}
 	var out bytes.Buffer
-	if code := oswords(root, "", "-write", strings.NewReader("p/a.go\np/b.go\n"), &lines{w: &out}, &lines{w: &out}); code != 0 {
+	if code := oswords(root, "", "-write", strings.NewReader("p/a.go\np/a_test.go\np/b.go\np/b_test.go\n"), &lines{w: &out}, &lines{w: &out}); code != 0 {
 		t.Fatalf("exit %d: %s", code, out.String())
 	}
 	if got, want := textOf(t, filepath.Join(root, filepath.FromSlash(osListFile))), strings.Replace(rows, " 5 ", " 1 ", 1); got != want {
 		t.Errorf("the list is written as\n%s\nwant\n%s", got, want)
+	}
+	if got, want := textOf(t, filepath.Join(root, filepath.FromSlash(osTestsFile))), "# tests\n1 p/a_test.go the subject\n1 p/b_test.go -\n"; got != want {
+		t.Errorf("the tests' list is written as\n%s\nwant\n%s", got, want)
+	}
+	if !strings.Contains(out.String(), "p/b_test.go is a new row: write why its words stay") {
+		t.Errorf("the new test file's row is not named: %s", out.String())
 	}
 }
