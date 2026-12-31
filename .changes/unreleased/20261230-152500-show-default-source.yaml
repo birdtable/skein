@@ -1,3 +1,0 @@
-body: |-
-  - `skein agent show` and `skein kind show` now say `skein's default` beside `context_warn` and `context_window` when no file sets them, as every other value says where it came from. `--json` lists the same two sources.
-time: 2026-12-30T15:25:00Z

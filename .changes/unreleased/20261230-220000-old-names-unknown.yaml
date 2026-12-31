@@ -1,4 +1,0 @@
-body: |-
-    - **The command names 0.6 renamed are unknown commands.** Their one release of refusals is over, and help no longer lists them. Where one of today's commands does what the old one did, the answer still names it: `Did you mean agent pause?`. The old flags `--project` and `--park-first` are unknown flags. `skein fleet check` still finds every old name in your roster's files, and a deny rule on one still holds.
-    - **A mistyped command is named before its flags.** A line that starts with no command of skein's is answered with that word, where it was answered with the flag behind it.
-time: 2026-12-30T22:00:00Z

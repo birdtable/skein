@@ -1,3 +1,0 @@
-body: |-
-  - Changed: one deny rule holds its command in more places, so a roster need not list each way to run it. Quoted text that nothing runs still passes. A script that can't be read is judged as a line that can't be read is.
-time: 2026-12-30T14:20:00Z

@@ -1,3 +1,0 @@
-body: |-
-    - **Messages and docs say history where they said ledger.** What skein took and refused is the fleet's history, as `skein fleet history` names it: a refusal now reads `the history is unread`, and a round's reason reads `changed: the history`. A script that matches the old words in the output has to change. The keys in `--json`, the file names and `docs/ledger-chain.md`'s address stay.
-time: 2026-12-31T00:00:00Z

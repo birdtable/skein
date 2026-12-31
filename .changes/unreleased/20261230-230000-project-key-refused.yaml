@@ -1,3 +1,0 @@
-body: |-
-    - **`skein.toml`'s `project` key is refused.** It has been `fleet` since 0.6, which still read the old one with a warning. Write `fleet = "acme"` where the file says `project = "acme"`, before you update: until then every command that reads the file stops on that line and says so.
-time: 2026-12-30T23:00:00Z

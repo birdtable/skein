@@ -1,3 +1,0 @@
-body: |-
-    - The GUI guard reads whether the screen is locked and in use on Windows too, and starts no program for it on macOS. Its record says whether a person used the machine within `idle`, not how long ago. What the system does not say is recorded as unread and holds no call.
-time: 2026-12-24T06:20:00Z

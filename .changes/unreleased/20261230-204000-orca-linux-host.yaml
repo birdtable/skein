@@ -1,4 +1,0 @@
-kind: Fixed
-body: |-
-    - Under Orca on Linux an agent starts: skein no longer refuses a terminal because Orca keeps a process of its own between its terminal host and the shell.
-time: 2026-12-30T20:40:00Z

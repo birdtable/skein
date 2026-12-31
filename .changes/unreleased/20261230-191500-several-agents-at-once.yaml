@@ -1,4 +1,0 @@
-body: |-
-    - **Start or pause several agents in one line.** `skein agent start a b c` and `skein agent pause a b c` take each agent on its own, so one that must wait or is refused holds back no other, and the last line counts them. `--team core` does it for a whole team: a start takes the lead first, a pause takes it last.
-    - **See why an agent would or wouldn't start.** `skein agent start builder -n` lists each check a start makes and what it read, in the order they are asked: the cap, the team's share, the kind's max, the phase, the machine's cap, memory, disk, the account, the session's holder and the worktree's setup.
-time: 2026-12-30T19:15:00Z
