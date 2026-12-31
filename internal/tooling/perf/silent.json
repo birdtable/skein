@@ -24,6 +24,10 @@
     "engine": {"limit": 400, "target": 400},
     "database": {"limit": 142}
   },
+  "memory_idle_mb": {
+    "engine": {"limit": 58},
+    "database": {"limit": 124}
+  },
   "calls_pre": {
     "Bash": {"limit": 1, "target": 1},
     "Read": {"limit": 1, "target": 1}
