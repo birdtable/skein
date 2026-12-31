@@ -14,7 +14,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -103,11 +102,7 @@ func writeRestored(ctx context.Context, part string, r FleetRestore, done Restor
 	if err = errors.Join(err, w.Close()); err != nil {
 		return err
 	}
-	// The copy alone is moved, so a write still in its log would be lost.
-	if _, err := os.Lstat(filepath.Clean(part + ".wal")); err == nil {
-		return errors.New("the copy's last writes are still in its log")
-	}
-	return nil
+	return whole(part)
 }
 
 // putRestored is writeRestored's writes, on the open copy.

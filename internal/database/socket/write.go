@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/birdtable/skein/internal/database/answer"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -47,7 +46,10 @@ func WriterOf(r *http.Request) (int, error) {
 
 // Writes stores one message of the database its path names, from a process
 // grant lets write, and answers once it is committed. A message that names
-// no run and number is refused: sent twice, it would be stored twice.
+// no run and number is refused: sent twice, it would be stored twice. So is
+// one that does not name the copy of the database that is open: it may have
+// been stored in the one a restore replaced. No restore begins until the
+// message is answered.
 func Writes(open Open, grant Grant) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var m spec.DatabaseMessage
@@ -66,7 +68,11 @@ func Writes(open Open, grant Grant) http.Handler {
 		if db, ok := granted(w, r, r.PathValue(spec.DatabaseAskName), open, grant); ok {
 			ctx, cancel := context.WithTimeout(r.Context(), questionWait)
 			defer cancel()
-			say(w, http.StatusOK, answer.Message(ctx, db, m))
+			if name := copyName(db); m.Copy != name {
+				say(w, http.StatusOK, spec.DatabaseAnswer{Copy: name, Refused: spec.RefusalOf(fmt.Errorf("%s: %w", m.Name, spec.ErrDatabaseReplaced))})
+				return
+			}
+			say(w, http.StatusOK, message(ctx, db, m))
 		}
 	})
 }
