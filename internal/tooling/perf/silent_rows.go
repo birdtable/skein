@@ -3,7 +3,7 @@ package perf
 // The silent budget's rows an hour: what a fleet's database gains while
 // nothing happens in it, by table, so a red names the table that moved. The
 // count is read twice, a window apart, through a seam (ReadRows): the
-// Engine holds the database, so the run reads it as the Engine lets it.
+// run reads the database's file with skein-database, which holds it, ended.
 
 import (
 	"context"

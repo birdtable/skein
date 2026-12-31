@@ -516,5 +516,5 @@ func silentOf(figure, of string) bool {
 	case SilentRows:
 		return of != ""
 	}
-	return of == "engine"
+	return of == "engine" || of == "database"
 }
