@@ -3,6 +3,7 @@ package process_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -26,8 +27,7 @@ func (announcing) Close() error { return nil }
 func (a announcing) Announce(tell func([]spec.Moved)) { a.tells <- tell }
 
 // A follower of its stream is told what an opened database's writer commits,
-// with the fleet it is of, and holding the stream holds its end up no longer
-// than a stop does.
+// with the fleet it is of, and a stop ends the stream.
 //
 // What it costs when this fails: no client hears of a change, or a page left
 // open keeps skein-database from stopping.
@@ -70,5 +70,10 @@ func TestItsStreamSaysWhatAnOpenedDatabaseCommits(t *testing.T) {
 	}
 	if m.Project != "acme" || m.Table != spec.MovedEvents || m.Agent != "hub" || m.Cursor.Seq != 1 {
 		t.Errorf("the move is %+v", m)
+	}
+	o.stop()
+	// A stream the server cut would end in the middle of its body.
+	if err := lines.Decode(&m); !errors.Is(err, io.EOF) {
+		t.Errorf("after a stop the stream came to %v, %+v, want its end", err, m)
 	}
 }
