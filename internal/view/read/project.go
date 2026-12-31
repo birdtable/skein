@@ -399,10 +399,11 @@ func (p *project) heard() bool {
 func viewDrift() observed.Drift { return observed.Drift{BindingRan: true} }
 
 // asDerived is whether ans is ag's state as Derive gave it, with no hold
-// or word of the view's over it: several sessions, a binding unread with no
-// session to read the state from, or no record where some were unread.
+// or word of the view's over it: several sessions, a bound session that may
+// still run with no record, a binding unread with no session to read the
+// state from, or no record where some were unread.
 func (p *project) asDerived(ans observed.Answer, ag *agent) bool {
-	return ans.Several || ag.bindErr != nil && ans.State == contract.Unknown || len(ag.records) == 0 && p.matched.Unreadable > 0
+	return ans.Several || ans.BoundRuns || ag.bindErr != nil && ans.State == contract.Unknown || len(ag.records) == 0 && p.matched.Unreadable > 0
 }
 
 // derive is the agent's state now, by the Observer's Derive's order as far as skein reads it:
@@ -434,7 +435,7 @@ func (p *project) derive(ag *agent) contract.Derived {
 	if p.w.r.cfg.Untrusted != nil {
 		in.Untrusted = func() string { return p.w.r.untrusted(p.w.ctx, ag.dir) }
 	}
-	ans := p.w.r.cfg.Observe.Derive(in, p.matched, nil, viewDrift())
+	ans := p.w.r.cfg.Observe.Derive(in, p.matched, p.w.runs, viewDrift())
 	if p.asDerived(ans, ag) {
 		return ans.Derived
 	}

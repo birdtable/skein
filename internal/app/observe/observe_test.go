@@ -46,7 +46,7 @@ func init() { //nolint:gochecknoinits // registry: wired once, as cmd/skein wire
 
 // statusDrift is status's side of observed.Drift, as internal/cli/cmd sets
 // it; that package's own same-answer test runs the command.
-var statusDrift = observed.Drift{BoundRuns: true, AdoptedDown: true, DeadUnlogged: true} //nolint:gochecknoglobals // a fixed value the tests read
+var statusDrift = observed.Drift{AdoptedDown: true, DeadUnlogged: true} //nolint:gochecknoglobals // a fixed value the tests read
 
 type answer struct {
 	state contract.State
@@ -97,9 +97,13 @@ func TestStatusAndTheViewAgree(t *testing.T) { //nolint:paralleltest // serial: 
 			status: answer{contract.NotStarted, ""},
 			view:   answer{contract.Unknown, "its last session has ended, and " + noStart}},
 		{name: "bound with no record, running",
-			pid: livePID, pin: "BoundRuns",
+			pid:    livePID,
 			status: answer{contract.Unknown, "no session record was read, and its bound session 55555555 may still run as pid 4400"},
-			view:   answer{contract.Unknown, "no live session, and " + noStart}},
+			view:   answer{contract.Unknown, "no session record was read, and its bound session 55555555 may still run as pid 4400"}},
+		{name: "bound with no record, running, its last run ended clean", // the ledger's last word is not the running session's (B-614)
+			pid: livePID, ledger: []string{ledger.Started, ledger.Closed},
+			status: answer{contract.Unknown, "no session record was read, and its bound session 55555555 may still run as pid 4400"},
+			view:   answer{contract.Unknown, "no session record was read, and its bound session 55555555 may still run as pid 4400"}},
 		{name: "bound with no record, gone",
 			pid: deadPID, pin: "BindingRan",
 			status: answer{contract.NotStarted, ""},

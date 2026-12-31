@@ -310,7 +310,7 @@ func LastStart(lines []ledger.Line, agent string) time.Time {
 // StatusDrift is status's side of each question it and the view decide
 // apart today (observed.Drift): each is a ticket.
 func StatusDrift() observed.Drift {
-	return observed.Drift{BoundRuns: true, AdoptedDown: true, DeadUnlogged: true}
+	return observed.Drift{AdoptedDown: true, DeadUnlogged: true}
 }
 
 // folds is the fleet's index where in carries the round's ledger and the

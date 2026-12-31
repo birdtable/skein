@@ -24,9 +24,10 @@ func Derive(a observed.Agent, p observed.Project, alive spec.Liveness, d observe
 	case n > 1:
 		ans.Derived = contract.Derived{State: contract.Unknown, Why: fmt.Sprintf("%d sessions match this agent", n)}
 		ans.Several = true
-	case n == 0 && d.BoundRuns && a.Binding != nil && state.Runs(*a.Binding, alive) != spec.No:
+	case n == 0 && a.Binding != nil && state.Runs(*a.Binding, alive) != spec.No:
 		// A record the runtime could not write or we could not read says
-		// nothing of a process that still runs.
+		// nothing of a process that still runs, and the ledger's last line
+		// is no word on it either (R5).
 		ans.Derived = contract.Derived{State: contract.Unknown, Why: fmt.Sprintf("no session record was read, and its bound session %s may still run as pid %d", short(a.Binding.SessionID), *a.Binding.PID)}
 		ans.BoundRuns = true
 	case n == 0 && p.Unreadable > 0:

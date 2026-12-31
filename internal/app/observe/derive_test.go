@@ -35,9 +35,8 @@ func TestEachDriftFieldTurnsOnlyItsBranch(t *testing.T) {
 		why      string
 		answered func(observed.Answer) bool
 	}{
-		{"BoundRuns off", observed.Agent{Binding: bound, LedgerRead: true, Ran: spec.No}, observed.Project{}, runs, observed.Drift{}, contract.NotStarted, "", nil},
-		{"BoundRuns on", observed.Agent{Binding: bound, LedgerRead: true, Ran: spec.No}, observed.Project{}, runs, observed.Drift{BoundRuns: true}, contract.Unknown, "bound session 0b6e9c1f may still run as pid 4101", func(a observed.Answer) bool { return a.BoundRuns }},
-		{"BoundRuns on, dead", observed.Agent{Binding: bound, LedgerRead: true, Ran: spec.No}, observed.Project{}, dead, observed.Drift{BoundRuns: true}, contract.NotStarted, "", nil},
+		{"bound, may run", observed.Agent{Binding: bound, LedgerRead: true, Ran: spec.No}, observed.Project{}, runs, observed.Drift{}, contract.Unknown, "bound session 0b6e9c1f may still run as pid 4101", func(a observed.Answer) bool { return a.BoundRuns }},
+		{"bound, dead", observed.Agent{Binding: bound, LedgerRead: true, Ran: spec.No}, observed.Project{}, dead, observed.Drift{}, contract.NotStarted, "", nil},
 		{"a record unread", observed.Agent{}, observed.Project{Unreadable: 1}, nil, observed.Drift{}, contract.Unknown, "1 session record here", nil},
 		{"ledger ended", observed.Agent{Records: []spec.SessionRead{record}, Alive: spec.No, LedgerRead: true, Ran: spec.Yes, Clean: spec.Yes}, observed.Project{}, nil, observed.Drift{}, contract.Exited, "", func(a observed.Answer) bool { return !a.Unended }},
 		{"ledger unended", observed.Agent{Records: []spec.SessionRead{record}, Alive: spec.No, LedgerRead: true, Ran: spec.Yes, Clean: spec.No}, observed.Project{}, nil, observed.Drift{}, contract.StoppedUnexpectedly, "", func(a observed.Answer) bool { return a.Unended }},
