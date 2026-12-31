@@ -14,7 +14,7 @@ import (
 )
 
 // Open opens the machine's database, made where it is not there, or a
-// fleet's that is there: making one is a setup's.
+// fleet's that is there: making one is Make's.
 func (d databases) Open(ctx context.Context, name string) (io.Closer, error) {
 	fleet, isFleet := strings.CutPrefix(name, "fleet-")
 	if !isFleet {
@@ -31,6 +31,18 @@ func (d databases) Open(ctx context.Context, name string) (io.Closer, error) {
 	if !has {
 		return nil, process.ErrNoDatabase
 	}
+	return d.fleet(ctx, fleet)
+}
+
+// Make is Open, with a fleet's database made where there is none.
+func (d databases) Make(ctx context.Context, name string) (io.Closer, error) {
+	if fleet, ok := strings.CutPrefix(name, "fleet-"); ok {
+		return d.fleet(ctx, fleet)
+	}
+	return d.Open(ctx, name)
+}
+
+func (d databases) fleet(ctx context.Context, fleet string) (io.Closer, error) {
 	w, err := store.OpenFleetWriterOn(ctx, d.dirs, fleet, shareOf(d.options.fleet, spec.FleetShare(), sizeOf(d.dirs.FleetDatabase(fleet))))
 	if err != nil {
 		return nil, err

@@ -34,8 +34,13 @@ const toolCallsRefused = "every agent's tool call is refused"
 // EngineStopOptions is what engine stop does about agents that run: Park
 // parks each first, WithAgents stands each down first, and Yes answers
 // that stand-down's typed question. With neither, a running agent refuses
-// the stop.
-type EngineStopOptions struct{ Park, WithAgents, Yes bool }
+// the stop. BackTo is the release before this one that a person goes back to:
+// the databases are set back to its layout once the Engine has ended, and with
+// neither Park nor WithAgents the agents stay up, as over a restart.
+type EngineStopOptions struct {
+	Park, WithAgents, Yes bool
+	BackTo                string
+}
 
 // EngineStop stops the running Engine, as o says, and then skein-database.
 func EngineStop(ctx context.Context, d paths.Dirs, o EngineStopOptions) int {
@@ -54,7 +59,8 @@ func EngineRestart(ctx context.Context, d paths.Dirs) int {
 // an agent runs (standFirst), and one that parks first where an agent
 // can't be parked (parkFirst), or one runs after the parks (openAfterParks).
 // A restart touches no agent. An Engine of another door is ended all the
-// same, spoken to in its own number (runningEngine).
+// same, spoken to in its own number (runningEngine). A stop with BackTo
+// sets the databases back once no Engine runs (databasesBack).
 func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o EngineStopOptions) int {
 	verb, past := "stop", "stopped"
 	if again {
@@ -65,6 +71,9 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 	}
 	if EngineDoor == nil || d.State == "" {
 		return ending.As(ending.Failed, ui.Die("this skein can't ask the Engine: it has no client of its socket, or no state folder"))
+	}
+	if code := canGoBack(o.BackTo); code != 0 {
+		return code
 	}
 	door, owned, other, err := runningEngine(ctx, d.State)
 	switch {
@@ -82,6 +91,7 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 	switch {
 	case again:
 		label, _, code = engineInstalled(ctx)
+	case o.BackTo != "" && !o.Park && !o.WithAgents: // the agents stay up
 	case other:
 		code = putAwayOther(ctx, d, o, fleets)
 	default:
@@ -91,14 +101,18 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 	if code != 0 {
 		return code
 	}
-	if down {
+	stopped := func(stay string) int {
+		if o.BackTo != "" {
+			return databasesBack(ctx, d, o.BackTo, stay)
+		}
 		return saysStopped(ctx, d.State, stay)
+	}
+	if down {
+		return stopped(stay)
 	}
 	con.Change("%s the Engine", verb)
 	sayStopPlan(ctx, d, again, fleets)
-	if again {
-		sayDatabaseSteps(d)
-	}
+	sayDatabases(d, again, o.BackTo)
 	if con.DryRun() {
 		return dryRan("nothing " + past)
 	}
@@ -122,7 +136,7 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 	}
 	if !again {
 		clearsRestart(d.State) // one a failed restart left
-		return saysStopped(ctx, d.State, stay+wasOther(d.State, other)+wentWrong(d.State))
+		return stopped(stay + wasOther(d.State, other) + wentWrong(d.State))
 	}
 	ended := lastBuild(d.State)
 	if code := stepDatabases(ctx, d); code != 0 {

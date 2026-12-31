@@ -68,7 +68,9 @@ func engine(ctx context.Context, state, to string) error {
 		return err
 	}
 	c := databaseclient.At(state)
-	if err := databaseclient.New(c.To(spec.MachineDatabaseName), "a-run").PutUpkeepSettings(ctx, spec.UpkeepSettings{
+	q := databaseclient.NewQueue(c.To(spec.MachineDatabaseName), 1)
+	go q.Run(ctx)
+	if err := databaseclient.New(q.Send, "a-run").PutUpkeepSettings(ctx, spec.UpkeepSettings{
 		Database: spec.MachineDatabaseName, SetAt: time.Now(),
 		Sweep:  spec.SweepRule{KeepDays: 30, From: "[events] keep_days", Every: time.Hour},
 		Backup: spec.BackupSchedule{To: to, Every: time.Hour, Keep: 1},

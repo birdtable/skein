@@ -9,6 +9,11 @@ import (
 // is starting, ending or hung.
 var ErrDatabaseDown = errors.New("skein-database gave no answer")
 
+// ErrDatabaseReplaced is a message meant for a copy of the database that a
+// restore has replaced. Nothing of it was stored, and what it was decided on
+// is to be read again.
+var ErrDatabaseReplaced = errors.New("the database was replaced by a restore, and is not read again yet")
+
 // DatabaseProgram is the program that holds skein's databases: one a user on
 // a machine, started by a person's command or by the Engine, and never by an
 // agent's command.
@@ -66,14 +71,17 @@ const (
 	DatabaseSettledPath = "/settled"
 	// DatabaseFootprintsPath answers a DatabaseFootprints.
 	DatabaseFootprintsPath = "/footprints"
+	// DatabaseQuestionPath takes a Question and answers a QuestionAnswer.
+	// Anyone of the same user may ask.
+	DatabaseQuestionPath = "/question"
 	// DatabaseStreamPath streams its commits, one JSON line each: first a
 	// DatabaseStreamOpen, then a Moved for each, from after the cursor the
 	// query's run and seq name. Anyone of the same user may follow it.
 	DatabaseStreamPath = "/stream"
 	// DatabaseAgentHeader names the agent in whose session the sender runs.
 	DatabaseAgentHeader = "Skein-Agent"
-	// DatabaseWriterHeader is the writer's process id, read where the system
-	// does not name the process at the other end of the socket.
+	// DatabaseWriterHeader is the writer's process id, read only on a system
+	// that names no process at the other end of a socket.
 	DatabaseWriterHeader = "Skein-Writer-Pid"
 )
 
@@ -129,9 +137,12 @@ type BrokenDatabase struct {
 	Reason string `json:"reason"`
 }
 
-// DatabaseOpen names a database to open: "machine", or "fleet-<name>".
+// DatabaseOpen names a database to open: "machine", or "fleet-<name>". Make
+// has a fleet's made where there is none, which the program that may write
+// alone may ask.
 type DatabaseOpen struct {
 	Database string `json:"database"`
+	Make     bool   `json:"make,omitempty"`
 }
 
 // DatabaseSettled is the Engine's word on the upkeep settings: Databases are

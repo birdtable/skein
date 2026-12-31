@@ -77,7 +77,9 @@ func restore(ctx context.Context, backup, path string, at time.Time, with func(c
 }
 
 // checkedCopy copies backup to part and opens and closes it as a database,
-// which gives it any table added since the backup was made.
+// which gives it any table added since the backup was made. The copy gets a
+// name of its own, so no write meant for the replaced database is stored in
+// it.
 func checkedCopy(ctx context.Context, backup, part string) (err error) {
 	f, err := os.Open(filepath.Clean(backup))
 	if err != nil {
@@ -91,7 +93,23 @@ func checkedCopy(ctx context.Context, backup, part string) (err error) {
 	if err != nil {
 		return err
 	}
-	return s.Close()
+	if err := errors.Join(renameCopy(ctx, s.db), s.Close()); err != nil {
+		return err
+	}
+	return whole(part)
+}
+
+// whole refuses a closed copy that still has a log: the file alone is moved,
+// so a write still in its log would be lost.
+func whole(part string) error {
+	_, err := os.Lstat(filepath.Clean(part + ".wal"))
+	switch {
+	case err == nil:
+		return errors.New("the copy's last writes are still in its log")
+	case !errors.Is(err, fs.ErrNotExist):
+		return err
+	}
+	return nil
 }
 
 // fold opens and closes the database at path where it has a log, which moves

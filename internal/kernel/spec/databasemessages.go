@@ -58,9 +58,10 @@ func DatabaseWrites() []string {
 //	Export(name string) EngineExported
 //	Restore(backup string) (kept string)
 //	Check() DatabaseChecked
+//	StepBack(release string) (version int)
 //	Stop(), Upgrade()
 func DatabaseUpkeep() []string {
-	return []string{"Backup", "Check", "Compact", "Export", "LastBackup", "Restore", "Stop", "Upgrade"}
+	return []string{"Backup", "Check", "Compact", "Export", "LastBackup", "Restore", "StepBack", "Stop", "Upgrade"}
 }
 
 // KnownDatabaseMessage is nil where this side speaks name, and otherwise the

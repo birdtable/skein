@@ -35,7 +35,7 @@ var summary = os.Getenv("GITHUB_STEP_SUMMARY") //nolint:gochecknoglobals // read
 
 // A person on the release before replaces both programs with this tree's and
 // restarts the Engine, with three agents running, one paused and a note held
-// for a stopped one, and then goes back once. What the fleet holds is read
+// for a stopped one, goes back as our notes say, and updates again. What the fleet holds is read
 // through the installed programs or off the files, never through this tree's
 // client: the Engine of the release before speaks another door.
 //
@@ -47,7 +47,7 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 	if !hunted {
 		t.Skip("it fetches and builds the release before, so it runs only in the flake-hunt workflow") //nolint:forbidigo // tests.admission.5: needs the network and minutes of build
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), 12*time.Minute)
 	defer cancel()
 
 	release, old, next := bothReleases(ctx, t)
@@ -212,9 +212,13 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 	replaced(ctx, t, env, func() { replace(next) })
 	between("this tree's programs, the Engine not yet restarted")
 	check("after the update")
-	replaced(ctx, t, env, func() { replace(old) })
+	must("engine", "stop", "--back-to", release)
+	replace(old)
 	between(release + " put back, the Engine not yet restarted")
 	check("after going back")
+	replaced(ctx, t, env, func() { replace(next) })
+	between("this tree's programs again, the Engine not yet restarted")
+	check("after the update again")
 }
 
 // sessionGiven is the session id on a claude command line.
@@ -313,23 +317,28 @@ func bothReleases(ctx context.Context, t *testing.T) (release, old, next string)
 	skeinProgram.X("main.version", stamp).Install(t, next, "skein")
 	enginetest.Program.X("main.version", stamp).Install(t, next, "skein-engine")
 	testkit.Build("cmd/skein-hook").Install(t, next, "skein-hook")
+	enginetest.Database.X("main.version", stamp).Install(t, next, "skein-database")
 	return release, old, next
 }
 
-// replacePrograms puts from's three programs where a person has them installed.
+// replacePrograms puts from's programs where a person has them installed, and
+// takes away the one a release before v0.8 has none of.
 func replacePrograms(t *testing.T, from, installed string) {
 	t.Helper()
-	for _, name := range []string{"skein", "skein-engine", "skein-hook"} {
+	for _, name := range []string{"skein", "skein-engine", "skein-hook", "skein-database"} {
+		to := filepath.Join(installed, name)
+		if err := os.Remove(to); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
 		b, err := os.ReadFile(filepath.Join(from, name))
+		if os.IsNotExist(err) && name == "skein-database" {
+			continue
+		}
 		if err != nil {
 			t.Fatal(err)
 		}
 		fi, err := os.Stat(filepath.Join(from, name))
 		if err != nil {
-			t.Fatal(err)
-		}
-		to := filepath.Join(installed, name)
-		if err := os.Remove(to); err != nil && !os.IsNotExist(err) {
 			t.Fatal(err)
 		}
 		isolate.WriteProgram(t, to, b, fi.Mode())
