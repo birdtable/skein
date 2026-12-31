@@ -125,6 +125,9 @@ func wireEngineclient() {
 	cmd.EngineReadings = func(state string) cmd.ReadingRows {
 		return linked(edges.WrapEngineReadings(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
+	cmd.EngineShown = func(state string) spec.ShownAgents {
+		return linked(edges.WrapShownAgents(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
 	spec.RegisterReadings(func(state string) spec.Readings {
 		return linked(edges.WrapEngineReadings(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	})

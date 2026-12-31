@@ -44,6 +44,7 @@ func (fl *crew) readAndPut(ctx context.Context) {
 	project, from := fl.Roster.Project, time.Now()
 	putReading(ctx, fl.Dirs.State, project, readings.Building(project))
 	fl.read(ctx)
+	defer fl.showRound(ctx, from)
 	at := fl.Now()
 	world, ok := fl.Snapshot(at, fl.Mark)
 	if !ok {

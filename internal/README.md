@@ -33,6 +33,8 @@ If you're looking for something, start here.
                  the engine commits it as it is, then each agent's agent_state, what moved
                  sent whole and a running agent's sign of life once a minute, to the socket
                  through spec.EngineRows, keeping only what it last sent;
+                 Shown sends what a screen shows of each agent (spec.AgentShown) the same
+                 way: one message a round, of the agents that moved, and none where none did;
                  hookask/, a hook's question to skein-engine, shared by skein's own hook and
                  the small hook program (cmd/skein-hook): who the session is, each entry's
                  budget, the ask through a restart, and an unanswered ask handed to skein
