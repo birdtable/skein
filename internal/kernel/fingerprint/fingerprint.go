@@ -36,11 +36,63 @@ type seen struct {
 
 // A Print is what each of a set of paths read as just after a fact was
 // read from them. A path not there is part of it too: a file that appears
-// where a read looked for one moves it.
+// where a read looked for one moves it. A print taken from a Look also holds
+// the fact to what its paths read as before the read.
 type Print struct {
 	stat  Stat
 	seen  []seen
-	young string // the first path changed within Settle of the read's start, "" for none
+	young string // the first path not settled, "" for none
+}
+
+// A Look is what each of a set of paths read as just before a fact was read
+// from them. A file there for the read and removed before the print would
+// else read as one that was never there, and the old fact be kept for as long
+// as it stays away.
+type Look struct {
+	stat  Stat
+	began time.Time
+	seen  []seen
+}
+
+// Begin looks at paths, for a fact whose read begins at began. Call it before
+// the read, and the answer's Take after.
+func Begin(stat Stat, began time.Time, paths []string) Look {
+	l := Look{stat: stat, began: began, seen: make([]seen, len(paths))}
+	for i, path := range paths {
+		l.seen[i] = look(stat, path)
+	}
+	return l
+}
+
+// Add looks at paths a read learns of partway, before it reads them.
+func (l *Look) Add(paths ...string) {
+	for _, path := range paths {
+		l.seen = append(l.seen, look(l.stat, path))
+	}
+}
+
+// Take is the print of paths, or of Begin's where paths is nil. A path Begin
+// looked at that reads otherwise now is not settled. One Begin did not look at
+// is held as Take holds it, so its removal during the read shows only where
+// its folder is among the paths.
+func (l Look) Take(paths []string) Print {
+	if paths == nil {
+		paths = make([]string, len(l.seen))
+		for i, s := range l.seen {
+			paths[i] = s.path
+		}
+	}
+	p := Take(l.stat, l.began, paths)
+	before := make(map[string]seen, len(l.seen))
+	for _, s := range l.seen {
+		before[s.path] = s
+	}
+	for _, s := range p.seen {
+		if was, ok := before[s.path]; ok && p.young == "" && !s.same(was) {
+			p.young = s.path
+		}
+	}
+	return p
 }
 
 // Take is the print of paths through stat, for a fact whose read began at
@@ -55,6 +107,11 @@ func Take(stat Stat, began time.Time, paths []string) Print {
 		}
 	}
 	return p
+}
+
+// same is whether s and o found their path alike.
+func (s seen) same(o seen) bool {
+	return s.there == o.there && s.size == o.size && s.mod.Equal(o.mod) && s.mode == o.mode
 }
 
 func look(stat Stat, path string) seen {
@@ -82,7 +139,7 @@ func (p Print) Moved() (string, bool) {
 		return p.young, true
 	}
 	for _, s := range p.seen {
-		if now := look(p.stat, s.path); now.there != s.there || now.size != s.size || !now.mod.Equal(s.mod) || now.mode != s.mode {
+		if !look(p.stat, s.path).same(s) {
 			return s.path, true
 		}
 	}

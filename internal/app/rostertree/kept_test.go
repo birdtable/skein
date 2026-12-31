@@ -10,6 +10,7 @@ import (
 	"time"
 
 	domainroster "github.com/birdtable/skein/internal/domain/roster"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -196,5 +197,46 @@ func TestLoadHandsEachCallerATreeOfItsOwn(t *testing.T) {
 	}
 	if again != kept {
 		t.Error("LoadKept read an unchanged roster again")
+	}
+}
+
+// removing is the wired reader, which removes path once it has read it.
+type removing struct {
+	spec.ConfigFiles
+	path string
+}
+
+func (r removing) Read(path string, limit int64) ([]byte, error) {
+	b, err := r.ConfigFiles.Read(path, limit)
+	if path == r.path && err == nil {
+		err = os.Remove(path)
+	}
+	return b, err
+}
+
+// A card removed while the tree is read, from a folder the tree never lists,
+// is not kept with the tree: the machine's, known before the read, and one
+// the roster names, known only once the roster is read.
+//
+// What it costs when this fails: a card a person removed is briefed to agents
+// for as long as it stays away.
+func TestATreeWhoseFileWentAsItWasReadIsReadAgain(t *testing.T) { //nolint:paralleltest // serial: it swaps the wired config reader
+	carded := "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[[agent]]\nname = \"hub\"\nrole = \"hub\"\nrepo = \"acme/hq\"\nworktree = \"hub\"\ncard = \"docs/hub.md\"\n"
+	for _, name := range []string{MachineMD, "docs/hub.md"} {
+		p, _ := keptRepo(t, map[string]string{"skein.toml": carded, "machine.toml": "", MachineMD: "# Box\n", "docs/hub.md": "# Hub\n", "kinds/builder.toml": "", "kinds/orchestrator.md": "# Orchestrator\n"})
+		dir := filepath.Dir(p.Roster)
+		if name == MachineMD {
+			dir = filepath.Dir(p.Machine)
+		}
+		files, err := spec.WiredConfigFiles()
+		must(t, err)
+		restore := spec.RegisterConfigFiles(removing{files, filepath.Join(dir, name)})
+		t.Cleanup(restore)
+		var k keeper
+		first := keptLoad(t, &k, p)
+		restore()
+		if keptLoad(t, &k, p) == first {
+			t.Errorf("the tree read as %s went was kept", name)
+		}
 	}
 }
