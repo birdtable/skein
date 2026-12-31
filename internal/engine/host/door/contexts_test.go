@@ -233,7 +233,7 @@ func TestOneSlowContextCostsNoOtherAgentItsOwn(t *testing.T) { //nolint:parallel
 	for _, a := range agents {
 		m.Agents = append(m.Agents, spec.ContextAsk{Agent: a})
 	}
-	for i, got := range contextsOf(t.Context(), rd, m) {
+	for i, got := range ContextsOf(t.Context(), rd, m) {
 		want := spec.ContextReading{Agent: agents[i], Context: new(len(agents[i]))}
 		switch agents[i] {
 		case rd.slow:
