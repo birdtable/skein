@@ -50,12 +50,21 @@ const (
 	// DatabaseUpkeepPath, followed by a database's name, takes one of
 	// DatabaseUpkeep from anyone but an agent.
 	DatabaseUpkeepPath = "/upkeep/"
+	// DatabaseStreamPath streams its commits, one JSON line each: first a
+	// DatabaseStreamOpen, then a Moved for each, from after the cursor the
+	// query's run and seq name. Anyone of the same user may follow it.
+	DatabaseStreamPath = "/stream"
 	// DatabaseAgentHeader names the agent in whose session the sender runs.
 	DatabaseAgentHeader = "Skein-Agent"
 	// DatabaseWriterHeader is the writer's process id, read where the system
 	// does not name the process at the other end of the socket.
 	DatabaseWriterHeader = "Skein-Writer-Pid"
 )
+
+// DatabaseStreamOpen is the first line of its stream: the messages' version.
+type DatabaseStreamOpen struct {
+	Version int `json:"version"`
+}
 
 // DatabaseHold is what its lock's note says of the process that holds it:
 // Start, when that process started, as the process table says it ("" where
