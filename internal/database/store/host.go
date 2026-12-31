@@ -109,15 +109,7 @@ func (w *Writer) PutMessage(ctx context.Context, m spec.HostMessage) error {
 		return fmt.Errorf("the message %s: %w", m.ID, err)
 	}
 	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `INSERT INTO messages (action_id, to_session_id, delivered_at, bytes, held, thread, native)
-			VALUES (?, ?, ?, ?, ?, ?, ?)
-			ON CONFLICT (action_id) DO UPDATE SET
-			to_session_id = coalesce(excluded.to_session_id, to_session_id),
-			delivered_at = coalesce(delivered_at, excluded.delivered_at),
-			held = excluded.held AND delivered_at IS NULL AND excluded.delivered_at IS NULL,
-			native = excluded.native`,
-			m.ID, null(m.Session), nullTime(m.Delivered), len(m.Text), m.Held != "" && m.Delivered.IsZero(), null(m.Thread), string(native))
-		if err != nil {
+		if err := putHostMessage(ctx, tx, m, string(native)); err != nil {
 			return fmt.Errorf("put the message %s: %w", m.ID, err)
 		}
 		return nil

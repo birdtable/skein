@@ -3,6 +3,7 @@ package observe
 import (
 	"context"
 	"errors"
+	"slices"
 
 	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	"github.com/birdtable/skein/internal/domain/state/contract"
@@ -41,8 +42,7 @@ type Gathered struct {
 }
 
 // Gather reads s once for the whole of r and gives each member what was read
-// of it. HasTurn, Transcripts and Queued are no source's here, and are left
-// as unread.
+// of it. HasTurn and Queued are no source's here, and are left as unread.
 func Gather(ctx context.Context, s Sources, r Roster) Gathered {
 	var g Gathered
 	g.Observation, g.SessionsUnread = Machine(ctx, s)
@@ -66,6 +66,15 @@ func Gather(ctx context.Context, s Sources, r Roster) Gathered {
 		hooks, g.HooksErr = s.Hooks(ctx, g.Project.Found)
 	}
 
+	nobodys, worksIn := map[string]bool{}, map[string]int{}
+	for _, rd := range g.Project.Unmatched {
+		if rd.Err == nil {
+			nobodys[rd.Record.SessionID] = true
+		}
+	}
+	for _, c := range cands {
+		worksIn[c.Dir]++
+	}
 	g.Agents = make(map[string]observed.Agent, len(cands))
 	for _, c := range cands {
 		mine := g.Project.Found[c.Agent]
@@ -79,6 +88,11 @@ func Gather(ctx context.Context, s Sources, r Roster) Gathered {
 		}
 		if s.Untrusted != nil {
 			a.Untrusted = func() string { return s.Untrusted(c.Dir) }
+		}
+		if s.Transcripts != nil && c.Dir != "" && len(mine) == 0 && a.Binding == nil && a.BindingErr == nil && a.Ran != spec.Yes {
+			sessions, err := s.Transcripts(ctx, c.Dir)
+			sessions = slices.DeleteFunc(sessions, func(id string) bool { return nobodys[id] })
+			a.Listed(observed.Listing{Sessions: len(sessions), Err: err, Shared: worksIn[c.Dir] > 1})
 		}
 		g.Agents[c.Agent] = a
 	}

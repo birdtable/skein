@@ -1,5 +1,5 @@
-// Package socket answers what is asked over skein-database's socket. The
-// process listens, to this account alone, and hands each database in.
+// Package socket answers what is asked and written over skein-database's
+// socket. The process listens, to this account alone, and hands each database in.
 package socket
 
 import (
@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	maxQuestion = 1 << 20
+	maxMessage = 1 << 20
 	// questionWait is how long one question may run.
 	questionWait = time.Minute
 )
@@ -25,11 +25,11 @@ const (
 type Open func(w http.ResponseWriter, r *http.Request, name string) (db any, ok bool)
 
 // Asks answers one question of the database its path names. A message that is
-// no question is refused, in its answer: nothing here writes.
+// no question is refused, in its answer: Asks writes nothing.
 func Asks(open Open) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var m spec.DatabaseMessage
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxQuestion)).Decode(&m); err != nil {
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxMessage)).Decode(&m); err != nil {
 			say(w, http.StatusBadRequest, spec.DatabaseProgramRefusal{Error: fmt.Sprintf("this question can't be read: %v", err)})
 			return
 		}

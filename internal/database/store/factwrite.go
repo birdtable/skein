@@ -12,6 +12,7 @@ import (
 	"time"
 
 	transcriptfact "github.com/birdtable/skein/internal/kernel/fact"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // factWrite is one note's facts as the statements that write them as rows
@@ -228,4 +229,19 @@ func (w *factWrite) messagesOf(f transcriptfact.Facts) error {
 	}
 	w.emit("the messages", st, rows)
 	return nil
+}
+
+// putHostMessage puts the row of m, a message the Host sent, native its
+// native column: before a transcript names it, or a repeat of it, which may
+// set delivered_at and held and never clears delivered_at.
+func putHostMessage(ctx context.Context, tx *sql.Tx, m spec.HostMessage, native string) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO messages (action_id, to_session_id, delivered_at, bytes, held, thread, native)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (action_id) DO UPDATE SET
+		to_session_id = coalesce(excluded.to_session_id, to_session_id),
+		delivered_at = coalesce(delivered_at, excluded.delivered_at),
+		held = excluded.held AND delivered_at IS NULL AND excluded.delivered_at IS NULL,
+		native = excluded.native`,
+		m.ID, null(m.Session), nullTime(m.Delivered), len(m.Text), m.Held != "" && m.Delivered.IsZero(), null(m.Thread), native)
+	return err
 }

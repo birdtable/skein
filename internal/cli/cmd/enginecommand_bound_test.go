@@ -173,6 +173,28 @@ func TestACommandCutOffInsideAnActSaysSo(t *testing.T) { //nolint:paralleltest /
 	}
 }
 
+// The stacks are written by what was set as the Command was taken: the
+// goroutine its bound starts is waited for by no one, so it reads no
+// variable a later caller sets.
+//
+// What it costs when this fails: a test that sets CommandStacks is a race
+// against every Command cut off before it, red now and then in a drain.
+func TestACommandsStacksAreTheOnesSetAsItWasTaken(t *testing.T) { //nolint:paralleltest // serial: it swaps commandRuns' entry, commandLimits and CommandStacks
+	boundOf(t, firstSteps, time.Second)
+	stacks, wrote := make(chan string, 1), make(chan string, 1)
+	CommandStacks = func(string) { stacks <- "as it was taken" }
+	t.Cleanup(func() { CommandStacks = nil })
+	swapRun(t, names.VerbUp, func(context.Context, string, map[string]string) int {
+		CommandStacks = func(string) { stacks <- "set since" }
+		wrote <- <-stacks
+		return 0
+	})
+	doCommand(t.Context(), "", spec.EngineCommand{Command: names.VerbUp})
+	if got := <-wrote; got != "as it was taken" {
+		t.Errorf("the stacks were written by the one %s", got)
+	}
+}
+
 // What a Command left behind goes on to say changes nothing of its answer,
 // and tells its caller nothing.
 //

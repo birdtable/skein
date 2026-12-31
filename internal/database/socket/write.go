@@ -1,0 +1,89 @@
+package socket
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"strconv"
+
+	"github.com/birdtable/skein/internal/database/answer"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// ErrNotWriter is a Grant refused: the process may not write, and asking
+// again changes nothing. Any other error of a Grant is one to ask again.
+var ErrNotWriter = errors.New("this process may not write to skein's databases")
+
+// A Grant is nil where the process pid may write to the database name, open
+// as db.
+type Grant func(ctx context.Context, name string, db any, pid int) error
+
+type peerKey struct{}
+
+// WithPeer is ctx for a connection whose other end the system named as the
+// process pid.
+func WithPeer(ctx context.Context, pid int) context.Context {
+	return context.WithValue(ctx, peerKey{}, pid)
+}
+
+// writerOf is the process that asks: the one the system named, else the one
+// the request says it is, taken on its word until go-socket names the peer
+// outside Linux.
+func writerOf(r *http.Request) (int, error) {
+	if pid, ok := r.Context().Value(peerKey{}).(int); ok {
+		return pid, nil
+	}
+	pid, err := strconv.Atoi(r.Header.Get(spec.DatabaseWriterHeader))
+	if err != nil || pid <= 0 {
+		return 0, fmt.Errorf("%w: the message does not say which process sends it", ErrNotWriter)
+	}
+	return pid, nil
+}
+
+// Writes stores one message of the database its path names, from a process
+// grant lets write, and answers once it is committed. A message that names
+// no run and number is refused: sent twice, it would be stored twice.
+func Writes(open Open, grant Grant) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var m spec.DatabaseMessage
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxMessage)).Decode(&m); err != nil {
+			say(w, http.StatusBadRequest, spec.DatabaseProgramRefusal{Error: fmt.Sprintf("this message can't be read: %v", err)})
+			return
+		}
+		switch {
+		case !slices.Contains(spec.DatabaseWrites(), m.Name):
+			refused(w, fmt.Sprintf("%q is no write of skein-database's socket", m.Name))
+			return
+		case m.Run == "" || m.Number == 0:
+			refused(w, fmt.Sprintf("%s: the message has no run and number", m.Name))
+			return
+		}
+		pid, err := writerOf(r)
+		if err != nil {
+			refused(w, err.Error())
+			return
+		}
+		name := r.PathValue(spec.DatabaseAskName)
+		db, ok := open(w, r, name)
+		if !ok {
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), questionWait)
+		defer cancel()
+		if err := grant(ctx, name, db, pid); errors.Is(err, ErrNotWriter) {
+			refused(w, err.Error())
+			return
+		} else if err != nil {
+			say(w, http.StatusServiceUnavailable, spec.DatabaseProgramRefusal{Error: err.Error()})
+			return
+		}
+		say(w, http.StatusOK, answer.Message(ctx, db, m))
+	})
+}
+
+func refused(w http.ResponseWriter, why string) {
+	say(w, http.StatusOK, spec.DatabaseAnswer{Refused: &spec.DatabaseRefusal{Text: why}})
+}

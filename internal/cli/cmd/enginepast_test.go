@@ -250,6 +250,13 @@ func TestStatusSettlesAnAgentWhereNoEngineHasRun(t *testing.T) {
 	if a.State != string(contract.NotStarted) || a.Why != "" || a.Note != "adopted" || a.contextText() != "no context" || !resting || len(r.Unread) != 0 {
 		t.Errorf("%s, why %q, note %q, %q, resting %v, unread %q", a.State, a.Why, a.Note, a.contextText(), resting, r.Unread)
 	}
+	for ledgerDown, want := range map[bool]string{true: "no context", false: "context unread of 1,000"} { // the gathering read its folder whole and found it never ran
+		r = StatusReport{Agents: []AgentStatus{{Name: "hub", State: string(contract.NotStarted), noSession: true, ledgerDown: ledgerDown, ContextLimit: 1000}}}
+		r.settleEngineless(func(string) spec.Tri { return spec.Unread })
+		if a := r.Agents[0]; a.State != string(contract.NotStarted) || a.contextText() != want {
+			t.Errorf("found not started, the ledger down %v: %s, %q, want %q", ledgerDown, a.State, a.contextText(), want)
+		}
+	}
 	r = StatusReport{Agents: []AgentStatus{{Name: "hub", State: string(contract.Unknown), Why: why, noSession: true, Note: held}}}
 	r.settleEngineless(func(string) spec.Tri { return spec.No })
 	if resting := r.quietEngine(); resting || r.Agents[0].State != string(contract.Unknown) || r.Agents[0].Note != held {
