@@ -1,3 +1,0 @@
-kind: Fixed
-body: "- A fleet's tool calls could be refused in bursts, for minutes at a time, while the Engine was up, and a start fail to be\n  planned (\"Current transaction is aborted\"). A caller that gave up at the wrong moment left the fleet's database on a\n  transaction nobody ended, and whoever came next met it. Such a connection is now closed and never used again."
-time: 2026-12-31T19:30:00Z
