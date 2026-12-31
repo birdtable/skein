@@ -57,7 +57,8 @@ reads and approves nothing. GitHub's own setting that requires a full sha (`sha_
 since it refuses a call at main; `TestTheCIWorkflowsRunOnlyInPublicAndHoldNothing` holds the outside actions.
 The workflows set `permissions: contents: read` themselves. Only the release's call (`actions: read`, for the tree-proof) also reads the runs
 and artifacts, the nightly's `report` writes issues and, through nightly-report's keeper, re-enables the schedule. The
-release sets `contents: write` for its own run alone.
+release sets `contents: write` for its own run alone, and `id-token: write` and `attestations: write`, which its
+signing job will take; the nightly's dry run of the release grants the same three, as a called workflow needs.
 
 | Setting | Value |
 |---|---|

@@ -6,6 +6,7 @@ package tui
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -49,7 +50,13 @@ func (m *Model) slowLines(p *MacPage) []MacLine {
 	if p.Slow == nil || m.macSub != "" {
 		return nil
 	}
+	if m.macRun.page == m.macPage && m.macPage != "" {
+		return []MacLine{{Text: "Deleting…", Dim: true}}
+	}
 	if r, ok := m.macSlow[m.macPage]; ok && !r.doing {
+		if m.macRun.on == m.macPage && m.macRun.told != "" {
+			return slices.Concat([]MacLine{{Text: m.macRun.told}, {}}, r.lines)
+		}
 		return r.lines
 	}
 	if len(p.Meanwhile) > 0 {

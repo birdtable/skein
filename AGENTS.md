@@ -256,7 +256,7 @@ fresh home, and only when the two builds' `checksums.txt` are the same does chec
 archives and packages and the notes, `.changes/<version>.md` word for word without its heading, as one
 artifact. publish checks out and builds nothing: it holds the tag to the commit verdict proved and
 each asset to `checksums.txt`, and `gh release create` publishes them. Its only credential is the
-workflow's own `GITHUB_TOKEN`, `contents: write` granted on the call and taken by publish alone: every module and tool the call fetches
+workflow's own `GITHUB_TOKEN`, `contents: write` granted on the call and taken by publish alone, with `id-token: write` and `attestations: write` for the signing job it is to have: every module and tool the call fetches
 is public, hatch among them, and the run fails by name when hatch can't be fetched. The token is CI's,
 and the binary holds none (R6). birdtable/ci is called at main in every workflow, so a fix there reaches the next run, and an outside action is pinned to a full commit sha. The Mac keeps `task verify`. `task release-snapshot` is a dry build into
 `dist/`. A real tag's release is public and a test tag's, `vX.Y.Z-ci-test`, which goes through every

@@ -26,7 +26,9 @@ const (
 	setAsideKept = 100
 )
 
-// A SetAside is a write the database refused: it is not sent again.
+// A SetAside is a write the database refused: it is not sent again. A
+// start refused for the binding in its way is none while its caller waits,
+// who decides it again.
 type SetAside struct {
 	Message spec.DatabaseMessage
 	Why     string
@@ -36,6 +38,7 @@ type queued struct {
 	m    spec.DatabaseMessage
 	a    spec.DatabaseAnswer
 	done chan struct{} // closed once a is the database's answer
+	left bool          // its caller stopped waiting
 }
 
 // A Queue is the writes of one database in the order they came, each sent
@@ -80,9 +83,26 @@ func (q *Queue) Send(ctx context.Context, m spec.DatabaseMessage) (spec.Database
 	case <-w.done:
 		return w.a, nil
 	case <-ctx.Done():
+		if q.leave(w) {
+			return w.a, nil
+		}
 		return spec.DatabaseAnswer{}, fmt.Errorf("%w: it is queued and will be sent", ctx.Err())
 	case <-q.stopped:
 		return spec.DatabaseAnswer{}, errStopped
+	}
+}
+
+// leave marks w as one whose caller no longer waits, unless it is answered,
+// which it reports.
+func (q *Queue) leave(w *queued) (answered bool) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	select {
+	case <-w.done:
+		return true
+	default:
+		w.left = true
+		return false
 	}
 }
 
@@ -139,12 +159,12 @@ func (q *Queue) first() *queued {
 
 func (q *Queue) answered(w *queued, a spec.DatabaseAnswer) {
 	q.mu.Lock()
+	defer q.mu.Unlock()
 	q.waiting = slices.Delete(q.waiting, 0, 1)
-	if a.Refused != nil {
+	if a.Refused != nil && (a.Refused.Bound == nil || w.left) {
 		q.aside = append(q.aside, SetAside{Message: w.m, Why: a.Refused.Text})
 		q.aside = q.aside[max(0, len(q.aside)-setAsideKept):]
 	}
-	q.mu.Unlock()
 	w.a = a
 	close(w.done)
 }

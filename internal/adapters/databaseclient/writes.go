@@ -12,6 +12,12 @@ func (c *Client) AddNotice(ctx context.Context, n spec.Notice) error {
 	return c.write(ctx, "AddNotice", n)
 }
 
+// BindSession is the message of its name: a *spec.BindingInTheWay comes back
+// as the one the database refused with.
+func (c *Client) BindSession(ctx context.Context, s spec.SessionBind) error {
+	return c.write(ctx, "BindSession", s)
+}
+
 // CountSend is the message of its name.
 func (c *Client) CountSend(ctx context.Context, s spec.SendCount) (int, error) {
 	return one[int](ctx, c, "CountSend", s)
@@ -47,6 +53,11 @@ func (c *Client) DropStart(ctx context.Context, project string, machine string, 
 	return c.write(ctx, "DropStart", project, machine, agent)
 }
 
+// EndSession is the message of its name.
+func (c *Client) EndSession(ctx context.Context, project, agent, session string, at time.Time) error {
+	return c.write(ctx, "EndSession", project, agent, session, at)
+}
+
 // ForgetProject is the message of its name.
 func (c *Client) ForgetProject(ctx context.Context, name string) (bool, error) {
 	return one[bool](ctx, c, "ForgetProject", name)
@@ -70,6 +81,11 @@ func (c *Client) HoldNote(ctx context.Context, n spec.HeldNote) error {
 // HoldQueued is the message of its name.
 func (c *Client) HoldQueued(ctx context.Context, project, agent, machine string) error {
 	return c.write(ctx, "HoldQueued", project, agent, machine)
+}
+
+// HandFleet is the message of its name.
+func (c *Client) HandFleet(ctx context.Context, f spec.Fleet) (bool, error) {
+	return one[bool](ctx, c, "HandFleet", f)
 }
 
 // HoldRoom is the message of its name.
@@ -167,6 +183,11 @@ func (c *Client) PutMachineEvents(ctx context.Context, events []spec.SpoolEvent)
 	return c.write(ctx, "PutMachineEvents", events)
 }
 
+// PutMessage is the message of its name.
+func (c *Client) PutMessage(ctx context.Context, m spec.HostMessage) error {
+	return c.write(ctx, "PutMessage", m)
+}
+
 // PutNotice is the message of its name.
 func (c *Client) PutNotice(ctx context.Context, n spec.Notice) error {
 	return c.write(ctx, "PutNotice", n)
@@ -220,4 +241,9 @@ func (c *Client) SeeAgent(ctx context.Context, project, machine, agent string, a
 // ShowAgents is the message of its name.
 func (c *Client) ShowAgents(ctx context.Context, project string, shown []spec.AgentShown) error {
 	return c.write(ctx, "ShowAgents", project, shown)
+}
+
+// TakeFleet is the message of its name.
+func (c *Client) TakeFleet(ctx context.Context, name string) (bool, error) {
+	return one[bool](ctx, c, "TakeFleet", name)
 }

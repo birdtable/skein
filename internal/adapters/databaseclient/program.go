@@ -25,9 +25,9 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// ErrNoAnswer is a skein-database that did not answer: none runs, or it is
-// starting, ending or hung. Any other error is one asking again won't mend.
-var ErrNoAnswer = errors.New("skein-database gave no answer")
+// ErrNoAnswer is spec.ErrDatabaseDown. Any other error is one asking again
+// won't mend.
+var ErrNoAnswer = spec.ErrDatabaseDown
 
 const (
 	healthWait = 3 * time.Second // answered from memory
@@ -108,6 +108,22 @@ func (p *Program) Settled(ctx context.Context, databases []string) error {
 	return nil
 }
 
+// Question asks one shared question. A name nothing has is refused with
+// spec.ErrUnknownName, beside the answer's standing.
+func (p *Program) Question(ctx context.Context, q spec.Question) (spec.QuestionAnswer, error) {
+	var a spec.QuestionAnswer
+	if err := p.call(ctx, openWait, http.MethodPost, spec.DatabaseQuestionPath, q, &a); err != nil {
+		return a, err
+	}
+	switch {
+	case a.Unknown:
+		return a, fmt.Errorf("%w: %s", spec.ErrUnknownName, a.Refused)
+	case a.Refused != "":
+		return a, fmt.Errorf("skein-database refused: %s", a.Refused)
+	}
+	return a, nil
+}
+
 // Footprints is what each database it has open takes, read now.
 func (p *Program) Footprints(ctx context.Context) ([]spec.EngineDatabase, error) {
 	var out spec.DatabaseFootprints
@@ -142,7 +158,10 @@ func (p *Program) call(ctx context.Context, limit time.Duration, method, path st
 		return unanswered(ctx, err)
 	}
 	defer resp.Body.Close() //nolint:errcheck // read whole below
-	if a, ok := into.(*spec.DatabaseAnswer); ok {
+	switch a := into.(type) {
+	case *spec.DatabaseAnswer:
+		defer func() { a.Standing = standing(resp.Header) }()
+	case *spec.QuestionAnswer:
 		defer func() { a.Standing = standing(resp.Header) }()
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))

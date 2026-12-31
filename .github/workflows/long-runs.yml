@@ -64,6 +64,8 @@ jobs:
       race-file: gate/race.txt
       os-pr: '["ubuntu-latest"]'
       os-extra: '["macos-latest", "macos-26-intel"]'
+      # The Intel legs run one night a week, and each caller has a day of its own.
+      intel-day: tuesday
       race: linux
       fuzztime: 1m
       only-if-moved: false
@@ -216,11 +218,14 @@ jobs:
   # and the macOS tests, which a dry run does not ask for.
   release-dry-run:
     if: ${{ ((github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private)) && github.ref == 'refs/heads/main' }}
-    # The job holds contents: write only because go-release's publish job asks for it, and a called
-    # workflow may not hold more than its caller. A dry run cannot use it: publish is false, and the
-    # call refuses a dry run with a tag, off main or on a tag's ref.
+    # The job holds contents: write only because go-release's publish job asks for it, and id-token
+    # and attestations: write for the signing job it is to have: a called workflow may not hold more
+    # than its caller. A dry run publishes nothing: publish is false, and the call refuses a dry run
+    # with a tag, off main or on a tag's ref.
     permissions:
       contents: write
+      id-token: write
+      attestations: write
       actions: read
     uses: birdtable/ci/.github/workflows/go-release.yml@main
     with:
