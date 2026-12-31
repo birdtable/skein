@@ -24,7 +24,7 @@ const (
 )
 
 // engineTable prints how many entries the table of addresses of the Linux
-// skein-engine at engine holds, and how many places in libs, the static
+// program at engine, skein-engine or skein-database, holds, and how many places in libs, the static
 // libraries it is linked from, reach only the table's start. With any such
 // place, an engine past 80% of that reach is red: one entry too many and the
 // release's link fails, or fails only for the symbols that fall behind it. An
@@ -40,6 +40,7 @@ func engineTable(engine string, libs []string, o, e *lines) int {
 		return 1
 	}
 	o.f("engine-table: %s is statically linked\n", filepath.Base(engine))
+	name := filepath.Base(engine)
 	entries, err := tableEntries(engine)
 	if err != nil {
 		e.f("engine-table: %s: %v\n", engine, err)
@@ -59,13 +60,13 @@ func engineTable(engine string, libs []string, o, e *lines) int {
 	}
 	switch {
 	case short == 0:
-		o.f("engine-table: %d entries; none of the %d libraries reaches only the first %d, so that limit is not there\n", entries, len(libs), shortReach)
+		o.f("engine-table: %s: %d entries; none of the %d libraries reaches only the first %d, so that limit is not there\n", name, entries, len(libs), shortReach)
 		return 0
 	case entries > shortRoom:
-		e.f("engine-table: %d entries, past %d, 80%% of the %d its libraries reach: link it in an image whose libc.a reaches them all (release.yml's engine-image)\n", entries, shortRoom, shortReach)
+		e.f("engine-table: %s: %d entries, past %d, 80%% of the %d its libraries reach: link it in an image whose libc.a reaches them all (release.yml's engine-image)\n", name, entries, shortRoom, shortReach)
 		return 1
 	}
-	o.f("engine-table: %d entries of the %d its libraries reach, room for %d more\n", entries, shortReach, shortReach-entries)
+	o.f("engine-table: %s: %d entries of the %d its libraries reach, room for %d more\n", name, entries, shortReach, shortReach-entries)
 	return 0
 }
 
