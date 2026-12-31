@@ -1,0 +1,4 @@
+body: |-
+  - Changed: the push gate and the roster's deny rules judge more of what a command line runs, and the gate reads more of what decides which repository a push goes from. Where a push could be refused, a line whose text does not say what it runs is refused too.
+  - Changed: the push gate no longer refuses some lines that only have the word push in them, such as a compiler's output file or a script's argument.
+time: 2026-12-30T13:00:00Z
