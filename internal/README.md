@@ -264,7 +264,8 @@ same session.
     database/process/   skein-database's life: the user's one database lock, its socket through
                  go-socket's listen, an open of each database once for all who ask, a broken one
                  named with its reason, no database closed under an order of upkeep, a
-                 restore that waits for whoever uses its database, closes it, and opens
+                 restore that waits for whoever uses its database, the writes last, so
+                 none waits behind a long question, closes it, and opens
                  the restored one, told on the stream as replaced (replace.go), the
                  upkeep on its schedule over the databases whose settings the connected
                  Engine said are right (spec.DatabaseSettled, keep.go), and its

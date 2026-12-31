@@ -76,10 +76,14 @@ func (d *databases) shut(name string, idle time.Duration) (bool, error) {
 		return false, nil
 	}
 	defer g.upkeep.Release(everyone)
-	if !g.calls.TryAcquire(everyone) {
+	if !g.asks.TryAcquire(everyone) {
 		return false, nil
 	}
-	defer g.calls.Release(everyone)
+	defer g.asks.Release(everyone)
+	if !g.writes.TryAcquire(everyone) {
+		return false, nil
+	}
+	defer g.writes.Release(everyone)
 	d.mu.Lock()
 	one := d.all[name]
 	if one == nil || one.db == nil || time.Since(one.used) < idle {
