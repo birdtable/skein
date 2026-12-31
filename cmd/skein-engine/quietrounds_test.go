@@ -4,11 +4,14 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -18,6 +21,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -134,10 +138,46 @@ func ranBeside(r spec.EngineRound, asked []time.Time) bool {
 	return false
 }
 
+// ledgerOf is acme's ledger, in the order of its chain.
+func ledgerOf(ctx context.Context, t *testing.T, client engineclient.Client) []ledger.Line {
+	t.Helper()
+	var b bytes.Buffer
+	if err := client.LedgerAfter(ctx, "acme", "", 0, &b); err != nil {
+		t.Fatal(err)
+	}
+	var lines []ledger.Line
+	for text := range bytes.Lines(b.Bytes()) {
+		var l ledger.Line
+		if err := json.Unmarshal(text, &l); err != nil {
+			t.Fatalf("a ledger line that can't be read: %v: %s", err, text)
+		}
+		lines = append(lines, l)
+	}
+	return lines
+}
+
+// pastAnothersLine is whether r had a line of skein-database's own to read:
+// one on the chain before r's line, or before the line of the round before,
+// which may have come after that round had read.
+func pastAnothersLine(r spec.EngineRound, chain []ledger.Line) bool {
+	began := r.At.Add(-time.Duration(r.WallMS * float64(time.Millisecond)))
+	own := slices.IndexFunc(chain, func(l ledger.Line) bool {
+		return l.By != spec.DatabaseProgram && !l.At.Before(began) && !l.At.After(r.At)
+	})
+	for i, engines := own-1, 0; i >= 0 && engines < 2; i-- {
+		if chain[i].By == spec.DatabaseProgram {
+			return true
+		}
+		engines++
+	}
+	return false
+}
+
 // A round of a fleet where nothing changed asks its databases nothing, and
 // writes nothing but its own line: what it knows is held from the round
 // before, the line that round wrote with it, round after round, and with six
-// agents as with two.
+// agents as with two. A line skein-database adds itself, as its sweep does a
+// minute after it starts, is read once.
 //
 // What it costs when this fails: a fleet at rest keeps two programs awake for
 // answers they have, and the more agents it has the more, so skein takes the
@@ -176,13 +216,18 @@ func TestAQuietRoundAsksWhatItKnowsOfNoDatabase(t *testing.T) {
 				if len(rounds) < 3 {
 					continue
 				}
+				chain := ledgerOf(ctx, t, client)
 				for _, r := range rounds {
 					if r.Failed != "" || r.Database["SealLine"] == 0 {
 						t.Errorf("a quiet round that failed or counted nothing proves nothing: %q, %v", r.Failed, r.Database)
 					}
 					for message, times := range r.Database {
-						if times > still[message] {
-							t.Errorf("with %d agents and nothing changed a round asked %s %d times, want %d", n, message, times, still[message])
+						want := still[message]
+						if message == "LedgerAfter" && pastAnothersLine(r, chain) {
+							want = 1
+						}
+						if times > want {
+							t.Errorf("with %d agents and nothing changed a round asked %s %d times, want %d", n, message, times, want)
 						}
 					}
 				}
