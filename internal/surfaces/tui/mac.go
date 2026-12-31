@@ -78,6 +78,11 @@ type MacLine struct {
 	// and how it ended. Restart is the row that restarts it, and Stop the one
 	// that stops it: what each does now is said after its Text.
 	Start, Restart, Stop bool
+	// Keep is the row that leaves the page with nothing done, and Run the one
+	// that runs skein with it, as typed. Neither is chosen where the app acts
+	// for nobody.
+	Keep bool
+	Run  []string
 	// Login is the Engine's start at login, on where On: ↵ changes it.
 	Login, On bool
 	// Opens is the name of the page ↵ on this line opens, Page.
