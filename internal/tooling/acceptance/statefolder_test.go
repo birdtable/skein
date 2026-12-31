@@ -15,7 +15,7 @@ import (
 // After a journey through the binary, with the Engine up (a start, its
 // session's hook events, a stop and an instance's run), every file skein
 // wrote in its state folder is a database or its write-ahead log, the
-// Engine's socket or lock, a file an agent's FileChanged hook watches (its
+// Engine's or skein-database's socket or lock, a file an agent's FileChanged hook watches (its
 // wake and its stand-down request), a line one of its hooks leaves for
 // another (wait and answered), the files its runtime is handed, or a log. An
 // agent's scratch, TMPDIR and shims are the agent's, and are not looked in.
@@ -119,7 +119,7 @@ var notYetRows = map[*regexp.Regexp]string{}
 
 // stateFile is whether rel is a file the state folder holds: a database or
 // its write-ahead log, the Engine's socket record or its lock and the note
-// beside it, the Engine's last stop (engine/last-stop.json: status and the
+// beside it, skein-database's own three of the same, the Engine's last stop (engine/last-stop.json: status and the
 // hook read it with the Engine down, when nothing may open the database that
 // holds its runs), the machine's room lock (the turn's flock, which a start takes
 // across every fleet and which holds no row, as engine.lock holds none),
@@ -136,6 +136,7 @@ func stateFile(rel string) bool {
 	switch {
 	case strings.HasSuffix(base, ".duckdb"), strings.HasSuffix(base, ".duckdb.wal"),
 		rel == "engine/socket", rel == "engine/last-stop.json", rel == "engine.lock", rel == "engine.lock.note", rel == "_machine/room.lock",
+		rel == "database/socket", rel == "database.lock", rel == "database.lock.note",
 		rel == "pruning", rel == "pruning.note", rel == "pruned", rel == "prune-cut", rel == "prune-weights.json",
 		len(parts) == 2 && (base == "last-round" || lastRoundTemp(base)),
 		inAgent && (base == "wake" || base == "standdown" || base == "wait" || base == "answered" || base == "settings.json" || base == "mcp.json"),

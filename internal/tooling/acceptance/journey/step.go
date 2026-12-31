@@ -9,12 +9,14 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
@@ -110,13 +112,13 @@ func (s Step) Ledgers(text ...string) Step { s.ledger = append(s.ledger, text...
 // step plays s and checks what it left.
 func (j *Journey) step(s Step) error {
 	j.t.Helper()
-	kept := len(j.Ledger())
 	if s.advance > 0 {
 		j.Clock = j.Clock.Add(s.advance)
 		if err := j.age(s.advance); err != nil {
 			return err
 		}
 	}
+	kept := len(j.Ledger()) // past the Advance, which records the ledger again
 	if s.write != nil {
 		if err := s.write(j); err != nil {
 			return err
@@ -233,34 +235,54 @@ func (j *Journey) again() error {
 }
 
 // record writes ledger's lines, as the Engine read them, to the journey's
-// fleet again: each without the place on the chain the Engine gives it, so
-// it seals each onto the same chain, and fails where the ledger then reads
-// other than it did.
+// fleet again: each without its place on the chain, which the emptied
+// database gives it anew. That database starts with skein-database's own line
+// that this Engine may write, so the lines it wrote for the Engines before are
+// left out, and the chain's hashes are not the old ones. It fails where the
+// ledger's other lines then read other than they did.
 func (j *Journey) record(ledger string) error {
 	ctx, cancel := context.WithTimeout(j.t.Context(), 30*time.Second)
 	defer cancel()
+	was, err := unchained(ledger)
+	if err != nil {
+		return err
+	}
 	c := engineclient.AtSocket(j.State())
-	for l := range strings.SplitSeq(strings.TrimSpace(ledger), "\n") {
-		if l == "" {
-			continue
+	for _, l := range was {
+		if err := c.RecordLine(ctx, Project, []byte(l)); err != nil {
+			return fmt.Errorf("record the ledger again: %w", err)
 		}
+	}
+	is, err := unchained(j.Ledger())
+	if err != nil {
+		return err
+	}
+	if !slices.Equal(is, was) {
+		return fmt.Errorf("the ledger recorded again reads otherwise:\nwas:\n%s\nis:\n%s", strings.Join(was, "\n"), strings.Join(is, "\n"))
+	}
+	return nil
+}
+
+// unchained is ledger's lines, each without its place on the chain, and
+// without skein-database's lines of who may write.
+func unchained(ledger string) ([]string, error) {
+	var out []string
+	for l := range strings.Lines(ledger) {
 		members := map[string]json.RawMessage{}
 		if err := json.Unmarshal([]byte(l), &members); err != nil {
-			return fmt.Errorf("a ledger line the Engine sent: %w: %s", err, l)
+			return nil, fmt.Errorf("a ledger line the Engine sent: %w: %s", err, l)
+		}
+		if string(members["action"]) == `"`+spec.LedgerWriteGranted+`"` {
+			continue
 		}
 		for _, k := range []string{"seq", "payload_digest", "prev_hash", "hash"} {
 			delete(members, k)
 		}
 		line, err := json.Marshal(members)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if err := c.RecordLine(ctx, Project, line); err != nil {
-			return fmt.Errorf("record the ledger again: %w", err)
-		}
+		out = append(out, string(line))
 	}
-	if got := j.Ledger(); got != ledger {
-		return fmt.Errorf("the ledger recorded again reads otherwise:\nwas:\n%s\nis:\n%s", ledger, got)
-	}
-	return nil
+	return out, nil
 }

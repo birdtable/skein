@@ -7,3 +7,4 @@ exit   0
   done       builder-1 is not running
 --- stderr
 --- ledger
+{"schema":2,"at":"<time>","project":"tidy","action":"write granted","reason":"skein-engine, process <pid> since <time>, writes to this database","by":"skein-database","seq":1,"payload_digest":"<hash>","prev_hash":"0000000000000000000000000000000000000000000000000000000000000000","hash":"<hash>"}

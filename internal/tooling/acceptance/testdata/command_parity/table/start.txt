@@ -6,4 +6,5 @@ exit   0
 --- stderr
 reason: queued · retry: no
 --- ledger
-{"schema":2,"at":"<time>","project":"tidy","agent":"builder-1","action":"queued","reason":"machine cap 0 reached (none counted)","by":"operator","seq":1,"payload_digest":"<hash>","prev_hash":"0000000000000000000000000000000000000000000000000000000000000000","hash":"<hash>"}
+{"schema":2,"at":"<time>","project":"tidy","action":"write granted","reason":"skein-engine, process <pid> since <time>, writes to this database","by":"skein-database","seq":1,"payload_digest":"<hash>","prev_hash":"0000000000000000000000000000000000000000000000000000000000000000","hash":"<hash>"}
+{"schema":2,"at":"<time>","project":"tidy","agent":"builder-1","action":"queued","reason":"machine cap 0 reached (none counted)","by":"operator","seq":2,"payload_digest":"<hash>","prev_hash":"<hash>","hash":"<hash>"}

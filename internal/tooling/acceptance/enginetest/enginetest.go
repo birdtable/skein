@@ -356,6 +356,7 @@ func AsServiceOf(t *testing.T, program, dir string, env map[string]string) (stop
 		if r := p.Stop(); r.Code != 0 {
 			t.Errorf("the Engine's stop: code %d:\n%s", r.Code, r.Stdout)
 		}
+		EndDatabase(t, stateOf(at)) // it outlives its Engine, and holds the databases' files
 	})
 	return func() { p.Stop() }
 }
@@ -421,8 +422,9 @@ func answers(ctx context.Context, env map[string]string) (int, error) {
 var running sync.Map //nolint:gochecknoglobals // one table per process, keyed by state folder
 
 // Stop stops the Engine that runs on env's state folder now, whether Start,
-// Again or AsService started it, and fails t where it does not end cleanly:
-// a case that loads the login unit puts the login service's in place of the one
+// Again or AsService started it, and fails t where it does not end cleanly;
+// its skein-database ends with it, so the case may open a database's file.
+// A case that loads the login unit puts the login service's in place of the one
 // Start gave the case, whose own stop then stops nothing.
 func Stop(t *testing.T, env map[string]string) {
 	t.Helper()
