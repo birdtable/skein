@@ -36,6 +36,7 @@ type Observer interface {
 	RowHooks(ctx context.Context, rows observed.HookRows, since time.Time, sessions []string) (map[string]*contract.HookReading, error)
 	// RowHooksAt is each of q's agents' last hook event in rows by q.At.
 	RowHooksAt(ctx context.Context, rows observed.HookRows, q observed.AtQuery) (map[string]*contract.HookReading, error)
-	// QueuedWhy is a queued agent's why, from the reason of its hold.
-	QueuedWhy(reason string) string
+	// ByHold is d, a state its pane was read for, as the hold on its agent's
+	// next start leaves it: held is asked only of an agent that is down.
+	ByHold(d contract.Derived, gone bool, held func() (reason string, ok bool)) contract.Derived
 }

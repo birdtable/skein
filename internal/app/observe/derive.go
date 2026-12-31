@@ -35,7 +35,7 @@ func Derive(a observed.Agent, p observed.Project, alive spec.Liveness) observed.
 		ans.Derived = contract.Derived{State: contract.Unknown, Why: words.RecordsUnread(p.Unreadable)}
 	case n == 1:
 		rd := a.Records[0]
-		f := state.Facts{Record: &rd, Alive: a.Alive, EverRan: spec.Yes, Held: a.Held, Queued: a.Queued, Hook: a.Hook}
+		f := state.Facts{Record: &rd, Alive: a.Alive, EverRan: spec.Yes, Held: a.Held, Hook: a.Hook}
 		if a.Alive == spec.No && a.LedgerRead {
 			// The record outlived its process and says nothing now: the
 			// ledger does, as it does for an agent with no record, so a
@@ -77,7 +77,7 @@ func noRecord(a observed.Agent) observed.Answer {
 	if a.Binding != nil {
 		ever = spec.Yes
 	}
-	f := state.Facts{EverRan: ever, Held: a.Held, Queued: a.Queued}
+	f := state.Facts{EverRan: ever, Held: a.Held}
 	if a.LedgerRead {
 		switch {
 		case a.Ran == spec.Yes:

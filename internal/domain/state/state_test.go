@@ -26,15 +26,13 @@ func TestEachStateComesFromWhatD4Says(t *testing.T) {
 		{"waiting", Facts{Record: rec("waiting"), Alive: spec.Yes}, contract.WaitingOnYou},
 		{"idle", Facts{Record: rec("idle"), Alive: spec.Yes}, contract.Idle},
 		{"a launcher entry and no record", Facts{LauncherLive: spec.Yes}, contract.Starting},
-		{"held for the cap", Facts{Queued: true}, contract.Queued},
 		{"stand-down sent", Facts{Record: rec("busy"), Alive: spec.Yes, StanddownSent: spec.Yes}, contract.StandingDown},
-		{"held by a person's stop", Facts{Held: true, Queued: true}, contract.Held},
+		{"held by a person's stop", Facts{Held: true}, contract.Held},
 		{"ended clean", Facts{EndedClean: spec.Yes}, contract.Exited},
 		{"ended without a stand-down", Facts{EndedClean: spec.No}, contract.StoppedUnexpectedly},
 		{"a stale record, ended clean", Facts{Record: rec("busy"), Alive: spec.No, EndedClean: spec.Yes}, contract.Exited},
 		{"a throwaway cleaned up", Facts{Instance: true, DoneLogged: true}, contract.Done},
 		{"never ran, both read", Facts{EverRan: spec.No}, contract.NotStarted},
-		{"never ran, but held for the cap", Facts{EverRan: spec.No, Queued: true}, contract.Queued},
 		{"never ran, but held", Facts{EverRan: spec.No, Held: true}, contract.Held},
 		{"the ledger not read", Facts{EverRan: spec.Unread}, contract.Unknown},
 		{"a stale record, never ran", Facts{Record: rec("busy"), Alive: spec.No, EverRan: spec.No}, contract.NotStarted},
@@ -91,7 +89,7 @@ func TestTheElevenStatesAreEleven(t *testing.T) {
 func TestTheTableCatchesUnreadReadAsAFact(t *testing.T) {
 	for name, mutant := range map[string]func(Facts) contract.Derived{
 		"unread ledger is not started": func(f Facts) contract.Derived {
-			if f.EverRan == spec.Unread && f.Record == nil && !f.Queued && !f.Held && f.EndedClean == spec.Unread && f.LauncherLive != spec.Yes {
+			if f.EverRan == spec.Unread && f.Record == nil && !f.Held && f.EndedClean == spec.Unread && f.LauncherLive != spec.Yes {
 				return contract.Derived{State: contract.NotStarted}
 			}
 			return Derive(f)
