@@ -123,7 +123,9 @@ call, rows an hour and memory. Each figure's limit and the design's target are i
 `internal/tooling/perf/silent.json`. The hosted budget run (`ci:budget` on a pull request, or
 `gh workflow run budget-run.yml`) measures them on a real Engine over ten minutes, prints the table
 in the job summary and fails on a figure over its limit. A figure with no limit is printed and not
-held; a table with no limit of its own is held to `*`, no row at all. The limits are the hosted
+held; a table with no limit of its own is held to `*`, no row at all. `agent_shown`, what a screen
+shows of each agent, is written over in place and gains no row by it, so its figure is the values
+written since the window began, by the time each one holds: none in a quiet fleet. The limits are the hosted
 Linux runner's numbers: a run on another system prints beside them and says nothing of a red.
 
 Each side runs on a runner of its own, and GitHub hands out more than one kind of CPU. The table

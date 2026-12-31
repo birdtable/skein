@@ -2,18 +2,22 @@
 // TestTheSilentBudgetRedsAPlantedRegression, through an overlay that puts it
 // in cmd/skein-engine and in cmd/skein, whose commands it leaves alone. In the
 // Engine it works 5 ms each second, wakes 200 times a second, holds memory past
-// the design's target, and writes a ledger line each 10 seconds. What each adds
+// the design's target, and each 10 seconds writes a ledger line and what a
+// screen shows of one agent, which gains its table no row. What each adds
 // is silentPlants' (silentbudget_test.go), and the two say the same numbers.
 package main
 
 import (
+	"context"
 	"os"
 	"time"
 
 	"github.com/birdtable/go-proc/proc"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
+	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // silentHeld is the copy of a fleet's rows the plant keeps in memory.
@@ -46,6 +50,8 @@ func init() {
 				continue
 			}
 			_ = ledger.Append(d, ledger.Line{Project: "tidy", Action: ledger.Watch, Reason: "the silent budget's plant"})
+			_ = engineclient.AtSocket(d.State).ShowAgents(context.Background(), "tidy", []spec.AgentShown{{Agent: "builder-1",
+				Need: &spec.ShownNeed{Why: "the silent budget's plant, " + time.Now().String()}}})
 		}
 	}()
 }

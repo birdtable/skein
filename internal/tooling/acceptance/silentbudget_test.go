@@ -30,6 +30,15 @@ import (
 // prompt, nothing queued and nothing due.
 const silentAgents = 9
 
+// silentNames is the quiet fleet's agents, by name.
+func silentNames() []string {
+	names := make([]string, silentAgents)
+	for i := range names {
+		names[i] = fmt.Sprintf("builder-%d", i+1)
+	}
+	return names
+}
+
 // The silent budget run: a real skein-engine, with the loop it runs inside,
 // owning a fleet of silentAgents agents, each started through the stand-in
 // tmux and sitting at its prompt, with nothing queued or due. Once a
@@ -124,6 +133,7 @@ func silentPlants() []perf.Plant {
 		{Name: perf.SilentWakeups, Of: "engine", Adds: 150},
 		{Name: perf.SilentMemory, Of: "engine", Adds: 320},
 		{Name: perf.SilentRows, Of: "ledger", Adds: 240}, {Name: perf.SilentRows, Of: "content", Adds: 240},
+		{Name: perf.SilentRows, Of: perf.ShownTable, Adds: 20}, // one value, whose last write alone is counted: 30 an hour over plantedWindow
 	}
 }
 
@@ -204,6 +214,7 @@ type quietMachine struct {
 	before  map[string]int64 // what the database held after the cold cycle
 	cold    map[string]int64 // what the cold cycle gained: one restart, no window
 	rows    perf.ReadRows
+	shown   func(context.Context) ([]spec.AgentShown, error) // what the fleet's database holds for a screen, with the Engine down
 	answer  perf.Answer
 }
 
@@ -224,7 +235,8 @@ func (m quietMachine) atRest(ctx context.Context, t *testing.T, window time.Dura
 
 // rowsGained stops the Engine, which holds the fleet's database while it
 // runs, and is the rows each table gained since it warmed up. Every figure
-// that needs the Engine up is read before it.
+// that needs the Engine up is read before it. The rows a screen shows are
+// written over in place, so theirs is the values written since then.
 func (m quietMachine) rowsGained(ctx context.Context, t *testing.T) []perf.Figure {
 	t.Helper()
 	took := time.Since(m.warm)
@@ -235,7 +247,12 @@ func (m quietMachine) rowsGained(ctx context.Context, t *testing.T) []perf.Figur
 	if err != nil {
 		return []perf.Figure{{Name: perf.SilentRows, Of: "fleet", Unread: fmt.Sprintf("the second read failed: %v", err)}}
 	}
-	return perf.RowFiguresNet(m.before, after, m.cold, took)
+	figs := perf.RowFiguresNet(m.before, after, m.cold, took)
+	shown, err := m.shown(ctx)
+	if err != nil {
+		return perf.WithShown(figs, perf.Figure{Name: perf.SilentRows, Of: perf.ShownTable, Unread: err.Error()})
+	}
+	return perf.WithShown(figs, perf.ShownFigure(shown, silentNames(), m.warm, took))
 }
 
 // quietFleet is the silent run's machine, on engineProgram: the Engine up, the fleet's
@@ -257,8 +274,7 @@ func quietFleet(t *testing.T, engineProgram string) quietMachine {
 	}
 	agents := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "builder-1"))
-	for i := 2; i <= silentAgents; i++ {
-		name := fmt.Sprintf("builder-%d", i)
+	for _, name := range silentNames()[1:] { // init wrote the first
 		pushed(t, filepath.Join(agents, name))
 		if r := run("agent", "add", name, "--kind", "builder"); r.Code != 0 {
 			t.Fatalf("add %s: exit %d:\n%s", name, r.Code, r.Out())
@@ -282,7 +298,7 @@ func quietFleet(t *testing.T, engineProgram string) quietMachine {
 	warmUp(ctx, t, client)
 
 	home := clitest.Home(t)
-	rows := func(ctx context.Context) (map[string]int64, error) {
+	open := func(ctx context.Context) (*store.Writer, error) {
 		d, err := dirs.ReadHere(func(k string) string {
 			if k == clitest.VarHome {
 				return home
@@ -292,12 +308,23 @@ func quietFleet(t *testing.T, engineProgram string) quietMachine {
 		if err != nil {
 			return nil, err
 		}
-		db, err := store.OpenFleetWriter(ctx, d, "tidy")
+		return store.OpenFleetWriter(ctx, d, "tidy")
+	}
+	rows := func(ctx context.Context) (map[string]int64, error) {
+		db, err := open(ctx)
 		if err != nil {
 			return nil, err
 		}
 		defer func() { _ = db.Close() }()
 		return db.TableRows(ctx)
+	}
+	shown := func(ctx context.Context) ([]spec.AgentShown, error) {
+		db, err := open(ctx)
+		if err != nil {
+			return nil, err
+		}
+		defer func() { _ = db.Close() }()
+		return db.AgentsShown(ctx, "tidy")
 	}
 	if r := engine.Stop(); r.Code != 0 {
 		t.Fatalf("the Engine's stop: code %d:\n%s", r.Code, r.Stdout)
@@ -343,7 +370,7 @@ func quietFleet(t *testing.T, engineProgram string) quietMachine {
 		}
 		return nil
 	}
-	return quietMachine{watched: engineAlone(ctx, t, client, "tidy"), engine: engine, client: client, warm: warm, hooks: plugin, before: cycled, cold: cold, rows: rows, answer: answer}
+	return quietMachine{watched: engineAlone(ctx, t, client, "tidy"), engine: engine, client: client, warm: warm, hooks: plugin, before: cycled, cold: cold, rows: rows, shown: shown, answer: answer}
 }
 
 // warmUp waits for the loop's first round and one after it, the cold
