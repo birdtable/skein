@@ -153,7 +153,7 @@ func following(t *testing.T) (*lines, spec.FleetList, string, context.Context) {
 	standIn.Do(func() {
 		fake.Program(t, filepath.Dir(program.Path()), standInName(), fake.When("*ends-at-once*"), fake.Sleep(10*time.Minute))
 	})
-	b, home := built(t)
+	b, home := builtForRounds(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	t.Cleanup(cancel)
 	p, err := b.Start(ctx)

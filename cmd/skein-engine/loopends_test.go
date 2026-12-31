@@ -26,7 +26,7 @@ import (
 // down, and holds its place under the cap, until the safety round.
 func TestALoopInTheEngineReadsAKilledAgentAtOnce(t *testing.T) {
 	t.Parallel()
-	b, home := built(t)
+	b, home := builtForRounds(t)
 	file := filepath.Join(home, "skein.toml")
 	roster := strings.Replace(noAgents(home), "cap = 1", "cap = 3", 1) +
 		"hub = { kind = \"lead\", repo = \"me/acme\" }\nbuilder = { kind = \"builder\", reports_to = \"hub\", repo = \"me/acme\" }\n\n[sweep]\nevery = \"1h\"\n"
@@ -95,7 +95,7 @@ func TestALoopInTheEngineReadsAKilledAgentAtOnce(t *testing.T) {
 				log, _ := os.ReadFile(filepath.Join(state, "acme", watchLog)) // none where no round was made
 				var lines strings.Builder
 				_ = client.Ledger(context.WithoutCancel(ctx), "acme", event.LocalMachine(), &lines) // for the message alone
-				t.Fatalf("no round for %q in %s, only for %q; acme's log:\n%s\nits ledger:\n%s", what, time.Since(began).Round(time.Second), got, log, lines.String())
+				t.Fatalf("no round for %q in %s, only for %q; hub: %s; acme's log:\n%s\nits ledger:\n%s", what, time.Since(began).Round(time.Second), got, queuedWhy(lines.String(), "hub"), log, lines.String())
 			case <-time.After(50 * time.Millisecond):
 			}
 		}
