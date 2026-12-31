@@ -24,6 +24,11 @@ const (
 	// stopsAt names, in a child's environment, the step of its start at which
 	// skein-database stops for good, once it has printed that step.
 	stopsAt = "DATABASE_TEST_STOPS_AT"
+	// standsAt names, in a child's environment, the step of its start or of a
+	// write at which the skein-database standingAt runs stands still.
+	standsAt = "DATABASE_TEST_STANDS_AT"
+	// asGuard is asEngine for the Engine guard is.
+	asGuard = "as-guarding-engine"
 )
 
 // TestMain runs a child as the program, and keeps the run's environment out
@@ -37,8 +42,15 @@ func TestMain(m *testing.M) {
 			}
 		}))
 	}
-	if len(os.Args) == 4 && os.Args[1] == asEngine {
-		if err := engine(context.Background(), os.Args[2], os.Args[3]); err != nil {
+	if at := os.Getenv(standsAt); at != "" {
+		os.Exit(standingAt(context.Background(), at))
+	}
+	if len(os.Args) == 4 && (os.Args[1] == asEngine || os.Args[1] == asGuard) {
+		run := engine
+		if os.Args[1] == asGuard {
+			run = guard
+		}
+		if err := run(context.Background(), os.Args[2], os.Args[3]); err != nil {
 			fmt.Println(err) //nolint:forbidigo // its parent reads it
 			os.Exit(1)
 		}

@@ -49,7 +49,8 @@ func WriterOf(r *http.Request) (int, error) {
 // no run and number is refused: sent twice, it would be stored twice. So is
 // one that does not name the copy of the database that is open: it may have
 // been stored in the one a restore replaced. No restore begins until the
-// message is answered.
+// message is answered. One not over in its time is not refused: it is to be
+// sent again, which stores it once.
 func Writes(open Open, grant Grant) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var m spec.DatabaseMessage
@@ -72,7 +73,15 @@ func Writes(open Open, grant Grant) http.Handler {
 				say(w, http.StatusOK, spec.DatabaseAnswer{Copy: name, Refused: spec.RefusalOf(fmt.Errorf("%s: %w", m.Name, spec.ErrDatabaseReplaced))})
 				return
 			}
-			say(w, http.StatusOK, message(ctx, db, m))
+			a := message(ctx, db, m)
+			// One out of time may still wait its turn, and be stored yet: to
+			// refuse it would have its sender drop it.
+			if a.Refused != nil && ctx.Err() != nil {
+				say(w, http.StatusServiceUnavailable, spec.DatabaseProgramRefusal{
+					Error: fmt.Sprintf("%s was not over in time and may be stored yet, so send it again: %v", m.Name, ctx.Err())})
+				return
+			}
+			say(w, http.StatusOK, a)
 		}
 	})
 }
