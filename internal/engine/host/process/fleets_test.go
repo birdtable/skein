@@ -225,7 +225,7 @@ func TestAFleetNotOwnedHasOneWorkerFromItsFirstCommandOn(t *testing.T) {
 // Whatever moves the fleets that have a worker wakes the workers' reading,
 // and what moves none does not: a fleet owned, its new environment, a held
 // one handed over again, a Command's worker, a let-go, and a restore, which
-// may bring another list.
+// may bring another list. One that was refused brought none.
 //
 // What it costs when this fails: a fleet waits up to a minute for its
 // worker, or the Engine at rest reads its list over and over.
@@ -258,7 +258,12 @@ func TestEachMoveOfTheFleetsWakesTheWorkersReading(t *testing.T) {
 		{"a second Command of it", reach, false},
 		{"a read of the workers", func() error { _, err := f.Workers(); return err }, false},
 		{"a let-go", func() error { _, err := f.LetGo("acme"); return err }, true},
-		{"a restore", func() error { _, _ = f.Restore(t.Context(), "", "/b/machine"); return nil }, true}, // refused, with no database; it wakes whatever came of it
+		{"a restore refused", func() error { _, _ = f.Restore(t.Context(), "", "/b/machine"); return nil }, false}, // nothing restores yet
+		{"a restore", func() error {
+			f.upkeep = restores{o: &opened{}}
+			_, err := f.Restore(t.Context(), "", "/b/machine")
+			return err
+		}, true},
 	} {
 		if err := c.do(); err != nil {
 			t.Fatalf("%s: %v", c.what, err)

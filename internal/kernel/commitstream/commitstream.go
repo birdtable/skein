@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // keepMoved is how many of the latest commits the stream keeps: a reader
@@ -125,7 +126,7 @@ func (s *Stream) Follow(ctx context.Context, after spec.StreamCursor) (<-chan sp
 	s.readers[r] = struct{}{}
 	s.mu.Unlock()
 	out := make(chan spec.Moved)
-	go s.pump(ctx, r, out)
+	step.Go(ctx, func() { s.pump(ctx, r, out) })
 	return out, nil
 }
 
