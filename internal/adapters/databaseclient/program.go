@@ -155,13 +155,23 @@ func (p *Program) call(ctx context.Context, limit time.Duration, method, path st
 		if resp.StatusCode == http.StatusBadRequest {
 			return &spec.DatabaseRefusal{Text: "skein-database refused: " + no.Error}
 		}
-		return fmt.Errorf("skein-database refused: %s", no.Error)
+		return refused{text: "skein-database refused: " + no.Error, is: (&spec.DatabaseRefusal{Kind: no.Kind}).Unwrap()}
 	}
 	if err := json.Unmarshal(b, into); err != nil {
 		return fmt.Errorf("skein-database's answer can't be read: %w", err)
 	}
 	return nil
 }
+
+// refused is the program's answer that asking again may change: its words, and
+// the error of spec's it is, nil for any other.
+type refused struct {
+	text string
+	is   error
+}
+
+func (r refused) Error() string { return r.text }
+func (r refused) Unwrap() error { return r.is }
 
 // unanswered is a call's err: the caller's own end and a permission refused
 // as they are, and everything else ErrNoAnswer.
