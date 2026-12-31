@@ -28,21 +28,27 @@ type FleetRestore struct {
 	At                             time.Time
 }
 
+// Restored is what a fleet's restore changed in the backup's copy, for the
+// ledger line that says so: Held are the holds of the replaced database, all
+// kept, or Unread why they could not be read, and Aside is what the backup
+// still had to do, none of it left to do.
+type Restored struct {
+	Held   []spec.StopHold
+	Unread error
+	Aside  []spec.Queued
+}
+
 // RestoreFleet is Restore of a fleet's database, the restored one holding
 // every hold of the replaced one as well as the backup's own; a
 // person's stop in the backup stays over any other hold. It holds none of
 // the backup's approvals, since one of them may be spent by now: each is
-// good again once it is given again. line is given the replaced database's
-// holds, or why they could not be read, and answers the ledger line the
-// restored one starts with.
-func RestoreFleet(ctx context.Context, r FleetRestore, line func(held []spec.StopHold, unread error) ([]byte, error)) (string, error) {
+// good again once it is given again. What the backup still had to do is set
+// aside, so none of it reads as waiting now: a round queues again each start still
+// needed. line answers the ledger line the restored one starts with.
+func RestoreFleet(ctx context.Context, r FleetRestore, line func(Restored) ([]byte, error)) (string, error) {
 	return restore(ctx, r.Backup, r.Path, r.At, func(ctx context.Context, part string) error {
 		held, unread := holdsIn(ctx, r.Path, r.Project)
-		b, err := line(held, unread)
-		if err != nil {
-			return err
-		}
-		return writeRestored(ctx, part, r, held, b)
+		return writeRestored(ctx, part, r, Restored{Held: held, Unread: unread}, line)
 	}, move)
 }
 
@@ -68,10 +74,10 @@ func holdsIn(ctx context.Context, path, project string) (held []spec.StopHold, e
 	return held, wholeHolds(held)
 }
 
-// writeRestored writes held and line to the copy part of r's database
-// and takes its approvals out, its live tables made first where the backup is
-// from before one of them.
-func writeRestored(ctx context.Context, part string, r FleetRestore, held []spec.StopHold, line []byte) (err error) {
+// writeRestored writes what r's database is restored with to its copy part:
+// done's holds, no work and no approval of the backup, and line's line. Its
+// live tables are made first where the backup is from before one of them.
+func writeRestored(ctx context.Context, part string, r FleetRestore, done Restored, line func(Restored) ([]byte, error)) (err error) {
 	s, err := Open(ctx, part)
 	if err != nil {
 		return err
@@ -83,13 +89,7 @@ func writeRestored(ctx context.Context, part string, r FleetRestore, held []spec
 	if err != nil {
 		return err
 	}
-	_, err = w.KeepHolds(ctx, held, false)
-	if err == nil {
-		err = w.RecordLine(ctx, r.Project, line)
-	}
-	if err == nil {
-		err = w.PutGiven(ctx, r.Project, r.Machine, spec.Given{Approvals: []spec.GivenApproval{}})
-	}
+	err = w.putRestored(ctx, r, done, line)
 	if err = errors.Join(err, w.Close()); err != nil {
 		return err
 	}
@@ -98,4 +98,22 @@ func writeRestored(ctx context.Context, part string, r FleetRestore, held []spec
 		return errors.New("the copy's last writes are still in its log")
 	}
 	return nil
+}
+
+// putRestored is writeRestored's writes, on the open copy.
+func (w *Writer) putRestored(ctx context.Context, r FleetRestore, done Restored, line func(Restored) ([]byte, error)) (err error) {
+	if done.Aside, err = w.setAside(ctx, r.Project); err != nil {
+		return err
+	}
+	if _, err := w.KeepHolds(ctx, done.Held, false); err != nil {
+		return err
+	}
+	b, err := line(done)
+	if err != nil {
+		return err
+	}
+	if err := w.RecordLine(ctx, r.Project, b); err != nil {
+		return err
+	}
+	return w.PutGiven(ctx, r.Project, r.Machine, spec.Given{Approvals: []spec.GivenApproval{}})
 }

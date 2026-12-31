@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -70,11 +71,19 @@ func TestARestoreSaysWhatTheEngineDid(t *testing.T) { //nolint:paralleltest // s
 		return capture(t, func() int { return Restore(t.Context(), d, o) })
 	}
 
+	gap := func(at time.Time, why string) string {
+		return fmt.Sprintf(`{"machine":"box","at":%q,"project":"acme","action":"gap","reason":%q}`+"\n", at.Format(time.RFC3339Nano), why)
+	}
+	engine.lines = gap(taken, "an older restore") + gap(time.Now().UTC(), "set aside, not done: start builder-2")
 	out, _ := run(RestoreOptions{Backup: acme})
+	engine.lines = ""
+	if strings.Contains(out, "an older restore") {
+		t.Errorf("the restore says an older one's line:\n%s", out)
+	}
 	if !slices.Equal(engine.asked, []string{"acme " + filepath.Join(folder, acme)}) {
 		t.Fatalf("the fleet's asked %v:\n%s", engine.asked, out)
 	}
-	says(t, "the restore", out, "/state/replaced")
+	says(t, "the restore", out, "/state/replaced", "set aside, not done: start builder-2")
 	engine.asked = nil
 	out, code := run(RestoreOptions{Machine: true, Backup: machine})
 	if code != 0 || !slices.Equal(engine.asked, []string{" " + filepath.Join(folder, machine)}) {

@@ -102,9 +102,10 @@ func sayRestore(t restoreTarget, found spec.DatabaseBackup, since written) {
 }
 
 // restored has the engine restore t from backup, says where the replaced one
-// is, and checks the ledger's chain in a fleet's restored one.
+// is, and in a fleet's restored one says what its history says of the
+// restore, the work set aside among it, and checks the history's chain.
 func restored(ctx context.Context, d paths.Dirs, t restoreTarget, backup string) int {
-	project := t.name
+	project, asked := t.name, time.Now().Truncate(time.Second)
 	kept, err := EngineRestores(d.State).Restore(ctx, project, backup)
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("the restore of %s did not finish: %v", t.of, err))
@@ -118,6 +119,13 @@ func restored(ctx context.Context, d paths.Dirs, t restoreTarget, backup string)
 	chains, err := ledgercheck.Check(ctx, EngineLedger(d.State), project, "")
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("%s's database is restored, and its history's chain could not be checked: %v", project, err))
+	}
+	gap, err := ledgercheck.Gap(ctx, EngineLedger(d.State), project, asked)
+	switch {
+	case err != nil:
+		con.Info("%s", con.Attn("what the restore kept and set aside can't be read: "+err.Error()))
+	case gap != "":
+		con.Info("%s", gap)
 	}
 	rep := ledgercheck.Summary(project, chains)
 	rep.Say(con.Info, con.Good, con.Bad, con.Attn)
