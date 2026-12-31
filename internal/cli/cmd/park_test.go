@@ -307,6 +307,7 @@ func TestAWokenAgentIsStartingUntilItsRecordLands(t *testing.T) {
 	if out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }); code != 0 {
 		t.Fatalf("up: exit %d\n%s", code, out)
 	}
+	paneRounds(t, envDirs(t), p.file)() // of the run before the park: its pane says nothing of the woken one
 	id, _ := readLaunched(envDirs(t), "acme", "builder")
 	tx := transcript.Path(p.claude, wt, id)
 	_ = os.MkdirAll(filepath.Dir(tx), 0o700)
@@ -421,6 +422,7 @@ func TestAnAgentThatExitedZeroReadsTheSameInStatusAndThePlan(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(p.claude, "fake-agents.json"), []byte("[]"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	paneRounds(t, envDirs(t), p.file)()
 	rep, code := ReadStatus(context.Background(), envDirs(t), p.file)
 	if code != 0 || len(rep.Agents) != 1 || rep.Agents[0].State != string(contract.Exited) || strings.Contains(rep.Agents[0].Note, "unexpectedly") {
 		t.Errorf("status: exit %d %+v", code, rep.Agents)
