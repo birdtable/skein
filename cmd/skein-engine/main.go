@@ -192,8 +192,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		say("does not start: %v", err)
 		return 1
 	}
-	held := inProcess{databases{dirs: d}, upkeepOf(d, machine)}
-	keeper := &upkeep.Keeper{Sizes: held, Host: machine, Rule: sweepRule(d), Compact: compactRule(d), Say: say} //nolint:contextcheck // the registry bounds its own wait on the Engine
+	held := inProcess{databases{dirs: d}}
+	keeper := &upkeep.Keeper{Disk: upkeepOf(d, machine), Host: machine, Rule: sweepRule(d), Schedule: backupSchedule(d), Compact: compactRule(d), Say: say} //nolint:contextcheck // the registry bounds its own wait on the Engine
 	defer held.letGo()
 	c := process.Config{
 		Lock:    filepath.Join(d.State, process.LockName),
@@ -226,7 +226,6 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		OwnCall:        engineclient.OwnCall,
 		StartedBy:      startedBy(getenv),
 		Say:            say,
-		Schedule:       backupSchedule(d),
 		JobHistoryKeep: jobHistoryKeep(d),
 		Decide:         answersIn(own, decide(getenv, skein)),
 		HookPort:       hookPort(d, say),

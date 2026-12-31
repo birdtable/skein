@@ -6,6 +6,7 @@ package process
 import (
 	"cmp"
 	"context"
+	"io"
 	"maps"
 	"slices"
 	"time"
@@ -13,14 +14,23 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// An Upkeep keeps the databases the engine holds open in shape, each loop
-// until ctx ends: Sweep ages their detail out and compacts them, Measure
-// writes how big each is into the machine's database. Tidying is whether a
-// sweep runs now, under which the engine does not rest.
+// An Upkeep keeps the databases the engine holds open in shape
+// (database/upkeep's Keeper). Three are loops until ctx ends: Sweep ages
+// their detail out and compacts them, Measure writes how big each is into the
+// machine's database, Scheduled keeps the standing backup. Tidying is whether
+// a sweep runs now, under which the engine does not rest. The rest are asked
+// for: the engine closes no database under one, and has the one a Restore
+// replaces closed.
 type Upkeep interface {
 	Sweep(ctx context.Context, held spec.HeldDatabases)
 	Measure(ctx context.Context, held spec.HeldDatabases)
+	Scheduled(ctx context.Context, held spec.HeldDatabases)
 	Tidying() bool
+	Backup(ctx context.Context, held spec.HeldDatabases, folder string, keep int) []spec.DatabaseBackup
+	Last(held spec.HeldDatabases, folder string) []spec.DatabaseBackup
+	Restore(ctx context.Context, fleet, backup string) (string, error)
+	Export(ctx context.Context, db io.Closer, name string) (spec.EngineExported, error)
+	Footprints(ctx context.Context, held spec.HeldDatabases) []spec.EngineDatabase
 }
 
 // Held is the databases the engine holds open now: spec.HeldDatabases.
@@ -35,6 +45,15 @@ func (f *Fleets) Held() []spec.HeldDatabase {
 		all = append(all, spec.HeldDatabase{Name: "fleet-" + name, Fleet: name, DB: f.dbs[name]})
 	}
 	return all
+}
+
+// WhileOpen does do to the databases Held answers, and none closes until it
+// returns: a let-go, a restore and the engine's stop wait for it.
+func (f *Fleets) WhileOpen(do func([]spec.HeldDatabase)) {
+	defer f.caughtUp()
+	f.copying.RLock()
+	defer f.copying.RUnlock()
+	do(f.Held())
 }
 
 // tidies is whether the engine cleans its data now: a sweep of its

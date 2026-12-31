@@ -65,10 +65,10 @@ If you're looking for something, start here.
                  waiting at once in one transaction, a failed write failing alone. fleet.go
                  puts and reads a fleet's Orchestrator, queue and timers rows through it
     database/upkeep/ the care of the databases: a backup, a restore with its gap line in the
-                 ledger, an export and the bytes each takes; and keeper.go's sweep of old rows,
-                 size limit, compaction and measures over the databases a program holds. It imports the store and the
-                 ledger's lines and nothing of the Engine, whose ports (engine/host/process)
-                 cmd/skein-engine fills with it
+                 ledger, an export and the bytes each takes; and keeper.go's standing backup,
+                 sweep of old rows, size limit, compaction and measures over the databases a
+                 program holds. It imports the store and the ledger's lines and nothing of the
+                 Engine, whose one port (engine/host/process Upkeep) its Keeper fills
     kernel/tickets/ a ticket state read through a seam the binary fills in (B-631)
     kernel/forgelimit/ until when the login's calls of the forge are used up, kept in the state
                  folder: the forge asks nothing before it, status and doctor say it (B-732)

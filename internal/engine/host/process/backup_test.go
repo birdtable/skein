@@ -2,8 +2,6 @@ package process
 
 import (
 	"context"
-	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,33 +12,34 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// copies backs up by saying so: it fails the database bad, and where gate is
-// set it says it has begun and waits to be let go on.
+// copies is an Upkeep that backs up by saying so; where gate is set it says
+// it has begun and waits to be let go on.
 type copies struct {
+	Upkeep
 	o           *opened
-	bad         string
 	begun, gate chan struct{}
 }
 
-func (c copies) Copy(_ context.Context, _ io.Closer, folder, name string, _ int) (string, error) {
-	if c.gate != nil {
-		c.begun <- struct{}{}
-		<-c.gate
-	}
-	c.o.say("copy " + name)
-	if name == c.bad {
-		return "", errors.New("no room")
-	}
-	return folder + "/" + name, nil
+func (c copies) Backup(_ context.Context, held spec.HeldDatabases, folder string, _ int) []spec.DatabaseBackup {
+	var out []spec.DatabaseBackup
+	held.WhileOpen(func(all []spec.HeldDatabase) {
+		for _, h := range all {
+			if c.gate != nil {
+				c.begun <- struct{}{}
+				<-c.gate
+			}
+			c.o.say("copy " + h.Name)
+			out = append(out, spec.DatabaseBackup{Database: h.Name, Path: folder + "/" + h.Name})
+		}
+	})
+	return out
 }
 
-func (copies) Last(string, string) (string, time.Time, error) { return "", time.Time{}, nil }
-
 // backed is a keeper owning each fleet named, its databases opened by o.
-func backed(t *testing.T, o *opened, c Copier, names ...string) *Fleets {
+func backed(t *testing.T, o *opened, c Upkeep, names ...string) *Fleets {
 	t.Helper()
 	f := NewFleets(time.Now)
-	f.machine, f.copier = closer{o: o, name: "machine"}, c
+	f.machine, f.upkeep = closer{o: o, name: "machine"}, c
 	f.open = func(name string) (FleetDatabase, error) { return o.Fleet(t.Context(), name) }
 	roster := filepath.Join(isolate.TempDir(t), "skein.toml")
 	if err := os.WriteFile(roster, []byte("fleet = \"acme\"\n"), 0o600); err != nil {
@@ -54,18 +53,27 @@ func backed(t *testing.T, o *opened, c Copier, names ...string) *Fleets {
 	return f
 }
 
-// A backup copies the machine's database and then each owned fleet's by
-// name, and one that fails stops none of the others.
+// A backup is of the machine's database and then each owned fleet's by name,
+// and an engine that keeps none in shape says so for each.
 //
-// What it costs when this fails: one full disk or broken database, and the
-// fleets after it have no backup with nothing saying so.
-func TestABackupCopiesEveryDatabaseAndSaysWhichFailed(t *testing.T) {
+// What it costs when this fails: a fleet has no backup with nothing saying
+// so.
+func TestABackupIsOfEveryDatabaseTheEngineHolds(t *testing.T) {
 	t.Parallel()
 	o := &opened{}
-	got := backed(t, o, copies{o: o, bad: "fleet-acme"}, "tidy", "acme").Backup(t.Context(), "/b", 2)
-	want := []spec.DatabaseBackup{{Database: "machine", Path: "/b/machine"}, {Database: "fleet-acme", Error: "no room"}, {Database: "fleet-tidy", Path: "/b/fleet-tidy"}}
-	if !slices.Equal(got, want) {
+	want := []spec.DatabaseBackup{{Database: "machine", Path: "/b/machine"}, {Database: "fleet-acme", Path: "/b/fleet-acme"}, {Database: "fleet-tidy", Path: "/b/fleet-tidy"}}
+	if got := backed(t, o, copies{o: o}, "tidy", "acme").Backup(t.Context(), "/b", 2); !slices.Equal(got, want) {
 		t.Errorf("Backup: %+v, want %+v", got, want)
+	}
+	for i := range want {
+		want[i].Path, want[i].Error = "", "this engine makes no backup"
+	}
+	none := backed(t, o, nil, "tidy", "acme")
+	if got := none.Backup(t.Context(), "/b", 2); !slices.Equal(got, want) {
+		t.Errorf("Backup with no upkeep: %+v, want %+v", got, want)
+	}
+	if got := none.Last("/b"); !slices.Equal(got, want) {
+		t.Errorf("Last with no upkeep: %+v, want %+v", got, want)
 	}
 }
 

@@ -35,7 +35,7 @@ func TestEachDatabaseIsMeasured(t *testing.T) {
 	t.Parallel()
 	var rows, said []string
 	fleets := held{{Name: "fleet-acme", Fleet: "acme"}, {Name: "fleet-tidy", Fleet: "tidy"}}
-	k := &Keeper{Host: "box", Sizes: sizer{"machine": 100, "fleet-acme": 2048},
+	k := &Keeper{Host: "box", Disk: disk{sizer: sizer{"machine": 100, "fleet-acme": 2048}},
 		Now: func() time.Time { return time.Date(2026, 12, 8, 9, 30, 0, 0, time.UTC) },
 		Say: func(format string, a ...any) { said = append(said, fmt.Sprintf(format, a...)) }}
 	ctx, cancel := context.WithCancel(t.Context())
@@ -51,14 +51,14 @@ func TestEachDatabaseIsMeasured(t *testing.T) {
 	}
 }
 
-// Without a Sizer, or this machine's name, a Keeper does not measure:
+// Without a Disk, or this machine's name, a Keeper does not measure:
 // Measure returns at once.
-func TestNoSizerMeasuresNothing(t *testing.T) {
+func TestNoDiskMeasuresNothing(t *testing.T) {
 	t.Parallel()
 	var rows []string
 	db := machineOf(sizesDB{rows: &rows})
 	(&Keeper{Host: "box"}).Measure(t.Context(), db)
-	(&Keeper{Sizes: sizer{"machine": 1}}).Measure(t.Context(), db)
+	(&Keeper{Disk: disk{sizer: sizer{"machine": 1}}}).Measure(t.Context(), db)
 	if len(rows) != 0 {
 		t.Errorf("measured %q, want none", rows)
 	}

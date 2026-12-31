@@ -41,7 +41,7 @@ func sizeCase(t *testing.T, keepDays int, maxBytes int64) (cutoffs []time.Time, 
 		rows = append(rows, at.Add(-time.Duration(h)*time.Hour))
 	}
 	db := sizedDB{lines: &lines, rows: &rows, per: 1 << 20, cutoffs: &cutoffs}
-	k := &Keeper{Host: "box", Now: func() time.Time { return at }, Sizes: sizer{"fleet-acme": 720 << 20},
+	k := &Keeper{Host: "box", Now: func() time.Time { return at }, Disk: disk{sizer: sizer{"fleet-acme": 720 << 20}},
 		Rule: func(string) (spec.SweepRule, error) {
 			return spec.SweepRule{KeepDays: keepDays, From: "the default", Every: 24 * time.Hour, MaxBytes: maxBytes}, nil
 		}}
@@ -148,7 +148,7 @@ func TestTheMachinesDatabasePastItsSizeLimitIsTrimmedToTheHourAndCompacted(t *te
 	}
 	compacted := 0
 	db := sizedMachine{rows: &rows, per: 1360 << 10, compacted: &compacted}
-	k := &Keeper{Host: "box", Now: func() time.Time { return at }, Sizes: sizer{"machine": int64(len(rows)) * db.per}, Compact: spec.CompactRule{MinFree: 0.25},
+	k := &Keeper{Host: "box", Now: func() time.Time { return at }, Disk: disk{sizer: sizer{"machine": int64(len(rows)) * db.per}}, Compact: spec.CompactRule{MinFree: 0.25},
 		Rule: func(string) (spec.SweepRule, error) {
 			return spec.SweepRule{EdgeOKDays: 2, EdgeFailedDays: 30, Every: time.Minute, MaxBytes: 512 << 20}, nil
 		}}
@@ -184,7 +184,7 @@ func TestTheMachinesFilePastItsSizeLimitWithItsUsedBlocksUnderItIsCompacted(t *t
 	}
 	compacted := 0
 	db := sizedMachine{rows: &rows, per: 941 << 10, compacted: &compacted}
-	k := &Keeper{Host: "box", Now: func() time.Time { return at }, Sizes: sizer{"machine": 601 << 20}, Compact: spec.CompactRule{MinFree: 0.25},
+	k := &Keeper{Host: "box", Now: func() time.Time { return at }, Disk: disk{sizer: sizer{"machine": 601 << 20}}, Compact: spec.CompactRule{MinFree: 0.25},
 		Rule: func(string) (spec.SweepRule, error) {
 			return spec.SweepRule{EdgeOKDays: 2, EdgeFailedDays: 30, Every: time.Minute, MaxBytes: 512 << 20}, nil
 		}}

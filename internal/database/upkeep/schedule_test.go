@@ -1,31 +1,13 @@
-package process
+package upkeep
 
 import (
 	"context"
-	"errors"
-	"io"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
-
-// dated backs up by saying so, with each database's newest backup as the
-// test sets it.
-type dated struct {
-	o    *opened
-	last map[string]time.Time
-	bad  error
-}
-
-func (d dated) Copy(_ context.Context, _ io.Closer, _, name string, _ int) (string, error) {
-	d.o.say("copy " + name)
-	return name, d.bad
-}
-
-func (d dated) Last(_, name string) (string, time.Time, error) { return "", d.last[name], nil }
 
 // A scheduled round backs up a database with no backup, one whose newest is
 // the interval old and one dated after now, and no other; one it tried is
@@ -36,17 +18,16 @@ func (d dated) Last(_, name string) (string, time.Time, error) { return "", d.la
 func TestAScheduledRoundBacksUpOnlyWhatIsDue(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
-	o := &opened{}
-	c := dated{o: o, bad: errors.New("no room"), last: map[string]time.Time{
+	k := &Keeper{Say: t.Logf, Disk: disk{bad: "all", last: map[string]time.Time{
 		"fleet-old":   at.Add(-24 * time.Hour),
 		"fleet-new":   at.Add(-23 * time.Hour),
 		"fleet-ahead": at.Add(time.Hour),
-	}}
-	f := backed(t, o, c, "old", "new", "ahead")
+	}}}
+	h := named("machine", "fleet-ahead", "fleet-new", "fleet-old")
 	tried := map[string]time.Time{}
 	round := func(after time.Duration) []string {
 		var got []string
-		for _, b := range f.backup(t.Context(), "/b", 1, due("/b", 24*time.Hour, at.Add(after), tried, t.Logf)) {
+		for _, b := range k.backup(t.Context(), h, "/b", 1, k.due("/b", 24*time.Hour, at.Add(after), tried)) {
 			got = append(got, b.Database)
 		}
 		return got
@@ -63,24 +44,26 @@ func TestAScheduledRoundBacksUpOnlyWhatIsDue(t *testing.T) {
 }
 
 // With a folder and no interval, the schedule's rounds back up nothing, not
-// even a database that has no backup.
+// even a database that has no backup; with an interval the same rounds do.
 //
 // What it costs when this fails: a machine whose owner set no schedule gets
 // files written on it.
 func TestNoIntervalBacksUpNothing(t *testing.T) {
 	t.Parallel()
-	o := &opened{}
-	f := backed(t, o, dated{o: o}, "acme")
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	reads := 0
-	f.scheduled(ctx, Config{Tick: time.Millisecond, Schedule: func() (spec.BackupSchedule, error) {
-		if reads++; reads == 3 {
-			cancel()
+	for every, want := range map[time.Duration][]string{0: nil, time.Hour: {"fleet-acme"}} {
+		var copied []string
+		ctx, cancel := context.WithCancel(t.Context())
+		reads := 0
+		k := &Keeper{Tick: time.Millisecond, Disk: disk{copied: &copied}, Schedule: func() (spec.BackupSchedule, error) {
+			if reads++; reads == 3 {
+				cancel()
+			}
+			return spec.BackupSchedule{To: "/b", Every: every, Keep: 7}, nil
+		}}
+		k.Scheduled(ctx, named("fleet-acme"))
+		cancel()
+		if !slices.Equal(copied, want) {
+			t.Errorf("every %s backed up %v, want %v", every, copied, want)
 		}
-		return spec.BackupSchedule{To: "/b", Keep: 7}, nil
-	}}, time.Now)
-	if said := o.said(); slices.ContainsFunc(said, func(s string) bool { return strings.HasPrefix(s, "copy ") }) {
-		t.Errorf("with no interval a round backed up: %v", said)
 	}
 }

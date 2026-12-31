@@ -12,7 +12,9 @@ type HeldDatabase struct {
 }
 
 // HeldDatabases are the databases a program holds open now, the machine's
-// first and then each fleet's by name.
+// first and then each fleet's by name. WhileOpen hands do the same ones and
+// closes none of them until do returns.
 type HeldDatabases interface { //nolint:iface // a port: the Engine's process fills it and database/upkeep calls it, outside spec
 	Held() []HeldDatabase
+	WhileOpen(do func([]HeldDatabase))
 }

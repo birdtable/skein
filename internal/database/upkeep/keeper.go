@@ -11,13 +11,13 @@ import (
 )
 
 // A Keeper keeps the databases a program holds open in shape: it ages their
-// detail out, holds each file to its size limit, compacts what a sweep freed
-// and measures what each takes. The program hands it the open databases at
-// each round, and answers for closing none under it.
+// detail out, holds each file to its size limit, compacts what a sweep freed,
+// measures what each takes, backs them up, restores and exports them. The
+// program hands it the open databases, and answers for closing none under it.
 type Keeper struct {
-	// Sizes measures a database's file; nil holds no size limit and measures
-	// nothing.
-	Sizes Sizer
+	// Disk reaches the databases' files. nil, a build that opens no database,
+	// holds no size limit, measures nothing and copies nothing.
+	Disk Disk
 	// Host is this machine's name on the ledger's chains and the sizes' rows.
 	Host string
 	// Rule is how long a fleet's database, or the machine's for "", keeps its
@@ -25,21 +25,37 @@ type Keeper struct {
 	// restart. nil sweeps nothing.
 	Rule func(fleet string) (spec.SweepRule, error)
 	Tick time.Duration
+	// Schedule is the standing backup, read again each Tick, so a change takes
+	// no restart. nil makes none.
+	Schedule func() (spec.BackupSchedule, error)
 	// Compact is when a database whose sweep deleted rows is compacted.
 	Compact spec.CompactRule
 	// Now is the clock; time.Now when nil.
 	Now func() time.Time
-	// Say, when not nil, is told what a sweep, a compaction or a measure
-	// could not do.
+	// Say, when not nil, is told what a sweep, a compaction, a measure or a
+	// scheduled backup could not do.
 	Say func(format string, a ...any)
 
 	tidying atomic.Bool
 }
 
-// A Sizer measures the bytes a database takes on disk, by the name a backup
-// gives it: "machine" or "fleet-<name>".
-type Sizer interface {
+// A Disk is the databases' files, each database by the name a backup gives
+// it, "machine" or "fleet-<name>": Databases.
+type Disk interface {
+	// Size is the bytes the database takes, and Files its file's and its
+	// write-ahead log's apart.
 	Size(name string) (int64, error)
+	Files(name string) (file, wal int64, err error)
+	// Copy backs db up into folder, keeping the newest keep, and answers the
+	// file it wrote. Last is the newest backup there and when it was taken,
+	// both zero for none.
+	Copy(ctx context.Context, db io.Closer, folder, name string, keep int) (string, error)
+	Last(folder, name string) (string, time.Time, error)
+	// Restore puts the file backup in the place of the closed database of
+	// fleet, "" for the machine's, and answers where the replaced one is kept.
+	Restore(ctx context.Context, fleet, backup string) (string, error)
+	// Export writes db to a new folder name beside it, and checks it.
+	Export(ctx context.Context, db io.Closer, name string) (spec.EngineExported, error)
 }
 
 // Tidying is whether a sweep runs now, a compaction among its work.

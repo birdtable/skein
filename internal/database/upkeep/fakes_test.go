@@ -18,6 +18,17 @@ type held []spec.HeldDatabase
 
 func (h held) Held() []spec.HeldDatabase { return h }
 
+func (h held) WhileOpen(do func([]spec.HeldDatabase)) { do(h) }
+
+// named are held databases with nothing behind them, by name.
+func named(names ...string) held {
+	var h held
+	for _, n := range names {
+		h = append(h, spec.HeldDatabase{Name: n})
+	}
+	return h
+}
+
 // machineOf is a program that holds the machine's database, db, alone.
 func machineOf(db io.Closer) held { return held{{Name: "machine", DB: db}} }
 
@@ -81,3 +92,36 @@ func (s sizer) Size(name string) (int64, error) {
 	}
 	return n, nil
 }
+
+// disk is the files of a test's databases: sizer's bytes, files' two parts,
+// and copies that keep their names. It fails the database bad.
+type disk struct {
+	Disk
+	sizer
+	files  map[string][2]int64
+	last   map[string]time.Time
+	bad    string
+	copied *[]string
+}
+
+func (d disk) Size(name string) (int64, error) { return d.sizer.Size(name) }
+
+func (d disk) Files(name string) (file, wal int64, err error) {
+	n, ok := d.files[name]
+	if !ok {
+		return 0, 0, errors.New("no such file")
+	}
+	return n[0], n[1], nil
+}
+
+func (d disk) Copy(_ context.Context, _ io.Closer, folder, name string, _ int) (string, error) {
+	if d.copied != nil {
+		*d.copied = append(*d.copied, name)
+	}
+	if name == d.bad || d.bad == "all" {
+		return "", errors.New("no room")
+	}
+	return folder + "/" + name, nil
+}
+
+func (d disk) Last(_, name string) (string, time.Time, error) { return "", d.last[name], nil }

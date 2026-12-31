@@ -106,16 +106,14 @@ type Fleets struct {
 	reached   map[string]spec.Fleet
 	keptMoved func(fleet string)
 
-	// The machine's database, what backs a database up and what exports a
-	// fleet's; copying is held, for reading, while a backup or an export
-	// reads a database whole, and a let-go or the stop takes it, so no
-	// database closes under either.
+	// The machine's database, and what keeps it and each fleet's in shape;
+	// copying is held, for reading, while a backup or an export reads a
+	// database whole, and a let-go or the stop takes it, so no database
+	// closes under either.
 	machine io.Closer
-	files   Filer // nil reads no database's files (footprint.go)
 	procs   func() []spec.EngineProcess
 	ownCPU  func() (time.Duration, error) // nil reads no CPU time (cost.go)
-	copier  Copier
-	exports Exports
+	upkeep  Upkeep                        // nil keeps none of them: no backup, restore or export
 	copying sync.RWMutex
 	// tidying is whether old notes' files are being removed now, and need
 	// what the last ask of the rest found (rest.go).

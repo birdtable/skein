@@ -18,10 +18,10 @@ const measureEvery = time.Hour
 
 // Measure writes the size of the machine's database in held and of each
 // fleet's into the machine's database, now and every measureEvery until ctx
-// ends. Without k.Sizes or k.Host it measures nothing. A measure that fails
+// ends. Without k.Disk or k.Host it measures nothing. A measure that fails
 // is said once until it changes, and the loop goes on (R9).
 func (k *Keeper) Measure(ctx context.Context, held spec.HeldDatabases) {
-	if k.Sizes == nil || k.Host == "" {
+	if k.Disk == nil || k.Host == "" {
 		return
 	}
 	tick := time.NewTicker(measureEvery)
@@ -57,7 +57,7 @@ func (k *Keeper) measure(ctx context.Context, all []spec.HeldDatabase, at time.T
 	var errs []error
 	for _, h := range all {
 		s := spec.DatabaseSize{Machine: k.Host, Database: h.Name, Day: spec.SizeDay(at), MeasuredAt: at.UTC().Truncate(time.Microsecond)}
-		n, err := k.Sizes.Size(h.Name)
+		n, err := k.Disk.Size(h.Name)
 		if s.Bytes = n; err != nil {
 			s.Bytes, s.Unread = 0, err.Error()
 		}
