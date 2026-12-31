@@ -77,6 +77,20 @@ skein drives [Claude Code](https://claude.ai/code), tmux, [Superset](https://sup
 [Orca](https://github.com/stablyai/orca), git and gh. Install and sign in to those yourself. `cswap` is the Claude account switcher whose
 usage skein reads, and `hatch` is the tool that arms a clone's git hooks (`hatch hook arm`).
 
+## Removing skein
+
+```bash
+skein engine disable   # nothing starts at login again
+skein engine stop      # ends skein-engine, then skein-database
+```
+
+`engine stop` is refused while an agent runs, and names them: stop them first, or add
+`--with-agents`, which stands each one down. Then remove the programs: `sudo apt remove skein`
+or `sudo dnf remove skein` for a package, and for an archive or a build, delete `skein`,
+`skein-engine` and `skein-database` from where you put them. Removing a package does not stop
+a program that runs, so stop first. Your history stays in `~/.local/state/skein` and your
+settings in `~/.config/skein`; delete them too if you want none of it.
+
 ## Quick start
 
 Write a `skein.toml` in a git repository of its own, or let `skein fleet init` write a starter
