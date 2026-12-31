@@ -17,7 +17,8 @@ import (
 
 // A database whose rows are 32 KiB or 128 KiB wide is backed up and compacted
 // within its bound while the writes beside it go on, and what the copy holds
-// is what was there, in its order, its sequence going on from where it was.
+// is what was there, in its order, its sequence going on from where it was,
+// in the backup and in the compacted database alike.
 //
 // What it costs when this fails: a fleet that keeps large contents is never
 // backed up nor made smaller, and a write beside the copy is lost for want
@@ -54,8 +55,11 @@ func TestACopyOfRowsTooWideToWriteOutAtOnceFitsTheBound(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			// Ids given since the database was opened count too.
+			writeSQL(t, w, `INSERT INTO "wide ""rows""" (data) VALUES ('since')`)
 			beside := writeOn(t, w)
-			if err := w.Backup(ctx, filepath.Join(isolate.TempDir(t), "acme.bak")); err != nil {
+			bak := filepath.Join(isolate.TempDir(t), "acme.bak")
+			if err := w.Backup(ctx, bak); err != nil {
 				t.Errorf("back up: %v", err)
 			}
 			rule := compactRule()
@@ -64,6 +68,9 @@ func TestACopyOfRowsTooWideToWriteOutAtOnceFitsTheBound(t *testing.T) {
 				t.Errorf("compact: %+v, %v", out, err)
 			}
 			beside.end(t)
+			if got := nextWideID(t, bak); got != int64(rows+2) {
+				t.Errorf("the backup gives its next row the id %d, want %d", got, rows+2)
+			}
 			writeSQL(t, w, `INSERT INTO "wide ""rows""" (data) VALUES ('next')`)
 			if err := w.Close(); err != nil {
 				t.Fatal(err)
@@ -71,7 +78,7 @@ func TestACopyOfRowsTooWideToWriteOutAtOnceFitsTheBound(t *testing.T) {
 			if made, err = OpenFleetWriterOn(ctx, dirs, "acme", spec.DatabaseShare{Threads: 2, Memory: 1 << 30}); err != nil {
 				t.Fatal(err)
 			}
-			want = append(want, fmt.Sprintf("%d %x", rows+1, sha256.Sum256([]byte("next"))))
+			want = append(want, fmt.Sprintf("%d %x", rows+1, sha256.Sum256([]byte("since"))), fmt.Sprintf("%d %x", rows+2, sha256.Sum256([]byte("next"))))
 			if got := wideRows(t, made); !slices.Equal(got, want) {
 				t.Errorf("the compacted database's %d wide rows are not the %d that were written, in their order", len(got), len(want))
 			}
@@ -80,6 +87,19 @@ func TestACopyOfRowsTooWideToWriteOutAtOnceFitsTheBound(t *testing.T) {
 			}
 		})
 	}
+}
+
+// nextWideID is the id the database file at path gives a wide row added to it.
+func nextWideID(t *testing.T, path string) (id int64) {
+	t.Helper()
+	db, _, err := connectHot(t.Context(), path, spec.DatabaseShare{Threads: 2, Memory: 1 << 30})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(db.QueryRowContext(t.Context(), `INSERT INTO "wide ""rows""" (data) VALUES ('next') RETURNING id`).Scan(&id), db.Close()); err != nil {
+		t.Errorf("add a row to the backup: %v", err)
+	}
+	return id
 }
 
 // wideRows is the id and the sum of each wide row of w, in the rows' order.
