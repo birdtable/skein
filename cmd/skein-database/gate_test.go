@@ -78,6 +78,13 @@ func (s stepping) PutDecision(ctx context.Context, d spec.Decision) error {
 	return err
 }
 
+func (s stepping) DenyDecision(ctx context.Context, d spec.Decision) error {
+	s.at(received + "DenyDecision")
+	err := s.Writer.DenyDecision(ctx, d)
+	s.at(stored + "DenyDecision")
+	return err
+}
+
 func (s stepping) CountSend(ctx context.Context, c spec.SendCount) (int, error) {
 	s.at(received + "CountSend")
 	n, err := s.Writer.CountSend(ctx, c)

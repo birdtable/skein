@@ -34,6 +34,9 @@ const (
 // TestMain runs a child as the program, and keeps the run's environment out
 // of the tests, which have a HOME of their own.
 func TestMain(m *testing.M) {
+	if asDatabase() {
+		os.Exit(ordered(context.Background()))
+	}
 	if at := os.Getenv(stopsAt); at != "" {
 		os.Exit(run(context.Background(), options{}, os.Getenv, os.Stderr, func(step string) { //nolint:forbidigo // the child's own stderr
 			if step == at {
