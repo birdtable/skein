@@ -20,11 +20,15 @@ type ConfigFiles interface {
 	// account can write it or a folder on its way. A file that is not
 	// there matches fs.ErrNotExist, and one past limit is a *TooBig.
 	Read(path string, limit int64) ([]byte, error)
+	// Judge is Read's refusal of the file at path as it is now, nil where
+	// Read would hand it over: the same walk of the names on its way and the
+	// same open, with nothing read from it.
+	Judge(path string) error
 	// ForOneLoad is this reader for the files of one load: whom a file may
-	// belong to is looked up at its first Read and held for the rest, while
-	// each file and folder is judged at its own Read, as before. It is let go
-	// with the load, so the next one looks again. A reader that wraps another
-	// wraps what the other answers here.
+	// belong to is looked up at its first Read or Judge and held for the
+	// rest, while each file and folder is judged at its own Read, as before.
+	// It is let go with the load, so the next one looks again. A reader that
+	// wraps another wraps what the other answers here.
 	ForOneLoad() ConfigFiles
 	// List is the names of the files in dir, a folder of config files such
 	// as the kinds/ beside a roster, sorted, its folders left out.

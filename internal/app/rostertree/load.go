@@ -77,21 +77,26 @@ func Load(p Paths) (*domainroster.Tree, error) {
 	return domainroster.BuildTree(d)
 }
 
-// read is every file p's tree is built from, each read once, with the print
-// of every path read or looked for, taken as the read ends. A file's own
-// error is in its place; the error is the roster's, with which nothing else
-// can be judged.
+// read is readThrough by a reader of its own.
 func read(p Paths) (domainroster.Docs, error) {
-	began := time.Now()
 	files, err := oneLoad()
 	if err != nil {
 		return domainroster.Docs{}, err
 	}
+	return readThrough(files, p)
+}
+
+// readThrough is every file p's tree is built from, read through files, the
+// reader of this one load, with the print of every path read or looked for,
+// taken as the read ends. A file's own error is in its place; the error is
+// the roster's, with which nothing else can be judged.
+func readThrough(files spec.ConfigFiles, p Paths) (d domainroster.Docs, err error) {
+	began := time.Now()
 	r := reader{files}
 	// every path known before the read; the files it then finds in the listed
 	// folders move those folders when they go
 	before := fingerprint.Begin(files.Stat, began, watched(p, domainroster.Docs{Dir: filepath.Dir(p.Roster)}))
-	d := domainroster.Docs{Dir: filepath.Dir(p.Roster), Dirs: p.Dirs}
+	d = domainroster.Docs{Dir: filepath.Dir(p.Roster), Dirs: p.Dirs}
 	if p.Source != nil {
 		d.Roster, err = parseRoster(files, p.Roster, p.Source)
 	} else {
@@ -194,23 +199,23 @@ func (r reader) starter(name string) domainroster.File {
 // folder is what the roster repo's folder dir holds, by name: each .toml and
 // each .md. Anything else there is not skein's.
 func (r reader) folder(root, dir string, level domainroster.Level) []domainroster.Pair {
-	des, err := os.ReadDir(filepath.Join(root, dir))
+	files, err := r.List(filepath.Join(root, dir))
 	if err != nil {
 		return nil
 	}
 	by := map[string]*domainroster.Pair{}
-	for _, de := range des {
-		ext := filepath.Ext(de.Name())
-		if de.IsDir() || (ext != extTOML && ext != extMD) {
+	for _, file := range files {
+		ext := filepath.Ext(file)
+		if ext != extTOML && ext != extMD {
 			continue
 		}
-		name := strings.TrimSuffix(de.Name(), ext)
+		name := strings.TrimSuffix(file, ext)
 		p := by[name]
 		if p == nil {
 			p = &domainroster.Pair{Name: name}
 			by[name] = p
 		}
-		path, show := filepath.Join(root, dir, de.Name()), dir+"/"+de.Name()
+		path, show := filepath.Join(root, dir, file), dir+"/"+file
 		if ext == extMD {
 			c := r.card(level, show, path)
 			p.Card = &c
