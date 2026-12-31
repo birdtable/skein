@@ -24,9 +24,14 @@ func (w *Writer) Holds(ctx context.Context, project string) ([]spec.StopHold, er
 	return readHolds(ctx, w.s.db, project)
 }
 
+// holdList is a fleet's holds, read whole.
+//
+//nolint:gochecknoglobals // a statement's text, hot (hot.go)
+var holdList = hot(`SELECT agent, held_by, "at", reason, made_for FROM holds WHERE project = ? ORDER BY agent`)
+
 // readHolds are project's holds in db, sorted by agent.
 func readHolds(ctx context.Context, db *sql.DB, project string) ([]spec.StopHold, error) {
-	rows, err := db.QueryContext(ctx, `SELECT agent, held_by, "at", reason, made_for FROM holds WHERE project = ? ORDER BY agent`, project)
+	rows, err := db.QueryContext(ctx, holdList, project)
 	if err != nil {
 		return nil, fmt.Errorf("read %s's holds: %w", project, err)
 	}
