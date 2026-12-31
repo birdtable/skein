@@ -153,7 +153,15 @@ func TestTheQueueStopsTryingAndTriesAgainAtTheNextEvent(t *testing.T) {
 			<-time.After(time.Hour) // the bubble's clock: past every wait between tries
 			synctest.Wait()
 		}
-		write(1)
+		waited := make(chan error, 1)
+		go func() {
+			_, err := q.Send(ctx, spec.DatabaseMessage{Name: "PutProject", Run: "run", Number: 1})
+			waited <- err
+		}()
+		if err := <-waited; !errors.Is(err, databaseclient.ErrNoAnswer) {
+			t.Fatalf("a caller that waits is told %v", err)
+		}
+		synctest.Wait()
 		if tries != 5 || len(said) != 1 || !strings.Contains(said[0], databaseclient.ErrNoAnswer.Error()) || q.Waiting() != 1 {
 			t.Fatalf("after %d tries, %d waiting, said %q", tries, q.Waiting(), said)
 		}

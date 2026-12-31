@@ -48,7 +48,7 @@ type queued struct {
 // until the database answers it, so that after a break the unconfirmed ones go
 // first. A message that writes nothing goes straight through. After
 // retryTries failures in a row it says why and stops trying until the next
-// event: a message handed to Send, or Wake.
+// event, a message handed to Send; a caller still waiting is told why.
 type Queue struct {
 	// Say, where set before Run, is told once why the tries stopped, and once
 	// that the database answers again.
@@ -62,11 +62,13 @@ type Queue struct {
 	mu      sync.Mutex
 	waiting []*queued
 	aside   []SetAside
+	down    chan struct{} // closed, and made anew, by each try after the tries stopped
+	why     error         // what that try failed on
 }
 
 // NewQueue is a queue over send that holds at most most writes. Run sends them.
 func NewQueue(send Send, most int) *Queue {
-	return &Queue{send: send, most: most, added: make(chan struct{}, 1), stopped: make(chan struct{})}
+	return &Queue{send: send, most: most, added: make(chan struct{}, 1), stopped: make(chan struct{}), down: make(chan struct{})}
 }
 
 // Send is the Send of a Client. A write is answered once the database has
@@ -74,19 +76,20 @@ func NewQueue(send Send, most int) *Queue {
 // sent.
 func (q *Queue) Send(ctx context.Context, m spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
 	if !slices.Contains(spec.DatabaseWrites(), m.Name) {
-		defer q.Wake()
+		defer q.wake()
 		return q.send(ctx, m)
 	}
 	w := &queued{m: m, done: make(chan struct{})}
 	q.mu.Lock()
 	if len(q.waiting) >= q.most {
 		q.mu.Unlock()
-		q.Wake()
+		q.wake()
 		return spec.DatabaseAnswer{}, fmt.Errorf("%w: %d", ErrQueueFull, q.most)
 	}
 	q.waiting = append(q.waiting, w)
+	down := q.down
 	q.mu.Unlock()
-	q.Wake()
+	q.wake()
 	select {
 	case <-w.done:
 		return w.a, nil
@@ -97,11 +100,31 @@ func (q *Queue) Send(ctx context.Context, m spec.DatabaseMessage) (spec.Database
 		return spec.DatabaseAnswer{}, fmt.Errorf("%w: it is queued and will be sent", ctx.Err())
 	case <-q.stopped:
 		return spec.DatabaseAnswer{}, errStopped
+	case <-down:
+		if q.leave(w) {
+			return w.a, nil
+		}
+		return spec.DatabaseAnswer{}, fmt.Errorf("it is queued and will be sent: %w", q.unreached())
 	}
 }
 
-// Wake is an event: a queue that stopped trying tries once more.
-func (q *Queue) Wake() {
+// giveUp tells the callers that wait what the last try failed on.
+func (q *Queue) giveUp(why error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.why = why
+	close(q.down)
+	q.down = make(chan struct{})
+}
+
+func (q *Queue) unreached() error {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.why
+}
+
+// wake is an event: a queue that stopped trying tries once more.
+func (q *Queue) wake() {
 	select {
 	case q.added <- struct{}{}:
 	default: // Run already has word
@@ -158,6 +181,7 @@ func (q *Queue) Run(ctx context.Context) {
 			if failed == retryTries {
 				q.say("skein-database did not answer %d times in a row, so %d writes wait for the next event: %v", failed, q.Waiting(), err)
 			}
+			q.giveUp(err)
 			q.event(ctx)
 		}
 	}
