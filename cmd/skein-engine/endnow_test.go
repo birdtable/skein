@@ -22,8 +22,9 @@ import (
 
 // TestTheHelperRunsOnlyWhenRerun is the child of the tests that rerun this
 // binary, and passes at once in any other run. Given engineOwns and a state
-// folder it is ownAndWait; given a folder, it commits a fact to acme's
-// database under it, and ends itself with the database open.
+// folder it is ownAndWait; given agentsProcess and a file it is waitAsAgents;
+// given a folder, it commits a fact to acme's database under it, and ends
+// itself with the database open.
 func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 	t.Parallel()
 	args, ok := testkit.Helper()
@@ -32,6 +33,10 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 	}
 	if args[0] == engineOwns {
 		ownAndWait(t, args[1])
+		return
+	}
+	if args[0] == agentsProcess {
+		waitAsAgents(t, args[1])
 		return
 	}
 	root := args[0]

@@ -1,3 +1,5 @@
+//go:build cgo
+
 package main
 
 import (
@@ -6,17 +8,61 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-testkit"
+
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
+
+// agentsProcess is the first argument of waitAsAgents's child.
+const agentsProcess = "agents-process"
+
+// waitAsAgents is the agentsProcess child: it writes its pid to file, a line,
+// and waits until it is ended.
+func waitAsAgents(t *testing.T, file string) {
+	t.Helper()
+	if err := os.WriteFile(file, []byte(strconv.Itoa(os.Getpid())+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	<-t.Context().Done()
+}
+
+// agentsRun starts the process every agent of a quiet fleet runs in, this
+// binary run again, and is its pid. It is ended with the test.
+func agentsRun(t *testing.T) int {
+	t.Helper()
+	file := filepath.Join(isolate.TempDir(t), "pid")
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+	ended := make(chan string, 1)
+	go func() {
+		code, out, err := testkit.Rerun(ctx, 1<<20, agentsProcess, file)
+		ended <- fmt.Sprintf("code %d, %v:\n%s", code, err, out)
+	}()
+	for {
+		if b, err := os.ReadFile(file); err == nil && strings.HasSuffix(string(b), "\n") {
+			pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { cancel(); <-ended })
+			return pid
+		}
+		select {
+		case how := <-ended:
+			cancel()
+			t.Fatalf("the agents' process ended before it told its pid: %s", how)
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
+}
 
 // quietFleet is an Engine of its own with acme's loop inside, n agents of it
 // up at their prompts and nothing going on, and a safety round every 10 s.
@@ -31,12 +77,7 @@ func quietFleet(t *testing.T, n int) (context.Context, engineclient.Client) {
 	if err := os.WriteFile(conf, append(was, "\n[engine]\nsafety_round = \"10s\"\n"...), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	session := exec.CommandContext(t.Context(), "sleep", "300")
-	if err := session.Start(); err != nil {
-		t.Fatalf("start sleep, the agents' process: %v", err)
-	}
-	t.Cleanup(func() { _ = session.Process.Kill(); _ = session.Wait() })
-	pid := session.Process.Pid
+	pid := agentsRun(t)
 	start, err := proc.Start(pid)
 	if err != nil {
 		t.Fatal(err)
