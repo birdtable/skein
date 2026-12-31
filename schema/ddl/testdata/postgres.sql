@@ -28,6 +28,11 @@ CREATE TABLE IF NOT EXISTS agent_shown (
   need TEXT,
   need_why TEXT,
   need_at BIGINT,
+  pane TEXT,
+  pane_exit BIGINT,
+  pane_why TEXT,
+  pane_started BIGINT,
+  pane_at BIGINT,
   PRIMARY KEY (project, agent)
 );
 CREATE TABLE IF NOT EXISTS agent_state (

@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -122,6 +123,7 @@ func readContexts(ctx context.Context, f *roster.Formation, r *StatusReport, hom
 		if skip(r.Agents[i].Name) {
 			continue
 		}
+		r.Agents[i].contextWhy = cmp.Or(got[r.Agents[i].Name].Unread, strings.Join(unread, "; "), "no transcript of it was found")
 		r.Agents[i].Context, r.Agents[i].ContextRise = got[r.Agents[i].Name].Context, riseOf(r.Agents[i].State, got[r.Agents[i].Name].Rise)
 	}
 	r.Unread = append(r.Unread, unread...)
@@ -172,7 +174,7 @@ func blind(r *StatusReport, noList []string) {
 		return
 	}
 	r.NoList = "claude's session list is unread: " + strings.Join(noList, "; ")
-	nothing := observe.Derive(observed.Agent{}, observed.Project{}, nil, statusread.StatusDrift())
+	nothing := observe.Derive(observed.Agent{}, observed.Project{}, nil)
 	for i := range r.Agents {
 		a := &r.Agents[i]
 		switch {

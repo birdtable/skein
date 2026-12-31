@@ -61,7 +61,6 @@ type Input struct {
 	// effort, as its start passes them.
 	Limits map[string]ContextLimit
 	Words  Words
-	Drift  observed.Drift
 }
 
 // A ContextLimit is an agent's context limit in tokens, the share of it in
@@ -105,6 +104,9 @@ type Agent struct {
 	Says contract.State
 	// Link is what Note says of its Remote Control link, "" for nothing.
 	Link string
+	// Shown is the state as a stored row holds it: the runtime's note
+	// alone, with none of the words Note adds that age or that another says.
+	Shown spec.ShownState
 }
 
 // An Other is a session record no declared agent matched.
@@ -160,7 +162,7 @@ func (r Reader) agent(ctx context.Context, in Input, f facts, m Member) Agent {
 	l := in.Limits[m.Name]
 	s := Agent{Member: m, ContextLimit: l.Tokens, Model: l.Model, Effort: l.Effort}
 	a, project := in.Gathered.Agents[m.Name], in.Gathered.Project
-	ans := observe.Derive(a, project, r.Alive, in.Drift)
+	ans := observe.Derive(a, project, r.Alive)
 	d := ans.Derived
 	s.BoundRuns, s.Several, s.AdoptedDown, s.Gone = ans.BoundRuns, ans.Several, ans.AdoptedDown, ans.Gone
 	s.NoSession = len(a.Records) == 0 && project.Unreadable == 0
@@ -183,6 +185,7 @@ func (r Reader) agent(ctx context.Context, in Input, f facts, m Member) Agent {
 		}
 	}
 	s.State, s.Why, s.Note, s.Source = string(d.State), d.Why, d.Note, d.Source
+	s.Shown = shownState(d, a)
 	s.Says = runtimeSays(a, d.State)
 	if _, waits := f.pending[m.Name]; waits || f.pendingErr != nil || s.Adopted {
 		s.Says = contract.Unknown // an event of it is on its way, or it has none of skein's hooks
@@ -258,6 +261,36 @@ func idleSince(d contract.Derived, rd spec.SessionRead, hook *contract.HookReadi
 	return rd.Record.Since()
 }
 
+// shownState is a's state, derived d, as a stored row holds it: no age and
+// nothing another row says, which would move it each round.
+func shownState(d contract.Derived, a observed.Agent) spec.ShownState {
+	s := spec.ShownState{State: string(d.State), Why: d.Why, Source: d.Source, Asks: d.Asks, Note: withRefused(d.Note, a.Hook, d.State)}
+	if len(a.Records) == 1 {
+		s.Since = stateSince(d, a.Records[0], a.Hook)
+	}
+	return s
+}
+
+// stateSince is when the session rd, derived d, came to its state, zero where
+// neither its hook events nor its record say: an idle one's is idleSince, a
+// working one's its turn's start.
+func stateSince(d contract.Derived, rd spec.SessionRead, hook *contract.HookReading) time.Time {
+	byHook := d.Source == contract.SourceHook && hook != nil
+	switch {
+	case rd.Err != nil:
+		return time.Time{}
+	case d.State == contract.Idle:
+		return idleSince(d, rd, hook)
+	case d.State == contract.Working && byHook && hook.Turn == contract.HookTurnStart:
+		return hook.TurnAt
+	case d.State == contract.WaitingOnYou && byHook:
+		return hook.At
+	case (d.State == contract.Working || d.State == contract.WaitingOnYou) && !byHook:
+		return rd.Record.Since()
+	}
+	return time.Time{}
+}
+
 // others are the running sessions no agent matched in folders, in pid
 // order, and how many run elsewhere on the machine.
 func (r Reader) others(folders []string, unmatched []spec.SessionRead) ([]Other, int) {
@@ -298,19 +331,7 @@ func adoptedOutside(cands []contract.Candidate, agent string, rd spec.SessionRea
 
 // LastStart is when the ledger last started, resumed or adopted agent.
 func LastStart(lines []ledger.Line, agent string) time.Time {
-	var at time.Time
-	for _, l := range lines {
-		if l.Agent == agent && (l.Action == ledger.Started || l.Action == ledger.Resumed || l.Action == ledger.Adopted) {
-			at = l.At
-		}
-	}
-	return at
-}
-
-// StatusDrift is status's side of each question it and the view decide
-// apart today (observed.Drift): each is a ticket.
-func StatusDrift() observed.Drift {
-	return observed.Drift{AdoptedDown: true}
+	return spec.LedgerLastStart(lines, agent)
 }
 
 // folds is the fleet's index where in carries the round's ledger and the

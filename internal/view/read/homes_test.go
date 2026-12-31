@@ -68,7 +68,7 @@ func TestTheViewReadsEveryHome(t *testing.T) {
 	if b2.State != "waiting on you" || !slices.Contains(b2.Annotate, "input needed") || deref(b2.Home) != "work" || deref(b2.Account) != "account-3" {
 		t.Errorf("builder-2: %s %v home %v account %v (%s)", b2.State, b2.Annotate, deref(b2.Home), deref(b2.Account), b2.Why)
 	}
-	if b2.Context == nil || b2.Context.Used == nil {
+	if b2.Context == nil || b2.Context.Compactions == nil {
 		t.Errorf("builder-2's transcripts in the work home were not read: %+v", b2.Context)
 	}
 	if hub.State != "working" || deref(hub.Home) != "default" || deref(hub.Account) != "work" {

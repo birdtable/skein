@@ -60,7 +60,7 @@ func planAgents(ctx context.Context, was *crew, names []string, turn func() (rel
 	planStep("beside", func() { p.Warnings = append(p.Warnings, fl.beside(ctx, p)...) })
 	planStep("acting as", func() { p.Warnings = append(p.Warnings, fl.actingAs(ctx, p)...) })
 	p.Warnings = append(p.Warnings, fl.renamedDenies()...)
-	planStep("notes", func() { p.Notes = append(fl.runtimeNotes(), fl.hooksNote()...) })
+	planStep("notes", func() { p.Notes = fl.hooksNote() })
 	p.Warnings = append(p.Warnings, ownPluginStarts(fl.Dirs, p)...)
 	fl.keepReading(ctx, from)
 	return fl, p, release, true
@@ -129,6 +129,7 @@ func (fl *crew) keepReading(ctx context.Context, from time.Time) {
 	if world, ok := fl.Snapshot(fl.ReadAt, fl.Mark); ok {
 		fl.turns.whole(ctx, readings.Whole(fl.Roster.Project, fl.ReadAt, fl.report, world), from, fl.readNow)
 	}
+	fl.showRound(ctx, from)
 }
 
 // printRound is printPlanSince for fl's round: one of some agents says

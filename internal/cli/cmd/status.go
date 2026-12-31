@@ -151,10 +151,15 @@ type AgentStatus struct {
 	// so the pane's reading, which writes the note again, keeps it.
 	resumed string
 	// started is the ledger's last start of an agent it read no session
-	// record for, and zero otherwise: markPanes asks its launcher whether
+	// record for, and zero otherwise: markPanes reads from its row whether
 	// its pane still runs.
-	started    time.Time
-	limitUntil time.Time // a limited agent's reset as its account says it now, zero where unread
+	started time.Time
+	// shown is statusread's Shown, and contextWhy why Context was not read,
+	// for the agent's stored row (agentshown.go).
+	shown      spec.ShownState
+	contextWhy string
+	pane       *spec.ShownPane // what a round's launcher said of its pane, for the row; nil on a status's own read
+	limitUntil time.Time       // a limited agent's reset as its account says it now, zero where unread
 }
 
 // OtherSession is a session record no declared agent matched.

@@ -57,7 +57,8 @@ func (sr statusRead) gather(ctx context.Context, f *roster.Formation, reads []sp
 		Hooks: func(ctx context.Context, found map[string][]spec.SessionRead) (map[string]*contract.HookReading, error) {
 			return sr.hooks(ctx, f.Project, found)
 		},
-		Untrusted: func(dir string) string { return untrusted(ctx, sr.dirs, dir) },
+		Transcripts: transcriptsUnder(sr.dirs),
+		Untrusted:   func(dir string) string { return untrusted(ctx, sr.dirs, dir) },
 	}, observe.Roster{Dirs: sr.dirs, Project: f.Project, Members: rosterMembers(sr.dirs, f)})
 }
 
@@ -68,7 +69,7 @@ func (sr statusRead) report(ctx context.Context, f *roster.Formation, reads []sp
 		now := ledger.TakeNow(sr.dirs, f.Project)
 		taken = &now
 	}
-	in := statusread.Input{Gathered: sr.gather(ctx, f, reads, taken), Ledger: taken, Folders: projectFolders(sr.dirs, f), Limits: contextLimits(sr.dirs, f), Drift: statusread.StatusDrift(),
+	in := statusread.Input{Gathered: sr.gather(ctx, f, reads, taken), Ledger: taken, Folders: projectFolders(sr.dirs, f), Limits: contextLimits(sr.dirs, f),
 		Words: statusread.Words{AdoptedDown: plan.AdoptedDown, GuardsOff: plan.GuardsOff, GuardsOn: plan.GuardsOn,
 			Link: func(agent string, runs ledger.Runs, version, link string) string {
 				return plan.LinkNote(f.Project, agent, plan.Runs(runs), version, link)
@@ -85,7 +86,7 @@ func (sr statusRead) report(ctx context.Context, f *roster.Formation, reads []sp
 		r.Agents = append(r.Agents, AgentStatus{Name: a.Name, Role: a.Role, Team: a.Team, ReportsTo: a.ReportsTo, Worktree: a.Worktree,
 			State: a.State, Why: a.Why, Note: a.Note, Source: a.Source, Home: a.Home, ID: a.ID, PID: a.PID, Session: a.Session,
 			ContextLimit: a.ContextLimit, Model: a.Model, Effort: a.Effort, Adopted: a.Adopted, several: a.Several, boundRuns: a.BoundRuns, adoptedDown: a.AdoptedDown, gone: a.Gone, noSession: a.NoSession, ledgerDown: a.LedgerDown,
-			link: a.Link, idleSince: a.IdleSince, busy: a.Busy, resumed: a.Resumed, started: a.Started, says: a.Says})
+			link: a.Link, idleSince: a.IdleSince, busy: a.Busy, resumed: a.Resumed, started: a.Started, says: a.Says, shown: a.Shown})
 	}
 	for _, o := range got.Others {
 		r.Others = append(r.Others, OtherSession(o))

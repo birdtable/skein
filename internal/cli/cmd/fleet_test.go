@@ -1209,6 +1209,7 @@ func TestStatusReadsAnEndedAdoptedHubAsItsPersons(t *testing.T) {
 		}
 	}
 	swap(t, &proc.StartOf, func(int) (string, error) { return "", proc.ErrGone })
+	paneRounds(t, envDirs(t), p.file)()
 	out, code := capture(t, func() int { return Status(envDirs(t), StatusOptions{File: p.file, JSON: true}) })
 	var r StatusReport
 	if code != 0 || json.Unmarshal([]byte(out), &r) != nil {

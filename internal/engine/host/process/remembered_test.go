@@ -17,6 +17,7 @@ type countedDB struct {
 	mu    sync.Mutex
 	asked map[string]int
 	tell  func([]spec.Moved)
+	shown []spec.AgentShown
 }
 
 func (d *countedDB) count(what string) {
@@ -41,6 +42,11 @@ func (d *countedDB) Bindings(context.Context, string) ([]spec.Binding, error) {
 func (d *countedDB) AgentStates(context.Context, string) ([]spec.AgentState, error) {
 	d.count("agents")
 	return slices.Clone(d.agents), nil
+}
+
+func (d *countedDB) AgentsShown(context.Context, string) ([]spec.AgentShown, error) {
+	d.count("shown")
+	return slices.Clone(d.shown), nil
 }
 
 func (d *countedDB) Binding(context.Context, string, string) (spec.Binding, error) {
@@ -123,4 +129,38 @@ func TestBindingsAndAgentRowsAreReadFromTheDatabaseOnlyOnceMoved(t *testing.T) {
 	if b := db.times("bindings"); b != before+1 {
 		t.Errorf("after a close: %d reads of bindings, want %d", b, before+1)
 	}
+}
+
+// What a screen shows of a fleet's agents is read from its database at the
+// first ask after a commit moved it, and from memory at every other: a commit
+// of another table leaves it held.
+//
+// What it costs when this fails: each open screen is a question to the
+// database, or shows an agent as it was before its last turn.
+func TestWhatAScreenShowsIsReadFromTheDatabaseOnlyOnceMoved(t *testing.T) {
+	t.Parallel()
+	o := &opened{}
+	db := &countedDB{asked: map[string]int{}, shown: []spec.AgentShown{{Agent: "hub"}}}
+	db.closer = closer{o: o, name: "acme"}
+	f := NewFleets(time.Now)
+	f.host = "box"
+	f.Opens(t.Context(), counted{opened: o, db: db})
+	ask := func(what string, agents, reads int) {
+		t.Helper()
+		rows, err := f.Ledger(t.Context(), "acme", true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := f.ShownOf(t.Context(), rows, "acme")
+		if err != nil || len(got) != agents || db.times("shown") != reads {
+			t.Errorf("%s: %d agents (%v) and %d reads so far, want %d and %d", what, len(got), err, db.times("shown"), agents, reads)
+		}
+	}
+	ask("a first screen", 1, 1)
+	db.tell([]spec.Moved{{Table: spec.MovedAgentStates}, {Table: spec.MovedBindings}})
+	ask("a second, other tables moved", 1, 1)
+	db.shown = append(db.shown, spec.AgentShown{Agent: "builder-2"})
+	db.tell([]spec.Moved{{Table: spec.MovedAgentShown, Agent: "builder-2"}})
+	ask("after a row was written", 2, 2)
+	ask("and again", 2, 2)
 }

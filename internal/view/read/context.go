@@ -1,15 +1,94 @@
 package read
 
-// An agent's context, read from its transcripts. The view's snapshot and
-// skein status both read it here, so the two never say different things.
+// An agent's context. Now's is its row's, which the fleet's round fills with
+// the reading status prints, so the two never say different things. A past
+// moment's is read here, from the transcripts.
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
+	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
+
+// shownRows is what skein-engine holds of the agents for a screen, by name,
+// or why it was not read.
+type shownRows struct {
+	once sync.Once
+	rows map[string]spec.AgentShown
+	err  error
+
+	roundOnce sync.Once
+	round     observed.Round
+	roundErr  error
+}
+
+// paneRow is what name's pane is read from: its row, and when the fleet's
+// last round ended, asked for once a request.
+func (p *project) paneRow(name string) observed.PaneRow {
+	rows, err := p.shownNow()
+	p.shown.roundOnce.Do(func() {
+		if p.w.r.cfg.LastRound == nil {
+			p.shown.roundErr = errors.New("this view was started without a reader of it")
+			return
+		}
+		p.shown.round, p.shown.roundErr = p.w.r.cfg.LastRound(p.f)
+	})
+	return observed.PaneRow{Pane: rows[name].Pane, Unread: err, Last: p.shown.round, LastUnread: p.shown.roundErr,
+		Now: p.w.now, Grace: observed.BootGrace}
+}
+
+// shownNow is p's agents' rows, asked for once a request.
+func (p *project) shownNow() (map[string]spec.AgentShown, error) {
+	p.shown.once.Do(func() {
+		if p.w.r.cfg.Shown == nil {
+			p.shown.err = errors.New("this view was started without a reader of the agents' rows")
+			return
+		}
+		rows, err := p.w.r.cfg.Shown(p.w.ctx, p.f.Project)
+		if err != nil {
+			p.shown.err = err
+			return
+		}
+		p.shown.rows = make(map[string]spec.AgentShown, len(rows))
+		for _, r := range rows {
+			p.shown.rows[r.Agent] = r
+		}
+	})
+	return p.shown.rows, p.shown.err
+}
+
+// shownContext is name's context as its row says it, nil where none does.
+func (p *project) shownContext(name string) *spec.ShownContext {
+	rows, _ := p.shownNow() //nolint:errcheck // contextsUnread says it
+	return rows[name].Context
+}
+
+// contextsUnread is why the context of an agent that runs was not read: one
+// line where no row was, else one for each such agent.
+func (p *project) contextsUnread() []api.Unread {
+	rows, err := p.shownNow()
+	if err != nil {
+		return []api.Unread{unread("the agents' context", api.FromTranscript, err.Error())}
+	}
+	var out []api.Unread
+	for _, ag := range p.agents {
+		if ag.rec == nil || ag.alive != spec.Yes {
+			continue
+		}
+		switch c := rows[ag.a.Name].Context; {
+		case c == nil:
+			out = append(out, unread(ag.a.Name+"'s context", api.FromTranscript, "no round of its fleet has read it yet"))
+		case c.Used == nil:
+			out = append(out, unread(ag.a.Name+"'s context", api.FromTranscript, c.Why))
+		}
+	}
+	return out
+}
 
 // transcriptDirs are the folders an agent's transcripts can be in, under
 // each config home in homes, as the wired transcript reader names them

@@ -65,6 +65,7 @@ const MovedReplaced = "replaced"
 const (
 	MovedBindings    = "bindings"
 	MovedAgentStates = "agent_state"
+	MovedAgentShown  = "agent_shown"
 )
 
 // The tables a Moved names that the engine's own waits sleep on.

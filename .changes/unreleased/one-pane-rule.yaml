@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: the app and `skein agent` say the same of an agent whose session ended or has not begun. The app now tells one that exited by itself, one still starting and one waiting at a dialog in its pane from one that crashed, and says unknown, with why, when the pane has not been read (B-630).
+time: 2026-12-31T09:33:50Z

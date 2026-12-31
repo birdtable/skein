@@ -79,37 +79,39 @@ func (f *shownFleet) announced(t *testing.T, what string, want ...string) {
 func (f *shownFleet) anHourAgo(t *testing.T) {
 	t.Helper()
 	if _, err := f.w.s.db.ExecContext(t.Context(), `UPDATE agent_shown SET state_at = state_at - INTERVAL 1 HOUR,
-		context_at = context_at - INTERVAL 1 HOUR, work_at = work_at - INTERVAL 1 HOUR, need_at = need_at - INTERVAL 1 HOUR`); err != nil {
+		context_at = context_at - INTERVAL 1 HOUR, work_at = work_at - INTERVAL 1 HOUR, need_at = need_at - INTERVAL 1 HOUR,
+		pane_at = pane_at - INTERVAL 1 HOUR`); err != nil {
 		t.Fatal(err)
 	}
 }
 
-// wholeShown is agent with all four values told.
+// wholeShown is agent with all five values told.
 func wholeShown(agent string, since time.Time) spec.AgentShown {
-	used, dirty := 0, 2 // 0 used is a reading, and unread is none
+	used, dirty, exit := 0, 2, 0 // 0 used and an exit of 0 are readings, and unread is none
 	return spec.AgentShown{
 		Agent:   agent,
 		State:   &spec.ShownState{State: "waiting on you", Why: "the hook said it", Note: "permission prompt", Asks: "Bash", Source: "hooks", Since: since},
 		Context: &spec.ShownContext{Used: &used, Limit: 200_000},
 		Work:    &spec.ShownWork{Dirty: &dirty, Why: "no upstream"},
 		Need:    &spec.ShownNeed{Need: "permission prompt", Why: "Bash"},
+		Pane:    &spec.ShownPane{Pane: spec.PaneGone, Exit: &exit, Started: since},
 	}
 }
 
 // untimed is s with no time of writing, each of which must be set.
 func untimed(t *testing.T, s spec.AgentShown) spec.AgentShown {
 	t.Helper()
-	if s.State == nil || s.Context == nil || s.Work == nil || s.Need == nil {
-		t.Fatalf("%s is shown as %+v, want all four values", s.Agent, s)
+	if s.State == nil || s.Context == nil || s.Work == nil || s.Need == nil || s.Pane == nil {
+		t.Fatalf("%s is shown as %+v, want all five values", s.Agent, s)
 	}
-	st, c, wk, n := *s.State, *s.Context, *s.Work, *s.Need
-	for _, at := range []*time.Time{&st.At, &c.At, &wk.At, &n.At} {
+	st, c, wk, n, p := *s.State, *s.Context, *s.Work, *s.Need, *s.Pane
+	for _, at := range []*time.Time{&st.At, &c.At, &wk.At, &n.At, &p.At} {
 		if at.IsZero() {
-			t.Errorf("%s has a value with no time of writing: %+v %+v %+v %+v", s.Agent, st, c, wk, n)
+			t.Errorf("%s has a value with no time of writing: %+v %+v %+v %+v %+v", s.Agent, st, c, wk, n, p)
 		}
 		*at = time.Time{}
 	}
-	return spec.AgentShown{Agent: s.Agent, State: &st, Context: &c, Work: &wk, Need: &n}
+	return spec.AgentShown{Agent: s.Agent, State: &st, Context: &c, Work: &wk, Need: &n, Pane: &p}
 }
 
 // What a screen shows of an agent is written when it changes and only then:
@@ -129,7 +131,7 @@ func TestWhatIsShownOfAnAgentIsWrittenAsItChanges(t *testing.T) {
 	first := shownOf(t, f.w)
 	hub := first["hub"]
 	if got, want := untimed(t, hub), wholeShown("hub", since.UTC().Truncate(time.Millisecond)); !reflect.DeepEqual(got, want) {
-		t.Errorf("hub is shown as %+v %+v %+v %+v, want what was told", got.State, got.Context, got.Work, got.Need)
+		t.Errorf("hub is shown as %+v %+v %+v %+v %+v, want what was told", got.State, got.Context, got.Work, got.Need, got.Pane)
 	}
 
 	f.show(t, wholeShown("hub", since), wholeShown("builder-2", since))
@@ -164,7 +166,20 @@ func TestWhatIsShownOutlivesABadAgentAndARestart(t *testing.T) {
 	f := openShown(t, dirs)
 	f.show(t, wholeShown("hub", at0(t)), wholeShown("builder-2", at0(t)))
 	f.announced(t, "two agents first shown", "agent_shown hub", "agent_shown builder-2")
+	f.show(t, wholeShown("gone", at0(t)))
+	f.announced(t, "a third agent", "agent_shown gone")
+	if err := f.w.DropShown(t.Context(), "acme", []string{"gone", "never"}); err != nil {
+		t.Fatal(err)
+	}
+	f.announced(t, "a drop of it and of one with no row", "agent_shown gone")
+	if err := f.w.DropShown(t.Context(), "tidy", []string{"hub"}); err != nil {
+		t.Fatal(err)
+	}
+	f.announced(t, "a drop of another fleet's agent")
 	first := shownOf(t, f.w)
+	if len(first) != 2 {
+		t.Errorf("one of three dropped, and the rows are %+v", first)
+	}
 
 	err := f.w.ShowAgents(t.Context(), "acme", []spec.AgentShown{
 		{Agent: "hub", Work: &spec.ShownWork{}}, // unread, and no word why

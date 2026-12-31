@@ -87,6 +87,7 @@ type Kept struct {
 	sends map[[3]string][]time.Time
 	waits map[string][]spec.Wait
 	looks map[string]time.Time
+	shown map[string]map[string]spec.AgentShown // by fleet, then agent
 	room  []spec.RoomHolding
 	runs  []spec.EngineRun
 	sizes []spec.DatabaseSize

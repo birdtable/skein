@@ -154,6 +154,7 @@ func TestAnAgentThatExitedAtTheTrustDialogIsStopped(t *testing.T) {
 	t.Cleanup(func() { untrusted = was })
 	untrusted = func(context.Context, paths.Dirs, string) string { return "/box/acme/repos/shop" }
 	p.fake.Exit("acme", "builder", 1)
+	paneRounds(t, envDirs(t), p.file)()
 	r, code := ReadStatus(context.Background(), envDirs(t), p.file)
 	if code != 0 {
 		t.Fatalf("status: exit %d", code)
@@ -192,6 +193,7 @@ func TestAnAgentAtTheDialogWhoseServerWentIsRestarted(t *testing.T) {
 	}
 	swap(t, &untrusted, func(context.Context, paths.Dirs, string) string { return "/box/acme/repos/shop" })
 	p.fake.ServerGone()
+	paneRounds(t, envDirs(t), p.file)()
 
 	r, code := ReadStatus(context.Background(), envDirs(t), p.file)
 	if code != 0 {
@@ -257,6 +259,8 @@ func TestALivePaneWithNoSessionIsNeverStopped(t *testing.T) {
 		}
 		return got
 	}
+	round := paneRounds(t, envDirs(t), p.file)
+	round()
 	swap(t, &bootGrace, time.Hour)
 	for _, a := range read() {
 		if a.State != string(contract.Starting) {
@@ -270,6 +274,7 @@ func TestALivePaneWithNoSessionIsNeverStopped(t *testing.T) {
 		}
 	}
 	p.fake.Exit("acme", "builder", 1)
+	round()
 	if b := read()["builder"]; b.State != string(contract.StoppedUnexpectedly) {
 		t.Errorf("builder, its pane dead: %+v", b)
 	}

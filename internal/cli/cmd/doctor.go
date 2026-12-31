@@ -39,6 +39,8 @@ type DoctorReport struct {
 		Version string `json:"version,omitempty"`
 		Tested  bool   `json:"tested"`
 		Unread  string `json:"unread,omitempty"`
+		// Notes are what Claude is not known to do whole (spec.Noter).
+		Notes []string `json:"notes,omitempty"`
 	} `json:"claude"`
 	Homes []DoctorHome `json:"homes"`
 	// Contract is, per agent of the roster doctor ran in, the latest week's
@@ -217,7 +219,11 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 	}
 	r.Forge = readForgeHour(dirs, now())
 	r.Unread = append(r.Unread, prefixed("the git locks: ", r.Locks.Unread)...)
-	info, err := spec.Wired.Runtime("").Maker.Make(nil, nil, nil).Detect(ctx)
+	rt := spec.Wired.Runtime("").Maker.Make(nil, nil, nil)
+	if n, ok := rt.(spec.Noter); ok {
+		r.Claude.Notes = n.Notes()
+	}
+	info, err := rt.Detect(ctx)
 	if err != nil {
 		r.Claude.Unread = err.Error()
 		r.Unread = append(r.Unread, "claude: "+err.Error())
@@ -324,6 +330,9 @@ func printDoctor(r DoctorReport) {
 			tested = con.Attn("untested")
 		}
 		con.Log("%s %s, %s", con.Column("claude", 14), r.Claude.Version, tested)
+	}
+	for _, n := range r.Claude.Notes {
+		con.Log("%s %s", con.Column("", 14), con.Note(n))
 	}
 	for _, h := range r.Homes {
 		con.Log("%s %s", con.Column(h.Label, 14), homeWords(h))

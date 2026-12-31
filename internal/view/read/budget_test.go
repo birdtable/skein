@@ -41,7 +41,7 @@ func (gatedStore) Refused(fact.FileID) bool                                   { 
 
 // An answer waits for transcripts only as long as ReadBudget. A
 // transcript still parsing then holds neither /api/v1/projects nor the
-// snapshot: its agent's context is unread (null, never 0), the answer says
+// snapshot: its agent's compactions are unread (null, never 0), the answer says
 // why, and the next answer has it once the read is done.
 //
 // What it costs when this fails: the first load of the view waits for the
@@ -60,8 +60,8 @@ func TestASlowTranscriptDoesNotHoldTheAnswerAndItsContextReadsUnread(t *testing.
 		t.Fatal(err)
 	}
 	hub := agents(t, s)["hub"]
-	if hub.Context != nil && hub.Context.Used != nil {
-		t.Errorf("the context of a transcript not read is %d, want unread", *hub.Context.Used)
+	if hub.Context != nil && hub.Context.Compactions != nil {
+		t.Errorf("the compactions of a transcript not read are %d, want unread", *hub.Context.Compactions)
 	}
 	said := false
 	for _, u := range s.Unread {
@@ -78,11 +78,11 @@ func TestASlowTranscriptDoesNotHoldTheAnswerAndItsContextReadsUnread(t *testing.
 		if err != nil {
 			t.Fatal(err)
 		}
-		if h := agents(t, s)["hub"]; h.Context != nil && h.Context.Used != nil && *h.Context.Used == 161408 {
+		if h := agents(t, s)["hub"]; h.Context != nil && h.Context.Compactions != nil && *h.Context.Compactions == 1 {
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("hub's context never read once the transcripts were: %+v", agents(t, s)["hub"].Context)
+			t.Fatalf("hub's compactions never read once the transcripts were: %+v", agents(t, s)["hub"].Context)
 		}
 		time.Sleep(50 * time.Millisecond)
 	}

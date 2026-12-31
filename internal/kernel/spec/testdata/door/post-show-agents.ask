@@ -1,0 +1,33 @@
+spec.EngineShowAgents
+contract int
+project string
+shown []spec.AgentShown
+shown[].agent string
+shown[].state *spec.ShownState omitempty
+shown[].state.state string
+shown[].state.why string omitempty
+shown[].state.note string omitempty
+shown[].state.asks string omitempty
+shown[].state.source string omitempty
+shown[].state.since time.Time omitzero
+shown[].state.at time.Time omitzero
+shown[].context *spec.ShownContext omitempty
+shown[].context.used *int
+shown[].context.limit int omitempty
+shown[].context.why string omitempty
+shown[].context.at time.Time omitzero
+shown[].work *spec.ShownWork omitempty
+shown[].work.dirty *int
+shown[].work.unpushed *int
+shown[].work.why string omitempty
+shown[].work.at time.Time omitzero
+shown[].need *spec.ShownNeed omitempty
+shown[].need.need string
+shown[].need.why string omitempty
+shown[].need.at time.Time omitzero
+shown[].pane *spec.ShownPane omitempty
+shown[].pane.pane string omitempty
+shown[].pane.exit *int omitempty
+shown[].pane.why string omitempty
+shown[].pane.started time.Time omitzero
+shown[].pane.at time.Time omitzero

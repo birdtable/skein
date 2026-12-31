@@ -37,6 +37,10 @@ type keeper struct {
 	taken []string
 }
 
+func (*keeper) ShownOf(ctx context.Context, r Rows, project string) ([]spec.AgentShown, error) {
+	return r.AgentsShown(ctx, project)
+}
+
 // TakeIn notes fleet as taken in.
 func (k *keeper) TakeIn(_ context.Context, fleet string) { k.taken = append(k.taken, fleet) }
 

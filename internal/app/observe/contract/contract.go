@@ -32,43 +32,57 @@ type Agent struct {
 	Ran, Clean spec.Tri
 	// Held is a person's stop holding it down; Queued is the plan's hold.
 	Held, Queued bool
-	// HasTurn is whether its session's transcript holds a turn yet.
-	HasTurn spec.Tri
 	// Hook is its session's last hook event (Hooks, HookOf), nil where
 	// none was read.
 	Hook *statecontract.HookReading
-	// Transcripts is whether its transcripts say it ran: Yes for one
-	// listed, No for none where they were read.
-	Transcripts spec.Tri
+	// Transcripts is whether its transcripts say it ran, and TranscriptsWhy
+	// why that is unread (Listed), "" where nothing asked.
+	Transcripts    spec.Tri
+	TranscriptsWhy string
 	// Untrusted is the repository root no config home trusts of its
-	// folder, asked only of an agent that ran and did not end cleanly;
-	// nil asks nothing.
+	// folder, asked only of an agent whose start the ledger holds with no
+	// clean end; nil asks nothing.
 	Untrusted func() string
 }
 
-// Drift is where status and the view decide apart on the same facts today.
-// Each surface sets its own branch, so neither answer moved
-// with the gathering, and the same-answer test pins each. Each field goes
-// once its question is decided, and both surfaces answer alike.
-type Drift struct {
-	// BindingRan (the view): with no record, a binding says the
-	// agent ran. Status takes the ledger's word alone.
-	BindingRan bool
-	// AdoptedDown (status): an adopted agent stopped unexpectedly
-	// is its person's, exited. The view does not say so.
-	AdoptedDown bool
+// A Listing is what listing the transcripts of an agent's folder gave.
+type Listing struct {
+	// Sessions is how many it holds, those of a session no agent has left
+	// out, and Err why a part of it could not be read.
+	Sessions int
+	Err      error
+	// Shared is another agent of the roster working in the same folder:
+	// whose a transcript there is, is not known.
+	Shared bool
+}
+
+// Listed gives a what l says of whether it ran. None in a folder read whole
+// is an agent that never ran: a session that sends a hook event writes a
+// transcript too.
+func (a *Agent) Listed(l Listing) {
+	a.Transcripts, a.TranscriptsWhy = spec.Unread, ""
+	switch {
+	case l.Sessions > 0 && l.Shared:
+		a.TranscriptsWhy = "another agent works in its folder, so whose the transcripts there are is not known"
+	case l.Sessions > 0:
+		a.Transcripts = spec.Yes
+	case l.Err != nil:
+		a.TranscriptsWhy = "its transcripts could not be read: " + l.Err.Error()
+	default:
+		a.Transcripts = spec.No
+	}
 }
 
 // An Answer is an agent's state, and which of Derive's branches gave it.
 type Answer struct {
 	statecontract.Derived
 	// BoundRuns is no record read and a bound session that may still run,
-	// Several more than one record matching, and AdoptedDown the branch of
-	// Drift's field of that name.
+	// Several more than one record matching, and AdoptedDown an adopted
+	// agent that ended with no clean end: its person's, exited.
 	BoundRuns, Several, AdoptedDown bool
-	// Gone is an unknown agent whose one record's process is gone, with no
-	// other its binding names: how its session ended is what is not known,
-	// and nothing of it runs.
+	// Gone is an unknown agent that ran and runs no more: its one record's
+	// process is gone, or it has no record, and its binding names none that
+	// may run. How its session ended is what is not known.
 	Gone bool
 	// Unended is an agent with no live record whose ledger holds a start
 	// and no clean end.
@@ -142,3 +156,28 @@ type AtQuery struct {
 // from from to to, of sessions, every session when none are given, with why
 // none could be read.
 type HookRows func(ctx context.Context, sessions []string, from, to time.Time) ([]spec.LastHook, error)
+
+// BootGrace is how long a started agent's running pane with no session
+// record reads as starting before it reads as waiting at a dialog.
+const BootGrace = 30 * time.Second
+
+// A Round is when a fleet's last round ended, and how long ago that may be
+// before a pane it read as running is not known to run.
+type Round struct {
+	Ended time.Time
+	Late  time.Duration
+}
+
+// A PaneRow is what an agent's pane is read from: its stored row, and when
+// its fleet's last round ended.
+type PaneRow struct {
+	// Pane is the row's word, nil for none, and Unread why no row was read.
+	Pane   *spec.ShownPane
+	Unread error
+	// Last is the fleet's last round, and LastUnread why it was not read.
+	Last       Round
+	LastUnread error
+	// Now is the moment of the reading, and Grace BootGrace, or a test's own.
+	Now   time.Time
+	Grace time.Duration
+}

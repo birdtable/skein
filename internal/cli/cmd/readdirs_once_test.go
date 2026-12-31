@@ -85,6 +85,7 @@ func TestStatusReadsTheLedgerUnderItsFolders(t *testing.T) { //nolint:parallelte
 	if err := ledger.Append(own, ledger.Line{Project: "acme", Agent: "hub", Action: ledger.Started, Reason: "declared, not running"}); err != nil {
 		t.Fatal(err)
 	}
+	paneRounds(t, own, p.file)()
 	r, code := ReadStatus(t.Context(), own, p.file)
 	for _, a := range r.Agents {
 		if a.Name == "hub" && a.State != string(contract.StoppedUnexpectedly) {
