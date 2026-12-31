@@ -1,0 +1,295 @@
+//go:build cgo
+
+package acceptance
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/adapters/engineclient"
+	"github.com/birdtable/skein/internal/facts/event"
+	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/perf"
+)
+
+func probeInt(name string, or int) int {
+	if n, err := strconv.Atoi(os.Getenv(name)); err == nil {
+		return n
+	}
+	return or
+}
+
+func probeSize() perf.FleetDB {
+	return perf.FleetDB{Agents: silentAgents, Days: probeInt("PROBE_DAYS", 14), Events: 300, Ledger: 40, PayloadEvery: probeInt("PROBE_PAYLOAD_EVERY", 8), PayloadBytes: 16 << 10, Recent: 300, Seed: 1}
+}
+
+func probeDB(env map[string]string) string {
+	return filepath.Join(env[clitest.VarState], "skein", "tidy", "fleet.duckdb")
+}
+
+func probeFill(t *testing.T, env map[string]string) {
+	t.Helper()
+	began := time.Now()
+	if err := perf.ProbeFill(t.Context(), probeDB(env), probeSize(), event.LocalMachine()); err != nil {
+		t.Fatalf("fill: %v", err)
+	}
+	t.Logf("busy: filled in %s, %s", time.Since(began).Round(time.Second), probeBytes(env))
+}
+
+func probeBytes(env map[string]string) string {
+	out := ""
+	for _, p := range []string{probeDB(env), probeDB(env) + ".wal"} {
+		if st, err := os.Stat(p); err == nil {
+			out += fmt.Sprintf("%s %.1f MB ", filepath.Base(p), float64(st.Size())/(1<<20))
+		}
+	}
+	return out
+}
+
+// procRead is a process's CPU, its ended children's, its threads' voluntary
+// switches and its memory, read from /proc.
+type procRead struct {
+	cpu, kids       float64 // seconds
+	switches        float64
+	rss, pss, peak  float64 // MB
+}
+
+func probeRead(pid int) (procRead, error) {
+	var r procRead
+	b, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
+	if err != nil {
+		return r, err
+	}
+	f := strings.Fields(string(b[strings.LastIndex(string(b), ")")+2:]))
+	n := func(i int) float64 { v, _ := strconv.ParseFloat(f[i], 64); return v / 100 }
+	r.cpu, r.kids = n(11)+n(12), n(13)+n(14)
+	tasks, _ := filepath.Glob(fmt.Sprintf("/proc/%d/task/*/status", pid))
+	for _, p := range tasks {
+		r.switches += probeField(p, "voluntary_ctxt_switches:")
+	}
+	status := fmt.Sprintf("/proc/%d/status", pid)
+	r.rss, r.peak = probeField(status, "VmRSS:")/1024, probeField(status, "VmHWM:")/1024
+	r.pss = probeField(fmt.Sprintf("/proc/%d/smaps_rollup", pid), "Pss:") / 1024
+	return r, nil
+}
+
+func probeField(path, name string) float64 {
+	b, _ := os.ReadFile(path)
+	for line := range strings.Lines(string(b)) {
+		if v, ok := strings.CutPrefix(line, name); ok {
+			n, _ := strconv.ParseFloat(strings.Fields(v)[0], 64)
+			return n
+		}
+	}
+	return 0
+}
+
+func probePids() map[string]int {
+	out := map[string]int{}
+	comms, _ := filepath.Glob("/proc/[0-9]*/comm")
+	for _, p := range comms {
+		b, _ := os.ReadFile(p)
+		if c := strings.TrimSpace(string(b)); c == "skein-engine" || c == "skein-database" {
+			pid, _ := strconv.Atoi(filepath.Base(filepath.Dir(p)))
+			if out[c] != 0 {
+				out[c+"-2"] = pid
+				continue
+			}
+			out[c] = pid
+		}
+	}
+	return out
+}
+
+// probeWindow samples both programs for d and prints what they cost.
+func probeWindow(t *testing.T, what string, d time.Duration) {
+	t.Helper()
+	pids := probePids()
+	first, last, most, sum := map[string]procRead{}, map[string]procRead{}, map[string]procRead{}, map[string]procRead{}
+	began, n := time.Now(), 0
+	for {
+		n++
+		for name, pid := range pids {
+			r, err := probeRead(pid)
+			if err != nil {
+				t.Errorf("busy %s: %s gone: %v", what, name, err)
+				continue
+			}
+			if _, ok := first[name]; !ok {
+				first[name] = r
+			}
+			last[name] = r
+			m, s := most[name], sum[name]
+			m.rss, m.pss = max(m.rss, r.rss), max(m.pss, r.pss)
+			s.rss, s.pss = s.rss+r.rss, s.pss+r.pss
+			most[name], sum[name] = m, s
+		}
+		if time.Since(began) >= d {
+			break
+		}
+		time.Sleep(min(5*time.Second, d-time.Since(began)+time.Millisecond))
+	}
+	took := time.Since(began).Seconds()
+	var cpu, kids, sw, rss, pss, top, topPSS float64
+	for _, name := range slices.Sorted(maps.Keys(pids)) {
+		a, b := first[name], last[name]
+		c, k, s := (b.cpu-a.cpu)/took*100, (b.kids-a.kids)/took*100, (b.switches-a.switches)/took
+		mr, mp := sum[name].rss/float64(n), sum[name].pss/float64(n)
+		t.Logf("BUSY %-6s %-15s cpu %.3f %% of a core, its children %.3f %%, wake-ups %.1f/s, rss mean %.1f max %.1f end %.1f MB, pss mean %.1f max %.1f MB, peak since start %.1f MB",
+			what, name, c, k, s, mr, most[name].rss, b.rss, mp, most[name].pss, b.peak)
+		cpu, kids, sw, rss, pss, top, topPSS = cpu+c, kids+k, sw+s, rss+mr, pss+mp, top+most[name].rss, topPSS+most[name].pss
+	}
+	t.Logf("BUSY %-6s %-15s cpu %.3f %% of a core, its children %.3f %%, wake-ups %.1f/s, rss mean %.1f max %.1f MB, pss mean %.1f max %.1f MB, over %.0f s", what, "TOGETHER", cpu, kids, sw, rss, top, pss, topPSS, took)
+}
+
+// probeBusy drives a busy fleet for a window: each agent a tool call every
+// period, its turns ended and begun, and a person's status every 10 s.
+func probeBusy(t *testing.T, dir string, env map[string]string) bool {
+	t.Helper()
+	window := time.Duration(probeInt("PROBE_WINDOW", 600)) * time.Second
+	period := time.Duration(probeInt("PROBE_PERIOD", 10)) * time.Second
+	agents := make([]string, silentAgents)
+	hookEnv := map[string]map[string]string{}
+	sessions := map[string]string{}
+	for i := range agents {
+		a := fmt.Sprintf("builder-%d", i+1)
+		agents[i] = a
+		h := map[string]string{"CLAUDE_PID": ""}
+		maps.Copy(h, env)
+		for line := range strings.Lines(sessionEnv(t, env, "tidy_"+a)) {
+			if k, v, ok := strings.Cut(strings.TrimSpace(line), "="); ok && strings.HasPrefix(k, "SKEIN_") {
+				h[k] = v
+			}
+		}
+		hookEnv[a], sessions[a] = h, launchedSession(t, env, "tidy", a)
+	}
+	home := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents")
+	var mu sync.Mutex
+	var took []time.Duration
+	failed, late := 0, 0
+	firstBad := ""
+	tells := func(a, kind, fields string) {
+		in := fmt.Sprintf(`{"session_id": %q, "cwd": %q, "hook_event_name": %q, %s}`, sessions[a], filepath.Join(home, a), kind, fields)
+		from := time.Now()
+		r := clitest.RunStdin(t, filepath.Join(home, a), hookEnv[a], in, "hook", "claude", kind)
+		mu.Lock()
+		defer mu.Unlock()
+		took = append(took, time.Since(from))
+		if r.Code != 0 || strings.Contains(r.Stdout, `"deny"`) {
+			failed++
+			if firstBad == "" {
+				firstBad = fmt.Sprintf("%s %s: exit %d: %s", a, kind, r.Code, r.Out())
+			}
+		}
+	}
+	for _, a := range agents {
+		tells(a, "SessionStart", `"source": "startup"`)
+	}
+	for _, a := range agents {
+		tells(a, "UserPromptSubmit", `"prompt": "go"`)
+	}
+	t.Logf("busy: %d sessions began, %d failed %s; %s", len(agents), failed, firstBad, probeBytes(env))
+	probeWindow(t, "settle", 60*time.Second)
+	mu.Lock()
+	took, failed, firstBad = nil, 0, ""
+	mu.Unlock()
+
+	client := engineclient.AtSocket(filepath.Join(env[clitest.VarState], "skein"))
+	began := time.Now()
+	end := began.Add(window)
+	var wg sync.WaitGroup
+	for i, a := range agents {
+		wg.Go(func() {
+			for k := 0; ; k++ {
+				at := began.Add(time.Duration(i)*period/time.Duration(len(agents)) + time.Duration(k)*period)
+				if at.After(end) {
+					return
+				}
+				if d := time.Until(at); d > 0 {
+					time.Sleep(d)
+				} else if d < -time.Second {
+					mu.Lock()
+					late++
+					mu.Unlock()
+				}
+				switch k % 6 {
+				case 5:
+					tells(a, "Stop", `"stop_hook_active": false`)
+					time.Sleep(2 * time.Second)
+					tells(a, "UserPromptSubmit", `"prompt": "go on"`)
+				default:
+					tool := []string{`"tool_name": "Bash", "tool_input": {"command": "ls -la"}`, `"tool_name": "Read", "tool_input": {"file_path": "/work/a.go"}`, `"tool_name": "Edit", "tool_input": {"file_path": "/work/a.go", "old_string": "a", "new_string": "b"}`}[k%3]
+					id := fmt.Sprintf(`, "tool_use_id": "toolu_%d_%d"`, i, k)
+					tells(a, "PreToolUse", tool+id)
+					time.Sleep(time.Second)
+					tells(a, "PostToolUse", tool+id+`, "tool_response": {"stdout": "`+strings.Repeat("a line of output ", 60)+`"}`)
+				}
+			}
+		})
+	}
+	var shows []time.Duration
+	wg.Go(func() {
+		for at := began.Add(5 * time.Second); at.Before(end); at = at.Add(10 * time.Second) {
+			time.Sleep(time.Until(at))
+			from := time.Now()
+			r := clitest.RunIn(t, dir, env, "fleet", "show")
+			shows = append(shows, time.Since(from))
+			if r.Code > 1 {
+				t.Errorf("fleet show: exit %d: %s", r.Code, r.Out())
+			}
+		}
+	})
+	var was, is syscall.Rusage
+	_ = syscall.Getrusage(syscall.RUSAGE_CHILDREN, &was)
+	probeWindow(t, "busy", window)
+	wg.Wait()
+	_ = syscall.Getrusage(syscall.RUSAGE_CHILDREN, &is)
+	ms := func(u syscall.Rusage) float64 {
+		return float64(u.Utime.Sec+u.Stime.Sec)*1000 + float64(u.Utime.Usec+u.Stime.Usec)/1000
+	}
+	slices.Sort(took)
+	slices.Sort(shows)
+	at := func(l []time.Duration, q float64) time.Duration {
+		if len(l) == 0 {
+			return 0
+		}
+		return l[int(q*float64(len(l)-1))].Round(time.Millisecond)
+	}
+	load, _ := os.ReadFile("/proc/loadavg")
+	t.Logf("BUSY hooks %d in %s (%.2f/s), %d late, %d failed %s; a hook p50 %s p95 %s p99 %s max %s; hooks' and shows' own CPU %.0f ms in all; fleet show %d, p50 %s max %s; load %s",
+		len(took), window, float64(len(took))/window.Seconds(), late, failed, firstBad, at(took, 0.5), at(took, 0.95), at(took, 0.99), at(took, 1), ms(is)-ms(was), len(shows), at(shows, 0.5), at(shows, 1), strings.TrimSpace(string(load)))
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	if own, err := client.OwnRun(ctx); err != nil {
+		t.Logf("BUSY rounds unread: %v", err)
+	} else {
+		for _, p := range own.Processes {
+			var walls []float64
+			why := map[string]int{}
+			for _, r := range p.Rounds {
+				if r.At.After(began) {
+					walls = append(walls, r.WallMS)
+					why[r.Why]++
+				}
+			}
+			if len(walls) > 0 {
+				slices.Sort(walls)
+				t.Logf("BUSY rounds kept in the window %d: median %.0f ms, most %.0f ms, %v", len(walls), walls[len(walls)/2], walls[len(walls)-1], why)
+			}
+		}
+	}
+	t.Logf("busy: %s", probeBytes(env))
+	time.Sleep(90 * time.Second)
+	probeWindow(t, "after", time.Duration(probeInt("PROBE_AFTER", 180))*time.Second)
+	return true
+}

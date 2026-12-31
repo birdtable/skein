@@ -7,6 +7,10 @@ on:
         description: the refs to probe, one after the other on one runner
         type: string
         default: v0.7.0 v08-5256-rest
+      busy:
+        description: "the busy fleet instead: PROBE_ settings, as PROBE_WINDOW=600"
+        type: string
+        default: ""
 permissions:
   contents: read
 concurrency:
@@ -15,7 +19,7 @@ concurrency:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -27,12 +31,24 @@ jobs:
       - name: probe
         env:
           SIDES: ${{ inputs.sides }}
+          BUSY: ${{ inputs.busy }}
         run: |
           lscpu | grep 'Model name'
           sudo apt-get install -y -q strace linux-tools-common "linux-tools-$(uname -r)" >/dev/null 2>&1 || echo "perf not installed"
           sudo sysctl -w kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0
           mkdir -p /tmp/skein-probe; cp .github/probe/probe.sh /tmp/skein-probe/
           export GOPROXY=https://proxy.golang.org GOFLAGS=-mod=mod SKEIN_TEST=all SKEIN_BENCH=1 SKEIN_ACCEPT_TIMEOUT=60m
+          if [ -n "$BUSY" ]; then
+            nproc; free -m | head -2; export SKEIN_ACCEPT_TIMEOUT=80m
+            for side in $SIDES; do
+              ref=$side; git rev-parse -q --verify "$ref^{commit}" >/dev/null || ref=origin/$side
+              dir=/tmp/side-${side//\//-}; git worktree add -f "$dir" "$ref" >/dev/null 2>&1
+              env $BUSY bash .github/probe/apply.sh "$dir" "$GITHUB_WORKSPACE/.github/probe"
+              echo "######## $side $(git -C "$dir" rev-parse --short HEAD)"
+              ( cd "$dir"; env $BUSY go test ./internal/tooling/acceptance -run '^TestTheSilentBudgetHoldsAQuietFleet$' -count=1 -v -timeout 80m 2>&1 | cut -c1-900 )
+            done
+            exit 0
+          fi
           for side in $SIDES; do
             ref=$side; git rev-parse -q --verify "$ref^{commit}" >/dev/null || ref=origin/$side
             echo "${side//\//-}" >/tmp/skein-probe/side
