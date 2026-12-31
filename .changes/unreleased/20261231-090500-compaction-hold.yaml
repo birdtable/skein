@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - A database's compaction no longer holds writes past its limit of 150 ms: a final step that would run longer is cut short there, and the file is left as it was.
+time: 2026-12-31T09:05:00Z
