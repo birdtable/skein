@@ -461,10 +461,10 @@ func (p *programs) put(t *testing.T, from string) {
 			err = os.Rename(file, aside)
 		case err != nil:
 		case !runs:
-			isolate.WriteProgram(t, file, b, 0o700)
+			isolate.Program(t, file, b)
 			continue
 		default:
-			isolate.WriteProgram(t, file+".new", b, 0o700)
+			isolate.Program(t, file+".new", b)
 			err = filewrite.Swap(file, file+".new", aside)
 		}
 		if err != nil {
