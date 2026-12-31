@@ -1,4 +1,4 @@
 kind: Changed
 body: |-
-  - Changed: `skein engine stop` also ends skein-database, once the Engine has ended, and says so. `skein doctor` now checks both programs: it names one that is missing beside `skein`, one that runs from another release with the command that mends it, and one that runs outside its lock.
+  - Changed: `skein engine stop` also ends skein-database, once the Engine has ended, and says so. `skein engine restart` ends both too and starts them again, so a restart ends a write that hangs, and where skein-database can't be ended it names the process and starts no Engine. `skein doctor` now checks both programs: it names one that is missing beside `skein`, one that runs from another release with the command that mends it, and one that runs outside its lock.
 time: 2026-12-31T12:00:00Z

@@ -1,7 +1,7 @@
 package cmd
 
-// skein-database beside the Engine: a person's engine stop ends it once the
-// Engine has ended, and doctor says of both programs which is missing, which
+// skein-database beside the Engine: a person's engine stop or restart ends it
+// once the Engine has ended, and doctor says of both programs which is missing, which
 // is of another release, and which runs outside its lock.
 
 import (
@@ -42,7 +42,7 @@ type DatabaseProgram struct {
 // skein-database and nothing ends it.
 var Database DatabaseProgram //nolint:gochecknoglobals // wired by cmd/skein
 
-// sayDatabaseStop is what a stop says it does to skein-database, before it
+// sayDatabaseStop is what a stop or a restart says it does to skein-database, before it
 // acts and in a dry run.
 func sayDatabaseStop(state string) {
 	if Database.Held == nil {
@@ -90,6 +90,33 @@ func endsWithDatabase(ctx context.Context, state, said string) int {
 		said += "; " + spec.DatabaseProgram + " is stopped too"
 	}
 	return ui.End(ui.Done(said))
+}
+
+// databaseEnded ends skein-database between a restart's two Engines, so that
+// the one the new Engine starts reads machine.toml again and holds no write
+// that hangs. It is the end of a command whose Engine must not start, 0 where
+// it may: one that is not ended is named, and nothing starts beside it.
+func databaseEnded(ctx context.Context, state string) int {
+	if Database.Stop == nil {
+		return 0
+	}
+	if _, err := Database.Stop(ctx, state); err != nil {
+		return ending.As(ending.Failed, ui.Die("the Engine is stopped and was not started again, as %s was not stopped: %v; %s %s tries again",
+			spec.DatabaseProgram, err, names.Tool, names.EngineRestart))
+	}
+	return 0
+}
+
+// restartWithNone is a restart that finds no Engine: skein-database can run
+// without one, and is ended before the Engine starts all the same.
+func restartWithNone(ctx context.Context, d paths.Dirs, who string) int {
+	sayDatabaseStop(d.State)
+	if !con.DryRun() {
+		if code := databaseEnded(ctx, d.State); code != 0 {
+			return code
+		}
+	}
+	return engineStart(ctx, d, who)
 }
 
 // programWarnings is doctor's lines for the two programs beside skein.

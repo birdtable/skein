@@ -68,7 +68,7 @@ Each fleet's record is a DuckDB database in skein's state folder, and the machin
 
 skein is three programs and a hook. Beside `skein` and the Engine, `skein-database` is one per user
 too: it holds the databases, takes writes from the Engine alone, changes their layout when an
-upgrade asks for it, and `skein engine stop` ends it. The Engine starts it, and starts it again where it
+upgrade asks for it, and `skein engine stop` and `skein engine restart` end it. The Engine starts it, and starts it again where it
 ends. What it had not confirmed is sent again, each write kept once. After three starts in a row the Engine
 waits ten seconds before each further one, and its log says why.
 An upgrade into another folder, or going back, leaves the `skein-database` before it running. The Engine
