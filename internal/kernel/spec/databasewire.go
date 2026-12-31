@@ -23,6 +23,8 @@ type DatabaseMessage struct {
 type DatabaseAnswer struct {
 	Results []json.RawMessage
 	Refused *DatabaseRefusal
+	// Standing is filled by the client, from the answer's headers.
+	Standing DatabaseStanding `json:"-"`
 }
 
 // A DatabaseRefusal is an error the database answered with. Kind names the
