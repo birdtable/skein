@@ -22,8 +22,8 @@ import (
 
 // Status and the view (#250)
 // read the same machine through observe and say the same state of every
-// agent, from the same source; where they still decide apart
-// (observed.Drift) is held in observe's own test. Both read skein-engine's
+// agent, from the same source; each situation an agent can be in is held
+// in observe's own test. Both read skein-engine's
 // rows of the same events, so an agent the hook events decide is decided by
 // them on both sides, and the rest by the same list or records.
 //
