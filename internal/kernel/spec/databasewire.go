@@ -1,0 +1,58 @@
+package spec
+
+import (
+	"encoding/json"
+	"errors"
+)
+
+// A DatabaseMessage is one ask of skein-database. Args are the method's
+// parameters in their order, the context and an output stream left out. Run
+// and Number name the asker's run and count its messages, from 1.
+type DatabaseMessage struct {
+	Version int
+	Name    string
+	Run     string
+	Number  uint64
+	Args    []json.RawMessage
+}
+
+// A DatabaseAnswer is what a message came to: the method's results in their
+// order, the error left out, and the error apart. A method that writes to a
+// stream answers with what it wrote, as the first result.
+type DatabaseAnswer struct {
+	Results []json.RawMessage
+	Refused *DatabaseRefusal
+}
+
+// A DatabaseRefusal is an error the database answered with. Kind names the
+// error of this package it is, so errors.Is holds on the asker's side too,
+// and is "" for any other.
+type DatabaseRefusal struct {
+	Kind string
+	Text string
+}
+
+// databaseErrorKinds are the errors an asker tells apart.
+func databaseErrorKinds() map[string]error {
+	return map[string]error{
+		"at_bound": ErrDatabaseAtBound, "no_agent_state": ErrNoAgentState, "no_binding": ErrNoBinding,
+		"no_config": ErrNoConfig, "not_closed": ErrNotClosed, "not_yet": ErrNotYet,
+		"notice_exists": ErrNoticeExists, "refused_row": ErrRefusedRow,
+	}
+}
+
+// RefusalOf is err as an answer carries it.
+func RefusalOf(err error) *DatabaseRefusal {
+	r := &DatabaseRefusal{Text: err.Error()}
+	for kind, is := range databaseErrorKinds() {
+		if errors.Is(err, is) {
+			r.Kind = kind
+		}
+	}
+	return r
+}
+
+func (r *DatabaseRefusal) Error() string { return r.Text }
+
+// Unwrap is the error Kind names, nil where it names none.
+func (r *DatabaseRefusal) Unwrap() error { return databaseErrorKinds()[r.Kind] }
