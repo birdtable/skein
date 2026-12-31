@@ -1448,13 +1448,14 @@ tasks:
   ci-update:
     desc: test.yml's update (a go-lib extra-check) - on Linux and macOS a running fleet from the last release to this tree and back, its programs replaced in place, and on Windows the replacement alone, the one test built with the tag update
     cmds:
-      # go test exits 0 when -run matches nothing and when the test skips, so the log is held to the
-      # test's own PASS line. It is a file of the clone's: go-task's own mktemp asks for a folder
-      # Windows has none of.
+      # go test exits 0 when -run matches nothing and when the test skips, so its output is held to the
+      # test's own PASS line, in the shell alone: Windows has no folder for go-task's mktemp.
       - >-
-        log=.tools/ci-update.log && mkdir -p .tools && go test ./internal/tooling/acceptance -tags update -run '^TestAnUpdateFromTheReleaseBeforeKeepsTheFleet$' -v -count=1 -timeout 570s | tee "$log" &&
-        grep -q -e '^--- PASS: TestAnUpdateFromTheReleaseBeforeKeepsTheFleet ' "$log" ||
-        { echo "ci-update: the log shows no PASS of TestAnUpdateFromTheReleaseBeforeKeepsTheFleet"; exit 1; }
+        out=$(go test ./internal/tooling/acceptance -tags update -run '^TestAnUpdateFromTheReleaseBeforeKeepsTheFleet$' -v -count=1 -timeout 570s 2>&1) ||
+        { echo "$out"; exit 1; };
+        echo "$out";
+        case "$out" in *"--- PASS: TestAnUpdateFromTheReleaseBeforeKeepsTheFleet ("*) ;;
+        *) echo "ci-update: no PASS of TestAnUpdateFromTheReleaseBeforeKeepsTheFleet in the output"; exit 1 ;; esac
   # The release's own link of skein-database, in a drain: birdtable/ci's engine-check.sh, which builds an
   # engine target as go-release does (go-lib's checkout holds it), in release.yml's image, for the
   # runner's arch. GOPROXY is the tests' setting (.github/ci/prepare.sh), which the release doesn't set.

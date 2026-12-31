@@ -552,7 +552,7 @@ func TestADrainUpdatesFromTheLastReleaseOnEachSystem(t *testing.T) {
 	}
 	const name = "TestAnUpdateFromTheReleaseBeforeKeepsTheFleet"
 	task := ciTaskBlock(t, "ci-update")
-	for _, want := range []string{"-tags update", "-run '^" + name + "$'", "'^--- PASS: " + name + " '"} {
+	for _, want := range []string{"-tags update", "-run '^" + name + "$'", `*"--- PASS: ` + name + ` ("*) ;;`} {
 		if !strings.Contains(task, want) {
 			t.Errorf("Taskfile.yml's ci-update lacks %q", want)
 		}
