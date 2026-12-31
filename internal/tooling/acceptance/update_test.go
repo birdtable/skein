@@ -267,7 +267,7 @@ func replacedAlone(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 9*time.Minute) // under the 10 the check has
 	defer cancel()
 	_, old, next, later := releases(ctx, t)
-	installed := &programs{dir: testkit.ShortDir(t)}
+	installed := &programs{dir: isolate.TempDir(t)} // no socket is in it, and a second process has no short folder
 	installed.put(t, old.dir)
 	d, err := dirs.ReadHere(os.Getenv)
 	if err != nil {
@@ -455,7 +455,7 @@ type built struct{ version, dir string }
 // serves, and two of this tree's, stamped as the two patches after it.
 func releases(ctx context.Context, t *testing.T) (release string, old, next, later built) {
 	t.Helper()
-	old.dir = testkit.ShortDir(t)
+	old.dir = isolate.TempDir(t)
 	proxied := func(args ...string) string {
 		t.Helper()
 		c := exec.CommandContext(ctx, "go", args...) //nolint:gosec // this test's own words and the proxy's version
@@ -479,7 +479,7 @@ func releases(ctx context.Context, t *testing.T) (release string, old, next, lat
 		t.Fatalf("the latest release is %q, not vX.Y.Z", release)
 	}
 	tree := func(patch int) built {
-		b := built{version: stem + "." + strconv.Itoa(patch), dir: testkit.ShortDir(t)}
+		b := built{version: stem + "." + strconv.Itoa(patch), dir: isolate.TempDir(t)}
 		skeinProgram.X("main.version", b.version).Install(t, b.dir, "skein")
 		enginetest.Program.X("main.version", b.version).Install(t, b.dir, "skein-engine")
 		testkit.Build("cmd/skein-hook").Install(t, b.dir, "skein-hook")
