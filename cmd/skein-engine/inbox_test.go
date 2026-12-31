@@ -95,7 +95,7 @@ func tableInbox() inbox.Rows {
 // tool call is refused as if skein were down.
 func TestTheEnginesHookAnswersPostAsAHook(t *testing.T) {
 	t.Parallel()
-	if !answersInbox("box").Hook {
+	if !answersInbox(&ownRows{}, "", "box").Hook {
 		t.Error("the Engine's hook answers post through a command's inbox, with a command's write wait")
 	}
 }
