@@ -26,10 +26,23 @@ func DatabaseReads() []string {
 	}
 }
 
+// DatabaseWrites are the Engine's writes that carry no condition: each
+// stores what it is given over whatever is there. A write whose answer
+// depends on what the database holds is named where its condition is.
+func DatabaseWrites() []string {
+	return []string{
+		// a fleet's database
+		"DropHostTimer", "DropStart", "PutBinding", "PutConfig", "PutHostTimer", "PutInstance", "PutLaunch",
+		"PutProbe", "PutTimer", "PutWait", "RemoveWait",
+		// the machine's
+		"KeepJobRun", "PutEngineRun", "PutProject", "ReleaseRoom",
+	}
+}
+
 // KnownDatabaseMessage is nil where this side speaks name, and otherwise the
 // refusal, with both versions: theirs is the asker's.
 func KnownDatabaseMessage(name string, theirs int) error {
-	if slices.Contains(DatabaseReads(), name) {
+	if slices.Contains(DatabaseReads(), name) || slices.Contains(DatabaseWrites(), name) {
 		return nil
 	}
 	return fmt.Errorf("the database message %q is not known: asked at version %d of the messages, this side speaks version %d",

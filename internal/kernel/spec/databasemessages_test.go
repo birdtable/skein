@@ -13,7 +13,7 @@ import (
 // misread each other, or refuse without saying which of the two is older.
 func TestAnUnknownDatabaseMessageIsRefusedWithBothVersions(t *testing.T) {
 	t.Parallel()
-	for _, name := range spec.DatabaseReads() {
+	for _, name := range append(spec.DatabaseReads(), spec.DatabaseWrites()...) {
 		if err := spec.KnownDatabaseMessage(name, 7); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
