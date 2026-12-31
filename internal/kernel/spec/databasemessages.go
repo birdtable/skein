@@ -18,9 +18,9 @@ func DatabaseReads() []string {
 		// a fleet's database
 		"AgentStates", "AgentsShown", "AnchorState", "Anchors", "AppLooked", "Binding", "Bindings", "Config", "EventPage",
 		"EventsHeld", "EventsOfKind", "FactsHeld", "FleetHeldNotes", "Head", "HeldNotes", "HeldStarts",
-		"Holds", "HostTimers", "Instance", "Instances", "Jobs", "LastGiven", "LastHooks", "Launch",
+		"Holds", "HostTimers", "Instance", "Instances", "Jobs", "LastGiven", "LastHooks", "Launch", "Launches",
 		"LedgerAfter", "LedgerLines", "LedgerPicked", "NoteNeeded", "OpenNotices", "Probes", "Query", "Queued", "Report",
-		"StartedConfig", "Usage", "Waits",
+		"StartedConfig", "StartedConfigs", "Usage", "Waits",
 		// the machine's
 		"AccountWindows", "DatabaseSizes", "FleetList", "JobRuns", "MachineEventSums", "Projects", "RoomHeld", "RunsOfEngine",
 		"UpkeepSettings",

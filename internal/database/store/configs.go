@@ -39,7 +39,7 @@ func (w *Writer) PutConfig(ctx context.Context, c spec.ConfigRow) error {
 	if !json.Valid(c.Body) {
 		return fmt.Errorf("%w: %s's config %s is not JSON", spec.ErrRefusedRow, c.Agent, c.Key)
 	}
-	return w.queueTo(ctx, "agent_configs", func(ctx context.Context, tx *sql.Tx) error {
+	return w.queueTo(ctx, spec.MovedConfigs, func(ctx context.Context, tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO agent_configs (project, agent, kind, key, body, "at") VALUES (?, ?, ?, ?, ?, ?)
 			ON CONFLICT (project, agent, kind, key) DO UPDATE SET body = excluded.body, "at" = excluded."at"`,
 			c.Project, c.Agent, c.Kind, c.Key, string(c.Body), c.At.UTC()); err != nil {
@@ -101,6 +101,46 @@ func (w *Writer) StartedConfig(ctx context.Context, project, agent string) (spec
 	return c, nil
 }
 
+var _ spec.StartedConfigLister = (*Writer)(nil)
+
+// startedRead is every agent's last start with the config it started with,
+// null where that config is not kept.
+//
+//nolint:gochecknoglobals // a statement's text, hot (hot.go)
+var startedRead = hot(`SELECT s.agent, s.key, s.flags, CAST(c.body AS VARCHAR), c."at" FROM config_starts s
+	LEFT JOIN agent_configs c ON c.project = s.project AND c.agent = s.agent AND c.kind = ? AND c.key = s.key
+	WHERE s.project = ? ORDER BY s.agent`)
+
+// StartedConfigs is spec.StartedConfigLister's: the config every agent of
+// project was last started with, in one query, ordered by agent.
+func (w *Writer) StartedConfigs(ctx context.Context, project string) ([]spec.ConfigRow, error) {
+	rows, err := w.s.db.QueryContext(ctx, startedRead, spec.ConfigEffective, project)
+	if err != nil {
+		return nil, fmt.Errorf("list the configs %s started with: %w", project, err)
+	}
+	defer rows.Close() //nolint:errcheck // a read
+	var out []spec.ConfigRow
+	for rows.Next() {
+		c := spec.ConfigRow{Project: project, Kind: spec.ConfigEffective, Started: true}
+		var flags, body sql.NullString
+		var at sql.NullTime
+		if err := rows.Scan(&c.Agent, &c.Key, &flags, &body, &at); err != nil {
+			return nil, fmt.Errorf("list the configs %s started with: %w", project, err)
+		}
+		if body.Valid && at.Valid {
+			c.Body, c.At = json.RawMessage(body.String), at.Time.UTC()
+		}
+		if flags.String != "" {
+			c.Flags = strings.Fields(flags.String)
+		}
+		out = append(out, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list the configs %s started with: %w", project, err)
+	}
+	return out, nil
+}
+
 // MoveConfigs is spec.ConfigRows': every config of from and its start row
 // become to's, in one transaction. A from with none is nothing to do; a to
 // with one is refused with a *spec.ConfigsTaken, and nothing moves.
@@ -108,7 +148,7 @@ func (w *Writer) MoveConfigs(ctx context.Context, project, from, to string) erro
 	if project == "" || from == "" || to == "" {
 		return fmt.Errorf("%w: a config's move names its fleet and both agents", spec.ErrRefusedRow)
 	}
-	return w.queueTo(ctx, "agent_configs", func(ctx context.Context, tx *sql.Tx) error {
+	return w.queueTo(ctx, spec.MovedConfigs, func(ctx context.Context, tx *sql.Tx) error {
 		held := spec.ConfigRow{Project: project, Agent: to}
 		switch err := tx.QueryRowContext(ctx, `SELECT kind, key, "at", started FROM (
 			SELECT ? AS kind, key, "at", true AS started FROM config_starts WHERE project = ? AND agent = ?

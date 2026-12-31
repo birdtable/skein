@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: skein-engine asks `skein-database` far less while a fleet runs. What the fleet's agents, launches, configs, held notes and holds are is asked once for the whole fleet, and again only after one of them changed.
+time: 2026-12-31T21:05:00Z

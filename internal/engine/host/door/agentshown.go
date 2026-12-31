@@ -15,7 +15,7 @@ func agentShownRoutes(mux *http.ServeMux, k Keeper) {
 	write(mux, k, spec.EngineShowAgentsPath, showAgentsHead, showAgents)
 	ask(mux, k, spec.EngineAgentsShownPath, func(m *spec.EngineAgentsShownAsk) (*int, string) { return &m.Contract, m.Project },
 		func(ctx context.Context, r Rows, m *spec.EngineAgentsShownAsk) (any, error) {
-			shown, err := k.ShownOf(ctx, r, m.Project)
+			shown, err := r.AgentsShown(ctx, m.Project)
 			return spec.EngineAgentsShown{Contract: spec.DoorVersion, Shown: shown}, err
 		})
 	write(mux, k, spec.EngineDropShownPath, dropShownHead, dropShown)

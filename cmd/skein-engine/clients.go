@@ -74,7 +74,7 @@ func (c *clients) Fleet(ctx context.Context, name string) (process.FleetDatabase
 	if err != nil {
 		return nil, err
 	}
-	return &fleetDatabase{database: db}, nil
+	return db.asFleet(), nil
 }
 
 // Has is whether the fleet name's database was made.
@@ -163,6 +163,7 @@ type database struct {
 	mu        sync.Mutex
 	confirmed func(write string)
 	replaced  func()
+	fleet     *fleetDatabase // asFleet's, nil until asked for
 }
 
 // Confirmed has tell told the name of each write skein-database stored, before

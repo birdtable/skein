@@ -50,6 +50,14 @@ type ConfigRows interface { //nolint:iface // port: the store implements it and 
 	MoveConfigs(ctx context.Context, project, from, to string) error
 }
 
+// StartedConfigLister is the rows that answer every agent's StartedConfig at
+// once. An agent whose config is not kept, which StartedConfig fails on, is a
+// row with its At zero: unread, never left out. A list that cannot be read is
+// an error, never an empty list.
+type StartedConfigLister interface { //nolint:iface // port: the store implements it and the Engine calls it, outside this package
+	StartedConfigs(ctx context.Context, project string) ([]ConfigRow, error)
+}
+
 // A fleet's ConfigRows on skein-engine's socket: POST EngineConfigPutPath
 // keeps an EngineConfig, POST EngineConfigReadPath answers the one an
 // EngineConfigAsk names, and with no kind nor key the one its agent was
