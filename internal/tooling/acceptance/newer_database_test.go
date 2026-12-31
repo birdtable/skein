@@ -27,6 +27,10 @@ import (
 // record's last version (store.stepsBuilt), as a newer skein's are.
 const stepsBuilt = "github.com/birdtable/skein/internal/database/store.stepsBuilt"
 
+// newerVersion is the version a newer skein's databases are at here: far past
+// the record's last, so a step the record gains never catches up with it.
+const newerVersion = "99"
+
 // A fleet's database a newer skein wrote, its version past this skein's
 // last step, is refused as the running Engine opens it: status --json
 // says the hook events are unread and that a newer
@@ -84,7 +88,7 @@ func TestAFleetDatabaseANewerSkeinWroteReadsAsUnread(t *testing.T) {
 	}
 	said := strings.Join(s.Unread, "\n")
 	if !newerSaid(said) || !strings.Contains(said, "the hook events are unread") {
-		t.Errorf("status --json's unread: %q, want the hook events unread, naming a newer skein's database at version 4 and this one's last step, 3", s.Unread)
+		t.Errorf("status --json's unread: %q, want the hook events unread, naming a newer skein's database at version %s and this one's last step", s.Unread, newerVersion)
 	}
 	if len(s.Agents) != 1 || s.Agents[0].Name != "builder-1" || s.Agents[0].State != "idle" {
 		t.Errorf("status --json's agents: %+v, want builder-1, idle from the list", s.Agents)
@@ -92,9 +96,10 @@ func TestAFleetDatabaseANewerSkeinWroteReadsAsUnread(t *testing.T) {
 }
 
 // newerSaid is whether said names the refusal of a newer skein's database
-// at version 4 by this skein, whose last step is 3.
+// at newerVersion by this skein, and this one's last step, whose number the
+// store's own test holds.
 func newerSaid(said string) bool {
-	return strings.Contains(said, "a newer skein wrote it") && strings.Contains(said, "version 4") && strings.Contains(said, "last step is 3")
+	return strings.Contains(said, "a newer skein wrote it") && strings.Contains(said, "version "+newerVersion) && strings.Contains(said, "last step is ")
 }
 
 // newerFleetDatabase is where tidy's database lies once an Engine built as a
@@ -105,7 +110,7 @@ func newerFleetDatabase(t *testing.T, dir string, env map[string]string) string 
 	at := maps.Clone(env)
 	at["XDG_STATE_HOME"], at["XDG_CONFIG_HOME"] = testkit.ShortDir(t), testkit.ShortDir(t)
 	release := isolate.TempDir(t) // the newer Engine, with its worker beside it
-	engine := enginetest.Program.X(stepsBuilt, "4").Install(t, release, "skein-engine")
+	engine := enginetest.Program.X(stepsBuilt, newerVersion).Install(t, release, "skein-engine")
 	skeinProgram.Install(t, release, "skein")
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
