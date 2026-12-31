@@ -57,6 +57,8 @@ const (
 	// DatabaseSettledPath takes a DatabaseSettled, from the program that may
 	// write alone.
 	DatabaseSettledPath = "/settled"
+	// DatabaseFootprintsPath answers a DatabaseFootprints.
+	DatabaseFootprintsPath = "/footprints"
 	// DatabaseStreamPath streams its commits, one JSON line each: first a
 	// DatabaseStreamOpen, then a Moved for each, from after the cursor the
 	// query's run and seq name. Anyone of the same user may follow it.
@@ -134,6 +136,13 @@ type DatabaseOpen struct {
 // asks for.
 type DatabaseSettled struct {
 	Databases []string `json:"databases"`
+}
+
+// DatabaseFootprints is what each database it has open takes, the machine's
+// first and then each fleet's by name, read for this answer. One a restore
+// holds is left out. It opens none.
+type DatabaseFootprints struct {
+	Databases []EngineDatabase `json:"databases"`
 }
 
 // DatabaseProgramRefusal is the program's answer that is not a 200, in
