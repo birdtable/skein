@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/observe"
 	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -272,7 +273,7 @@ func (c *Crew) countHeld(ctx context.Context, w *plan.World, host Host, held []s
 
 // observedAs is the session at h as its launcher's word s on it says: held,
 // held with its state unknown where it could not say, or dead.
-func (c *Crew) observedAs(h spec.Handle, s HeldState) plan.Observed {
+func (c *Crew) observedAs(h spec.Handle, s observe.Pane) plan.Observed {
 	o := plan.Observed{Handle: h}
 	switch {
 	case s.Err != nil || s.Hold.Is == spec.HoldUnread:
