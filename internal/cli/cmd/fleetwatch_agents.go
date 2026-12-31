@@ -129,6 +129,7 @@ func (fl *crew) keepReading(ctx context.Context, from time.Time) {
 	if world, ok := fl.Snapshot(fl.ReadAt, fl.Mark); ok {
 		fl.turns.whole(ctx, readings.Whole(fl.Roster.Project, fl.ReadAt, fl.report, world), from, fl.readNow)
 	}
+	fl.showRound(ctx, from)
 }
 
 // printRound is printPlanSince for fl's round: one of some agents says

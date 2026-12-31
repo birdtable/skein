@@ -36,26 +36,26 @@ func ShownAgents(t *testing.T, factory func(*testing.T) spec.ShownAgents) {
 		t.Errorf("a fleet nothing was told of shows %+v", got)
 	}
 	used, dirty, since := 41000, 2, time.Date(2026, 12, 6, 3, 0, 0, 0, time.UTC)
-	hub := spec.AgentShown{Agent: "hub",
+	lead := spec.AgentShown{Agent: hub,
 		State:   &spec.ShownState{State: "waiting on you", Note: "permission prompt", Asks: "Bash: make", Source: "hook", Since: since},
 		Context: &spec.ShownContext{Used: &used, Limit: 160000},
 		Work:    &spec.ShownWork{Dirty: &dirty, Why: "no upstream"},
 		Need:    &spec.ShownNeed{Need: "permission", Why: "permission prompt"}}
-	if err := r.ShowAgents(ctx, "acme", []spec.AgentShown{hub, {Agent: "builder-2", Context: &spec.ShownContext{Why: "no transcript"}}}); err != nil {
+	if err := r.ShowAgents(ctx, "acme", []spec.AgentShown{lead, {Agent: builder, Context: &spec.ShownContext{Why: "no transcript"}}}); err != nil {
 		t.Fatal(err)
 	}
 	got := held()
-	if _, moved := got["hub"].With(hub, time.Now()); moved || got["hub"].State == nil || got["hub"].State.At.IsZero() {
-		t.Errorf("hub is held as %+v, want what was told, with the time it was written", got["hub"])
+	if _, moved := got[hub].With(lead, time.Now()); moved || got[hub].State == nil || got[hub].State.At.IsZero() {
+		t.Errorf("hub is held as %+v, want what was told, with the time it was written", got[hub])
 	}
-	if b := got["builder-2"]; b.State != nil || b.Work != nil || b.Need != nil || b.Context == nil || b.Context.Used != nil || b.Context.Why != "no transcript" {
+	if b := got[builder]; b.State != nil || b.Work != nil || b.Need != nil || b.Context == nil || b.Context.Used != nil || b.Context.Why != "no transcript" {
 		t.Errorf("builder-2 is held as %+v, want its context alone, unread and saying why", b)
 	}
-	err := r.ShowAgents(ctx, "acme", []spec.AgentShown{{Agent: "builder-2", Context: &spec.ShownContext{}}, {Agent: "hub", Need: &spec.ShownNeed{}}})
-	if !errors.Is(err, spec.ErrRefusedRow) || !strings.Contains(err.Error(), "builder-2") {
+	err := r.ShowAgents(ctx, "acme", []spec.AgentShown{{Agent: builder, Context: &spec.ShownContext{}}, {Agent: hub, Need: &spec.ShownNeed{}}})
+	if !errors.Is(err, spec.ErrRefusedRow) || !strings.Contains(err.Error(), builder) {
 		t.Errorf("an unread context with no why gave %v, want it refused, naming builder-2", err)
 	}
-	if s := held()["hub"]; s.Need == nil || s.Need.Need != "" || s.State == nil || s.State.Asks != "Bash: make" {
+	if s := held()[hub]; s.Need == nil || s.Need.Need != "" || s.State == nil || s.State.Asks != "Bash: make" {
 		t.Errorf("hub is held as %+v, want its need gone and the rest as it was", s)
 	}
 }

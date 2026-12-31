@@ -153,7 +153,11 @@ type AgentStatus struct {
 	// started is the ledger's last start of an agent it read no session
 	// record for, and zero otherwise: markPanes asks its launcher whether
 	// its pane still runs.
-	started    time.Time
+	started time.Time
+	// shown is statusread's Shown, and contextWhy why Context was not read,
+	// for the agent's stored row (agentshown.go).
+	shown      spec.ShownState
+	contextWhy string
 	limitUntil time.Time // a limited agent's reset as its account says it now, zero where unread
 }
 

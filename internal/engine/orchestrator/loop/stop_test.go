@@ -18,11 +18,15 @@ type stand struct {
 	Stand
 	unsaved string
 	done    []string
+	found   []string // what was kept of each reading
 	settled spec.Settled
 }
 
 func (s *stand) Unsaved(context.Context, string, bool) (string, spec.Settled) {
 	return s.unsaved, s.settled
+}
+func (s *stand) Found(_ context.Context, agent, why string, _ spec.Settled) {
+	s.found = append(s.found, agent+": "+why)
 }
 func (*stand) Delivered(string, Request) bool                              { return true }
 func (*stand) Live(context.Context, string, string) (contract.State, bool) { return "", false }
@@ -74,6 +78,9 @@ func TestAStopClosesOnlyACleanTree(t *testing.T) {
 		}
 		if out.Closed != (c.closed == 1) || l.n != c.closed || !slices.Equal(s.done, c.done) {
 			t.Errorf("unsaved %q: %+v, %d closes, did %q", c.unsaved, out, l.n, s.done)
+		}
+		if want := []string{"builder: " + c.unsaved}; !slices.Equal(s.found, want) {
+			t.Errorf("unsaved %q: its row was told %q, want what the stop read, once", c.unsaved, s.found)
 		}
 	}
 }

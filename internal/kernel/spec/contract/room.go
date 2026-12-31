@@ -23,7 +23,7 @@ func MachineRoom(t *testing.T, factory func(*testing.T) spec.MachineRoom) {
 	at := time.Date(2026, 12, 7, 3, 0, 0, 0, time.UTC)
 	mem := spec.RoomHolding{Machine: box, Resource: spec.RoomMemory, Holder: builder, Project: fleet, Amount: 650 << 20, Since: at}
 	slot := spec.RoomHolding{Machine: box, Resource: spec.RoomJobSlot, Holder: "check", Amount: 1, Since: at.Add(-time.Minute)}
-	away := spec.RoomHolding{Machine: "other", Resource: spec.RoomLogin, Holder: "hub", Project: fleet, Amount: 1, Since: at}
+	away := spec.RoomHolding{Machine: "other", Resource: spec.RoomLogin, Holder: hub, Project: fleet, Amount: 1, Since: at}
 	held := func(machine string, want ...spec.RoomHolding) {
 		t.Helper()
 		got, err := r.RoomHeld(ctx, machine)
