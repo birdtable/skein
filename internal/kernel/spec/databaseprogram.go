@@ -47,6 +47,11 @@ const (
 	DatabaseAskPath    = "/ask/"
 	DatabaseAskName    = "database" // the name in the path, as a mux calls it
 	DatabaseWritePath  = "/write/"
+	// DatabaseUpkeepPath, followed by a database's name, takes one of
+	// DatabaseUpkeep from anyone but an agent.
+	DatabaseUpkeepPath = "/upkeep/"
+	// DatabaseAgentHeader names the agent in whose session the sender runs.
+	DatabaseAgentHeader = "Skein-Agent"
 	// DatabaseWriterHeader is the writer's process id, read where the system
 	// does not name the process at the other end of the socket.
 	DatabaseWriterHeader = "Skein-Writer-Pid"

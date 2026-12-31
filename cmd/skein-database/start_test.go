@@ -301,3 +301,18 @@ func TestTheSocketAnswersQuestionsAndWritesNothing(t *testing.T) {
 		t.Errorf("a fleet with no database: %v", err)
 	}
 }
+
+// A restore ordered out of an agent's session is refused by the running
+// program, which is told the agent by the client.
+//
+// What it costs when this fails: the refusal holds only where the sender
+// says it is an agent, and no sender does.
+func TestARestoreOutOfAnAgentsSessionIsRefused(t *testing.T) { // it sets SKEIN_AGENT, so it runs alone
+	h := newHome(t)
+	p, _ := up(t, h.starter(t))
+	t.Setenv("SKEIN_AGENT", "builder-2")
+	a, err := p.To("machine")(t.Context(), spec.DatabaseMessage{Version: spec.DatabaseMessagesVersion, Name: "Restore"})
+	if err != nil || a.Refused == nil || !strings.Contains(a.Refused.Text, "builder-2") {
+		t.Errorf("an agent's restore came to %+v, %v, want it refused, naming the agent", a.Refused, err)
+	}
+}
