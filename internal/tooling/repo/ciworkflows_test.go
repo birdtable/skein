@@ -557,6 +557,9 @@ func TestADrainUpdatesFromTheLastReleaseOnEachSystem(t *testing.T) {
 			t.Errorf("Taskfile.yml's ci-update lacks %q", want)
 		}
 	}
+	if strings.Contains(task, "$(mktemp") {
+		t.Error("Taskfile.yml's ci-update asks go-task's shell for a temp file, which it can't make on Windows: the test never starts there")
+	}
 	test := readRepoFile(t, "internal/tooling/acceptance/update_test.go")
 	if !strings.HasPrefix(test, "//go:build cgo && update\n") || !strings.Contains(test, "\nfunc "+name+"(") {
 		t.Errorf("internal/tooling/acceptance/update_test.go holds no %s behind the tag update", name)

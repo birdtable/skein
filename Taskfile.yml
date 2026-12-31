@@ -1449,9 +1449,10 @@ tasks:
     desc: test.yml's update (a go-lib extra-check) - on Linux and macOS a running fleet from the last release to this tree and back, its programs replaced in place, and on Windows the replacement alone, the one test built with the tag update
     cmds:
       # go test exits 0 when -run matches nothing and when the test skips, so the log is held to the
-      # test's own PASS line.
+      # test's own PASS line. It is a file of the clone's: go-task's own mktemp asks for a folder
+      # Windows has none of.
       - >-
-        log=$(mktemp) && go test ./internal/tooling/acceptance -tags update -run '^TestAnUpdateFromTheReleaseBeforeKeepsTheFleet$' -v -count=1 -timeout 570s | tee "$log" &&
+        log=.tools/ci-update.log && mkdir -p .tools && go test ./internal/tooling/acceptance -tags update -run '^TestAnUpdateFromTheReleaseBeforeKeepsTheFleet$' -v -count=1 -timeout 570s | tee "$log" &&
         grep -q -e '^--- PASS: TestAnUpdateFromTheReleaseBeforeKeepsTheFleet ' "$log" ||
         { echo "ci-update: the log shows no PASS of TestAnUpdateFromTheReleaseBeforeKeepsTheFleet"; exit 1; }
   # The release's own link of skein-database, in a drain: birdtable/ci's engine-check.sh, which builds an
