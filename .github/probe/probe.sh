@@ -6,13 +6,16 @@ out=/tmp/skein-probe/out/$(cat /tmp/skein-probe/side); mkdir -p "$out"
 threads() { for d in /proc/$1/task/*; do
   awk -v tid="${d##*/}" -v comm="$(cat $d/comm)" -v cpu="$(sed 's/.*) //' $d/stat | awk '{print $12+$13}')" \
     -v ns="$(awk '{print $1}' $d/schedstat)" '/^voluntary/{print tid, comm, $2, ns, cpu}' $d/status; done; }
+memory() { for w in "$@"; do echo "== memory ${w%:*} $when: $(awk '/^VmRSS|^VmHWM/{printf "%s %.1f MB ",$1,$2/1024}' /proc/${w#*:}/status) PSS $(awk '/^Pss:/{printf "%.1f",$2/1024}' /proc/${w#*:}/smaps_rollup) MB"; done; }
 sleep 20
+when=start memory "$@"
 for w in "$@"; do threads "${w#*:}" >"$out/${w%:*}.t0"; done
 for w in "$@"; do n=${w%:*}
   sudo perf record -q -e cpu-clock -F 4000 -g -p "${w#*:}" -o "$out/$n.perf" -- sleep 120 >/dev/null 2>&1 &
 done
 sleep 120
 for w in "$@"; do threads "${w#*:}" >"$out/${w%:*}.t1"; done
+when=end memory "$@"
 wait
 for w in "$@"; do n=${w%:*}
   echo "== $n: thread, name, wake-ups a second, CPU ms a minute"

@@ -30,7 +30,7 @@ func probeInt(name string, or int) int {
 }
 
 func probeSize() perf.FleetDB {
-	return perf.FleetDB{Agents: silentAgents, Days: probeInt("PROBE_DAYS", 14), Events: 300, Ledger: 40, PayloadEvery: probeInt("PROBE_PAYLOAD_EVERY", 8), PayloadBytes: 16 << 10, Recent: 300, Seed: 1}
+	return perf.FleetDB{Agents: silentAgents, Days: probeInt("PROBE_DAYS", 17), Events: 300, Ledger: 40, PayloadEvery: probeInt("PROBE_PAYLOAD_EVERY", 8), PayloadBytes: 16 << 10, Recent: 300, Seed: 1}
 }
 
 func probeDB(env map[string]string) string {
@@ -59,9 +59,9 @@ func probeBytes(env map[string]string) string {
 // procRead is a process's CPU, its ended children's, its threads' voluntary
 // switches and its memory, read from /proc.
 type procRead struct {
-	cpu, kids       float64 // seconds
-	switches        float64
-	rss, pss, peak  float64 // MB
+	cpu, kids      float64 // seconds
+	switches       float64
+	rss, pss, peak float64 // MB
 }
 
 func probeRead(pid int) (procRead, error) {
