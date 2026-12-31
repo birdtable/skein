@@ -195,7 +195,7 @@ func planRead(ctx context.Context, fl *crew) (plan.Plan, int) {
 	planStep("bare notes", func() { p.Warnings = append(p.Warnings, fl.bareNotes(ctx)...) })
 	planStep("acting as", func() { p.Warnings = append(p.Warnings, fl.actingAs(ctx, p)...) })
 	p.Warnings = append(p.Warnings, fl.renamedDenies()...)
-	planStep("notes", func() { p.Notes = append(append(fl.runtimeNotes(), fl.hooksNote()...), fl.probeNotes()...) })
+	planStep("notes", func() { p.Notes = append(fl.hooksNote(), fl.probeNotes()...) })
 	planStep("changes", func() {
 		p.Warnings = append(append(p.Warnings, ownPluginStarts(fl.Dirs, p)...), fl.Changes(ctx, &p)...)
 	})
