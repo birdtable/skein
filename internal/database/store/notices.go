@@ -13,23 +13,21 @@ import (
 )
 
 // AddNotice is spec.Notices', on notices: n is added in one transaction of the
-// one writer, or refused with spec.ErrNoticeExists where a row has its
-// key. Its line and failure are redacted before they are written.
+// one writer, or refused with a *spec.NoticeTaken where a row has its key. Its
+// line and failure are redacted before they are written.
 func (w *Writer) AddNotice(ctx context.Context, n spec.Notice) error {
 	if err := noticeKey(n); err != nil {
 		return err
 	}
 	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
-		var held int
-		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM notices
-			WHERE project = ? AND ask = ? AND step = ? AND channel = ? AND recipient = ?`,
-			n.Project, n.Ask, n.Step, n.Channel, n.To).Scan(&held); err != nil {
-			return fmt.Errorf("read %s's notice: %w", n.Ask, err)
+		held, err := noticesOf(ctx, tx, n.Project, `ask = ? AND step = ? AND channel = ? AND recipient = ?`, n.Ask, n.Step, n.Channel, n.To)
+		if err != nil {
+			return err
 		}
-		if held > 0 {
-			return fmt.Errorf("%w: %s step %d to %s on %s", spec.ErrNoticeExists, n.Ask, n.Step, n.To, n.Channel)
+		if len(held) > 0 {
+			return &spec.NoticeTaken{Held: held[0]}
 		}
-		_, err := tx.ExecContext(ctx, `INSERT INTO notices (project, ask, step, channel, recipient, kind, agent, line,
+		_, err = tx.ExecContext(ctx, `INSERT INTO notices (project, ask, step, channel, recipient, kind, agent, line,
 			state, due_at, sent_at, closed_at, created_at, attempts, last_error, tried_at, failing_since)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			n.Project, n.Ask, n.Step, n.Channel, n.To, n.Kind, n.Agent, redacted(n.Text),
@@ -68,10 +66,16 @@ func (w *Writer) PutNotice(ctx context.Context, n spec.Notice) error {
 
 // OpenNotices is spec.Notices', read from the database directly: project's rows
 // that are not closed, by ask, step, channel and recipient.
-func (w *Writer) OpenNotices(ctx context.Context, project string) (out []spec.Notice, err error) {
-	rows, err := w.s.db.QueryContext(ctx, `SELECT ask, step, channel, recipient, kind, agent, line, state,
+func (w *Writer) OpenNotices(ctx context.Context, project string) ([]spec.Notice, error) {
+	return noticesOf(ctx, w.s.db, project, `state <> 'closed'`)
+}
+
+// noticesOf is project's rows that where picks, by ask, step, channel and
+// recipient.
+func noticesOf(ctx context.Context, q rowsDB, project, where string, args ...any) (out []spec.Notice, err error) {
+	rows, err := q.QueryContext(ctx, `SELECT ask, step, channel, recipient, kind, agent, line, state,
 		due_at, sent_at, closed_at, created_at, attempts, last_error, tried_at, failing_since FROM notices
-		WHERE project = ? AND state <> 'closed' ORDER BY ask, step, channel, recipient`, project)
+		WHERE project = ? AND `+where+` ORDER BY ask, step, channel, recipient`, append([]any{project}, args...)...)
 	if err != nil {
 		return nil, fmt.Errorf("read %s's notices: %w", project, err)
 	}
