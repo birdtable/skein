@@ -1,0 +1,39 @@
+name: mac-names-trial
+on:
+  push:
+    branches: [mac-names-trial]
+permissions:
+  contents: read
+concurrency:
+  group: mac-names-trial-${{ github.run_id }}
+  cancel-in-progress: false
+jobs:
+  upgrade:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env: {GH_TOKEN: "${{ github.token }}"}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: {go-version-file: go.mod}
+      - name: build the real archive
+        run: |
+          git tag v0.8.0
+          go tool -modfile=tools/task.mod task goreleaser-bin
+          go tool -modfile=tools/task.mod task release-engine TARGET=darwin_arm64
+          .tools/bin/goreleaser release --snapshot --skip=publish,nfpm --clean
+          ls dist
+      - name: upgrade
+        run: bash trial/upgrade.sh 2>&1 | tee upgrade.txt
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: up-${{ matrix.os }}
+          path: |
+            out
+            upgrade.txt
