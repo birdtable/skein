@@ -197,6 +197,7 @@ func everyMachineResult(t *testing.T, db machineAsks) (out []any) {
 // answers is what adds each ask's answer to out. A table the database has
 // not fails the test: both ways would say so, and nothing would be compared.
 func answers(t *testing.T, out *[]any) func(...any) {
+	t.Helper()
 	return func(v ...any) {
 		t.Helper()
 		for i, x := range v {
