@@ -9,8 +9,9 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// noteWait is how long a holder of the lock whose note names no process yet
-// is waited for: it writes the note right after it takes the lock.
+// noteWait is how long a lock is waited for whose note names no process, or
+// the one just ended: a holder writes its note right after it takes the lock,
+// and the lock of a process that ended may be free a moment after it is gone.
 const noteWait = 5 * time.Second
 
 // Held is whether a skein-database holds the lock in state, skein's state
@@ -28,6 +29,7 @@ func Held(state string) (pid int, held bool, err error) {
 func Stop(ctx context.Context, state string, end func(pid int, start string) error) (int, error) {
 	s := Starter{State: state}
 	last, ends := 0, 0
+	var gone holder // the one ended last, which is not ended, nor counted, again
 	for unnamed := time.Duration(0); ; {
 		h, err := s.holder()
 		switch {
@@ -37,7 +39,9 @@ func Stop(ctx context.Context, state string, end func(pid int, start string) err
 			return last, nil
 		case h.pid == 0 && unnamed >= noteWait:
 			return last, errors.New("skein-database's lock is held, and its note names no process to end")
-		case h.pid == 0:
+		case h.is(gone) && unnamed >= noteWait:
+			return last, fmt.Errorf("skein-database's lock is still held, and its note names process %d, which has ended", h.pid)
+		case h.pid == 0, h.is(gone):
 			unnamed += poll
 			select {
 			case <-ctx.Done():
@@ -51,6 +55,9 @@ func Stop(ctx context.Context, state string, end func(pid int, start string) err
 		if err := end(h.pid, h.start); err != nil {
 			return last, fmt.Errorf("%s, process %d: %w", spec.DatabaseProgram, h.pid, err)
 		}
-		last, ends = h.pid, ends+1
+		last, ends, gone, unnamed = h.pid, ends+1, h, 0
 	}
 }
+
+// is is whether h's note names the process o's does, 0 being none.
+func (h holder) is(o holder) bool { return h.pid != 0 && h.pid == o.pid && h.start == o.start }

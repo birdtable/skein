@@ -3,8 +3,11 @@ package databaseclient
 import (
 	"errors"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -49,9 +52,48 @@ func TestAStopThatDoesNotEndItSaysSo(t *testing.T) {
 	if _, err := Stop(t.Context(), state, func(int, string) error { return no }); !errors.Is(err, no) {
 		t.Errorf("an end that failed: %v", err)
 	}
+	synctest.Test(t, func(t *testing.T) {
+		ends := 0
+		_, err := Stop(t.Context(), state, func(int, string) error { ends++; return nil })
+		if err == nil || !strings.Contains(err.Error(), "still held") || ends != 1 {
+			t.Errorf("a lock that stays held: %v after %d ends", err, ends)
+		}
+	})
+}
+
+// One that ended, and whose lock is free a moment later, is ended once and
+// is no other that something started; one started again each time is.
+//
+// What it costs when this fails: skein engine stop, and an Engine that takes
+// another release's place, are refused by a process that is gone; or either
+// ends one after another for good.
+func TestAStopCountsOnlyTheOnesItEnded(t *testing.T) {
+	t.Parallel()
+	state := isolate.TempDir(t)
+	l := holds(t, state, spec.DatabaseHold{Start: "then", Step: "serving"})
+	synctest.Test(t, func(t *testing.T) {
+		ends := 0
+		pid, err := Stop(t.Context(), state, func(int, string) error {
+			ends++
+			time.AfterFunc(noteWait/2, func() { _ = l.Release() }) // Stop's answer says whether it was
+			return nil
+		})
+		if pid != os.Getpid() || err != nil || ends != 1 {
+			t.Errorf("a lock free a moment after: process %d, %v, after %d ends", pid, err, ends)
+		}
+	})
+
+	again := holds(t, state, spec.DatabaseHold{Start: "0", Step: "serving"})
 	ends := 0
-	_, err := Stop(t.Context(), state, func(int, string) error { ends++; return nil })
+	_, err := Stop(t.Context(), state, func(int, string) error {
+		ends++
+		if err := again.Release(); err != nil {
+			return err
+		}
+		again = holds(t, state, spec.DatabaseHold{Start: strconv.Itoa(ends), Step: "serving"})
+		return nil
+	})
 	if err == nil || !strings.Contains(err.Error(), "held again") || ends != tries {
-		t.Errorf("a lock that stays held: %v after %d ends", err, ends)
+		t.Errorf("one started again each time: %v after %d ends", err, ends)
 	}
 }

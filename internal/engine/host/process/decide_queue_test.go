@@ -92,6 +92,7 @@ func TestAGuardedCallIsRefusedWhereItsDecisionIsNotConfirmed(t *testing.T) {
 				close(back)
 				_, _ = q.Send(t.Context(), spec.DatabaseMessage{Name: "PutEvent"})
 				<-time.After(3 * time.Minute)
+				synctest.Wait() // the queue's goroutine has written what is read here
 				if want := []string{"PutDecision", "DenyDecision", "PutEvent"}; !slices.Equal(stored, want) || q.Waiting() != 0 {
 					t.Errorf("stored %q with %d waiting, want %q", stored, q.Waiting(), want)
 				}
@@ -138,6 +139,7 @@ func TestAnAllowAFullQueueTookIsStillDenied(t *testing.T) {
 		close(back)
 		_, _ = q.Send(t.Context(), spec.DatabaseMessage{Name: "Bindings"}) // an event: it tries again
 		<-time.After(time.Minute)
+		synctest.Wait() // the queue's goroutine has written what is read here
 		if want := []string{"Bindings", "PutDecision", "DenyDecision"}; !slices.Equal(slices.Sorted(slices.Values(stored)), slices.Sorted(slices.Values(want))) {
 			t.Errorf("sent %q, want %q", stored, want)
 		}
