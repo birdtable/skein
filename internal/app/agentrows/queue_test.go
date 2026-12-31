@@ -10,6 +10,15 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
+// PutTimer writes the timer down, then keeps it as the store would.
+func (e *engine) PutTimer(ctx context.Context, t spec.Timer) error {
+	e.timers++
+	if e.err != nil {
+		return e.err
+	}
+	return e.Queue.PutTimer(ctx, t)
+}
+
 // PutQueued writes the row down, then keeps it as the store would.
 func (e *engine) PutQueued(ctx context.Context, q spec.Queued) error {
 	e.calls = append(e.calls, "queue "+q.Agent+" "+q.State)
@@ -55,7 +64,7 @@ func planOf(acts ...string) spec.QueueRound {
 // A round's plan is the fleet's queue: a start held back is its agent's
 // row, waiting, sent once and not again while it stays as it was; a start
 // the round made ends it done; and an agent the plan judged and holds back
-// no more is withdrawn, done. The round's timer is set each round, due at
+// no more is withdrawn, done. The round's timer is set in the first, due at
 // the next.
 //
 // What it costs when this fails: the fleet's queue says a start waits that
@@ -91,6 +100,68 @@ func TestARoundsPlanIsTheFleetsQueue(t *testing.T) {
 	if tm, ok := e.Timer("acme", RoundTimer); !ok || tm.Every != time.Minute || !tm.FiresAt.Equal(at.Add(time.Minute)) || !tm.LastFiredAt.Equal(at) {
 		t.Errorf("the round's timer is %+v (%v), want every minute, last at %s", tm, ok, at)
 	}
+}
+
+// The round's timer is sent once while it fires as often as it did, however
+// many rounds go by: again once the interval moves, and again after a send
+// the engine did not commit.
+//
+// What it costs when this fails: every round of a fleet at rest writes a
+// row that says nothing new, so skein-database is woken each round for
+// nothing; or an interval that moved, or a send that failed, is never kept.
+func TestTheRoundsTimerIsSentOnlyWhereItMoved(t *testing.T) {
+	t.Parallel()
+	e := &engine{}
+	s := &Sender{Rows: e, Project: "acme", Machine: "box"}
+	at := time.Date(2026, 12, 31, 9, 0, 0, 0, time.UTC)
+	for i, c := range []struct {
+		every time.Duration
+		down  error
+		sent  int
+	}{
+		{time.Minute, spec.ErrEngineDown, 0}, // the queue's read failed first
+		{time.Minute, nil, 1},
+		{time.Minute, nil, 1},
+		{time.Minute, nil, 1},
+		{2 * time.Minute, nil, 2},
+		{2 * time.Minute, nil, 2},
+	} {
+		e.err = c.down
+		failed := s.Queue(t.Context(), at.Add(time.Duration(i)*time.Minute), planOf("leave hub"), c.every)
+		if (failed != nil) != (c.down != nil) {
+			t.Fatalf("round %d: %v", i+1, failed)
+		}
+		if e.timers != c.sent {
+			t.Errorf("after round %d the timer was sent %d times, want %d", i+1, e.timers, c.sent)
+		}
+	}
+	if tm, ok := e.Timer("acme", RoundTimer); !ok || tm.Every != 2*time.Minute {
+		t.Errorf("the round's timer is %+v (%v), want every 2 minutes", tm, ok)
+	}
+	refused := &timerRefused{engine: engine{}, refuse: true}
+	s = &Sender{Rows: refused, Project: "acme", Machine: "box"}
+	for _, want := range []int{1, 2, 2} {
+		s.Queue(t.Context(), at, planOf("leave hub"), time.Minute)
+		if refused.timers != want {
+			t.Errorf("with the first send refused the timer was sent %d times, want %d", refused.timers, want)
+		}
+		refused.refuse = false
+	}
+}
+
+// timerRefused is an engine that reads the queue and refuses the timer
+// while refuse is set.
+type timerRefused struct {
+	engine
+	refuse bool
+}
+
+func (e *timerRefused) PutTimer(ctx context.Context, t spec.Timer) error {
+	if e.refuse {
+		e.timers++
+		return spec.ErrEngineDown
+	}
+	return e.engine.PutTimer(ctx, t)
 }
 
 // A round that could not read something withdraws nothing: an agent its

@@ -8,10 +8,12 @@ import (
 	"slices"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/databaseclient"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A write that was stored and whose answer was lost is sent again and refused
@@ -44,5 +46,66 @@ func TestAWriteWhoseAnswerWasLostIsReadAtOnce(t *testing.T) {
 	}
 	if sent := a.sent(); !slices.Equal(sent, []string{"AddNotice", "AddNotice", "OpenNotices"}) {
 		t.Errorf("sent %v, want the write twice and its list once", sent)
+	}
+}
+
+// drops is how often a held list was dropped.
+type drops int
+
+func (d *drops) drop() { *d++ }
+
+// Every list held of a fleet's database and of the machine's is dropped by
+// each write that may move it, both when a try of it gets no answer and when
+// the next is refused, and each list held has such a write.
+//
+// What it costs when this fails: the ledger's end, the hook events or the job
+// runs are read as they were before a write whose answer was lost, so an
+// agent whose turn ended reads as working until something else is written.
+func TestALostOrRefusedWriteDropsEveryListItMoves(t *testing.T) {
+	t.Parallel()
+	state := isolate.TempDir(t)
+	for what, c := range map[string]struct {
+		held heldTables
+		by   map[string][]string
+	}{
+		"a fleet's":     {(&kept{}).tables(), movedBy},
+		"the machine's": {(&machineDatabase{}).tables(), machineMovedBy},
+	} {
+		moved := map[string]bool{}
+		for _, write := range spec.DatabaseWrites() {
+			tables, known := c.by[write] // one it does not name may move any
+			synctest.Test(t, func(t *testing.T) {
+				tries := 0
+				db := wired(t, state, t.Logf, func(spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
+					if tries++; tries == 1 {
+						return spec.DatabaseAnswer{}, databaseclient.ErrNoAnswer
+					}
+					return spec.DatabaseAnswer{Refused: spec.RefusalOf(errors.New("it is there already"))}, nil
+				})
+				defer db.stop()
+				counted := heldTables{}
+				for table := range c.held {
+					counted[table] = new(drops)
+				}
+				db.holds(counted, c.by)
+				if a, err := db.q.Send(t.Context(), spec.DatabaseMessage{Name: write}); err != nil || a.Refused == nil {
+					t.Fatalf("%s %s: %+v, %v, want it refused", what, write, a, err)
+				}
+				for table, d := range counted {
+					want := drops(0)
+					if !known || slices.Contains(tables, table) {
+						want, moved[table] = 2, true
+					}
+					if got := *d.(*drops); got != want {
+						t.Errorf("%s %s was dropped %d times by %s lost and then refused, want %d", what, table, got, write, want)
+					}
+				}
+			})
+		}
+		for table := range c.held {
+			if !moved[table] {
+				t.Errorf("no write drops %s %s", what, table)
+			}
+		}
 	}
 }

@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: a fleet at rest no longer writes down its round's timer at every round, only when how often it runs changes. `skein engine --json` says what each round asked of `skein-database`, by name, so a round that asks too much can be seen. A write that `skein-database` did not answer is tried again each minute, where before it waited until skein-engine asked for something else.
+time: 2026-12-31T22:20:00Z

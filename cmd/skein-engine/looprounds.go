@@ -19,6 +19,17 @@ import (
 type loopRounds struct {
 	mu sync.Mutex
 	by map[string]*engine.Rounds
+	// asked is what was asked of a fleet's and the machine's databases so far,
+	// nil where nobody counts it.
+	asked func(fleet string) map[string]int64
+}
+
+// counts has each round from here on say what it asked of skein-database, as
+// asked counts it. It is set before a loop runs.
+func (l *loopRounds) counts(asked func(fleet string) map[string]int64) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.asked = asked
 }
 
 // measure is what fleet's rounds are kept in: the one its loop before this
@@ -32,6 +43,9 @@ func (l *loopRounds) measure(fleet string, made *engine.Rounds) *engine.Rounds {
 	}
 	if l.by == nil {
 		l.by = map[string]*engine.Rounds{}
+	}
+	if asked := l.asked; asked != nil {
+		made.Database = func() map[string]int64 { return asked(fleet) }
 	}
 	l.by[fleet] = made
 	return made

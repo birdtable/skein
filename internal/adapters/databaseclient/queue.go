@@ -21,9 +21,10 @@ const (
 	// that is not reached: it doubles from the first to the most.
 	retryFirst = 100 * time.Millisecond
 	retryMost  = 2 * time.Second
-	// retryTries is how many failures in a row end the tries until the next
-	// event.
+	// retryTries is how many failures in a row end the quick tries: from then
+	// on one is made at each event, and after retryLate without one.
 	retryTries = 5
+	retryLate  = time.Minute
 	// setAsideKept is how many refused writes are kept to be shown, the newest.
 	setAsideKept = 100
 )
@@ -46,8 +47,9 @@ type queued struct {
 // A Queue is the writes of one database in the order they came, each kept
 // until the database answers it, so that after a break the unconfirmed ones go
 // first. A message that writes nothing goes straight through. After
-// retryTries failures in a row it says why and stops trying until the next
-// event, a message handed to Send; a caller still waiting is told why.
+// retryTries failures in a row it says why and tries only at the next event, a
+// message handed to Send, or once retryLate has passed; a caller still waiting
+// is told why. A queue that holds no write keeps no timer.
 //
 // Each write goes to the copy of the database that was known when it was
 // made. Once an answer names another, a restore has replaced it: everything
@@ -315,10 +317,12 @@ func (q *Queue) Run(ctx context.Context) {
 				continue
 			}
 			if failed == retryTries {
-				q.say("skein-database did not answer %d times in a row, so %d writes wait for the next event: %v", failed, q.Waiting(), err)
+				q.say("skein-database did not answer %d times in a row, so %d writes wait and are tried again each minute: %v", failed, q.Waiting(), err)
 			}
 			q.giveUp(err)
-			q.event(ctx)
+			late, cancel := context.WithTimeout(ctx, retryLate)
+			q.event(late)
+			cancel()
 		}
 	}
 }

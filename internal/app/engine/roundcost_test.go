@@ -2,6 +2,7 @@ package engine
 
 import (
 	"errors"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -17,7 +18,8 @@ var sink []byte //nolint:gochecknoglobals // a test's allocation, kept from the 
 
 // A round's cost is read from its start to its end: its wall time and CPU
 // time, what the heap was given in it, each step's wall time, a step run
-// twice counted once with both times, and the ledger asks and lines it made.
+// twice counted once with both times, the ledger asks and lines it made, and
+// what it asked of the databases, by message.
 //
 // What it costs when this fails: a worker's round says nothing of what it
 // cost, and a round that grows with history is found only by sampling the
@@ -26,16 +28,21 @@ func TestARoundsCPUAllocationsStepsAndCountsAreRead(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 14, 13, 0, 0, 0, time.UTC)
 	cpu, asks, lines := 2*time.Second, int64(7), int64(100)
+	database := map[string]int64{"Queued": 4, "Holds": 2}
 	r := &Rounds{
 		Now:   func() time.Time { return at },
 		CPU:   func() (time.Duration, error) { return cpu, nil },
 		Asked: func() Asked { return Asked{Asks: asks, Lines: lines} },
+		Database: func() map[string]int64 {
+			return maps.Clone(database)
+		},
 	}
 	rd := r.Start("the ledger moved")
 	rd.Step("reading")
 	at = at.Add(40 * time.Millisecond)
 	sink = make([]byte, 4<<20)
 	asks, lines = asks+3, lines+250
+	database["Queued"], database["PutQueued"] = 6, 1
 	rd.Step("apply")
 	at = at.Add(30 * time.Millisecond)
 	rd.Step("reading")
@@ -66,6 +73,13 @@ func TestARoundsCPUAllocationsStepsAndCountsAreRead(t *testing.T) {
 	}
 	if g.LedgerAsks != 3 || g.LedgerLines != 250 {
 		t.Errorf("ledger asks %d and lines %d, want 3 and 250: the round's, not the process's", g.LedgerAsks, g.LedgerLines)
+	}
+	if want := map[string]int64{"Queued": 2, "PutQueued": 1}; !maps.Equal(g.Database, want) {
+		t.Errorf("asked of the databases %v, want %v: the round's, and no name it did not ask", g.Database, want)
+	}
+	r.Start("nothing moved").End()
+	if g := r.Last()[1]; g.Database != nil {
+		t.Errorf("a round that asked the databases nothing says %v, want none", g.Database)
 	}
 }
 

@@ -122,11 +122,12 @@ func TestAStartRefusedForABindingIsSetAsideOnlyWhereItsCallerLeft(t *testing.T) 
 }
 
 // A database that does not answer is tried a few times, the reason is said
-// once, and after that one try per event until it answers: what is queued
-// stays.
+// once, and after that one try per event, and one a minute without any, until
+// it answers: what is queued stays.
 //
 // What it costs when this fails: a dead database is called without end and
-// nobody is told, or the writes that waited for it are never sent.
+// nobody is told, or the writes that waited for it are sent only once
+// something else asks the database, which in a fleet at rest nothing does.
 func TestTheQueueStopsTryingAndTriesAgainAtTheNextEvent(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -150,7 +151,7 @@ func TestTheQueueStopsTryingAndTriesAgainAtTheNextEvent(t *testing.T) {
 		cancel()
 		write := func(n uint64) {
 			_, _ = q.Send(gone, spec.DatabaseMessage{Name: "PutProject", Run: "run", Number: n})
-			<-time.After(time.Hour) // the bubble's clock: past every wait between tries
+			<-time.After(10 * time.Second) // the bubble's clock: past every quick wait between tries
 			synctest.Wait()
 		}
 		waited := make(chan error, 1)
@@ -169,9 +170,14 @@ func TestTheQueueStopsTryingAndTriesAgainAtTheNextEvent(t *testing.T) {
 		if tries != 6 || len(said) != 1 || q.Waiting() != 2 {
 			t.Fatalf("an event while it is down: %d tries, %d waiting, said %q", tries, q.Waiting(), said)
 		}
+		<-time.After(3 * time.Minute)
+		synctest.Wait()
+		if tries != 9 || len(said) != 1 || q.Waiting() != 2 {
+			t.Fatalf("three minutes with no event: %d tries, %d waiting, said %q", tries, q.Waiting(), said)
+		}
 		down = false
 		write(3) // the queue is full, and the event still counts
-		if tries != 8 || q.Waiting() != 0 || len(said) != 2 {
+		if tries != 11 || q.Waiting() != 0 || len(said) != 2 {
 			t.Fatalf("an event once it answers: %d tries, %d waiting, said %q", tries, q.Waiting(), said)
 		}
 	})
