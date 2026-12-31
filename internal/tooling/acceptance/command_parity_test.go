@@ -144,7 +144,10 @@ func ledgerLines(t *testing.T, env map[string]string) []string {
 var (
 	parityTime = regexp.MustCompile(`\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)`)
 	parityPid  = regexp.MustCompile(`"pid":\d+`)
-	parityNote = regexp.MustCompile(`\bsend-[0-9a-f]{8}\b`)
+	// parityWriter is the Engine's process in skein-database's line that it
+	// may write, which stands before a fleet's first write
+	parityWriter = regexp.MustCompile(`skein-engine, process \d+ since`)
+	parityNote   = regexp.MustCompile(`\bsend-[0-9a-f]{8}\b`)
 	// parityCount is the count line a command opens on, whose figures wait on
 	// whether a round has put its reading yet: cmd's tests hold its words.
 	parityCount = regexp.MustCompile(`(?m)^tidy(?:   .*)?\n(picked by .*\n)?\n`)
@@ -176,6 +179,7 @@ func parityRow(action string, args []string, r clitest.Result, ledger []string, 
 		s = strings.ReplaceAll(s, env[k], "$"+k)
 	}
 	s = parityTime.ReplaceAllString(s, "<time>")
+	s = parityWriter.ReplaceAllString(s, "skein-engine, process <pid> since")
 	s = parityNote.ReplaceAllString(s, "send-<id>")
 	s = parityHHMM.ReplaceAllString(s, "<hh:mm>Z")
 	s = parityHash.ReplaceAllStringFunc(s, func(m string) string {
