@@ -285,6 +285,9 @@ func TestACompactionThatFailsLeavesTheFileAsItWas(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), tc.why) {
 				t.Fatalf("err = %v, want one saying %q", err, tc.why)
 			}
+			if tc.why == "past its hold" && !errors.Is(err, context.DeadlineExceeded) {
+				t.Errorf("err = %v, want the replay cut short at the hold, not timed after it", err)
+			}
 			if got.After != 0 {
 				t.Errorf("a failed compaction says the file is %d bytes after it", got.After)
 			}
