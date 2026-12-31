@@ -1,0 +1,10 @@
+spec.EngineSchemas
+contract int
+schemas []spec.HeldSchema
+schemas[].database string
+schemas[].open bool
+schemas[].schema spec.DatabaseSchema
+schemas[].schema.version int
+schemas[].schema.tables int
+schemas[].schema.views int
+schemas[].unread string omitempty
