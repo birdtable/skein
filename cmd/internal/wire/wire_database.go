@@ -23,7 +23,13 @@ func wireDatabase() {
 	if err != nil {
 		panic(err)
 	}
-	step, err := edges.WrapDatabaseStep(stepDatabases, recorder, databaseStepLink())
+	step, err := edges.WrapDatabaseStep(func(ctx context.Context, state, program string, databases []string) ([]spec.BrokenDatabase, error) {
+		return databaseclient.Starter{
+			State: state,
+			Start: func() (spec.EngineStarted, error) { return proc.StartDatabase(program, panicLog(state), nil) },
+			End:   proc.EndDatabase,
+		}.Step(ctx, databases, proc.StopDatabase)
+	}, recorder, databaseStepLink())
 	if err != nil {
 		panic(err)
 	}
@@ -40,14 +46,9 @@ func wireDatabase() {
 	}
 }
 
-// stepDatabases has program step the databases names of state.
-func stepDatabases(ctx context.Context, state, program string, databases []string) ([]spec.BrokenDatabase, error) {
-	log := filepath.Join(state, names.Engine, spec.DatabasePanicFile)
-	return databaseclient.Starter{
-		State: state,
-		Start: func() (spec.EngineStarted, error) { return proc.StartDatabase(program, log, nil) },
-		End:   proc.EndDatabase,
-	}.Step(ctx, databases, proc.StopDatabase)
+// panicLog is the file skein-database's own output goes to under state.
+func panicLog(state string) string {
+	return filepath.Join(state, names.Engine, spec.DatabasePanicFile)
 }
 
 // databaseStepLink is the databases' step's row: skein-database started,
