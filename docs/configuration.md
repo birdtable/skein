@@ -139,7 +139,7 @@ and the share of input the cache served, by model. `--json` prints the same. Wit
 skein-engine, the tokens are unread. `skein agent` and the morning report name each agent whose day is
 at `warn_at` of its ceiling or past it, and each open work item at `warn_at` of its `per_item` or
 past it. Each round of the fleet's loop tells the agent's lead once per item and budget,
-through its inbox and never a person's channel, and the ledger keeps a `budget.warned` line. None
+through its inbox and never a person's channel, and the history keeps a `budget.warned` line. None
 of this stops an agent.
 
 **This machine's launcher.** A roster names one launcher for every machine that runs it. A
@@ -409,7 +409,7 @@ signals_outside = true   # its commands can signal any process of yours
 On Linux and Windows skein does not do this yet. The command runs as it always has, and `skein job`
 says `this run is not confined, it can signal any process of yours` with why. A job that opts out
 says the same. The reason is also in the slot (`skein job --json`) and in the run's `job taken`
-line in the ledger, as `unconfined`.
+line in the history, as `unconfined`.
 
 ## A repo's setup step
 
@@ -449,7 +449,7 @@ that runs nothing beside a session (Superset) says so on the start's line, and t
 step is due.
 
 A run that fails is recorded with its job and when it ended, `build@2026-12-12T22:00:00Z`, the
-same as the ledger's `job taken` line for it. skein tells the agent and its lead at once, a note to
+same as the history's `job taken` line for it. skein tells the agent and its lead at once, a note to
 each, and holds the agent's next start: the setup check, the last of a start's checks, queues it
 with `setup failed:`, the run, the worktree, and that a person runs `skein warm` there to
 free it. A run that ends 0 frees it.
@@ -541,7 +541,7 @@ A question that reaches the lead then says how to decide it: `skein agent send <
 --decides <ask>`, with `--opinion <agent>` when another agent's view decided it. The
 answer goes to the asker as any note does, and the fleet's database keeps it as the question's
 decision, with who answered, when it was asked and decided, the answer's digest and whose opinion
-it took, and a line in the ledger. `skein fleet report` puts what was decided first, then the questions
+it took, and a line in the history. `skein fleet report` puts what was decided first, then the questions
 still cut or recorded with no answer, each with the `--decides` key that answers it.
 
 A question an agent asks a person with AskUserQuestion is not left waiting at the dialog. In an
@@ -598,7 +598,7 @@ fleet's, so a team's `runs` takes none.
 
 The detail of what a session did, its events, tool calls, API calls, steps and cost lines, and
 the large payloads its events carry, is kept `keep_days` days, 30 when unset; the facts of a run
-(sessions, starts, totals, decisions, messages, outcomes and the rest) and the ledger are never
+(sessions, starts, totals, decisions, messages, outcomes and the rest) and the history are never
 aged out. A fleet's database takes `keep_days` under `[record]` in its `skein.toml`, and
 otherwise `keep_days` under `[store]` in machine.toml:
 
@@ -628,7 +628,7 @@ note_keep_days = 7   # a long note's file, after its delivery
 `skein-engine` sweeps each owned fleet's database at its start and once every `sweep_every`: it
 deletes the detail older than `keep_days` of each session whose total Claude has written, and of
 none, keeps a row a kept decision or message points at, then deletes each large payload (the
-`content` table) that no remaining event and no ledger line names, and writes one ledger line,
+`content` table) that no remaining event and no line of the history names, and writes one line there,
 `swept`, per table, with the cut-off, the count, the rows kept for a session with no total yet,
 and the setting and its file's version that set the rule. Then it checkpoints, which frees the
 deleted rows' blocks inside the file but leaves the file as big as it was. A long note's file goes `note_keep_days` after
@@ -670,7 +670,7 @@ history gets the room its reads need without a line in machine.toml. A bound tha
 as set, whatever the file's size. DuckDB caches the file's blocks up to its bound and gives them
 back under it, so the bound is what an open database may hold, not what it takes. The Engine reads
 these as it opens a database, so a change takes effect when the database next opens: after its idle
-close, or when the Engine starts. `skein fleet check` refuses a bound under 64M, which a fleet's whole ledger
+close, or when the Engine starts. `skein fleet check` refuses a bound under 64M, which a fleet's whole history
 did not fit in, and a thread count outside 1 to 64, naming the key.
 
 A sweep that deleted rows, or that found the file past its size limit, is followed by a compaction, which gives that space back to the disk, in
@@ -683,10 +683,10 @@ DuckDB builds in memory, never takes the database's own memory limit. A backup i
 for at most 150 ms, writes and reads wait while what was written during the copy is added to it, the
 two are checked table by table, and the copy is put in the file's place. A compaction that would take
 longer, or that fails anywhere before the swap, removes its copy and leaves the file as it was. The
-fleet's ledger gets one line, `compacted`, with the file's bytes before and after, or why it did not
+fleet's history gets one line, `compacted`, with the file's bytes before and after, or why it did not
 run. `skein engine` shows a compaction under way as a job, with what it is doing and since when.
 
-`anchor` sends the head of this machine's [ledger chain](ledger-chain.md#anchors) somewhere
+`anchor` sends the head of this machine's [chain of the history](ledger-chain.md#anchors) somewhere
 skein cannot rewrite it:
 
 ```
@@ -697,9 +697,8 @@ anchor = { to = "https://tsa.example.com/stamp", every = "1h" }
 
 `to` is a time stamp service (RFC 3161) at an http or https address with no user, password or
 query, or the full path of a folder each receipt is written to once. `every` is an hour when
-unset. Unset, nothing is sent. The chain skein-engine keeps gets a line when the machine that
-orchestrates the fleet is first recorded or changes, and a restore's `gap` line, not for the
-actions in the local ledger file.
+unset. Unset, nothing is sent. The chain skein-engine keeps gets a line for each action skein
+records, so a head stands for every line before it.
 
 ## Permissions
 
@@ -872,8 +871,8 @@ reviewer, assignee, milestone or project, which `gh` may add in a second request
 The fleet's loop in the Engine runs a round of the plan whenever something it reads
 changes. It follows what the Engine is told rather than polling it, and a
 round starts on:
-- a ledger line the plan reads (a start, stop, pause, note or queue change,
-  but not the watch's own line, a guard's answer or a job's slot let go);
+- a line of the history the plan reads (a start, stop, pause, note or queue change,
+  but not a round's own line, a guard's answer or a job's slot let go);
 - a session's start, end, turn's end or wait;
 - the end of an agent's process, by the system's own notice, so a crash or a
   kill no hook tells of is seen at once (an agent whose session recorded no
@@ -897,7 +896,7 @@ An agent whose own `skein job` holds or waits for a slot is not idle: no
 counts from when its last job let its slot go. A job's slots that could not be
 read keep it up too, said so.
 
-A round started by one agent's session, process, ledger line or time reads that agent
+A round started by one agent's session, process, line in the history or time reads that agent
 alone: its session in the launcher, its status and its folder. The rest of
 the plan is made from the last read of the whole fleet, and an agent the
 plan would start, stop or pause that this round has not read is read first
@@ -936,7 +935,7 @@ the events said of each agent against Claude's own session list. One that
 differs is read again a minute later, alone, and if it still differs with no
 event between, that is one event missed: `skein engine` counts them by kind
 since the loop started (`audit` under `processes` in `--json`), and the
-ledger keeps a line of each, `event missed`. An agent whose turn ended with
+history keeps a line of each, `event missed`. An agent whose turn ended with
 background tasks still running is passed over, since Claude lists it as busy.
 
 ```toml
@@ -944,7 +943,7 @@ background tasks still running is passed over, since Claude lists it as busy.
 every = "1m"           # a round at least this often
 restart = true         # start a down on-demand agent with live work again
 restart_after = "30m"  # but not sooner than this after its last start
-restart_max = 5        # held after this many starts that went down by themselves
+restart_max = 5        # not started again after this many starts that went down by themselves
 restart_window = "2h"  # counted over this long, back from the last start
 restart_gap = "1m"     # the pause before a second restart, doubled for each after it
 feed_for = "5s"        # the longest a round reads the agents' transcripts for
@@ -955,7 +954,7 @@ feed_for = "5s"        # the longest a round reads the agents' transcripts for
 | `every` | `1m` | The longest the loop goes between rounds when nothing changes. A change to it takes effect at the next round. `skein fleet check` refuses a value that is not a time, or one outside 10s to 1h. |
 | `restart` | `true` | A round starts again an on-demand agent that went down with live work: it crashed, or it exited on its own. The start goes through the plan, under every one of R4's checks. |
 | `restart_after` | `30m` | The least time from such an agent's last start to its restart. An agent that ends as soon as it starts is not started every round. `skein fleet check` refuses a value that is not a time. |
-| `restart_max` | `5` | An agent, on-demand or always-on, that went down by itself after each of its last this many starts in `restart_window` is held: no round starts it again, its lead is told once, and `skein agent start` naming it starts it. `skein fleet check` refuses a negative count. |
+| `restart_max` | `5` | An agent, on-demand or always-on, that went down by itself after each of its last this many starts in `restart_window` is left off: no round starts it again, its lead is told once, and `skein agent start` naming it starts it. `skein fleet check` refuses a negative count. |
 | `restart_window` | `2h` | How far back from an agent's last start its starts are counted. `skein fleet check` refuses a value that is not a time. |
 | `feed_for` | `5s` | The longest a round spends reading the agents' transcripts into the fleet's record, which the item budgets and the context warnings are read from. Files are read newest first; what the bound leaves waits for the next round, and status says how many wait. A round lists every transcript only every three minutes; between, it looks at the agents' folders, each live session's transcript, the transcripts written in the last 15 minutes and their subagents' folders, so its cost follows what the agents do, not how much history Claude keeps. A quiet session written again is read at the next full listing. `skein fleet check` refuses a value that is not a time. |
 | `restart_gap` | `1m` | The pause before a restart of an agent that went down by itself twice or more in the window, doubled for each further start: 1m, 2m, 4m. The first restart is at once. `skein fleet check` refuses a value that is not a time. |
@@ -965,9 +964,9 @@ Neither its ticket nor an open pull request is live work: a loop's rounds
 make no call of the forge, so they read no ticket's state, no pull request and
 no CI run (B-722).
 
-An agent stays down when a person or a lead stopped it, paused it or asked it to stand down
+An agent stays off when a person or a lead stopped it, paused it or asked it to stand down
 since its last start: the next round never undoes a pause. An agent whose live
-work could not be read stays down too, and `skein fleet start -n` says why. An always-on agent
+work could not be read stays off too, and `skein fleet start -n` says why. An always-on agent
 was already started again whenever it went down. `[sweep]` adds only the
 on-demand ones.
 
@@ -1058,4 +1057,4 @@ redacted, as much of it as fits the note's 1,000 bytes, and wakes the agent as `
 does, inside the checks on a start; a stop still keeps it stopped. It sends no more while the failure
 lasts, whatever the exit code becomes; the next pass re-arms it. A run that reads nothing (a
 program not found, a timeout, output past 8 MiB) wakes
-nobody: the first and the third in a row are a `probe.unread` line in the ledger.
+nobody: the first and the third in a row are a `probe.unread` line in the history.

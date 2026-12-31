@@ -70,10 +70,10 @@ func (c Client) ledger(ctx context.Context, project string, q url.Values, w io.W
 		return refusal(resp, http.MethodGet, spec.EngineLedgerPath)
 	}
 	if _, err := io.Copy(w, resp.Body); err != nil {
-		return fmt.Errorf("read %s's ledger from skein-engine: %w", project, err)
+		return fmt.Errorf("read %s's history from skein-engine: %w", project, err)
 	}
 	if resp.Trailer.Get(spec.EngineLedgerEnd) != spec.EngineLedgerWhole {
-		return fmt.Errorf("skein-engine's answer of %s's ledger ended before its chain did", project)
+		return fmt.Errorf("skein-engine's answer of %s's history ended before its chain did", project)
 	}
 	return nil
 }

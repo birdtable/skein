@@ -182,7 +182,7 @@ func (b databases) Restore(ctx context.Context, name, backup string) (string, er
 		return kept, err
 	}
 	if err := writeGap(ctx, path, name, found[i].At); err != nil {
-		return kept, fmt.Errorf("restored, the replaced database kept at %s, but the ledger has no line for the gap: %w", kept, err)
+		return kept, fmt.Errorf("restored, the replaced database kept at %s, but its history has no line for the gap: %w", kept, err)
 	}
 	return kept, nil
 }

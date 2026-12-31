@@ -89,7 +89,7 @@ func TestATakenNameIsRefusedBeforeAWrite(t *testing.T) { //nolint:paralleltest /
 	empty(t, dir)
 
 	rows.Down = fmt.Errorf("no answer: %w", spec.ErrEngineDown)
-	refused(t, "the Engine is down")
+	refused(t, "the Engine isn't running")
 	swap(t, &Runnable, func(string) bool { return true }) // the Engine's program is here, and doesn't start
 	swap(t, &registry.Up, func(context.Context, paths.Dirs) error { return errors.New("it can't start here") })
 	out, code = capture(t, func() int { return Init(t.Context(), InitOptions{Dir: dir, Team: 1, Pin: initfleet.DefaultPin}) })

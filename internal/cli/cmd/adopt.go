@@ -368,7 +368,7 @@ func writeAdoption(d paths.Dirs, t *domainroster.Tree, o AdoptOptions, ad adopti
 	// The ledger's line is what reads the agent as a session to resume, not
 	// one never started.
 	if err := ledger.Append(d, ledger.Line{At: now, Project: t.Formation.Project, Agent: o.As, Action: ledger.Adopted, Reason: "imported session " + r.SessionID, By: caller()}); err != nil {
-		return ui.Die("bound %s to its session, and could not log it in the ledger, so its next start is fresh: %v", o.As, err)
+		return ui.Die("bound %s to its session, and could not write it in the history, so its next start is fresh: %v", o.As, err)
 	}
 	return 0
 }

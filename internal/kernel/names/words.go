@@ -34,6 +34,8 @@ type Word struct {
 // request, skein's tagline, Docker's daemon. The phrases that said them of a
 // fleet or the Engine are.
 //
+// The first rows are the words a person learns, which stay.
+//
 // Held, down and watch have a right use as well: a note is held until it is
 // delivered, the Engine is down where nobody stopped it, and a file is watched.
 // So the first two are kept, and the phrases that said them, or watch, of a
@@ -41,6 +43,12 @@ type Word struct {
 // calls the history a person reads.
 func Words() []Word {
 	return []Word{
+		{"fleet", Keep},
+		{"Engine", Keep},
+		{"cap", Keep},
+		{"share", Keep},
+		{"slot", Keep},
+		{"stand down", Keep},
 		{"controller", Retired},
 		{"runner mode", Retired},
 		{"desktop server", Retired},
@@ -62,11 +70,11 @@ func Words() []Word {
 		{"held", Keep},
 		{"down", Keep},
 		{"ledger", OffHelp},
-		{"the watch", OffHelp},
-		{"a watch", OffHelp},
-		{"held down", OffHelp},
-		{"held off", OffHelp},
-		{"stays down", OffHelp},
+		{"the watch", Retired},
+		{"a watch", Retired},
+		{"held down", Retired},
+		{"held off", Retired},
+		{"stays down", Retired},
 	}
 }
 

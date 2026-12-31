@@ -76,7 +76,7 @@ func TestAWatchPrintsThroughItsFleetsOwnSession(t *testing.T) { //nolint:paralle
 	if strings.TrimSpace(out) != "" {
 		t.Errorf("the watch printed on the process's streams:\n%s", out)
 	}
-	says(t, "the fleet's log", acme.String(), "the watch started", "plan acme", "the watch stopped", "start      builder", "warning: ", "keeps the roster it last read")
+	says(t, "the fleet's log", acme.String(), "the rounds started", "plan acme", "the rounds stopped", "start      builder", "warning: ", "keep the roster they last read")
 	if next == fl || next.out() == fl.out() || len(next.out().Changes()) != 0 {
 		t.Errorf("the round after holds %q", next.out().Changes())
 	}

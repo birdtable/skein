@@ -178,7 +178,7 @@ What a launch gives the hook: the per-agent settings file carries
 `SKEIN_KIND` and `SKEIN_CACHE_DIR` (the agent's tools' caches folder); every start calls `startconfig.Record(e)` first, and registers the fleet, which
 the hook loads it through.
 
-## The phase, the run logs and the watch
+## The phase, the run logs and the rounds
 
 - `phase.Read(ctx, f, src, phase.Options{...})` is the one reader of the phase: the
   gate, the ask guard, the brief and the phase check at a start. A guard
@@ -188,7 +188,7 @@ the hook loads it through.
   agent and `roster.RunLogs()` for every place, and `runlog.SourceWith(git)(f, runs)`
   opens one, reading the clone through `git`: `gitread.DefaultBranch{}` outside a
   test. A new reader of run logs takes them from there, never from `[runs]` alone.
-- `cmd.WatchRound(ctx, file, notifier, now)` is one round of the watch: the reconcile calls
+- `cmd.WatchRound(ctx, file, notifier, now)` is what one round tells: the fleet's loop calls
   it on its timer with `spec.Channel.Notifier(machine.toml's [notify] address)`, nil for none,
   which sends nothing. Nothing else calls it, and never
   the hook.

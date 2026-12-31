@@ -225,7 +225,7 @@ func TestADryStopHoldsNothing(t *testing.T) {
 	env, run, _ := stopTeam(t, false)
 	state := env["XDG_STATE_HOME"]
 	held := func() bool {
-		return strings.Contains(run("fleet", "start", "-n").Out(), "held down by skein agent stop")
+		return strings.Contains(run("fleet", "start", "-n").Out(), "stopped by skein agent stop")
 	}
 	enginetest.Settled(t, env)
 	before := tree(t, state)

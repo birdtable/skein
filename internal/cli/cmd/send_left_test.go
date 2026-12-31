@@ -47,7 +47,7 @@ func TestANoteLeftHeldForAStoppedAgentIsInTheLedger(t *testing.T) { //nolint:par
 			left = append(left, l)
 		}
 	}
-	if len(left) != 1 || left[0].Agent != "builder" || !strings.Contains(left[0].Reason, "held down by skein fleet stop") {
+	if len(left) != 1 || left[0].Agent != "builder" || !strings.Contains(left[0].Reason, "stopped by skein fleet stop") {
 		t.Fatalf("the ledger's lines for a note left held: %+v", left)
 	}
 }

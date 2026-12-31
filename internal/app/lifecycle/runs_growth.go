@@ -48,7 +48,7 @@ func RunsGrowth(d paths.Dirs, project string, limit int, now time.Time) Runs {
 // loop writes ten lines a minute where a quiet watch writes one.
 func (r Runs) Warnings() []string {
 	if r.Unread != "" {
-		return []string{"the ledger is unread, so its lines of the last hour are not counted: " + r.Unread}
+		return []string{"the history is unread, so its lines of the last hour are not counted: " + r.Unread}
 	}
 	if r.LastHour <= r.Limit {
 		return nil
@@ -60,6 +60,6 @@ func (r Runs) Warnings() []string {
 			kinds[i] += " (" + strings.Join(e.Agents, ", ") + ")"
 		}
 	}
-	return []string{fmt.Sprintf("the ledger grew by %d lines in the last hour; a quiet watch writes about 60, and doctor warns above %d (runs_warn_per_hour in skein.toml): %s",
+	return []string{fmt.Sprintf("the history grew by %d lines in the last hour; a quiet fleet writes about 60, and doctor warns above %d (runs_warn_per_hour in skein.toml): %s",
 		r.LastHour, r.Limit, strings.Join(kinds, "; "))}
 }

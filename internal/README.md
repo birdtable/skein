@@ -72,14 +72,14 @@ If you're looking for something, start here.
     kernel/fact/ the facts a reader hands on, and the file they came from: a leaf (L0) the parser imports; the file's dev and ino come from its
                  caller, read through go-files' fileid
     kernel/lines/ whole lines from an offset: a torn last line waits, one past the cap is
-                 passed over and counted, for the ledger, the spool and the watch
+                 passed over and counted, for the ledger, the spool and the rounds
     view/read/   what fills app/query/shape for status, capacity and the TUI
     domain/guard/  R4's checks on a start, each behind one interface: the cap, the share, a
                  kind's max, the phase, the machine cap, memory and the account, each handed
                  what it decides on as a value (L3)
     domain/words/  how skein says what it found: a missing access as one finding text,
                  which doctor prints and the plan blocks a start with (G-603, L3)
-    plan/        the reconcile: the roster against what runs, the queue, Apply, the watch
+    plan/        the reconcile: the roster against what runs, the queue, Apply, the rounds
     standdown/   the stand-down request and its delivery, and what R3 calls unsaved
     jobs/        the machine's heavy-job slots: a flock per slot, waiters in turn
     hook/        what Claude runs for each event: records it, briefs, and guards (the unattended-runs design)
@@ -196,7 +196,7 @@ same session.
                  on kernel/spec's launcher types
     adapters/signalblock/  spec.SignalBlock: the step that keeps a job's command from signalling a
                  process outside the job; cmd/skein hands it go-proc's sandbox, on macOS and Linux
-    adapters/service/   spec.Service: the watch as a login service through
+    adapters/service/   spec.Service: the Engine as a login service through
                  go-proc/service, its one importer, which runs launchctl or systemctl through
                  Exec, the one runner; and the units skein writes, the plist on macOS and the
                  systemd user unit on Linux (G-220); cmd/internal/wire wires it in
@@ -217,7 +217,7 @@ same session.
                  WrapEngineReads, as cmd.EngineDoor, which a person's up, start and stop --all
                  ask, cmd.EngineRows, which a fleet's loop sends its rows through, and
                  cmd.EngineReads, which status reads a fleet's rows through, and, through
-                 WrapNotices, cmd.EngineNotices, the spec.Notices a watch round tells once
+                 WrapNotices, cmd.EngineNotices, the spec.Notices a round tells once
                  through (AddNotice, PutNotice, OpenNotices), the memory of who was told. Follow is
                  spec.EngineStream's: the engine's commits as JSON lines from a cursor, the
                  stream held open for as long as its context (stream.go). HoldNote,

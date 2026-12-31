@@ -418,7 +418,7 @@ func TestANoteWakesAnOnDemandAgent(t *testing.T) {
 		return a
 	}
 	stopped := od("b4", 4, 1)
-	stopped.Stopped = "held down by skein agent stop at 10:43"
+	stopped.Stopped = "stopped by skein agent stop at 10:43"
 	unread := od("b5", 5, 0)
 	unread.HeldUnread = "permission denied"
 	w := World{Project: "acme", Agents: []Agent{od("b1", 1, 0), od("b2", 2, 2), od("b3", 3, 1), stopped, unread},

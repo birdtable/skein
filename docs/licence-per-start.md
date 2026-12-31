@@ -19,13 +19,13 @@ its own starts fresh with the brief.**
 The first one set decides:
 
 1. `--account` on the command: a person's, never an agent's. It covers the agents that
-   command starts, including its queued starts, until each is stopped. A watch restart keeps
+   command starts, including its queued starts, until each is stopped. An Engine restart keeps
    it, because the binding holds it (`account_by = command`). Both are built.
 2. `agents/<name>.toml`, then `kinds/<kind>.toml`, then `[defaults]` in `skein.toml`.
 3. Nothing, or `auto`: whichever account cswap has active.
 
-`skein fleet start --account work` covers that `skein fleet start`'s starts only, each written to its queued ledger
-line as `--fresh` is. The rounds the Engine makes after it take no flags. An agent a lead starts later, or an instance from `skein agent run`, follows the
+`skein fleet start --account work` covers that `skein fleet start`'s starts only, each written to its queued line
+in the history as `--fresh` is. The rounds the Engine makes after it take no flags. An agent a lead starts later, or an instance from `skein agent run`, follows the
 roster, since a lead can't use the flag. A plain start, with no `--account`, keeps an account an earlier command set, until a
 completed `skein agent stop` or `skein agent remove` makes the roster's the one again (`ClearAccountBy`, which
 rewrites `account_by` to `roster` and never deletes the binding). `skein agent pause` and the idle sleep
@@ -75,7 +75,7 @@ to resume another account's session before the brief reaches it. `account_dialog
 dialog with Claude's own switch, `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1` on the resume (Claude
 2.1.339 and later; an older Claude has no such dialog); and `report` resumes into the dialog,
 and the agent's lead is told through its inbox as the session opens, naming the agent, its kind
-and both accounts. An agent with no lead has the line on the ledger instead. Both accounts are
+and both accounts. An agent with no lead has the line in the history instead. Both accounts are
 cswap's labels, the binding's from `SKEIN_ACCOUNT` at its start. An unread one is no change:
 the start resumes, and on a home cswap rewrites the plan says which account was unread. A binding
 whose home is unread (written before the home was recorded) takes today's rule, and a home
@@ -98,7 +98,7 @@ Usage that can't be read still refuses (R5). It is on
 `skein agent start`, `skein agent run` and `skein fleet start`. It is a person's: an agent (`SKEIN_AGENT` set) is refused it with
 exit 5. Nothing stores it, so `up --past-limit` covers its first round only, a start held in
 the queue is released with `skein agent start NAME --past-limit`, and the rounds the
-Engine makes after it take no flags. The plan says `past it by --past-limit`, the start's ledger line
+Engine makes after it take no flags. The plan says `past it by --past-limit`, the start's line in the history
 carries `past_limit`, and where the flag would change nothing the plan says `--past-limit
 lifted nothing`. Claude still stops at the real limit, so being
 wrong costs a wait, not work. R4's wording changes with it.

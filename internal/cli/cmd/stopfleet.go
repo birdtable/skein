@@ -408,7 +408,7 @@ func releaseStopped(ctx context.Context, fl *crew, agents []string, back bool) i
 	}
 	if err != nil {
 		whom := heldWhom(holds, agents)
-		why := fmt.Sprintf("could not release the stops that hold %s down: %s: %v", whom, step, err)
+		why := fmt.Sprintf("could not release the stops that keep %s off: %s: %v", whom, step, err)
 		if commandOf(ctx) != nil {
 			tell(ctx, spec.EngineActionRefused, "release "+whom, why)
 		}
@@ -429,7 +429,7 @@ func releaseStopped(ctx context.Context, fl *crew, agents []string, back bool) i
 		lifted(ctx, "release "+strings.Join(off, ", ")+", off until asked for")
 	}
 	if len(stopped) > 0 {
-		lifted(ctx, "release "+strings.Join(stopped, ", ")+", held down by a stop")
+		lifted(ctx, "release "+strings.Join(stopped, ", ")+", stopped")
 	}
 	if len(parked) > 0 {
 		lifted(ctx, "release "+strings.Join(parked, ", ")+", paused")

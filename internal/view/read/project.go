@@ -100,7 +100,7 @@ func (w *world) gather(f *domainroster.Formation, since time.Time, git bool) *pr
 	p.rows = w.r.cfg.LastHooks != nil
 	p.ledger, _, p.ledgerErr = readLedger(w.r.dirs(), f.Project)
 	if p.ledgerErr != nil {
-		p.unread = append(p.unread, unread("the run ledger", api.FromRunLog, p.ledgerErr.Error()))
+		p.unread = append(p.unread, unread("the fleet's history", api.FromRunLog, p.ledgerErr.Error()))
 	}
 	p.stops, p.asleep, p.stopsErr = readStops(w.r.dirs(), f.Project)
 	if p.stopsErr != nil {
@@ -559,9 +559,9 @@ func (p *project) ended(ag *agent) (ran, clean spec.Tri) {
 // noEnd says why the ledger could not say how a session ended.
 func (p *project) noEnd() string {
 	if p.ledgerErr != nil {
-		return "the run ledger, which says whether it stood down cleanly, could not be read: " + p.ledgerErr.Error()
+		return "the fleet's history, which says whether it stood down cleanly, could not be read: " + p.ledgerErr.Error()
 	}
-	return "the run ledger holds no start of it, so whether it stood down cleanly is not known"
+	return "the fleet's history holds no start of it, so whether it stood down cleanly is not known"
 }
 
 // tree is the agent's process tree now, nil when it has no live process.

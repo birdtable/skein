@@ -206,7 +206,7 @@ func TestDoctorReadsTheEnginesLaunchdAgent(t *testing.T) {
 		t.Errorf("doctor, looked after and running: %v", w)
 	}
 	loadedJob(t, "dev.skein.engine", plist, 0)
-	if w := strings.Join(watchWarnings(context.Background(), envDirs(t), p.file), "\n"); !strings.Contains(w, "the Engine does not run, so neither does acme's watch") || !strings.Contains(w, "skein engine start runs it again") {
+	if w := strings.Join(watchWarnings(context.Background(), envDirs(t), p.file), "\n"); !strings.Contains(w, "the Engine does not run, so neither do acme's rounds") || !strings.Contains(w, "skein engine start runs it again") {
 		t.Errorf("doctor, the Engine not running: %s", w)
 	}
 }
@@ -448,7 +448,7 @@ func TestARunningWatchWithAnOldRefusalIsLeftAlone(t *testing.T) {
 	if err := os.WriteFile(job, []byte(plist+"\n41448\nOS_REASON_CODESIGNING\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if w := strings.Join(watchWarnings(context.Background(), envDirs(t), p.file), "\n"); !strings.Contains(w, "dev.skein.engine is running acme's watch") {
+	if w := strings.Join(watchWarnings(context.Background(), envDirs(t), p.file), "\n"); !strings.Contains(w, "dev.skein.engine is running acme's rounds") {
 		t.Errorf("doctor on a running watch:\n%s", w)
 	}
 	log := filepath.Join(os.Getenv("SKEIN_FAKE_LAUNCHCTL_DIR"), "calls.log")

@@ -43,7 +43,7 @@ func TestARefusedReleaseSaysWhomItHeldAndWhy(t *testing.T) { //nolint:parallelte
 	if code == 0 || len(p.starts()) != 0 {
 		t.Fatalf("up with its release failed: exit %d, starts %v\n%s", code, p.starts(), out)
 	}
-	says(t, "up", out, "could not release the stops that hold builder down", "taking builder out of the holds", failing.Error())
+	says(t, "up", out, "could not release the stops that keep builder off", "taking builder out of the holds", failing.Error())
 	if strings.Contains(out, "it ended failed") {
 		t.Errorf("the refusal still says only how the worker ended:\n%s", out)
 	}

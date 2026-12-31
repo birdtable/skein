@@ -138,7 +138,7 @@ func ownsWith(ctx context.Context, fl *crew, by askedFor) (owning, int) {
 	switch {
 	case errors.Is(err, spec.ErrEngineDown):
 		if con.DryRun() {
-			con.Info("%s", con.Note("the Engine is down, so whether it looks after "+fl.Roster.Project+" already is not read; if it does not, the agents nobody asked for stay off"))
+			con.Info("%s", con.Note("the Engine isn't running, so whether it looks after "+fl.Roster.Project+" already is not read; if it does not, the agents nobody asked for stay off"))
 		}
 		return owning{late: true}, 0
 	case err != nil:
@@ -148,7 +148,7 @@ func ownsWith(ctx context.Context, fl *crew, by askedFor) (owning, int) {
 	}
 	off, err := fl.notAsked(ctx, by.of)
 	if err != nil {
-		return owning{}, ending.As(ending.Failed, ui.Die("could not read who is held down: %v", err))
+		return owning{}, ending.As(ending.Failed, ui.Die("could not read who is stopped: %v", err))
 	}
 	said := slices.DeleteFunc(slices.Clone(off), func(n string) bool { return slices.Contains(by.run, n) })
 	if len(said) > 0 {

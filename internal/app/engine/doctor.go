@@ -52,12 +52,12 @@ type Doctor struct {
 // fleet not handed over, the Engine's installed unit failed or
 // not running, or running another program than the installed skein's
 // Engine; and with
-// none of those, that the Engine runs the watch, with the login service's
+// none of those, that the Engine runs the rounds, with the login service's
 // limit.
 func (d Doctor) Warnings() []string {
 	var out []string
 	if d.Program != "" && d.Program == d.Skein {
-		return append(out, fmt.Sprintf("%s runs %s, the installed skein, as engine run did, which skein no longer has: it ends at every start, so no fleet's watch runs; %s moves it to %s",
+		return append(out, fmt.Sprintf("%s runs %s, the installed skein, as engine run did, which skein no longer has: it ends at every start, so no fleet is looked after; %s moves it to %s",
 			d.Engine, d.Program, d.Setup, d.Installed))
 	}
 	job := d.EngineJob
@@ -73,9 +73,9 @@ func (d Doctor) Warnings() []string {
 	case job.Phase == spec.PhaseFailed && job.PID == 0:
 		return append(out, fmt.Sprintf("%s is failed (%s): %s, and %s runs it again", d.Engine, job.Reason, d.Why, d.Start))
 	case job.PID == 0:
-		return append(out, fmt.Sprintf("%s is %s: the Engine does not run, so neither does %s's watch; %s, and %s runs it again", d.Engine, job.Phase, d.Project, d.Why, d.Start))
+		return append(out, fmt.Sprintf("%s is %s: the Engine does not run, so neither do %s's rounds; %s, and %s runs it again", d.Engine, job.Phase, d.Project, d.Why, d.Start))
 	}
-	out = append(out, d.Engine+" is running "+d.Project+"'s watch; "+d.Login)
+	out = append(out, d.Engine+" is running "+d.Project+"'s rounds; "+d.Login)
 	if d.Program != "" && d.Program != d.Installed {
 		out = append(out, fmt.Sprintf("%s runs %s, not %s beside the installed skein (named by %s): %s from the installed skein takes it back",
 			d.Engine, d.Program, d.Installed, d.From, d.Setup))

@@ -277,6 +277,6 @@ func (p *prober) wrote(ctx context.Context, project, action string, at time.Time
 		}
 	}
 	if err != nil {
-		said(p.c.Say)("%s's ledger does not say %s of %s: %v", project, action, reason, err)
+		said(p.c.Say)("%s's history does not say %s of %s: %v", project, action, reason, err)
 	}
 }

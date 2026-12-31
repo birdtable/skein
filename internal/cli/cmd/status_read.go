@@ -44,7 +44,7 @@ func (sr statusRead) readStatus(ctx context.Context, f *roster.Formation) (Statu
 	}
 	blind(&r, l.NoList)
 	if err := markAsleep(f, &r); err != nil {
-		r.Unread = append(r.Unread, "the stops that hold agents down: "+err.Error())
+		r.Unread = append(r.Unread, "the stops that keep agents off: "+err.Error())
 	}
 	for i := range r.Agents {
 		r.Agents[i].Account, r.Agents[i].Note, r.Agents[i].limitUntil = accountOf(found, r.Agents[i].Home, r.Agents[i].Note, fleetNow())

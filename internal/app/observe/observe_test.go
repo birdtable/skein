@@ -60,7 +60,7 @@ type answer struct {
 }
 
 // noStart is the view's reason where the ledger says nothing of a session.
-const noStart = "the run ledger holds no start of it, so whether it stood down cleanly is not known"
+const noStart = "the fleet's history holds no start of it, so whether it stood down cleanly is not known"
 
 // A situation is what the machine holds of the subject.
 type situation struct {

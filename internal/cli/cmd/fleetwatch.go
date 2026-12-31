@@ -183,7 +183,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 			return p, nil
 		}}
 	_ = w.Run(ctx) //nolint:errcheck // it ends with ^C
-	return ui.EndOn(fl.out(), ui.StoppedAt("the watch stopped", names.Expand(names.Tool+" {up}")+" starts it again"))
+	return ui.EndOn(fl.out(), ui.StoppedAt("the rounds stopped", names.Expand(names.Tool+" {up}")+" starts it again"))
 }
 
 // toldRoster is what the rounds last said of the roster's standing against
@@ -267,10 +267,10 @@ func reread(ctx context.Context, fl *crew) *crew {
 	nfl, _, err := openFleetQuiet(ctx, fl.Dirs, fl.Roster.Path())
 	switch {
 	case err != nil:
-		fl.warn("%s does not read: the watch keeps the roster it last read\n%v", fl.Roster.Path(), err)
+		fl.warn("%s does not read: the rounds keep the roster they last read\n%v", fl.Roster.Path(), err)
 		return fl
 	case nfl.Roster.Project != fl.Roster.Project:
-		fl.warn("%s now names fleet %s, not %s: the watch keeps the roster it last read", fl.Roster.Path(), nfl.Roster.Project, fl.Roster.Project)
+		fl.warn("%s now names fleet %s, not %s: the rounds keep the roster they last read", fl.Roster.Path(), nfl.Roster.Project, fl.Roster.Project)
 		return fl
 	}
 	nfl.Watching, nfl.Taken, nfl.PastLimit, nfl.Account, nfl.Rows, nfl.DiskWaits, nfl.By, nfl.Mark, nfl.Lived = fl.Watching, fl.Taken, fl.PastLimit, fl.Account, fl.Rows, fl.DiskWaits, fl.By, fl.Mark, fl.Lived

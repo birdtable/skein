@@ -293,7 +293,7 @@ hub = { kind = "lead", repo = "me/acme" }
 		}
 	}
 	con.SetDryRun(true)
-	if out, code := capture(t, func() int { return Run(t.Context(), RunOptions{File: p.file, Kind: "builder"}) }); code != 0 || !strings.Contains(out, "would be held: cap 2 reached (2 running)") {
+	if out, code := capture(t, func() int { return Run(t.Context(), RunOptions{File: p.file, Kind: "builder"}) }); code != 0 || !strings.Contains(out, "would wait: cap 2 reached (2 running)") {
 		t.Errorf("dry, full: %d\n%s", code, out)
 	}
 }
@@ -703,7 +703,7 @@ func TestAWatchRunsUntilInterrupted(t *testing.T) { //nolint:paralleltest // ser
 	if code != 0 {
 		t.Errorf("exit %d\n%s", code, out)
 	}
-	if got := strings.Join(lines(t), "\n"); !strings.Contains(got, "watch : changed: the ledger") {
+	if got := strings.Join(lines(t), "\n"); !strings.Contains(got, "watch : changed: the history") {
 		t.Errorf("%s", got)
 	}
 }
@@ -916,7 +916,7 @@ builder = { kind = "builder", repo = "me/acme" }
 		t.Errorf("a dead pane's stop: exit %d\n%s", code, out)
 	}
 	// G-200: the stop holds it down until up releases it
-	if out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); !strings.Contains(out, "held down by skein agent stop at") {
+	if out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); !strings.Contains(out, "stopped by skein agent stop at") {
 		t.Errorf("a stopped agent is not held:\n%s", out)
 	}
 	held := holdsOf(envDirs(t), "acme")
@@ -1291,7 +1291,7 @@ func TestAWatchReadsTheRosterEachRound(t *testing.T) {
 		}
 		// The round that queued solo fires one more, for its own lines;
 		// the cap is raised once that one is over, and nothing else happens.
-		if !has("watch : changed: the ledger") {
+		if !has("watch : changed: the history") {
 			t.Errorf("no round after the first: %v", lines(t))
 		}
 		if release, ok := loop.Turn(t.Context(), "acme"); ok {
@@ -1311,7 +1311,7 @@ func TestAWatchReadsTheRosterEachRound(t *testing.T) {
 		}
 		return 0
 	})
-	if !strings.Contains(out, "keeps the roster it last read") {
+	if !strings.Contains(out, "keep the roster they last read") {
 		t.Errorf("a roster that does not read is not said:\n%s", out)
 	}
 }

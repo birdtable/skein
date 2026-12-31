@@ -128,7 +128,7 @@ func TestAnUnwiredSeamIsNamedAtTheStart(t *testing.T) { //nolint:paralleltest //
 	if err == nil {
 		t.Fatal("nothing was wired, and the start found no fault")
 	}
-	for _, seam := range []string{"the ledger", "the ledger's kinds", "events"} {
+	for _, seam := range []string{"the history", "the history's kinds", "events"} {
 		if !strings.Contains(err.Error(), seam) {
 			t.Errorf("%q is not named in %q", seam, err)
 		}

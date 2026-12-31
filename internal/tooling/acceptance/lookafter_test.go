@@ -51,7 +51,7 @@ func TestTheEngineLooksAfterAFleetUntilItsLastStop(t *testing.T) {
 	if r.Code != 0 || !strings.Contains(r.Out(), "only lead was asked for; left off: ") || !ownsTidy(t, env) {
 		t.Fatalf("agent start lead: exit %d, the Engine's list %+v:\n%s", r.Code, engineFleets(t, env), r.Out())
 	}
-	for end := time.Now().Add(30 * time.Second); !strings.Contains(log(), "the watch started") && time.Now().Before(end); {
+	for end := time.Now().Add(30 * time.Second); !strings.Contains(log(), "the rounds started") && time.Now().Before(end); {
 		pauseFor(t, 100*time.Millisecond)
 	}
 	pauseFor(t, 3*time.Second) // rounds enough to start the others, were they to

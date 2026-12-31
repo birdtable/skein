@@ -47,7 +47,7 @@ func (fl Fleet) Note(ctx context.Context, from, to string, dry bool) {
 func Posted(ctx context.Context, state string, f *domainroster.Formation, to string, n spec.InboxNote, warn func(format string, a ...any)) {
 	l, err := spec.WiredLedger(state)
 	if err != nil {
-		warn("the note is posted and not counted in the ledger: %v", err)
+		warn("the note is posted and not counted in the history: %v", err)
 		return
 	}
 	Fleet{Roster: f, Ledger: l, Warn: warn}.Posted(ctx, to, n)

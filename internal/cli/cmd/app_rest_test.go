@@ -41,7 +41,7 @@ func TestWhoAFleetsStartBringsUpIsItsDryRuns(t *testing.T) {
 			tui.Soon{Now: []string{"hub", "steward"}, Resumes: []string{"steward"}, AtLogin: &off, Then: []tui.Behind{{Agent: "e2e", Lead: "hub"}}, Room: 1, Later: 1}, true,
 		},
 		"the Engine is not up": {answer(action("wait", "hub", "its start is checked once the Engine answers, which this command starts first")), tui.Soon{}, false},
-		"refused":              {answer(action("refused", "hub", "the ledger is unread")), tui.Soon{}, false},
+		"refused":              {answer(action("refused", "hub", "the history is unread")), tui.Soon{}, false},
 		"no plan":              {`{"fleet":"acme"}`, tui.Soon{}, false},
 		"no answer":            {"", tui.Soon{}, false},
 	} {

@@ -485,7 +485,7 @@ type Action struct {
 
 // LeavesDown is the reason's words for a sleep that changes nothing: the
 // agent's process is gone already, and the plan only closes its pane.
-const LeavesDown = "its process exited: closes its pane, which ends nothing, and leaves it down"
+const LeavesDown = "its process exited: closes its pane, which ends nothing, and leaves it off"
 
 // Down is whether the action is such a sleep: a state the plan finds again
 // each round, not something it does (#240).
@@ -725,7 +725,7 @@ func (p *Plan) sorted(w World, now time.Time) []Action {
 			p.Actions = append(p.Actions, act)
 		case w.NoLedger != "" && act.Starts():
 			act.Do, act.Then, act.Code = Refused, "", ending.Code(ending.Failed)
-			act.Reason = "the ledger is unread: " + w.NoLedger
+			act.Reason = "the history is unread: " + w.NoLedger
 			p.Actions = append(p.Actions, act)
 		case act.Starts() && act.Do != Resume && w.Observed[a.Name].SessionUnread != "" && !a.Fresh:
 			act.Do, act.Then, act.Code = Refused, "", ending.Code(ending.Failed)
@@ -824,7 +824,7 @@ func classify(w World, a Agent, o Observed, now time.Time) (act Action, ok bool,
 	case o.Held && a.Stopped != "" && !a.Instance && o.Refusal && o.Settled && !o.StoodDownRefused:
 		// A stop asked, found its tree unsaved and ended; the agent saved
 		// its work and settled again, and nothing else looks (#139).
-		act.Do, act.Reason = Sleep, "held down by a stop that was refused over unsaved work, and settled since: closes it, once clean and pushed (R3), and leaves it held down"
+		act.Do, act.Reason = Sleep, "its stop was refused over unsaved work, and it has settled since: closes it, once clean and pushed (R3), and leaves it off"
 	case o.Held:
 		act.Do, act.Reason = Leave, "running, "+string(o.State)
 		if o.State == "" || o.State == statecontract.Unknown {
@@ -887,7 +887,7 @@ func classify(w World, a Agent, o Observed, now time.Time) (act Action, ok bool,
 	case o.Dead && o.Closed && (a.Asleep || a.OnDemand):
 		// Closed once, and the launcher still lists it: a second close
 		// ends nothing and writes a line every round (#417).
-		act.Do, act.Reason = Leave, "its process exited and its pane was closed: left down until skein agent start"
+		act.Do, act.Reason = Leave, "its process exited and its pane was closed: left off until skein agent start"
 	case o.Dead && a.Asleep:
 		// It stood down and its process ended: the pane goes, and it sleeps.
 		act.Do, act.Reason = Sleep, "off, and "+LeavesDown
@@ -950,7 +950,7 @@ func (a Action) Told() bool { return a.Do == Queued && a.Guard == spec.GuardHold
 // RestartHeld begins the reason of an agent held by the restart bound, and
 // RestartWaits of one whose restart waits out its gap.
 const (
-	RestartHeld  = "held: it went down by itself after each of its last"
+	RestartHeld  = "not started again: it went down by itself after each of its last"
 	RestartWaits = "its restart waits"
 )
 
@@ -1051,7 +1051,7 @@ func sleepy(a Agent, o Observed, now time.Time) (string, bool) {
 	if at, ok := sleepAt(a, o); !ok || now.Before(at) {
 		return "", false
 	}
-	return fmt.Sprintf("idle %s, past its idle_timeout of %s: asks it to stand down, and holds it off until a note or a start wakes it",
+	return fmt.Sprintf("idle %s, past its idle_timeout of %s: asks it to stand down, and leaves it off until a note or a start wakes it",
 		now.Sub(o.idleFrom()).Round(time.Minute), a.Effective.IdleTimeout), true
 }
 

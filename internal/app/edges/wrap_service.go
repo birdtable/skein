@@ -14,7 +14,7 @@ func ServiceLink() Link {
 		Adapter:   "service",
 		Direction: localExecAndFiles,
 		Protocol:  "process: the machine's service manager, through go-proc/service; the Engine's unit file",
-		R9:        "closed for the watch: an unread state refuses up's and down's watch (R5), and a load or a removal the service manager refuses stops them by name",
+		R9:        "closed for the Engine's unit: an unread state refuses what up and down do to it (R5), and a load or a removal the service manager refuses stops them by name",
 	}
 }
 
