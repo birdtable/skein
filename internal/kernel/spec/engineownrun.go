@@ -151,6 +151,11 @@ type EngineRound struct {
 	// a release before.
 	Children int64            `json:"children"`
 	Starts   map[string]int64 `json:"starts,omitempty"`
+	// Database is what was asked of skein-database while the round ran, of its
+	// fleet's database and the machine's, each message by its name
+	// ("PutQueued": 1): what a round finds held in the Engine is not in it.
+	// Absent from a round that asked nothing and from a release before.
+	Database map[string]int64 `json:"database,omitempty"`
 	Unread   []string         `json:"unread,omitempty"`
 	// Failed is why the round failed, "" for one that ran: a failed round
 	// planned nothing and applied nothing.

@@ -36,6 +36,7 @@ type clients struct {
 	say           func(string, ...any)
 	up            func(context.Context) error
 	writes, reads *databaseclient.Program
+	asks          askCounts
 
 	mu   sync.Mutex
 	open map[string]*database // by the database's name; one that closed with writes waiting stays
@@ -103,17 +104,19 @@ func (c *clients) opened(ctx context.Context, fleet string) (*database, error) {
 // database is a new client of the database name over both connections.
 func (c *clients) database(name string) *database {
 	return newDatabase(c.ctx, wiring{name: name, state: c.dirs.State, say: c.say,
-		write: c.writes.To(name), read: c.reads.To(name), letGo: func() { c.forget(name) }})
+		write: c.writes.To(name), read: c.reads.To(name), letGo: func() { c.forget(name) },
+		asked: func(message string) { c.asks.count(name, message) }})
 }
 
 // A wiring is what one database's client is made of: the ways its writes and
-// its reads are sent, the state folder a refused write is kept under, and
-// what its close lets go of.
+// its reads are sent, the state folder a refused write is kept under, what
+// its close lets go of, and who is told of each message asked, nil for nobody.
 type wiring struct {
 	name, state string
 	say         func(string, ...any)
 	write, read databaseclient.Send
 	letGo       func()
+	asked       func(message string)
 }
 
 // newDatabase is a client of w's database, its writes through a queue that
@@ -136,7 +139,14 @@ func newDatabase(ctx context.Context, w wiring) *database {
 			w.say("%s refused a write, %s (%s), and it could not be kept to be shown: %v", w.name, r.Name, r.Why, err)
 		}
 	})
-	db.Client = databaseclient.New(db.q.Send, rand.Text())
+	send := db.q.Send
+	if w.asked != nil {
+		send = func(ctx context.Context, m spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
+			w.asked(m.Name)
+			return db.q.Send(ctx, m)
+		}
+	}
+	db.Client = databaseclient.New(send, rand.Text())
 	run, stop := context.WithCancel(ctx)
 	db.stop = stop
 	go db.q.Run(run)

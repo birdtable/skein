@@ -20,6 +20,8 @@ type engine struct {
 	orch  []spec.Orchestrator
 	calls []string
 	err   error
+	// timers is how many times a timer was sent.
+	timers int
 }
 
 func (e *engine) PutOrchestrator(_ context.Context, o spec.Orchestrator) error {

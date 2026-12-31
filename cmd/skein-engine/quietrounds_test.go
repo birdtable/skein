@@ -1,0 +1,135 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/adapters/engineclient"
+	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// quietFleet is an Engine of its own with acme's loop inside, n agents of it
+// up at their prompts and nothing going on, and a safety round every 10 s.
+func quietFleet(t *testing.T, n int) (context.Context, engineclient.Client) {
+	t.Helper()
+	b, home := builtForRounds(t)
+	conf := filepath.Join(foldersIn(t, envIn(t, home)).Config, "machine.toml")
+	was, err := os.ReadFile(conf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(conf, append(was, "\n[engine]\nsafety_round = \"10s\"\n"...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	session := exec.CommandContext(t.Context(), "sleep", "300")
+	if err := session.Start(); err != nil {
+		t.Fatalf("start sleep, the agents' process: %v", err)
+	}
+	t.Cleanup(func() { _ = session.Process.Kill(); _ = session.Wait() })
+	pid := session.Process.Pid
+	start, err := proc.Start(pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	roster := strings.Replace(noAgents(home), "cap = 1", "cap = "+strconv.Itoa(n+1), 1)
+	var agents []string
+	for i := range n {
+		agent := fmt.Sprintf("builder-%d", i+1)
+		agents = append(agents, agent)
+		roster += agent + " = { kind = \"lead\", repo = \"me/acme\" }\n"
+		pane := filepath.Join(home, "faketmux", "sessions", "acme_"+agent)
+		if err := os.MkdirAll(pane, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		for name, body := range map[string]string{"env": "", "dir": home + "\n", "argv": "claude\n", "pid": strconv.Itoa(pid) + "\n", "opt@skein-project": "acme", "opt@skein-agent": agent} {
+			if err := os.WriteFile(filepath.Join(pane, name), []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	file := filepath.Join(home, "skein.toml")
+	if err := os.WriteFile(file, []byte(roster), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
+	p, err := b.Env("SKEIN_GH=/nonexistent/gh", "SKEIN_CSWAP_DIR="+filepath.Join(home, "no-switcher")).Start(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { cancel(); p.Wait() })
+	addr, _ := listened(t, p, bufio.NewScanner(p.Stderr()))
+	client := engineclient.AtSocket(stateIn(t, home))
+	if code := ownAcme(t, addr, file); code != http.StatusOK {
+		t.Fatalf("own acme: %d", code)
+	}
+	for i, agent := range agents {
+		if err := client.PutBinding(ctx, spec.Binding{Schema: 2, Project: "acme", Agent: agent, SessionID: fmt.Sprintf("11111111-1111-4111-8111-%012d", i),
+			PID: &pid, PIDStart: start, Source: "startup", At: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return ctx, client
+}
+
+// A round of a fleet where nothing changed asks its databases nothing but
+// where the ledger ends, and writes nothing but its own line: what it knows is
+// held from the round before, round after round, and with six agents it asks
+// what it asks with two.
+//
+// What it costs when this fails: a fleet at rest keeps two programs awake for
+// answers they have, and the more agents it has the more, so skein takes the
+// battery of a laptop on which nothing runs.
+func TestAQuietRoundAsksWhatItKnowsOfNoDatabase(t *testing.T) {
+	t.Parallel()
+	const quiet = "the safety round" // a round nothing but the time brought about
+	still := map[string]int64{"LedgerAfter": 1, "RecordLine": 1}
+	for _, n := range []int{2, 6} {
+		t.Run(strconv.Itoa(n), func(t *testing.T) {
+			t.Parallel()
+			ctx, client := quietFleet(t, n)
+			for {
+				select {
+				case <-ctx.Done():
+					t.Fatalf("no three quiet rounds of %d agents: %v", n, ctx.Err())
+				case <-time.After(2 * time.Second):
+				}
+				own, err := client.OwnRun(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var rounds []spec.EngineRound
+				for _, p := range own.Processes {
+					for _, r := range p.Rounds {
+						if r.Why == quiet {
+							rounds = append(rounds, r)
+						}
+					}
+				}
+				if len(rounds) < 3 {
+					continue
+				}
+				for _, r := range rounds {
+					if r.Failed != "" || r.Database["RecordLine"] == 0 {
+						t.Errorf("a quiet round that failed or counted nothing proves nothing: %q, %v", r.Failed, r.Database)
+					}
+					for asked, times := range r.Database {
+						if times > still[asked] {
+							t.Errorf("with %d agents and nothing changed a round asked %s %d times, want %d", n, asked, times, still[asked])
+						}
+					}
+				}
+				return
+			}
+		})
+	}
+}

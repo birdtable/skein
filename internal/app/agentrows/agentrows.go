@@ -38,6 +38,9 @@ type Sender struct {
 	// committed it, nil before.
 	claimed time.Time
 	held    *spec.Orchestrator
+	// timed is what the round's timer fires every, as the engine last
+	// committed it, 0 before.
+	timed time.Duration
 }
 
 // Round sends what a round read at now: for each sight, its row whole

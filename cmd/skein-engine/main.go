@@ -134,19 +134,21 @@ func session() []look.SessionOption {
 }
 
 // held are the Engine's databases as its process takes them. end is called
-// once the process has let them go.
+// once the process has let them go, and asked is what was asked so far of a
+// fleet's and the machine's, nil where nobody counts it.
 type held struct {
 	databases process.Databases
 	upkeep    process.Upkeep
 	moves     func(ctx context.Context, projects func() []string, do func(spec.Moved)) error
 	end       func()
+	asked     func(fleet string) map[string]int64
 }
 
 // throughDatabase are the databases under d through the skein-database beside
 // exe, this program.
 func throughDatabase(ctx context.Context, d paths.Dirs, exe string, say func(string, ...any)) held {
 	c, end := newClients(ctx, d, say, startsDatabase(d, exe, say))
-	return held{databases: c, upkeep: clientUpkeep{c}, moves: c.reads.EachMove, end: end}
+	return held{databases: c, upkeep: clientUpkeep{c}, moves: c.reads.EachMove, end: end, asked: c.asks.of}
 }
 
 // runOn is the program over the databases on makes: no arguments, skein's
@@ -214,6 +216,7 @@ func runOn(ctx context.Context, args []string, getenv func(string) string, errw 
 	}
 	dbs := on(context.WithoutCancel(ctx), d, exe, say) // the writes of the Engine's own stop are still sent
 	defer dbs.end()
+	rounds.counts(dbs.asked)
 	c := process.Config{
 		Lock:    filepath.Join(d.State, process.LockName),
 		Abandon: abandons(startedBy(getenv)),

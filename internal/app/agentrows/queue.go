@@ -19,15 +19,16 @@ import (
 )
 
 // The round's timer: the Orchestrator's loop itself, which fires each
-// watch interval.
+// watch interval. Its row says since when and how often, and not each time it
+// fired: a round that moved nothing writes nothing.
 const (
 	RoundTimer  = "round"
 	RoundAction = "round"
 )
 
 // After sends a round's rows at now: the sights, then the queue of q, the
-// plan the round applied as the queue reads it, and the round's timer, due
-// after every. An engine that does not answer the sights is sent no queue.
+// plan the round applied as the queue reads it, and the round's timer, which
+// fires each every. An engine that does not answer the sights is sent no queue.
 // After returns each send that failed.
 func (s *Sender) After(ctx context.Context, now time.Time, sights []spec.AgentSight, q spec.QueueRound, every time.Duration) []error {
 	failed := s.Round(ctx, now, sights)
@@ -40,7 +41,8 @@ func (s *Sender) After(ctx context.Context, now time.Time, sights []spec.AgentSi
 }
 
 // Queue sends the queue rows of q, the plan the round applied at now, and
-// the round's timer, which fires again after every: none where every is 0.
+// the round's timer, where the engine has not committed that it fires each
+// every: none where every is 0.
 // It reads the fleet's open rows first, and sends only what moved. An
 // engine that does not answer ends its sends at once. Queue returns each
 // send that failed, naming its agent, or the queue or the timer.
@@ -66,11 +68,12 @@ func (s *Sender) Queue(ctx context.Context, now time.Time, q spec.QueueRound, ev
 			return failed
 		}
 	}
-	if every > 0 {
+	if every > 0 && every != s.timed {
 		t := spec.Timer{Project: s.Project, Name: RoundTimer, Every: every, FiresAt: now.Add(every), Action: RoundAction, LastFiredAt: now}
 		if err := s.Rows.PutTimer(ctx, t); err != nil {
-			failed = append(failed, fmt.Errorf("the round's timer: %w", err))
+			return append(failed, fmt.Errorf("the round's timer: %w", err))
 		}
+		s.timed = every
 	}
 	return failed
 }
