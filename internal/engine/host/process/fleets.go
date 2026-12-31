@@ -38,6 +38,8 @@ type Fleets struct {
 	open  func(name string) (FleetDatabase, error)
 	has   func(name string) (bool, error)
 	dbs   map[string]FleetDatabase
+	// memories is what is held of each open database that tells its commits.
+	memories map[string]*memory
 	// used is when each fleet's database was last handed to a caller, and
 	// closing each fleet whose database a let-go is closing, closed when it
 	// has (open.go).
@@ -133,7 +135,7 @@ type Fleets struct {
 // NewFleets is a keeper that owns no fleet, now telling it the time a fleet
 // is owned from.
 func NewFleets(now func() time.Time) *Fleets {
-	f := &Fleets{owned: map[string]spec.EngineFleet{}, env: map[string]map[string]string{}, now: now, dbs: map[string]FleetDatabase{},
+	f := &Fleets{owned: map[string]spec.EngineFleet{}, env: map[string]map[string]string{}, now: now, dbs: map[string]FleetDatabase{}, memories: map[string]*memory{},
 		used: map[string]time.Time{}, lastUse: map[string]time.Time{}, usedBy: map[string]string{}, closing: map[string]chan struct{}{}, refused: map[string]unkept{}, reached: map[string]spec.Fleet{}, handed: map[string]int{}}
 	f.stream = newStream(f.ownedNames)
 	f.taken, f.timed, f.fresh, f.listed = make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1)

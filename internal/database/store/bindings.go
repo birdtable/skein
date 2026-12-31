@@ -28,7 +28,7 @@ func (w *Writer) PutBinding(ctx context.Context, b spec.Binding) error {
 	if b.Project == "" || b.Agent == "" || b.SessionID == "" || b.At.IsZero() {
 		return fmt.Errorf("%w: a binding names its fleet, agent, session and when it was bound: %+v", spec.ErrRefusedRow, b)
 	}
-	return w.queueTo(ctx, "bindings", func(ctx context.Context, tx *sql.Tx) error { return keepBinding(ctx, tx, b) })
+	return w.queueTo(ctx, spec.MovedBindings, func(ctx context.Context, tx *sql.Tx) error { return keepBinding(ctx, tx, b) })
 }
 
 // keepBinding puts b's row in tx in place of its agent's.
@@ -48,6 +48,7 @@ func keepBinding(ctx context.Context, tx *sql.Tx, b spec.Binding) error {
 	if err != nil {
 		return fmt.Errorf("keep %s's binding: %w", b.Agent, refusedRow(err))
 	}
+	mark(ctx, spec.Moved{Table: spec.MovedBindings})
 	return nil
 }
 
@@ -172,7 +173,7 @@ func (w *Writer) MoveBinding(ctx context.Context, project, from, to string) erro
 	if project == "" || from == "" || to == "" {
 		return fmt.Errorf("%w: a binding's move names its fleet and both agents", spec.ErrRefusedRow)
 	}
-	return w.queueTo(ctx, "bindings", func(ctx context.Context, tx *sql.Tx) error {
+	return w.queueTo(ctx, spec.MovedBindings, func(ctx context.Context, tx *sql.Tx) error {
 		if held, err := bindingOf(ctx, tx, project, to); err == nil {
 			return &spec.BindingTaken{Held: held}
 		} else if !errors.Is(err, spec.ErrNoBinding) {

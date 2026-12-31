@@ -42,7 +42,9 @@ func (h hosted) Deliver(ctx context.Context, project string, m spec.HostMessage)
 	held, _ := db.(spec.InboxRows) //nolint:errcheck // a database with no inbox: its notes are refused by the inbox, by name
 	out, _ := db.(spec.Outbox)     //nolint:errcheck // a database with no outbox refuses another machine's message: spec.ErrNoOutbox
 	d := deliver.Deliverer{Project: project, Machine: h.machine, State: h.state, Inbox: h.inbox(held), Messages: rows, Timers: rows, Outbox: out, Now: h.now,
-		Agents: func(ctx context.Context) ([]spec.AgentState, error) { return rows.AgentStates(ctx, project) }}
+		Agents: func(ctx context.Context) ([]spec.AgentState, error) {
+			return h.memory(project).AgentStates(ctx, rows, project)
+		}}
 	return d.Deliver(ctx, m)
 }
 

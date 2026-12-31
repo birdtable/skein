@@ -187,10 +187,10 @@ type takesIn struct {
 // Binding is the agent's binding, read again after a take-in where it was
 // not there.
 func (t takesIn) Binding(ctx context.Context, project, agent string) (spec.Binding, error) {
-	b, err := t.BindingRows.Binding(ctx, project, agent)
+	b, err := t.f.memory(t.project).Binding(ctx, t.BindingRows, project, agent)
 	if !errors.Is(err, spec.ErrNoBinding) {
 		return b, err
 	}
 	t.f.TakeIn(ctx, t.project)
-	return t.BindingRows.Binding(ctx, project, agent)
+	return t.f.memory(t.project).Binding(ctx, t.BindingRows, project, agent)
 }
