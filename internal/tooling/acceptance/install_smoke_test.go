@@ -217,7 +217,7 @@ func TestTheInstallSmokeNamesTheStepThatBroke(t *testing.T) {
 			t.Fatal(err)
 		}
 		isolate.WriteProgram(t, filepath.Join(filepath.Dir(inner), "skein-engine"), engine, 0o700) // beside the skein that runs
-		isolate.WriteProgram(t, filepath.Join(filepath.Dir(inner), spec.DatabaseProgram), database, 0o700)
+		enginetest.Database.Install(t, filepath.Dir(inner), spec.DatabaseProgram)
 		script := filepath.Join(isolate.TempDir(t), "wrapper")
 		isolate.Script(t, script, "if [ \"$1\" = hook ]; then echo 'unknown command \"hook\" for \"skein\"' >&2; exit 64; fi\nexec '"+inner+"' \"$@\"\n")
 		wrapper, err := os.ReadFile(script)
