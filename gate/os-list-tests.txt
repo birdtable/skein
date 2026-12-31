@@ -44,14 +44,12 @@
 3 internal/database/store/enginefleets_test.go
 7 internal/database/store/factrows_test.go
 6 internal/database/store/projects_test.go
-3 internal/domain/attribution/internal/cause/cli_test.go
 42 internal/domain/gate/dir/dir_test.go
 3 internal/domain/gate/dir/elsewhere_test.go
 11 internal/domain/gate/named_test.go
 7 internal/domain/gate/program_test.go
-4 internal/domain/roster/roster_test.go
 1 internal/domain/roster/skills_test.go
-3 internal/domain/words/reasons_test.go
+1 internal/domain/words/reasons_test.go
 1 internal/engine/host/door/door_test.go
 6 internal/facts/roster/read/machine_test.go
 3 internal/hook/bashdir_test.go
@@ -61,10 +59,8 @@
 4 internal/jobs/stop_test.go
 1 internal/jobs/stopcmd_test.go
 4 internal/kernel/fingerprint/fingerprint_test.go
-12 internal/kernel/retired/deny_test.go
-1 internal/kernel/retired/retired_test.go
+6 internal/kernel/retired/deny_test.go
 1 internal/kernel/spec/contract/simple_test.go
-2 internal/kernel/spec/runtime_test.go
 4 internal/machine/install_test.go
 3 internal/surfaces/api/socket/listen_test.go
 2 internal/surfaces/cli/root/ask_test.go
