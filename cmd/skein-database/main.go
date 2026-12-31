@@ -28,8 +28,10 @@ import (
 	"github.com/birdtable/skein/internal/adapters/daylog"
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/proc"
+	appengine "github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/database/process"
 	dredact "github.com/birdtable/skein/internal/domain/redact"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/buildname"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -165,6 +167,8 @@ func run(ctx context.Context, o options, getenv func(string) string, errw io.Wri
 	err = process.Run(ctx, process.Config{
 		State: d.State, Sockets: sockets, Start: ownStart(say), Build: versionLine(version, commit),
 		Databases: databases{dirs: d, options: o},
+		Machine:   event.LocalMachine(),
+		Installed: installedEngine(say),
 		Waiting: func() (int, error) {
 			n, _, err := unsent.Waiting(d.State)
 			return n, err
@@ -186,6 +190,40 @@ func run(ctx context.Context, o options, getenv func(string) string, errw io.Wri
 	}
 	say("stopped")
 	return 0
+}
+
+// installedEngine says whether a process runs the skein-engine beside this
+// program, where a release puts both.
+func installedEngine(say func(string, ...any)) func(context.Context, int) (bool, error) {
+	self, err := os.Executable()
+	if err != nil {
+		say("where this program is can't be read, so nothing may write: %v", err)
+	}
+	return func(ctx context.Context, pid int) (bool, error) {
+		if self == "" {
+			return false, errors.New("where skein-database is can't be read")
+		}
+		engines, err := proc.Args(ctx, spec.EngineProgram)
+		if err != nil {
+			return false, err
+		}
+		for _, e := range engines {
+			if e.PID == pid {
+				return samePath(e.Argv[0], appengine.Beside(self)), nil
+			}
+		}
+		return false, nil
+	}
+}
+
+// samePath is whether the two name one file, their links followed.
+func samePath(a, b string) bool {
+	x, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	y, err := os.Stat(b)
+	return err == nil && os.SameFile(x, y)
 }
 
 // ownStart is when this process started, as its lock's note says it, by which

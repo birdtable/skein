@@ -33,13 +33,14 @@ type Follow func(ctx context.Context, after spec.StreamCursor) (<-chan spec.Move
 // line of an agent, whatever its action, for ClosedSince and LastRan, so an
 // action the plan seems not to read is read there.
 var quietLines = map[string]bool{ //nolint:gochecknoglobals // a fixed list, read only
-	spec.LedgerWatch:     true,
-	spec.LedgerDecision:  true,
-	spec.LedgerSwept:     true,
-	spec.LedgerCompacted: true,
-	spec.LedgerRested:    true,
-	spec.LedgerJobTaken:  true,
-	spec.LedgerMissed:    true,
+	spec.LedgerWatch:        true,
+	spec.LedgerDecision:     true,
+	spec.LedgerSwept:        true,
+	spec.LedgerCompacted:    true,
+	spec.LedgerRested:       true,
+	spec.LedgerJobTaken:     true,
+	spec.LedgerMissed:       true,
+	spec.LedgerWriteGranted: true,
 }
 
 // sessionEvents are the event kinds that move what a round reads of an
