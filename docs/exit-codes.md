@@ -40,6 +40,7 @@ hook refuses for want of the Engine's answer says the line in its refusal.
 |---|---|---|
 | agents_running | no | an agent has to be stopped or paused first, and it still runs |
 | busy | safe | exit 3, busy, where no step named the cause |
+| database_down | no | skein-database is not running, and a person's command starts it |
 | declined | no | exit 6, declined, where no step named the cause |
 | door_mismatch | no | skein and its Engine are of two releases, and a person restarts the Engine |
 | engine_down | no | skein's Engine is not running, and a person starts it |

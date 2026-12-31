@@ -186,7 +186,7 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 		dryRun(t, dry)
 		var got spec.EngineDoor
 		var down error
-		out, _ := capture(t, func() int { got, _, down = wakeEngine(t.Context(), d, "acme", ownRound); return 0 })
+		out, _ := capture(t, func() int { got, _, down = wakeEngine(t.Context(), d, "acme"); return 0 })
 		return out, got, down
 	}
 	t.Run("up", func(t *testing.T) { //nolint:paralleltest // serial: as its test
@@ -264,7 +264,7 @@ func TestAStartBeforeTheNextLoginSaysStartAtLoginIsOn(t *testing.T) { //nolint:p
 	dryRun(t, false)
 	var got spec.EngineDoor
 	var down error
-	out, _ := capture(t, func() int { got, _, down = wakeEngine(t.Context(), d, "acme", ownRound); return 0 })
+	out, _ := capture(t, func() int { got, _, down = wakeEngine(t.Context(), d, "acme"); return 0 })
 	if got == nil || down != nil || unit.starts != 0 || len(*ran) != 1 {
 		t.Errorf("a unit not loaded: door %v, down %v, %d unit starts, programs run %v, want the program once", got, down, unit.starts, *ran)
 	}

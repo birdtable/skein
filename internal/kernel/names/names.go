@@ -62,7 +62,7 @@ var (
 
 	KindShow = "kind show" // the effective config an instance of a kind gets
 
-	Backup  = "data backup"  // the Engine's databases backed up
+	Backup  = "data backup"  // the machine's and the fleets' databases backed up
 	Restore = "data restore" // a database restored from a backup
 	Export  = "data export"  // a fleet's database written to Parquet
 

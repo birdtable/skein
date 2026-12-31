@@ -1,7 +1,7 @@
 package cmd
 
 // What doctor says of the backups: where machine.toml's [backup] to is set,
-// skein-engine says each database's newest there; app/doctor words it.
+// skein-database says each database's newest there; app/doctor words it.
 
 import (
 	"context"
@@ -27,7 +27,7 @@ func readBackups(ctx context.Context, d paths.Dirs, r *DoctorReport) []string {
 		return nil
 	}
 	if EngineBackups == nil || d.State == "" {
-		r.Unread = append(r.Unread, "the backups in "+folder+": no skein-engine is reached from here")
+		r.Unread = append(r.Unread, "the backups in "+folder+": "+errNoDatabaseHere.Error())
 		return nil
 	}
 	found, err := EngineBackups(d.State).Last(ctx, folder)

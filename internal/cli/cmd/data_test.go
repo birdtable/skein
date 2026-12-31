@@ -35,7 +35,6 @@ func TestDataSaysTheRecordsHealth(t *testing.T) {
 		{Database: "fleet-acme", Bytes: 1 << 20, MeasuredAt: now.Add(-25 * time.Hour)},
 	}
 	var unread error
-	swap(t, &EngineDoor, func(string) spec.EngineDoor { return &fakeDoor{upAt: 1} })
 	swap(t, &EngineBackups, func(string) spec.EngineBackups { return backups })
 	swap(t, &EngineSizes, func(string) func(context.Context, time.Time) ([]spec.DatabaseSize, error) {
 		return func(context.Context, time.Time) ([]spec.DatabaseSize, error) {
@@ -65,17 +64,16 @@ func TestDataSaysTheRecordsHealth(t *testing.T) {
 	data("the store broken", ending.Code(ending.Failed), "the store is broken")
 
 	backups.held = nil
-	swap(t, &loginServiceHere, true) // the unit is the fake's, whatever system this is
-	unit := &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseStopped}}
-	engineHere(t, &fakeDoor{}, unit)
+	engineHere(t, &fakeDoor{}, &fakeEngineUnit{}) // the Engine down, which no read here needs
+	starts := databaseDown(t)
 	t.Setenv("SKEIN_AGENT", "builder-2")
-	data("an agent's, the Engine down", ending.Code(ending.NotReady), pastUnread)
-	if unit.starts != 0 {
-		t.Errorf("an agent's data started the Engine %d times", unit.starts)
+	data("an agent's, skein-database down", ending.Code(ending.NotReady), databaseUnread)
+	if *starts != 0 {
+		t.Errorf("an agent's data started skein-database %d times", *starts)
 	}
 	t.Setenv("SKEIN_AGENT", "")
-	data("a person's, the Engine down", 0, "Engine started to read the data (", "2 databases")
-	if unit.starts != 1 {
-		t.Errorf("a person's data started the Engine %d times, want once", unit.starts)
+	data("a person's, skein-database down", 0, "skein-database started to read the data (", "2 databases")
+	if *starts != 1 {
+		t.Errorf("a person's data started skein-database %d times, want once", *starts)
 	}
 }

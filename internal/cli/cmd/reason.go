@@ -33,8 +33,8 @@ func because(t reasons.Token, code int) int {
 	return code
 }
 
-// engineCause is the token for what err says of the Engine, and "" where it
-// says nothing of whether the Engine runs or answers.
+// engineCause is the token for what err says of the Engine or of
+// skein-database, and "" where it says nothing of whether either answers.
 func engineCause(err error) reasons.Token {
 	switch {
 	case errors.Is(err, spec.ErrDoorMismatch):
@@ -45,6 +45,8 @@ func engineCause(err error) reasons.Token {
 		return reasons.CauseEngineSlow
 	case errors.Is(err, spec.ErrEngineDown):
 		return reasons.CauseEngineDown
+	case errors.Is(err, spec.ErrDatabaseDown):
+		return reasons.CauseDatabaseDown
 	}
 	return ""
 }

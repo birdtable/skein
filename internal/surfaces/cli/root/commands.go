@@ -1142,10 +1142,11 @@ func newBackup() (*cobra.Command, *bool) {
 	var o cmd.BackupOptions
 	c := acts(&cobra.Command{
 		Use:   names.Last(names.Backup),
-		Short: "Back up the Engine's databases into a folder",
-		Long: names.Expand(`The Engine writes its machine's database and each owned fleet's, one file
-each, while agents run. The folder is --to, or [backup] to in machine.toml, and
-the newest --keep of each database stay there ([backup] keep, 7 unless set).
+		Short: "Back up the databases into a folder",
+		Long: names.Expand(`Writes the machine's database and each fleet's on this machine, one file each,
+while agents run. The folder is --to, or [backup] to in machine.toml, and the
+newest --keep of each database stay there ([backup] keep, 7 unless set). An
+agent's is refused.
 
   skein {backup} --to ~/backups --dry-run
   skein {backup} --to ~/backups`),
