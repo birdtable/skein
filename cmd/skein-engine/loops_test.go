@@ -418,6 +418,7 @@ func TestALoopInTheEngineStartsAnAgentWithSkeinsHooks(t *testing.T) {
 		log, _ := os.ReadFile(filepath.Join(state, "acme", watchLog))
 		t.Errorf("hub was not started; acme's ledger:\n%s\nits log:\n%s", lines.String(), log)
 	}
+	askedNothingOfItself(ctx, t, state, "acme")
 }
 
 // noAgents is a roster with no agent, its home under home, so a round of it
