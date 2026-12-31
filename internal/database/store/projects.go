@@ -122,6 +122,7 @@ func (w *Writer) ForgetProject(ctx context.Context, name string) (bool, error) {
 
 // queueDropped removes the row of name by statement, and is whether there was
 // one; doing says what failed. A slow write is said as its caller's (caller).
+// With an error the write may still run, so gone is then not read.
 func (w *Writer) queueDropped(ctx context.Context, statement, name, doing string) (bool, error) {
 	var gone bool
 	err := w.queueAnswered(ctx, "", &gone, func(ctx context.Context, tx *sql.Tx) error {
@@ -133,5 +134,8 @@ func (w *Writer) queueDropped(ctx context.Context, statement, name, doing string
 		gone = n > 0
 		return err
 	})
-	return gone && err == nil, err
+	if err != nil {
+		return false, err
+	}
+	return gone, nil
 }
