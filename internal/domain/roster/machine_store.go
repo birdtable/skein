@@ -57,18 +57,34 @@ func (c Machine) DatabaseShares() (fleet, machine spec.DatabaseShare) {
 // and one set is as set.
 func (c Machine) SizedShares(fleetSize, machineSize int64) (fleet, machine spec.DatabaseShare) {
 	fleet, machine = spec.FleetShare(), spec.MachineShare()
+	setFleet, setMachine := c.SetShares()
+	if setFleet.Threads > 0 {
+		fleet.Threads, machine.Threads = setFleet.Threads, setMachine.Threads
+	}
+	if setFleet.Memory > 0 {
+		fleet.Memory = setFleet.Memory
+	} else {
+		fleet = fleet.Fit(fleetSize)
+	}
+	if setMachine.Memory > 0 {
+		machine.Memory = setMachine.Memory
+	} else {
+		machine = machine.Fit(machineSize)
+	}
+	return fleet, machine
+}
+
+// SetShares is what [store] itself says of the two shares: 0 for a bound it
+// leaves unset, or that check refuses.
+func (c Machine) SetShares() (fleet, machine spec.DatabaseShare) {
 	if n := c.Store.Threads; n != nil && *n >= 1 && *n <= MaxDatabaseThreads {
 		fleet.Threads, machine.Threads = *n, *n
 	}
 	if b, err := ParseSize(c.Store.Memory); err == nil && b >= spec.MinDatabaseMemory {
 		fleet.Memory = b
-	} else {
-		fleet = fleet.Fit(fleetSize)
 	}
 	if b, err := ParseSize(c.Store.MachineMemory); err == nil && b >= spec.MinDatabaseMemory {
 		machine.Memory = b
-	} else {
-		machine = machine.Fit(machineSize)
 	}
 	return fleet, machine
 }
