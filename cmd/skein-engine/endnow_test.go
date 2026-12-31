@@ -14,7 +14,6 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
-	"github.com/birdtable/skein/internal/database/store"
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -40,7 +39,7 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := db.(*store.Writer) //nolint:forcetypeassert // the cgo build opens a fleet through its writer
+	w := db.(startsBound) //nolint:forcetypeassert // the cgo build opens a fleet through its writer
 	if err := w.Put(t.Context(), []spec.Fact{{Entity: "hub", Field: "state", Value: "idle", Source: "hooks",
 		At: time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)}}, "hooks", "1"); err != nil {
 		t.Fatal(err)
@@ -72,7 +71,7 @@ func TestAnEngineEndedWithADatabaseOpenLeavesEveryCommittedRow(t *testing.T) {
 		t.Fatalf("the database it left does not open: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	got, err := db.(*store.Writer).Query(t.Context(), spec.ViewFacts, nil, spec.Page{}) //nolint:forcetypeassert // as above
+	got, err := db.(startsBound).Query(t.Context(), spec.ViewFacts, nil, spec.Page{}) //nolint:forcetypeassert // as above
 	if err != nil || len(got.Rows) != 1 {
 		t.Errorf("the facts: %v (%v), want the one committed", got.Rows, err)
 	}

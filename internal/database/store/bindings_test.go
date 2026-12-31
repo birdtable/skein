@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"reflect"
 	"runtime"
-	"strings"
 	"testing"
 	"time"
 
@@ -75,26 +74,16 @@ func TestAFleetKeepsWhichSessionEachAgentIs(t *testing.T) {
 	}
 }
 
-// A session's start, as the writer takes its event in, keeps its agent's
-// binding as the program's StartBinder says, in the event's transaction:
-// the start's row carries the binding's run, a start the binder keeps the
-// old binding against says so in its row, and the same event taken in again
-// changes no binding. An event the hook's own process sent with no run,
-// config or step is stamped from the binding where that is its session, and
-// one of another session is left as it came.
+// An event the hook's own process sent with no run, config or step is
+// stamped from its agent's binding where that is its session, and keeps the
+// step of its first row when it is taken in again. One of another session is
+// left as it came.
 //
-// What it costs when this fails: a start replayed from the unsent file
-// binds the agent back to an old session, or a watched file's event reads
-// as no run's and no step's.
-func TestAStartIsBoundAsItIsTakenIn(t *testing.T) {
+// What it costs when this fails: a watched file's event reads as no run's
+// and no step's, or as another session's.
+func TestTheHooksOwnEventIsStampedFromItsBinding(t *testing.T) {
 	t.Parallel()
 	w, ctx, at := fleetWriter(t), t.Context(), at0(t)
-	w.BindStarts(func(e spec.SpoolEvent, old spec.Binding, err error) (spec.Binding, bool, string) {
-		if err == nil && old.SessionID != e.Session && e.TS.Before(old.At) {
-			return spec.Binding{}, false, "kept: session " + old.SessionID + " was bound after this start"
-		}
-		return spec.Binding{Project: e.Project, Agent: e.Agent, SessionID: e.Session, RunID: "run-of-" + e.Session, Config: e.ConfigVer, At: e.TS}, true, ""
-	})
 	ev := func(id, session, kind string, ts time.Time) spec.SpoolEvent {
 		return spec.SpoolEvent{ID: id, TS: ts, Project: "acme", Agent: "hub", Session: session, Kind: kind, Src: "hook"}
 	}
@@ -104,42 +93,21 @@ func TestAStartIsBoundAsItIsTakenIn(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	row := func(id string) (run, step, config, fields string) {
+	row := func(id string) (run, step, config string) {
 		t.Helper()
-		var r, s, c, f sql.NullString
-		if err := w.s.db.QueryRowContext(ctx, `SELECT run_id, step_id, config_version_id, CAST(fields AS VARCHAR) FROM events WHERE id = ?`, id).Scan(&r, &s, &c, &f); err != nil {
+		var r, s, c sql.NullString
+		if err := w.s.db.QueryRowContext(ctx, `SELECT run_id, step_id, config_version_id FROM events WHERE id = ?`, id).Scan(&r, &s, &c); err != nil {
 			t.Fatal(err)
 		}
-		return r.String, s.String, c.String, f.String
-	}
-
-	startB := ev("e-b", "s-b", spec.SpoolSessionStart, at)
-	startB.ConfigVer = "c0ffee"
-	put(startB)
-	if b, err := w.Binding(ctx, "acme", "hub"); err != nil || b.SessionID != "s-b" || b.RunID != "run-of-s-b" {
-		t.Fatalf("the start bound %+v %v, want s-b in run-of-s-b", b, err)
-	}
-	if run, _, _, _ := row("e-b"); run != "run-of-s-b" {
-		t.Errorf("the start's row is of run %q, want its binding's", run)
-	}
-	put(ev("e-a", "s-a", spec.SpoolSessionStart, at.Add(-time.Minute)))
-	if b, err := w.Binding(ctx, "acme", "hub"); err != nil || b.SessionID != "s-b" {
-		t.Errorf("a late start of s-a bound %+v %v, want s-b kept", b, err)
-	}
-	if _, _, _, fields := row("e-a"); !strings.Contains(fields, "kept: session s-b was bound after this start") {
-		t.Errorf("the late start's row does not say s-b was kept: %s", fields)
+		return r.String, s.String, c.String
 	}
 
 	turned := spec.Binding{Project: "acme", Agent: "hub", SessionID: "s-b", RunID: "run-of-s-b", Config: "c0ffee", At: at, Step: 5, InTurn: true}
 	if err := w.PutBinding(ctx, turned); err != nil {
 		t.Fatal(err)
 	}
-	put(startB)
-	if b, err := w.Binding(ctx, "acme", "hub"); err != nil || b.Step != 5 {
-		t.Errorf("the start taken in again bound %+v %v, want the binding left at step 5", b, err)
-	}
 	put(ev("e-wake", "s-b", spec.SpoolNative, at.Add(time.Minute)))
-	if run, step, config, _ := row("e-wake"); run != "run-of-s-b" || step != "s-b:5" || config != "c0ffee" {
+	if run, step, config := row("e-wake"); run != "run-of-s-b" || step != "s-b:5" || config != "c0ffee" {
 		t.Errorf("the hook's own event is stamped run %q step %q config %q, want its binding's", run, step, config)
 	}
 	turned.Step = 9
@@ -147,11 +115,11 @@ func TestAStartIsBoundAsItIsTakenIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	put(ev("e-wake", "s-b", spec.SpoolNative, at.Add(time.Minute)))
-	if _, step, _, _ := row("e-wake"); step != "s-b:5" {
+	if _, step, _ := row("e-wake"); step != "s-b:5" {
 		t.Errorf("the hook's event taken in again is of step %q, want its first row's s-b:5 kept", step)
 	}
 	put(ev("e-other", "s-x", spec.SpoolNative, at.Add(time.Minute)))
-	if run, step, config, _ := row("e-other"); run != "" || step != "" || config != "" {
+	if run, step, config := row("e-other"); run != "" || step != "" || config != "" {
 		t.Errorf("another session's event is stamped run %q step %q config %q, want none", run, step, config)
 	}
 }

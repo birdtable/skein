@@ -66,9 +66,6 @@ type Writer struct {
 	// slow, where set, is told each transaction that held the writer past
 	// SlowWrite (TellSlow).
 	slow atomic.Pointer[func(what string, took time.Duration)]
-	// starts, where set, is what a session's start makes of its agent's
-	// binding as its event is taken in (BindStarts).
-	starts atomic.Pointer[StartBinder]
 	// requests and below are what each queue holds and does, for the Engine's
 	// account of its jobs (Jobs).
 	requests, below *lane

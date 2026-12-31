@@ -88,3 +88,31 @@ func TestAfterABreakTheUnconfirmedWritesGoFirst(t *testing.T) {
 		t.Errorf("set aside: %+v", aside)
 	}
 }
+
+// A start refused for the binding in its way is its caller's to decide
+// again, so it is not set aside, and the caller is told which binding that
+// is. Where the caller had stopped waiting nobody decides it, and it is.
+//
+// What it costs when this fails: each start decided again counts as a write
+// lost, or one that nobody decided is lost and shown nowhere.
+func TestAStartRefusedForABindingIsSetAsideOnlyWhereItsCallerLeft(t *testing.T) {
+	t.Parallel()
+	held := spec.Binding{Project: "acme", Agent: "hub", SessionID: "s-b"}
+	q := databaseclient.NewQueue(func(context.Context, spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
+		return spec.DatabaseAnswer{Refused: spec.RefusalOf(&spec.BindingInTheWay{Agent: "hub", Held: &held})}, nil
+	}, 2)
+	c := databaseclient.New(q.Send, "run")
+	gone, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := c.BindSession(gone, spec.SessionBind{Event: spec.SpoolEvent{ID: "left"}}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("a caller that does not wait is told %v", err)
+	}
+	go q.Run(t.Context())
+	err := c.BindSession(t.Context(), spec.SessionBind{Event: spec.SpoolEvent{ID: "waits"}})
+	if way, ok := errors.AsType[*spec.BindingInTheWay](err); !ok || way.Held == nil || way.Held.SessionID != "s-b" {
+		t.Errorf("the caller that waits is told %v, want s-b in its way", err)
+	}
+	if aside := q.SetAside(); len(aside) != 1 || aside[0].Message.Number != 1 {
+		t.Errorf("set aside: %+v, want the first start alone", aside)
+	}
+}
