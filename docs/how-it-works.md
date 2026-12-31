@@ -66,6 +66,10 @@ The unit runs the `skein-engine` in the folder `skein` is in, and never looks fo
 Each fleet's record is a DuckDB database in skein's state folder, written through one writer,
 and the machine has one of its own.
 
+skein is three programs and a hook. Beside `skein` and the Engine, `skein-database` is one per user
+too: it changes the databases' layout when an upgrade asks for it, and `skein engine stop` ends it.
+The hook Claude Code calls is `skein` itself, installed by the `.deb` and `.rpm` as `skein-hook` too.
+
 **When the Engine isn't running.** A person's `skein fleet start`, `skein agent start`, `skein agent run`, `skein agent pause` or `skein agent send` hands its round
 to the Engine, and starts the Engine where it does not answer: through its unit where one is
 installed, else the `skein-engine` beside `skein`, which then runs on its own and is not kept

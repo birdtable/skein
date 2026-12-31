@@ -29,7 +29,7 @@ require (
 	github.com/birdtable/go-proc v0.57.0
 	github.com/birdtable/go-run v0.12.2
 	github.com/birdtable/go-shell v0.8.2
-	github.com/birdtable/go-socket v0.10.0
+	github.com/birdtable/go-socket v0.12.0
 	github.com/birdtable/go-sql v0.4.1
 	github.com/birdtable/go-testkit v0.20.0
 	github.com/charmbracelet/colorprofile v0.4.3

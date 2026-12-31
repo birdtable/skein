@@ -70,6 +70,8 @@ func (k *Keeper) order(ctx context.Context, name string, db spec.OrderedDatabase
 		return k.export(ctx, name, db, m)
 	case "Restore":
 		return k.restore(ctx, name, db, m)
+	case "StepBack":
+		return steppedBack(ctx, name, db, m)
 	}
 	return nil, fmt.Errorf("%s: this skein-database does no such upkeep yet", m.Name)
 }
@@ -88,6 +90,29 @@ func checked(ctx context.Context, name string, db spec.OrderedDatabase, m spec.D
 		return nil, fmt.Errorf("%s's database is of a kind that is not checked", name)
 	}
 	return c.Check(ctx)
+}
+
+// steppedBack sets the database name back to the layout of the release m
+// names, and is that layout's version. The database stays open as it is: this
+// program's next open of it would step it again.
+func steppedBack(ctx context.Context, name string, db spec.OrderedDatabase, m spec.DatabaseMessage) (any, error) {
+	var release string
+	if err := arguments(m, &release); err != nil {
+		return nil, err
+	}
+	layout, err := spec.DatabaseLayoutOf(release)
+	if err != nil {
+		return nil, err
+	}
+	open, err := db.Open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	b, ok := open.(spec.StepsBack)
+	if !ok {
+		return nil, fmt.Errorf("%s's database is of a kind that is not set back", name)
+	}
+	return layout.Of(name), b.StepBack(ctx, layout.Of(name))
 }
 
 // An asIs reads a database that does not open.

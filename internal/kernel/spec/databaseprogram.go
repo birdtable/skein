@@ -75,8 +75,8 @@ const (
 	DatabaseStreamPath = "/stream"
 	// DatabaseAgentHeader names the agent in whose session the sender runs.
 	DatabaseAgentHeader = "Skein-Agent"
-	// DatabaseWriterHeader is the writer's process id, read where the system
-	// does not name the process at the other end of the socket.
+	// DatabaseWriterHeader is the writer's process id, read only on a system
+	// that names no process at the other end of a socket.
 	DatabaseWriterHeader = "Skein-Writer-Pid"
 )
 

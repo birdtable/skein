@@ -23,17 +23,19 @@ type Grant func(ctx context.Context, name string, db any, pid int) error
 
 type peerKey struct{}
 
-// WithPeer is ctx for a connection whose other end the system named as the
-// process pid.
+// WithPeer is ctx for a connection on a system that names the process at its
+// other end: pid, or 0 where it gave none.
 func WithPeer(ctx context.Context, pid int) context.Context {
 	return context.WithValue(ctx, peerKey{}, pid)
 }
 
-// WriterOf is the process that asks: the one the system named, else the one
-// the request says it is, taken on its word until go-socket names the peer
-// outside Linux.
+// WriterOf is the process that asks: the one the system named, and on a system
+// that names none the one the request says it is, taken on its word.
 func WriterOf(r *http.Request) (int, error) {
 	if pid, ok := r.Context().Value(peerKey{}).(int); ok {
+		if pid <= 0 {
+			return 0, fmt.Errorf("%w: the system names no process for this connection", ErrNotWriter)
+		}
 		return pid, nil
 	}
 	pid, err := strconv.Atoi(r.Header.Get(spec.DatabaseWriterHeader))

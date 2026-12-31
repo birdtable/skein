@@ -2,8 +2,11 @@ package process_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +15,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/lock"
+	"github.com/birdtable/go-socket/dial"
+	"github.com/birdtable/go-socket/peer"
 
 	"github.com/birdtable/skein/internal/adapters/databaseclient"
 	"github.com/birdtable/skein/internal/database/process"
@@ -116,6 +121,44 @@ func TestOnlyTheEngineWrites(t *testing.T) {
 	if line := <-said; !strings.HasPrefix(line, "machine: skein-engine, process ") {
 		t.Errorf("the log says %q of the machine's grant", line)
 	}
+
+	// Where the system names the process, a message that says another one is
+	// still its sender's.
+	if !peer.NamesProcess() {
+		return
+	}
+	if answer := sayingAnother(t, p.config.State); strings.Contains(answer, "may not write") {
+		t.Errorf("a write that says it is process 1 was answered %s, want its sender let in", answer)
+	}
+}
+
+// sayingAnother sends a write that names process 1 as its sender, on a
+// connection of its own to the skein-database of state, and is its answer.
+func sayingAnother(t *testing.T, state string) string {
+	t.Helper()
+	addr, err := os.ReadFile(filepath.Join(state, spec.DatabaseSocketFolder, spec.DatabaseSocketRecord))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return dial.Local(ctx, strings.TrimSpace(string(addr)))
+	}}}
+	defer c.CloseIdleConnections()
+	body := `{"name":"` + spec.DatabaseWrites()[0] + `","run":"another run","number":1}`
+	r, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://"+spec.DatabaseProgram+spec.DatabaseWritePath+"fleet-acme", strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Header.Set(spec.DatabaseWriterHeader, "1")
+	resp, err := c.Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := io.ReadAll(resp.Body)
+	if err := errors.Join(err, resp.Body.Close()); err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }
 
 // a maker is a home of databases where fleet-acme's is not made yet.
