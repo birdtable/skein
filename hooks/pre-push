@@ -3,4 +3,4 @@
 # the clean HEAD. A push to main or of a v* tag runs the members marked full too, and skips them all for a tree E2E proved.
 # The gate waits for a slot of the machine's push job where there is one: the wait counts against --timeout, and the
 # agent's names are kept so the queue says who waits.
-GOWORK=off exec go tool -modfile=tools/hatch.mod hatch hook pre-push --remote="$1" --url="$2" --sources hooks/pre-commit,hooks/pre-push,tools/hatch.mod,tools/hatch.sum --full-when refs/heads/main --timeout 2h --keep SKEIN_AGENT,SKEIN_PROJECT,SKEIN_KIND,SKEIN_JOB,SKEIN_PREPUSH,SKEIN_PUSH_GATE,SKEIN_BIN,SKEIN_R7_ROSTER,SKEIN_TEST_TIMEOUT,SKEIN_ACCEPT_TIMEOUT -- env SKEIN_GATE_DIR=gate-push go tool -modfile=tools/task.mod task pre-push
+GOWORK=off exec go tool -modfile=tools/hatch.mod hatch hook pre-push --remote="$1" --url="$2" --sources hooks/pre-commit,hooks/pre-push,tools/hatch.mod,tools/hatch.sum --full-when refs/heads/main --timeout 2h --keep SKEIN_AGENT,SKEIN_FLEET,SKEIN_KIND,SKEIN_JOB,SKEIN_PREPUSH,SKEIN_PUSH_GATE,SKEIN_BIN,SKEIN_R7_ROSTER,SKEIN_TEST_TIMEOUT,SKEIN_ACCEPT_TIMEOUT -- env SKEIN_GATE_DIR=gate-push go tool -modfile=tools/task.mod task pre-push
