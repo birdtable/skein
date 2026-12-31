@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -29,7 +30,7 @@ const (
 	healthWait = 3 * time.Second // answered from memory
 	openWait   = time.Minute     // a database that replays its log takes longer than one that doesn't
 	maxRecord  = 4 << 10
-	maxAnswer  = 1 << 20
+	maxAnswer  = 64 << 20 // a long page of a ledger
 )
 
 // A Program asks the skein-database of one state folder about itself, and to
@@ -68,6 +69,16 @@ func (p *Program) Health(ctx context.Context) (spec.DatabaseHealth, error) {
 // Open has the program open the database name, "machine" or "fleet-<name>".
 func (p *Program) Open(ctx context.Context, name string) error {
 	return p.call(ctx, openWait, http.MethodPost, spec.DatabaseOpenPath, spec.DatabaseOpen{Database: name}, &spec.DatabaseOpen{})
+}
+
+// To sends messages to the database name, "machine" or "fleet-<name>": what a
+// Client asks with.
+func (p *Program) To(name string) Send {
+	return func(ctx context.Context, m spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
+		var a spec.DatabaseAnswer
+		err := p.call(ctx, openWait, http.MethodPost, spec.DatabaseAskPath+url.PathEscape(name), m, &a)
+		return a, err
+	}
 }
 
 func (p *Program) call(ctx context.Context, limit time.Duration, method, path string, ask, into any) error {

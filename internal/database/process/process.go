@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/go-socket/listen"
 
+	"github.com/birdtable/skein/internal/database/socket"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -133,20 +134,32 @@ func (c Config) answers(all *databases) http.Handler {
 			refuse(w, http.StatusBadRequest, fmt.Errorf("this ask can't be read: %w", err))
 			return
 		}
-		if fleet, ok := strings.CutPrefix(ask.Database, "fleet-"); ask.Database != "machine" && (!ok || fleet == "") {
-			refuse(w, http.StatusBadRequest, fmt.Errorf("%q names no database: machine, or fleet-<name>", ask.Database))
-			return
-		}
-		switch err := all.open(r.Context(), ask.Database); {
-		case errors.Is(err, ErrNoDatabase):
-			refuse(w, http.StatusNotFound, err)
-		case err != nil:
-			refuse(w, http.StatusServiceUnavailable, err)
-		default:
+		if _, ok := opened(all, w, r, ask.Database); ok {
 			answer(w, http.StatusOK, ask)
 		}
 	})
+	mux.Handle("POST "+spec.DatabaseAskPath+"{"+spec.DatabaseAskName+"}", socket.Asks(
+		func(w http.ResponseWriter, r *http.Request, name string) (any, bool) { return opened(all, w, r, name) }))
 	return mux
+}
+
+// opened is name's database, open. Where there is none to give, the request
+// is refused with why.
+func opened(all *databases, w http.ResponseWriter, r *http.Request, name string) (any, bool) {
+	if fleet, ok := strings.CutPrefix(name, "fleet-"); name != "machine" && (!ok || fleet == "") {
+		refuse(w, http.StatusBadRequest, fmt.Errorf("%q names no database: machine, or fleet-<name>", name))
+		return nil, false
+	}
+	db, err := all.database(r.Context(), name)
+	switch {
+	case errors.Is(err, ErrNoDatabase):
+		refuse(w, http.StatusNotFound, err)
+	case err != nil:
+		refuse(w, http.StatusServiceUnavailable, err)
+	default:
+		return db, true
+	}
+	return nil, false
 }
 
 func refuse(w http.ResponseWriter, code int, err error) {
