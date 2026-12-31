@@ -132,9 +132,9 @@ func checkListEdge(t *testing.T, ev event.Event, failed bool) {
 // What it costs when this fails: an Engine stopped in the middle of a list
 // leaves an edge that reads as an answer nobody could read, and the edge test
 // counts it as a call its fake never saw.
-func TestAListCutOffIsRecordedAsTheCut(t *testing.T) {
+func TestAListCutOffIsRecordedAsTheCut(t *testing.T) { //nolint:paralleltest // serial: freshLinks swaps the package's links
 	canceled, late, exit := fmt.Errorf("default: %w", context.Canceled), fmt.Errorf("work: %w", context.DeadlineExceeded), errors.New("work: exit status 1")
-	for _, c := range []struct {
+	for _, c := range []struct { //nolint:paralleltest // serial: each WrapSessionLister registers into the package's links
 		name string
 		errs []error
 		want string

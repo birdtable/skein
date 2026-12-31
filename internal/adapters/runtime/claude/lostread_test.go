@@ -47,12 +47,12 @@ func TestAHomeLostToAPanicIsUnread(t *testing.T) {
 //
 // What it costs when this fails: the record of a list the Engine's stop cut
 // off says its answer could not be read, which sends a person to look at claude.
-func TestAListCutOffKeepsItsCause(t *testing.T) {
+func TestAListCutOffKeepsItsCause(t *testing.T) { //nolint:paralleltest // serial: fake sets variables of the process
 	fake(t)
 	ended, end := context.WithCancel(t.Context())
 	end()
 	short := func(ctx context.Context, c Call) ([]byte, error) { return run(ctx, c, 300*time.Millisecond, MaxOutput) }
-	for _, c := range []struct {
+	for _, c := range []struct { //nolint:paralleltest // serial: fake, above, set variables of the process
 		name, mode    string
 		ctx           context.Context //nolint:containedctx // the case's own caller
 		run           Runner

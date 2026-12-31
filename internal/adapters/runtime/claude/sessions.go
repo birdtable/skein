@@ -105,6 +105,12 @@ func listHome(ctx context.Context, run Runner, alive spec.Liveness, h Home) ([]s
 	if recErr != nil {
 		unread = append(unread, fmt.Sprintf("%s: the session records, for procStart and statusUpdatedAt: %v", h.Label, recErr))
 	}
+	return append(filled(listed, recs, h.Label), unlisted(recs, listed, h.Label, alive)...), unread, nil
+}
+
+// filled are the list's entries, each with the keys the list lacks from its
+// record: the one of its session id, or of its pid where it names no session.
+func filled(listed []Listed, recs []spec.SessionRead, home string) []spec.SessionRead {
 	bySession, byPID := map[string]spec.Session{}, map[int]spec.Session{}
 	for _, r := range recs {
 		if r.Err == nil {
@@ -114,7 +120,7 @@ func listHome(ctx context.Context, run Runner, alive spec.Liveness, h Home) ([]s
 	}
 	reads := make([]spec.SessionRead, 0, len(listed))
 	for _, l := range listed {
-		rd := l.read(h.Label)
+		rd := l.read(home)
 		rec, ok := bySession[l.Record.SessionID]
 		if !ok && l.Record.SessionID == "" && l.Record.PID > 0 {
 			rec, ok = byPID[l.Record.PID]
@@ -133,7 +139,7 @@ func listHome(ctx context.Context, run Runner, alive spec.Liveness, h Home) ([]s
 		}
 		reads = append(reads, rd)
 	}
-	return append(reads, unlisted(recs, listed, h.Label, alive)...), unread, nil
+	return reads
 }
 
 // unlisted are the record files the list could not have read, a torn one
