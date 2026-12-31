@@ -106,6 +106,26 @@ func dropsShown(t *testing.T, r spec.ShownAgents) {
 	if got := heldShown(t, r); len(got) != 1 || got[hub].State == nil || got[hub].Work.Dirty == nil || *got[hub].Work.Dirty != dirty {
 		t.Errorf("builder-2 dropped, then stopped, what is held is %+v, want hub's row alone, with what its stop read", got)
 	}
+	// the same work read in a later run moves its time; in the same run, or
+	// one not known, it moves nothing
+	was := heldShown(t, r)[hub].Work.At
+	for _, ran := range []time.Time{{}, was} {
+		again := spec.ShownWork{Dirty: &dirty, Unpushed: &unpushed, At: ran}
+		if err := r.ShowAgents(ctx, "acme", []spec.AgentShown{{Agent: hub, Work: &again}}); err != nil {
+			t.Error(err)
+		}
+		if got := heldShown(t, r)[hub].Work.At; !got.Equal(was) {
+			t.Errorf("the same work told of the run at %v moved its time from %v to %v", ran, was, got)
+		}
+	}
+	time.Sleep(5 * time.Millisecond)
+	later := spec.ShownWork{Dirty: &dirty, Unpushed: &unpushed, At: was.Add(2 * time.Millisecond)}
+	if err := r.ShowAgents(ctx, "acme", []spec.AgentShown{{Agent: hub, Work: &later}}); err != nil {
+		t.Error(err)
+	}
+	if got := heldShown(t, r)[hub].Work.At; got.Before(later.At) {
+		t.Errorf("the same work read in a run begun at %v is held as read at %v", later.At, got)
+	}
 }
 
 // ShowAgents is spec.ShownAgents's.

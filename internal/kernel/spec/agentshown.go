@@ -96,7 +96,9 @@ type ShownContext struct {
 	At    time.Time `json:"at,omitzero"`
 }
 
-// A ShownWork is what the agent's folder holds that no remote does.
+// A ShownWork is what the agent's folder holds that no remote does. At is when
+// it was written; in one told, it is when the run it was read in began, zero
+// where that is not known, so a row says whether it was read since that run.
 type ShownWork struct {
 	Dirty    *int      `json:"dirty"`    // files, nil where they were not read
 	Unpushed *int      `json:"unpushed"` // commits, nil where they were not read
@@ -201,7 +203,7 @@ func (s AgentShown) With(told AgentShown, now time.Time) (AgentShown, bool) {
 		next.At = now
 		s.Context, moved = &next, true
 	}
-	if t := told.Work; t != nil && (s.Work == nil || !t.same(*s.Work)) {
+	if t := told.Work; t != nil && (s.Work == nil || !t.same(*s.Work) || s.Work.At.Before(shownTime(t.At))) {
 		next := *t
 		next.At = now
 		s.Work, moved = &next, true

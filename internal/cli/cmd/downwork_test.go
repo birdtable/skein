@@ -58,8 +58,8 @@ func gitFolder(t *testing.T, dir string, at time.Time) {
 
 // With 86 agents down, a round reads 8 of their folders until each was read
 // once, and then none, with no git started for it, however long they stay down. A
-// Command the Engine applies beside the rounds reads none at any time: it
-// takes their rows. Each folder read is about seven git programs (B-752).
+// Command the Engine applies beside the rounds reads 8 at most, and none once
+// the rounds have: it takes their rows. Each folder read is about seven git programs (B-752).
 //
 // What it costs when this fails: every Command reads all 86 again, 567 git
 // programs each, or a quiet fleet's rounds go on reading them on a clock.
@@ -131,7 +131,7 @@ func TestSettledDownFoldersAreNotReadAgain(t *testing.T) { //nolint:paralleltest
 		return gits
 	}
 	capture(t, func() int {
-		want("a Command before any round", 0, served)
+		want("a Command before any round", workAnew, served)
 		for left := down; left > 0; left -= workAnew {
 			want("a round with folders to read", min(workAnew, left), round)
 			now = now.Add(30 * time.Second)
@@ -156,7 +156,7 @@ func TestSettledDownFoldersAreNotReadAgain(t *testing.T) { //nolint:paralleltest
 // and acted on in the round that read it, before the row is sent. An agent
 // whose folder waits for a later round has none until then, whatever its row
 // says. A folder git can't read is tried three times. A command outside the
-// rounds goes by the rows alone, and with no Engine finds none.
+// rounds goes by the rows they left, and reads the folders itself with no Engine.
 //
 // What it costs when this fails: an agent that crashed in mid turn stays down
 // with its work unsaved, or is started again for work it pushed long ago.
@@ -183,15 +183,7 @@ func TestADownAgentsWorkIsWhatItsLastTurnLeft(t *testing.T) { //nolint:parallelt
 	if fl == nil {
 		t.Fatal(code)
 	}
-	var down []plan.Agent
-	for _, a := range fl.Roster.Agents {
-		if strings.HasPrefix(a.Name, "builder-") {
-			down = append(down, plan.Agent{Name: a.Name, OnDemand: true})
-		}
-	}
-	if len(down) != 10 {
-		t.Fatalf("%d agents down, want 10", len(down))
-	}
+	down := downSince(t, fl, 10, time.Now().Add(-time.Hour))
 	holds := func(what string, want ...string) {
 		t.Helper()
 		var got []string
@@ -210,11 +202,6 @@ func TestADownAgentsWorkIsWhatItsLastTurnLeft(t *testing.T) { //nolint:parallelt
 			t.Fatal(err)
 		}
 	}
-	holds("a command", "builder-1", "builder-9")
-	if len(reads) != 0 {
-		t.Errorf("a command read the folders %v, want none", reads)
-	}
-
 	fl.AsRound()
 	folders["builder-0"] = spec.Worktree{Dirty: &one, Unpushed: &none}
 	holds("the first round, builder-1 clean by now and builder-9 not read yet", "builder-0")
@@ -235,7 +222,103 @@ func TestADownAgentsWorkIsWhatItsLastTurnLeft(t *testing.T) { //nolint:parallelt
 	}
 
 	fl.Watching = false
+	clear(reads)
 	holds("a command, from the rows the rounds left", "builder-0", "builder-3", "builder-9")
-	swap(t, &EngineShown, nil)
-	holds("a command with no Engine")
+	if len(reads) != 0 {
+		t.Errorf("a command read the folders %v, want none", reads)
+	}
+}
+
+// downSince is the fleet's builders, want of them, down since a run begun at.
+func downSince(t *testing.T, fl *crew, want int, at time.Time) []loop.Down {
+	t.Helper()
+	var down []loop.Down
+	for _, a := range fl.Roster.Agents {
+		if strings.HasPrefix(a.Name, "builder-") {
+			down = append(down, loop.Down{Name: a.Name, OnDemand: true, RanAt: at})
+		}
+	}
+	if len(down) != want {
+		t.Fatalf("%d agents down, want %d", len(down), want)
+	}
+	return down
+}
+
+// A command reads the folder of each down agent whose row was told nothing
+// since its last run, 8 at most, whether its row is older or missing, or no
+// Engine answers. Of nine, the plan names the one not read, and it is another
+// one in another minute.
+//
+// What it costs when this fails: skein fleet start leaves an agent down that
+// went down holding work, or leaves the same one unread every time.
+func TestACommandReadsTheFoldersNoRoundHasRead(t *testing.T) { //nolint:paralleltest // it swaps the package's seams
+	p := newProject(t, heldFleet(9))
+	now := time.Now().Truncate(time.Minute)
+	swap(t, &fleetNow, func() time.Time { return now })
+	swap(t, &untrusted, func(context.Context, paths.Dirs, string) string { return "" })
+	ran, one, none := now.Add(-3*time.Hour), 1, 0
+	for i := range 9 {
+		if err := ledger.Append(envDirs(t), ledger.Line{At: ran, Project: "acme", Agent: "builder-" + strconv.Itoa(i), Action: ledger.Started, Reason: "declared, not running"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	engine := &storedShown{}
+	reads := map[string]int{}
+	swap(t, &gitRead, func(_ context.Context, dir string) (spec.Worktree, error) {
+		reads[filepath.Base(dir)]++
+		return spec.Worktree{Dirty: &one, Unpushed: &none}, nil
+	})
+	dryRun(t, true)
+	// planned is the agents a command's plan names as unread, by name.
+	planned := func() (unread []string) {
+		t.Helper()
+		clear(reads)
+		fl, code := openFleet(envDirs(t), p.file)
+		if fl == nil {
+			t.Fatal(code)
+		}
+		capture(t, func() int { fl.read(t.Context()); return 0 })
+		for name, o := range fl.World.Observed {
+			switch {
+			case o.LiveUnread != "" && o.Live != "" || o.LiveUnread != "" && reads[name] > 0:
+				t.Errorf("%s was read, and is said to be unread: %q", name, o.LiveUnread)
+			case o.LiveUnread != "":
+				unread = append(unread, name)
+			case strings.HasPrefix(name, "builder-") && o.Live == "":
+				t.Errorf("%s holds work and the command found none, and did not say it is unread", name)
+			}
+		}
+		return unread
+	}
+	for what, shown := range map[string]func(string) spec.ShownAgents{
+		"no row":    func(string) spec.ShownAgents { return engine },
+		"no Engine": nil,
+	} {
+		swap(t, &EngineShown, shown)
+		left := map[string]bool{}
+		for range 60 {
+			unread := planned()
+			if len(unread) != 1 || len(reads) != workAnew {
+				t.Fatalf("%s: a command read %d folders and named %v as unread, want %d and one", what, len(reads), unread, workAnew)
+			}
+			left[unread[0]] = true
+			now = now.Add(time.Minute)
+		}
+		if len(left) < 2 {
+			t.Errorf("%s: every command left %v unread", what, left)
+		}
+	}
+
+	// A row told in an earlier run is read over; one told since is taken.
+	swap(t, &EngineShown, func(string) spec.ShownAgents { return engine })
+	for i := range 9 {
+		at := ran.Add(time.Minute)
+		if i == 4 {
+			at = ran.Add(-time.Minute)
+		}
+		engine.rows = append(engine.rows, spec.AgentShown{Agent: "builder-" + strconv.Itoa(i), Work: &spec.ShownWork{Dirty: &one, Unpushed: &none, Why: "1 file is changed", At: at}})
+	}
+	if unread := planned(); len(unread) != 0 || len(reads) != 1 || reads["builder-4"] != 1 {
+		t.Errorf("a command read %v and named %v as unread, want builder-4 read alone", reads, unread)
+	}
 }

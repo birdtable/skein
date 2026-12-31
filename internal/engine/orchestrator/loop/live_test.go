@@ -29,7 +29,7 @@ func (h liveHost) Log() (Log, error) { return h.log, h.err }
 
 // The live work of a down on-demand agent: a commit its folder was last read
 // to hold unpushed, never its ticket. A folder that could not be read, or was
-// not read yet, is no live work; an agent running or held down by a person is
+// not read yet, starts nothing and is said to be unread; an agent running or held down by a person is
 // not asked about; and an unread log or a restart turned off asks nothing.
 //
 // What it costs when this fails: an agent that crashed mid-ticket stays
@@ -48,8 +48,11 @@ func TestTheLiveWorkOfADownAgentIsItsUnsavedWork(t *testing.T) {
 	}
 	zero, one := 0, 1
 	var asked []string
-	c := &Crew{Agents: agents, DownWork: func(_ context.Context, down []plan.Agent) map[string]*spec.ShownWork {
+	c := &Crew{Agents: agents, DownWork: func(_ context.Context, down []Down) map[string]*spec.ShownWork {
 		for _, a := range down {
+			if !a.RanAt.Equal(at.Add(-time.Hour)) {
+				t.Errorf("%s: asked with its last run at %v", a.Name, a.RanAt)
+			}
 			asked = append(asked, a.Name)
 		}
 		return map[string]*spec.ShownWork{
@@ -62,9 +65,13 @@ func TestTheLiveWorkOfADownAgentIsItsUnsavedWork(t *testing.T) {
 	w := world()
 	c.observeLive(t.Context(), &w, liveHost{log: liveLog{at: at}})
 	want := map[string]string{"builder-2": "1 commit not pushed"}
+	unread := map[string]string{"builder-1": "not read since its last run", "builder-3": "git status could not be read"}
 	for _, a := range agents {
 		if got := w.Observed[a.Name].Live; got != want[a.Name] {
 			t.Errorf("%s: live %q, want %q", a.Name, got, want[a.Name])
+		}
+		if got := w.Observed[a.Name].LiveUnread; got != unread[a.Name] {
+			t.Errorf("%s: unread %q, want %q", a.Name, got, unread[a.Name])
 		}
 	}
 	if want := []string{"builder-1", "builder-2", "builder-3", "clean"}; !slices.Equal(asked, want) {

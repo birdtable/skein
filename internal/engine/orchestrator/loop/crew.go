@@ -65,9 +65,9 @@ type Crew struct {
 	// the disk floor began to wait there, kept across its rounds, so one wait
 	// asks the Engine's prune for one run.
 	DiskWaits map[string]time.Time
-	// DownWork is the unsaved work last read of each of down, agents that
-	// went down, by name: none for one not read yet. nil says none.
-	DownWork func(ctx context.Context, down []plan.Agent) map[string]*spec.ShownWork
+	// DownWork is the unsaved work read of each of down since its last run,
+	// by name: none for one not read since. nil reads nothing.
+	DownWork func(ctx context.Context, down []Down) map[string]*spec.ShownWork
 	// Again reads one agent again just before a park or a stand-down acts
 	// on what the crew read of it (again.go); nil reads nothing again.
 	Again ReadAgain

@@ -7,14 +7,21 @@ package loop
 
 import (
 	"context"
+	"time"
 
 	"github.com/birdtable/skein/internal/plan"
 )
 
+// A Down is an on-demand agent that went down, and when its last run began.
+type Down struct {
+	plan.Agent
+	RanAt time.Time
+}
+
 // observeLive puts on each on-demand agent that went down, and that nothing a
 // person or a lead asked holds down, the live work it still holds (DownWork).
-// Only work read as there counts: an unread folder is no live work, though it
-// holds a stop (R3, R5). An agent with no start on the log never went down. A
+// Only work read as there starts it again. A folder not read is said to be so
+// (LiveUnread), never taken as holding none (R5). An agent with no start on the log never went down. A
 // log that can't be read, or a restart the roster turned off, asks nothing, so
 // nothing restarts.
 func (c *Crew) observeLive(ctx context.Context, w *plan.World, h Host) {
@@ -25,7 +32,7 @@ func (c *Crew) observeLive(ctx context.Context, w *plan.World, h Host) {
 	if err != nil {
 		return
 	}
-	var down []plan.Agent
+	var down []Down
 	for _, a := range c.Agents {
 		o := w.Observed[a.Name]
 		if !c.mayRevive(a, o) {
@@ -36,7 +43,7 @@ func (c *Crew) observeLive(ctx context.Context, w *plan.World, h Host) {
 		}
 		w.Observed[a.Name] = o
 		if !o.RanAt.IsZero() {
-			down = append(down, a)
+			down = append(down, Down{Agent: a, RanAt: o.RanAt})
 		}
 	}
 	if len(down) == 0 || c.DownWork == nil {
@@ -44,11 +51,16 @@ func (c *Crew) observeLive(ctx context.Context, w *plan.World, h Host) {
 	}
 	work := c.DownWork(ctx, down)
 	for _, a := range down {
-		if s := work[a.Name]; s != nil && (counted(s.Dirty) || counted(s.Unpushed)) {
-			o := w.Observed[a.Name]
+		o := w.Observed[a.Name]
+		switch s := work[a.Name]; {
+		case s == nil:
+			o.LiveUnread = "not read since its last run"
+		case counted(s.Dirty) || counted(s.Unpushed):
 			o.Live = s.Why
-			w.Observed[a.Name] = o
+		case s.Dirty == nil || s.Unpushed == nil:
+			o.LiveUnread = s.Why
 		}
+		w.Observed[a.Name] = o
 	}
 }
 
