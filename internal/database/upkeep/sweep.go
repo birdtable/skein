@@ -127,7 +127,7 @@ func (k *Keeper) sweepDetail(ctx context.Context, name string, db io.Closer, rul
 func (k *Keeper) ledgerSwept(ctx context.Context, name string, db io.Closer, swept []spec.Swept, at time.Time, rule spec.SweepRule) (deleted int64) {
 	for _, s := range swept {
 		deleted += s.Deleted
-		line, err := ledger.SweptLine(k.Host, name, at, s, rule)
+		line, err := ledger.SweptLine(k.Host, name, k.By, at, s, rule)
 		if err == nil {
 			err = k.tell(ctx, name, db, line)
 		}

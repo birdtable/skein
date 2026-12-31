@@ -21,6 +21,9 @@ type Keeper struct {
 	Disk Disk
 	// Host is this machine's name on the ledger's chains and the sizes' rows.
 	Host string
+	// By is the program that does the upkeep, as a ledger line names it; "" is
+	// the Engine.
+	By string
 	// Rule is how long a fleet's database, or the machine's for "", keeps its
 	// detail, read among the open databases (RuleIn) again each Tick (a
 	// minute when 0), so a change takes no restart. nil sweeps nothing.

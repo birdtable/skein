@@ -3,6 +3,7 @@ package ledger
 // The line for a compaction of a database's file after its sweep.
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"time"
@@ -31,11 +32,17 @@ const byEngine = "engine"
 // engineLine is machine's line, with no place on its chain yet, for what the
 // Engine did to project's database at at.
 func engineLine(machine, project string, at time.Time, action, reason string) ([]byte, error) {
-	return json.Marshal(Line{Machine: machine, At: at.UTC(), Project: project, Action: action, By: byEngine, Reason: reason})
+	return programLine(machine, project, byEngine, at, action, reason)
 }
 
 // CompactedLine is machine's line, with no place on its chain yet, that says
-// what a compaction of project's database did at at, or why it did not.
-func CompactedLine(machine, project string, at time.Time, c spec.Compacted, err error) ([]byte, error) {
-	return engineLine(machine, project, at, Compacted, CompactedReason(c, err))
+// what a compaction of project's database by the program by, the Engine for
+// "", did at at, or why it did not.
+func CompactedLine(machine, project, by string, at time.Time, c spec.Compacted, err error) ([]byte, error) {
+	return programLine(machine, project, by, at, Compacted, CompactedReason(c, err))
+}
+
+// programLine is engineLine for what the program by did, the Engine for "".
+func programLine(machine, project, by string, at time.Time, action, reason string) ([]byte, error) {
+	return json.Marshal(Line{Machine: machine, At: at.UTC(), Project: project, Action: action, By: cmp.Or(by, byEngine), Reason: reason})
 }

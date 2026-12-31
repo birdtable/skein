@@ -3,6 +3,7 @@
 package upkeep
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -38,21 +39,22 @@ func (d Databases) Restore(ctx context.Context, name, backup string) (string, er
 	if err != nil {
 		return kept, err
 	}
-	if err := writeGap(ctx, path, d.Host, name, found[i].At); err != nil {
+	// Whoever asked may have gone, and the line is still owed.
+	if err := d.writeGap(context.WithoutCancel(ctx), path, name, found[i].At); err != nil {
 		return kept, fmt.Errorf("restored, the replaced database kept at %s, but its history has no line for the gap: %w", kept, err)
 	}
 	return kept, nil
 }
 
 // writeGap adds to the ledger of the closed database at path, restored from a
-// backup taken at taken, one line on machine's chain that says so.
-func writeGap(ctx context.Context, path, machine, project string, taken time.Time) (err error) {
+// backup taken at taken, one line on this machine's chain that says so.
+func (d Databases) writeGap(ctx context.Context, path, project string, taken time.Time) (err error) {
 	db, err := store.OpenWriter(ctx, path)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, db.Close()) }()
-	b, err := json.Marshal(ledger.Line{Machine: machine, At: time.Now().UTC(), Project: project, Action: ledger.Gap, By: "engine",
+	b, err := json.Marshal(ledger.Line{Machine: d.Host, At: time.Now().UTC(), Project: project, Action: ledger.Gap, By: cmp.Or(d.By, "engine"),
 		Reason: "restored from the backup of " + taken.UTC().Format(time.RFC3339) + ": what was written since is not in this record"})
 	if err != nil {
 		return err

@@ -4,16 +4,22 @@ package main
 
 import (
 	"bufio"
+	"bytes"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/adapters/databaseclient"
 	engineprogram "github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/database/store"
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -52,18 +58,11 @@ func TestADamagedFileStopsNoOther(t *testing.T) {
 	}
 }
 
-// A person's order over the socket backs a database up and compacts it, and
-// the newest backup of a fleet whose file is damaged is named all the same.
-//
-// What it costs when this fails: no backup can be ordered of the program that
-// holds the databases, or a person with a damaged file isn't told of the
-// backup that would mend it.
-func TestAPersonOrdersABackupAndACompaction(t *testing.T) {
-	t.Parallel()
-	h := newHome(t)
-	c, _ := up(t, h.starter(t))
-	folder := filepath.Join(filepath.Dir(h.dirs.State), "backups")
-	order := func(name, what string, into any, args ...any) {
+// ordering has c do the order what for the database name, and reads its one
+// result into into.
+func ordering(t *testing.T, c *databaseclient.Program) func(name, what string, into any, args ...any) {
+	t.Helper()
+	return func(name, what string, into any, args ...any) {
 		t.Helper()
 		m := spec.DatabaseMessage{Version: spec.DatabaseMessagesVersion, Name: what}
 		for _, v := range args {
@@ -81,6 +80,20 @@ func TestAPersonOrdersABackupAndACompaction(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+}
+
+// A person's order over the socket backs a database up and compacts it, and
+// the newest backup of a fleet whose file is damaged is named all the same.
+//
+// What it costs when this fails: no backup can be ordered of the program that
+// holds the databases, or a person with a damaged file isn't told of the
+// backup that would mend it.
+func TestAPersonOrdersABackupAndACompaction(t *testing.T) {
+	t.Parallel()
+	h := newHome(t)
+	c, _ := up(t, h.starter(t))
+	folder := filepath.Join(filepath.Dir(h.dirs.State), "backups")
+	order := ordering(t, c)
 	var made, last spec.DatabaseBackup
 	order("machine", "Backup", &made, folder, 1)
 	if _, err := os.Stat(made.Path); err != nil || made.Error != "" {
@@ -110,6 +123,77 @@ func TestAPersonOrdersABackupAndACompaction(t *testing.T) {
 	}
 	if order("fleet-acme", "LastBackup", &last, folder); last.Path != older {
 		t.Errorf("the damaged fleet's newest backup is %+v, want %s", last, older)
+	}
+}
+
+// With no Engine, a person restores a fleet whose file is damaged from its
+// backup, and then exports and checks it. Its ledger says what is missing
+// since the backup and that it was exported, both by this program.
+//
+// What it costs when this fails: a fleet with a damaged database can't be
+// mended while the Engine is down, or its record hides that days are missing.
+func TestAPersonRestoresADamagedFleet(t *testing.T) {
+	t.Parallel()
+	h := newHome(t)
+	file, err := h.dirs.FleetDatabase("acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	db, err := store.OpenWriter(t.Context(), file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	c, _ := up(t, h.starter(t))
+	order := ordering(t, c)
+	var made spec.DatabaseBackup
+	order("fleet-acme", "Backup", &made, filepath.Join(filepath.Dir(h.dirs.State), "backups"), 1)
+
+	var kept string
+	order("fleet-acme", "Restore", &kept, made.Path) // while it is open
+	if err := os.WriteFile(file, []byte(strings.Repeat("not a database\n", 1000)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	order("fleet-acme", "Restore", &kept, made.Path)
+	if was, err := os.ReadFile(kept); err != nil || !strings.HasPrefix(string(was), "not a database") {
+		t.Errorf("the damaged file is not kept at %q: %v", kept, err)
+	}
+
+	var exported spec.EngineExported
+	if order("fleet-acme", "Export", &exported, "first"); len(exported.Tables) == 0 {
+		t.Errorf("the export is %+v, want its tables", exported)
+	}
+	var checked spec.DatabaseChecked
+	order("fleet-acme", "Check", &checked)
+	ledgerRows := int64(0)
+	for _, table := range checked.Tables {
+		if table.Error != "" {
+			t.Errorf("the restored %s can't be read: %s", table.Table, table.Error)
+		}
+		if table.Table == "ledger" {
+			ledgerRows = table.Rows
+		}
+	}
+	var lines bytes.Buffer
+	if err := databaseclient.New(c.To("fleet-acme"), "a test").LedgerLines(t.Context(), "", &lines); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for raw := range bytes.Lines(lines.Bytes()) {
+		var l ledger.Line
+		if err := json.Unmarshal(raw, &l); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, l.Action+" by "+l.By)
+	}
+	want := []string{ledger.Gap + " by " + spec.DatabaseProgram, ledger.Exported + " by " + spec.DatabaseProgram}
+	if !slices.Equal(got, want) || ledgerRows != int64(len(want)) {
+		t.Errorf("its ledger has %d rows and says %q, want %q", ledgerRows, got, want)
 	}
 }
 

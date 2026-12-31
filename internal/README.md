@@ -67,8 +67,10 @@ If you're looking for something, start here.
     database/upkeep/ the care of the databases: a backup, a restore with its gap line in the
                  ledger, an export and the bytes each takes; and keeper.go's standing backup,
                  sweep of old rows, size limit, compaction and measures over the databases a
-                 program holds; and order.go, a backup, the newest backup or a compaction as
-                 skein-database is ordered one; Keeper.Keep runs the sweep, the backup and the
+                 program holds; and order.go, a backup, the newest backup, a compaction, an
+                 export, a restore or a check (every table read whole) as
+                 skein-database is ordered one, each ledger line naming the program
+                 that did it; Keeper.Keep runs the sweep, the backup and the
                  measures side by side for skein-database. It imports the store and the ledger's
                  lines and nothing of the Engine, whose one port (engine/host/process Upkeep) its Keeper fills
     kernel/tickets/ a ticket state read through a seam the binary fills in (B-631)
@@ -251,7 +253,9 @@ same session.
                  where.go, the one place a transcript's path is made
     database/process/   skein-database's life: the user's one database lock, its socket through
                  go-socket's listen, an open of each database once for all who ask, a broken one
-                 named with its reason, no database closed under an order of upkeep, the
+                 named with its reason, no database closed under an order of upkeep, a
+                 restore that waits for whoever uses its database, closes it, and opens
+                 the restored one, told on the stream as replaced (replace.go), the
                  upkeep on its schedule over the databases whose settings the connected
                  Engine said are right (spec.DatabaseSettled, keep.go), and its
                  end once its rest has passed with no connection

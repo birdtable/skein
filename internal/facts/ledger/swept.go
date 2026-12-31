@@ -3,6 +3,7 @@ package ledger
 // The line for one detail table's sweep.
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"time"
@@ -26,8 +27,9 @@ func SweptReason(s spec.Swept, rule spec.SweepRule) string {
 }
 
 // SweptLine is machine's line, with no place on its chain yet, that says
-// what a sweep of project's database did to s's table at at, under rule.
-func SweptLine(machine, project string, at time.Time, s spec.Swept, rule spec.SweepRule) ([]byte, error) {
-	return json.Marshal(Line{Machine: machine, At: at.UTC(), Project: project, Action: Swept, By: byEngine,
+// what a sweep of project's database by the program by, the Engine for "", did
+// to s's table at at, under rule.
+func SweptLine(machine, project, by string, at time.Time, s spec.Swept, rule spec.SweepRule) ([]byte, error) {
+	return json.Marshal(Line{Machine: machine, At: at.UTC(), Project: project, Action: Swept, By: cmp.Or(by, byEngine),
 		Config: rule.Config, Reason: SweptReason(s, rule)})
 }
