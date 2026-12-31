@@ -88,7 +88,7 @@ func TestATurnEndedWithTheEngineStoppedReadsIdleAfterItsStart(t *testing.T) {
 			}
 		}
 	}
-	if says, ok := state.HookSays(got, spec.Yes); !ok || says.State != state.Idle {
+	if says, ok := state.HookSays(got); !ok || says.State != state.Idle {
 		t.Errorf("the session reads %q from its %s, want idle", says.State, got.Kind)
 	}
 }

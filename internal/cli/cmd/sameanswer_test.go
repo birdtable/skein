@@ -88,13 +88,25 @@ type said struct{ state, source string }
 // project, and acme's names the hook among its sources.
 func viewSays(t *testing.T, cfg read.Config, project string) map[string]said {
 	t.Helper()
+	s := snapshotOf(t, cfg, project)
+	if project == "acme" && !slices.Contains(s.Sources, api.FromHook) {
+		t.Errorf("acme's snapshot names no hook among its sources: %v", s.Sources)
+	}
+	return saidIn(s)
+}
+
+// snapshotOf is the view's live snapshot of project.
+func snapshotOf(t *testing.T, cfg read.Config, project string) api.Snapshot {
+	t.Helper()
 	s, err := read.New(cfg).Snapshot(context.Background(), project, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if project == "acme" && !slices.Contains(s.Sources, api.FromHook) {
-		t.Errorf("acme's snapshot names no hook among its sources: %v", s.Sources)
-	}
+	return s
+}
+
+// saidIn is each agent's state and source in s.
+func saidIn(s api.Snapshot) map[string]said {
 	out := map[string]said{}
 	for _, a := range s.Agents {
 		src := ""
