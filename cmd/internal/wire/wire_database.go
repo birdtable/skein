@@ -12,7 +12,10 @@ import (
 	"github.com/birdtable/skein/internal/adapters/databaseclient"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/edges"
+	"github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/cli/cmd"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/folder"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -29,7 +32,7 @@ func wireDatabase() {
 		log := filepath.Join(state, names.Engine, spec.DatabasePanicFile)
 		return databaseclient.Starter{
 			State: state,
-			Start: func() (spec.EngineStarted, error) { return proc.StartDatabase(program, log, nil) },
+			Start: func() (spec.EngineStarted, error) { return proc.StartDatabase(program, log, databaseArgs()) },
 			End:   proc.EndDatabase,
 		}.Step(ctx, databases, back, proc.StopDatabase)
 	}, recorder, databaseStepLink())
@@ -47,6 +50,21 @@ func wireDatabase() {
 			return p.Health(ctx)
 		},
 	}
+}
+
+// databaseArgs is what the machine file says skein-database is started with:
+// the defaults without a file, or with one that does not read, which the
+// commands' own reads of it say.
+func databaseArgs() []string {
+	var c roster.Machine
+	if d, err := readDirs(); err == nil {
+		if path, err := d.MachineFile(); err == nil {
+			if read, err := rostertree.ReadMachine(path); err == nil {
+				c = read
+			}
+		}
+	}
+	return engine.DatabaseArgs(c)
 }
 
 // databaseStepLink is the databases' step's row: skein-database started,

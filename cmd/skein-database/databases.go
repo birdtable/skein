@@ -6,6 +6,7 @@ import (
 	"context"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/birdtable/skein/internal/database/process"
 	"github.com/birdtable/skein/internal/database/store"
@@ -22,6 +23,7 @@ func (d databases) Open(ctx context.Context, name string) (io.Closer, error) {
 		if err != nil { // not a nil *Writer in an io.Closer
 			return nil, err
 		}
+		w.TellSlow(d.slow(name))
 		return w, nil
 	}
 	has, err := store.HasFleet(d.dirs, fleet)
@@ -47,7 +49,16 @@ func (d databases) fleet(ctx context.Context, fleet string) (io.Closer, error) {
 	if err != nil {
 		return nil, err
 	}
+	w.TellSlow(d.slow("fleet-" + fleet))
 	return w, nil
+}
+
+// slow says each write that held database's writer too long, since every
+// message behind it waited as long.
+func (d databases) slow(database string) func(what string, took time.Duration) {
+	return func(what string, took time.Duration) {
+		d.say("%s's writer was held %s by %s", database, took.Round(time.Millisecond), what)
+	}
 }
 
 // disk is what the upkeep reaches those databases' files through, on the

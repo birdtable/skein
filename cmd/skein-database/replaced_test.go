@@ -25,7 +25,7 @@ import (
 func inProcess(t *testing.T) (home, *databaseclient.Program) {
 	t.Helper()
 	h, sockets := newHome(t), testkit.ShortDir(t)
-	all := databases{dirs: h.dirs}
+	all := databases{dirs: h.dirs, say: t.Logf}
 	keeper := &upkeep.Keeper{Disk: all.disk("box"), Host: "box", By: spec.DatabaseProgram, Say: t.Logf, Rule: upkeep.RuleIn, Schedule: upkeep.ScheduleIn}
 	serving, ended := make(chan struct{}), make(chan error, 1)
 	ctx, stop := context.WithCancel(t.Context())
