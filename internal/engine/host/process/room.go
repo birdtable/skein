@@ -8,6 +8,18 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
+// Machine is what the machine's database keeps, as the door reaches it and
+// Config's HandMachine hands it over: each refused where the engine opened
+// no database of the machine.
+type Machine interface {
+	Room() (spec.MachineRoom, error)
+	JobHistory() (spec.JobHistory, error)
+	MachineEvents() (spec.MachineEvents, error)
+	Sizes() (spec.DatabaseSizes, error)
+}
+
+var _ Machine = (*Fleets)(nil)
+
 // Room is what the machine's agents and jobs hold of the things it shares,
 // in the machine's database, refused where the engine opened none.
 func (f *Fleets) Room() (spec.MachineRoom, error) {
