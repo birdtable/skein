@@ -98,6 +98,7 @@ func wireOwn(rows *ownRows, state, machine string) {
 	wireTranscripts()
 	wireProjects(state)
 	wireHolds(rows, state)
+	wirePorts(rows, state)
 	useInbox(rows, state, machine)
 }
 
