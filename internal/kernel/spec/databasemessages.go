@@ -27,14 +27,18 @@ func DatabaseReads() []string {
 	}
 }
 
-// DatabaseWrites are the Engine's writes that carry no condition: each
-// stores what it is given over whatever is there. A write whose answer
-// depends on what the database holds is named where its condition is.
+// DatabaseWrites are the Engine's writes that answer with nothing but their
+// refusal, so one sent again is stored once (SentWrite) and has nothing to
+// answer a second time. A write that answers with a value, or refuses with
+// what stands in its way, is named where that can cross.
 func DatabaseWrites() []string {
 	return []string{
 		// a fleet's database
-		"DropHostTimer", "DropStart", "PutBinding", "PutConfig", "PutHostTimer", "PutInstance", "PutLaunch",
-		"PutProbe", "PutTimer", "PutWait", "RemoveWait",
+		"DoneQueued", "DropHostTimer", "DropNotes", "DropShown", "DropStart", "HandNotes", "HoldMessage",
+		"HoldNote", "HoldQueued", "HoldStart", "PutAgentState", "PutAnchor", "PutAppLook", "PutBinding",
+		"PutConfig", "PutGiven", "PutHolds", "PutHostTimer", "PutInstance", "PutLaunch", "PutNotice",
+		"PutOrchestrator", "PutProbe", "PutQueued", "PutTimer", "PutWait", "RemoveWait", "SeeAgent",
+		"ShowAgents",
 		// the machine's
 		"KeepJobRun", "PutEngineRun", "PutProject", "PutUpkeepSettings", "ReleaseRoom",
 	}
