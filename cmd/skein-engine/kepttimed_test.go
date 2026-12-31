@@ -189,7 +189,7 @@ func TestAnEventStampedAfterARoundsMomentIsSeenByTheNext(t *testing.T) {
 		raw, err := spec.WriteDatabaseValue([]spec.LastHook{last})
 		return spec.DatabaseAnswer{Results: []json.RawMessage{raw}}, err
 	}).asFleet()
-	t.Cleanup(db.stop)
+	ends(t, db.database)
 	for i, want := range []spec.LastHook{working, ended, ended} {
 		to := now.Add(time.Duration(i) * 5 * time.Second)
 		got, err := db.LastHooks(t.Context(), spec.LastHooksAsk{Project: "acme", Kinds: []string{spec.SpoolToolBefore, spec.SpoolTurnEnd}, From: now.Add(-time.Hour), To: to})

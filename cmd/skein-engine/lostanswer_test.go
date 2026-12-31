@@ -3,9 +3,11 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -15,6 +17,23 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
+
+// ends stops db's queue as the test ends, and waits until it has: a refused
+// write is still being kept under the state folder once its caller has the
+// answer, and the test's folders are removed next.
+func ends(t *testing.T, db *database) {
+	t.Helper()
+	t.Cleanup(func() {
+		db.stop()
+		for {
+			_, err := db.q.Send(context.Background(), aWrite())
+			if err != nil && strings.Contains(err.Error(), "the queue of writes has stopped") {
+				return
+			}
+			db.q.Reopen() // a restore nobody read on from answers at once
+		}
+	})
+}
 
 // A write that was stored and whose answer was lost is sent again and refused
 // as there already, and what is held of its list is dropped all the same.
