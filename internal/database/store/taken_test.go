@@ -68,6 +68,73 @@ func TestAWriteWhosePlaceIsTakenIsToldTheRowThere(t *testing.T) {
 	refusedAs(t, err, spec.ErrNoticeExists, spec.ErrNoticeExists.Error()+": hub|stalled step 1 to operator on push")
 }
 
+// An ask's second answer, a denial with no allow to turn and a hold under a
+// person's stop are each told the row that stands, which stays as it was. A
+// write sent again is done, with nothing in its way, and the ports that say
+// nothing of it still say nothing.
+//
+// What it costs when this fails: who answered second believes its answer
+// decided, and who parked an agent believes a note can wake it.
+func TestAWriteThatLeavesARowStandingIsToldIt(t *testing.T) {
+	t.Parallel()
+	w, ctx, at := openChained(t), t.Context(), at0(t)
+
+	first := spec.HeldNote{Project: "acme", Machine: "box", Agent: "builder-2",
+		ID: "send-1", At: at, From: "lead", Text: "take the second", Decides: "builder-2|ask", Opinion: "arch"}
+	second := first
+	second.ID, second.From, second.Text, second.Opinion = "send-2", "hub", "take the first", ""
+	stands := &spec.AskAnswer{Ask: first.Decides, By: "lead", Opinion: "arch", At: at}
+	for _, c := range []struct {
+		name string
+		note spec.HeldNote
+		want *spec.AskAnswer
+	}{{"the first answer", first, nil}, {"the first sent again", first, nil}, {"a second answer", second, stands}} {
+		if got, err := w.KeepNote(ctx, c.note); err != nil || !reflect.DeepEqual(got.Stands, c.want) {
+			t.Errorf("%s: %+v (%v), want %+v to stand", c.name, got.Stands, err, c.want)
+		}
+	}
+	if held, err := w.HeldNotes(ctx, "acme", "box", "builder-2"); err != nil || len(held) != 2 {
+		t.Errorf("the inbox holds %d notes (%v), want both", len(held), err)
+	}
+
+	decision := func(id, outcome string) spec.Decision {
+		return spec.Decision{ID: id, Project: "acme", Machine: "box", Outcome: outcome, Asked: at}
+	}
+	for _, d := range []spec.Decision{decision("q1", spec.DecisionAllow), decision("q2", spec.DecisionUnread)} {
+		if err := w.PutDecision(ctx, d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 2 {
+		if err := w.TurnToDeny(ctx, decision("q1", spec.DecisionDeny)); err != nil {
+			t.Errorf("an allow turned to deny: %v", err)
+		}
+	}
+	for id, outcome := range map[string]string{"q2": spec.DecisionUnread, "q3": ""} {
+		err := w.TurnToDeny(ctx, decision(id, spec.DecisionDeny))
+		if way, _ := errors.AsType[*spec.DecisionInTheWay](err); way == nil || way.ID != id || way.Outcome != outcome {
+			t.Errorf("a denial of %s: %v, want %q in its way", id, err, outcome)
+		}
+		if err := w.DenyDecision(ctx, decision(id, spec.DecisionDeny)); err != nil {
+			t.Errorf("DenyDecision of %s: %v, want no error", id, err)
+		}
+	}
+
+	stop := spec.StopHold{Project: "acme", Agent: "hub", By: "stop", At: at}
+	park := func(agent string) spec.StopHold {
+		return spec.StopHold{Project: "acme", Agent: agent, By: "park", At: at, Reason: "parked"}
+	}
+	if stops, err := w.KeepHolds(ctx, []spec.StopHold{stop}, true); err != nil || stops != nil {
+		t.Errorf("a person's stop met %+v (%v), want nothing", stops, err)
+	}
+	if stops, err := w.KeepHolds(ctx, []spec.StopHold{park("builder-1"), park("hub")}, false); err != nil || !reflect.DeepEqual(stops, []spec.StopHold{stop}) {
+		t.Errorf("two parks met %+v (%v), want the stop of hub", stops, err)
+	}
+	if got, err := w.Holds(ctx, "acme"); err != nil || !reflect.DeepEqual(got, []spec.StopHold{park("builder-1"), stop}) {
+		t.Errorf("the holds are %+v (%v), want builder-1 parked and hub's stop as it was", got, err)
+	}
+}
+
 // refusedAs fails unless err is kind and reads want.
 func refusedAs(t *testing.T, err, kind error, want string) {
 	t.Helper()

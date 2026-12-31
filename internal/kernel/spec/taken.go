@@ -1,6 +1,9 @@
 package spec
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+)
 
 // The refusals of a write whose place is taken: each says the row that is
 // there, so who sent it can decide over that one without asking again.
@@ -35,3 +38,26 @@ func (e *NoticeTaken) Error() string {
 }
 
 func (*NoticeTaken) Unwrap() error { return ErrNoticeExists }
+
+// An AskAnswer is the answer an ask has: By gave it at At, and Opinion is the
+// agent whose opinion it took, "" for none. Its text is kept by digest alone.
+type AskAnswer struct {
+	Ask, By, Opinion string
+	At               time.Time
+}
+
+// A NoteKept is what became of a note put in an agent's inbox. Stands is the
+// answer its ask had already, nil where the note decides no ask or decided
+// this one: the note is held all the same, and decides nothing.
+type NoteKept struct{ Stands *AskAnswer }
+
+// A DecisionInTheWay is the refusal to turn an allow into a deny where the
+// decision ID says Outcome instead, "" where none has that id.
+type DecisionInTheWay struct{ ID, Outcome string }
+
+func (e *DecisionInTheWay) Error() string {
+	if e.Outcome == "" {
+		return fmt.Sprintf("no decision %s is kept", e.ID)
+	}
+	return fmt.Sprintf("the decision %s says %s, not %s", e.ID, e.Outcome, DecisionAllow)
+}
