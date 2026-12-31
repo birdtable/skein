@@ -126,14 +126,9 @@ func (p *Program) call(ctx context.Context, limit time.Duration, method, path st
 		limited, cancel = context.WithTimeout(ctx, limit)
 	}
 	defer cancel()
-	req, err := http.NewRequestWithContext(limited, method, "http://"+spec.DatabaseProgram+path, body)
+	req, err := request(limited, method, path, body)
 	if err != nil {
 		return err
-	}
-	req.Header.Set(spec.DatabaseWriterHeader, strconv.Itoa(os.Getpid()))
-	// skein sets SKEIN_AGENT in every session it starts.
-	if agent := os.Getenv("SKEIN_AGENT"); agent != "" { //nolint:forbidigo // who sends the message
-		req.Header.Set(spec.DatabaseAgentHeader, agent)
 	}
 	resp, err := next.RoundTrip(req)
 	if err != nil {
@@ -148,19 +143,40 @@ func (p *Program) call(ctx context.Context, limit time.Duration, method, path st
 		return unanswered(ctx, err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		var no spec.DatabaseProgramRefusal
-		if json.Unmarshal(b, &no) != nil || no.Error == "" {
-			no.Error = resp.Status
-		}
-		if resp.StatusCode == http.StatusBadRequest {
-			return &spec.DatabaseRefusal{Text: "skein-database refused: " + no.Error}
-		}
-		return fmt.Errorf("skein-database refused: %s", no.Error)
+		return refusal(resp, b)
 	}
 	if err := json.Unmarshal(b, into); err != nil {
 		return fmt.Errorf("skein-database's answer can't be read: %w", err)
 	}
 	return nil
+}
+
+// request is a request of the program's path, naming this process and the
+// agent whose session it runs in.
+func request(ctx context.Context, method, path string, body io.Reader) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, method, "http://"+spec.DatabaseProgram+path, body)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set(spec.DatabaseWriterHeader, strconv.Itoa(os.Getpid()))
+	// skein sets SKEIN_AGENT in every session it starts.
+	if agent := os.Getenv("SKEIN_AGENT"); agent != "" { //nolint:forbidigo // who sends the message
+		req.Header.Set(spec.DatabaseAgentHeader, agent)
+	}
+	return req, nil
+}
+
+// refusal is what the program said, in body, as it refused: a
+// spec.DatabaseRefusal where it could not read what it was sent.
+func refusal(resp *http.Response, body []byte) error {
+	var no spec.DatabaseProgramRefusal
+	if json.Unmarshal(body, &no) != nil || no.Error == "" {
+		no.Error = resp.Status
+	}
+	if resp.StatusCode == http.StatusBadRequest {
+		return &spec.DatabaseRefusal{Text: "skein-database refused: " + no.Error}
+	}
+	return fmt.Errorf("skein-database refused: %s", no.Error)
 }
 
 // unanswered is a call's err: the caller's own end and a permission refused

@@ -225,7 +225,8 @@ same session.
                  (spec.DatabaseMessage), over a send it is handed; nothing calls it yet. Program
                  is the program itself (cmd/skein-database): its health, an open, the Engine's word on the settings, and Starter.Up,
                  which starts it where none runs, never for an agent, waits where one ends, and
-                 ends one that hangs through adapters/proc's EndDatabase
+                 ends one that hangs through adapters/proc's EndDatabase. Program.EachMove hands
+                 one function every move its stream tells of, and to read all again at each opening
     database/answer/   the database's side of those messages: it calls the method one names
     adapters/engineclient/   spec.EngineDoor, spec.EngineRows and spec.EngineReads: a client of
                  skein-engine's socket, one request a call (Up, Own, LetGo, Await, the wait
