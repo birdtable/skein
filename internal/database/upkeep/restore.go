@@ -44,7 +44,7 @@ func (d Databases) Restore(ctx context.Context, name, backup string) (string, er
 // gapLine is the line of this machine's chain that says project was restored
 // from a backup taken at taken: which agents the replaced database kept from
 // starting, kept so here too, or why that is unread, and what the backup
-// still had to do, set aside.
+// still had to do and which of its notes no agent is given, set aside.
 func (d Databases) gapLine(project string, taken time.Time, done store.Restored) ([]byte, error) {
 	reason := "restored from the backup of " + taken.UTC().Format(time.RFC3339) + ": what was written since is not in this record"
 	switch {
@@ -63,6 +63,16 @@ func (d Databases) gapLine(project string, taken time.Time, done store.Restored)
 			work[i] = fmt.Sprintf("%s %s (queued %s)", q.Action, q.Agent, q.CreatedAt.UTC().Format(time.RFC3339))
 		}
 		reason += "; queued in the backup and set aside, not done: " + strings.Join(work, ", ")
+	}
+	if done.NotesUnread != nil && done.Unread == nil {
+		reason += fmt.Sprintf("; the notes sent and taken since are unread: %v", done.NotesUnread)
+	}
+	if len(done.Notes) > 0 {
+		notes := make([]string, len(done.Notes))
+		for i, n := range done.Notes {
+			notes[i] = fmt.Sprintf("%s to %s from %s (sent %s)", n.ID, n.Agent, n.From, n.At.UTC().Format(time.RFC3339))
+		}
+		reason += "; notes in the backup, not delivered since they may have been by now: " + strings.Join(notes, ", ")
 	}
 	return json.Marshal(ledger.Line{Machine: d.Host, At: time.Now().UTC(), Project: project, Action: ledger.Gap, By: cmp.Or(d.By, "engine"), Reason: reason})
 }
