@@ -24,11 +24,6 @@ import (
 // was stepped, before the record version the copy is at.
 const beforeStep = ".before-step-"
 
-// keptBefore is how many such copies of one database are kept, the highest
-// versions: the one a finished update left, and the one before it, which a
-// stop between two steps needs.
-const keptBefore = 2
-
 // openLive opens the database at path on share, stepped through all, the steps
 // of sc. One already there that has a step to take is copied whole beside
 // itself first, while closed: with no copy no step is made, and where a step
@@ -108,8 +103,8 @@ func versionOf(ctx context.Context, db *sql.DB) (at int, holds bool, err error) 
 }
 
 // keepBefore copies the closed database at path, at version at, beside itself,
-// over an older copy of the same version, and removes the copies past
-// keptBefore. A log still there holds writes the file does not, so then
+// over an older copy of the same version, and removes the copies dropBefore
+// names. A log still there holds writes the file does not, so then
 // nothing is copied.
 func keepBefore(path string, at int) (kept string, err error) {
 	if _, err := os.Lstat(path + ".wal"); err == nil {
@@ -126,7 +121,7 @@ func keepBefore(path string, at int) (kept string, err error) {
 	if err := atomicfile.FileFrom(kept, f, atomicfile.Mode(0o600)); err != nil {
 		return "", err
 	}
-	return kept, dropBefore(path)
+	return kept, dropBefore(path, at)
 }
 
 // putBefore gives the copy kept the place of the closed database at path. The
@@ -138,23 +133,26 @@ func putBefore(kept, path string) error {
 	return move(kept, path)
 }
 
-// dropBefore removes the copies of the database at path past keptBefore,
-// the lowest versions first.
-func dropBefore(path string) error {
+// dropBefore removes the copies of the database at path but two: the one just
+// made, of version made, and of the others the highest version, which a stop
+// between two steps needs. The one just made stays whatever the others are: a
+// database put back from an older backup is below copies already there, and
+// its step is undone from its own.
+func dropBefore(path string, made int) error {
 	entries, err := os.ReadDir(filepath.Dir(path))
 	if err != nil {
 		return err
 	}
-	var at []int
+	var others []int
 	for _, e := range entries {
 		if v, ok := strings.CutPrefix(e.Name(), filepath.Base(path)+beforeStep); ok {
-			if n, err := strconv.Atoi(v); err == nil {
-				at = append(at, n)
+			if n, err := strconv.Atoi(v); err == nil && n != made {
+				others = append(others, n)
 			}
 		}
 	}
-	slices.Sort(at)
-	for _, n := range at[:max(0, len(at)-keptBefore)] {
+	slices.Sort(others)
+	for _, n := range others[:max(0, len(others)-1)] {
 		if err := os.Remove(path + beforeStep + strconv.Itoa(n)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}

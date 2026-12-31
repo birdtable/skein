@@ -176,8 +176,8 @@ check. Only a person applies a restore.
 **Before an update changes a database.** A newer skein may add tables and columns to the databases an older one
 wrote. Before the first such change it copies the whole database beside itself, as `<database>.before-step-<version>`,
 the version being the one `skein doctor` names. With no room for the copy, nothing is changed and the database is not
-opened. If a change fails, the copy goes back in place, so the older skein still opens it. The newest two copies of each
-database stay.
+opened. If a change fails, the copy goes back in place, so the older skein still opens it. Two copies of each
+database stay: the one just made and the newest other.
 
 ## Which roster a command reads
 

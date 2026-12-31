@@ -156,7 +156,7 @@ func TestTheNewestTwoCopiesAreKept(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := dropBefore(p); err != nil {
+	if err := dropBefore(p, 10); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(p + beforeStep + "2"); !os.IsNotExist(err) {
@@ -164,5 +164,42 @@ func TestTheNewestTwoCopiesAreKept(t *testing.T) {
 	}
 	if got := copiesOf(t, p); !slices.Equal(got, []string{"10", "10.part", "9", "x"}) {
 		t.Errorf("what is left is %v, want the copies of 9 and 10 and what is no copy", got)
+	}
+}
+
+// A database below the copies already beside it, as one put back from an older
+// backup is, keeps the copy its own step is undone from.
+//
+// What it costs when this fails: the step runs with no copy, and one that
+// fails leaves a person's history half changed with nothing to put back.
+func TestTheCopyJustMadeStaysBesideHigherOnes(t *testing.T) {
+	t.Parallel()
+	for _, o := range openers() {
+		t.Run(o.name, func(t *testing.T) {
+			t.Parallel()
+			p, all := older(t, o, paths.Dirs{State: isolate.TempDir(t)}, 3)
+			for _, v := range []string{"5", "7"} {
+				if err := os.WriteFile(p+beforeStep+v, nil, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			bad := append(slices.Clone(all), migrate.Step{Version: len(all) + 1, Statements: []string{"ALTER TABLE no_such_table ADD COLUMN a BIGINT"}})
+			if _, _, err := openLive(t.Context(), p, spec.FleetShare(), o.sc, bad); err == nil || !strings.Contains(err.Error(), "put back as it was") {
+				t.Fatalf("the open says %v, want that the database was put back", err)
+			}
+			if n := numberAt(t, p, o.count); n != 1 {
+				t.Errorf("it holds %d of the older skein's row, want 1", n)
+			}
+			db, hot, err := openLive(t.Context(), p, spec.FleetShare(), o.sc, all)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := closeBounded(p, hot.within(), db); err != nil {
+				t.Fatal(err)
+			}
+			if got := copiesOf(t, p); !slices.Equal(got, []string{"3", "7"}) {
+				t.Errorf("the copies are of %v, want the one just made, 3, and the newest other, 7", got)
+			}
+		})
 	}
 }
