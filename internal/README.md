@@ -228,6 +228,8 @@ same session.
                  which starts it where none runs, never for an agent, waits where one ends, and
                  ends one that hangs through adapters/proc's EndDatabase. Program.EachMove hands
                  one function every move its stream tells of, and to read all again at each opening
+    database/queries/  each shared question of those databases, by name, with what its answer
+                       covers; reads alone
     database/answer/   the database's side of those messages: it calls the method one names
     adapters/engineclient/   spec.EngineDoor, spec.EngineRows and spec.EngineReads: a client of
                  skein-engine's socket, one request a call (Up, Own, LetGo, Await, the wait
