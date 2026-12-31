@@ -3,8 +3,12 @@ package databaseclient_test
 import (
 	"context"
 	"errors"
+	"io"
+	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/adapters/databaseclient"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -64,5 +68,33 @@ func TestUpHasTheProgramRunAgainForACall(t *testing.T) {
 				t.Errorf("Up was called %d times and the program asked %d times, want %d and %d", ups, len(asked()), c.ups, c.ask)
 			}
 		})
+	}
+}
+
+// A write the program takes and never answers is sent again within seconds,
+// not after the minute an open may take.
+//
+// What it costs when this fails: a program that hangs once has every guarded
+// tool call refused for a minute, since each gives up long before the write
+// is tried again.
+func TestAWriteThatHangsIsSoonSentAgain(t *testing.T) {
+	t.Parallel()
+	var asked, ups atomic.Int32
+	p := serving(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body) // read whole, so that its context ends when the client leaves
+		if asked.Add(1) == 1 {
+			<-r.Context().Done()
+			return
+		}
+		_, _ = io.WriteString(w, "{}") // a client that left is not this test's
+	})
+	p.Up = func(context.Context) error { ups.Add(1); return nil }
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second) // under an open's minute, over any load
+	defer cancel()
+	if _, err := p.To(spec.MachineDatabaseName)(ctx, spec.DatabaseMessage{Name: "PutProject"}); err != nil {
+		t.Fatalf("the write ended on %v, want it sent again and answered", err)
+	}
+	if asked.Load() != 2 || ups.Load() != 1 {
+		t.Errorf("it was sent %d times with %d looks at the program, want 2 and 1", asked.Load(), ups.Load())
 	}
 }

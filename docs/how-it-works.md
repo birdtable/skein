@@ -148,7 +148,10 @@ Only the hooks that need the Engine refuse instead, and they are one list in the
 (`needsTheEngine` in `internal/hook`): the closed guards, gate and ask, since a push or an
 answer past them can't be taken back. They say "skein's Engine is running but didn't answer
 in 40 s, so this tool call is refused and nothing ran. Nothing needs starting: try the call
-again." Where the lock can't be read, the refusal says so and to try again. A down Engine, a
+again." The Engine gives a closed guard's answer once skein-database has confirmed the decision's
+row. Without that word 5 s before the hook gives up, or once skein-database is given up on, it
+gives none, the call is refused, and where the row says allow a deny is sent right behind it.
+Where the lock can't be read, the refusal says so and to try again. A down Engine, a
 fleet never set up on this machine and a tool call that can't be read refuse every tool call.
 `skein doctor` says how many tool calls in the last hour went ahead without the Engine's
 answer and how many were refused for want of it, by token.

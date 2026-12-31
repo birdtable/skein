@@ -28,6 +28,31 @@ import (
 // for ""; asked is their queries so far.
 func answering(t *testing.T, answers ...string) (p *databaseclient.Program, asked func() []string) {
 	t.Helper()
+	var (
+		mu      sync.Mutex
+		queries []string
+	)
+	p = serving(t, func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		queries = append(queries, r.URL.RawQuery)
+		status, body, _ := strings.Cut(answers[min(len(queries), len(answers))-1], " ")
+		if status == "" {
+			panic(http.ErrAbortHandler)
+		}
+		w.WriteHeader(map[string]int{"200": 200, "400": 400, "503": 503}[status])
+		_, _ = io.WriteString(w, body) // a reader that hung up is not this test's
+	})
+	return p, func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(queries)
+	}
+}
+
+// serving is a program that answers each call with answer.
+func serving(t *testing.T, answer http.HandlerFunc) *databaseclient.Program {
+	t.Helper()
 	state := isolate.TempDir(t)
 	addr, err := listen.Local(testkit.ShortDir(t), "s")
 	if err != nil {
@@ -39,21 +64,7 @@ func answering(t *testing.T, answers ...string) (p *databaseclient.Program, aske
 	if err != nil {
 		t.Fatal(err)
 	}
-	var (
-		mu      sync.Mutex
-		queries []string
-	)
-	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		defer mu.Unlock()
-		queries = append(queries, r.URL.RawQuery)
-		status, body, _ := strings.Cut(answers[min(len(queries), len(answers))-1], " ")
-		if status == "" {
-			panic(http.ErrAbortHandler)
-		}
-		w.WriteHeader(map[string]int{"200": 200, "400": 400, "503": 503}[status])
-		_, _ = io.WriteString(w, body) // a reader that hung up is not this test's
-	}))
+	server := httptest.NewUnstartedServer(answer)
 	_ = server.Listener.Close()
 	server.Listener = l
 	server.Start()
@@ -66,13 +77,9 @@ func answering(t *testing.T, answers ...string) (p *databaseclient.Program, aske
 	if err := errors.Join(dir.Close(), write.File(record, []byte(addr+"\n"), write.Mode(0o600))); err != nil {
 		t.Fatal(err)
 	}
-	p = databaseclient.At(state)
+	p := databaseclient.At(state)
 	t.Cleanup(p.Close)
-	return p, func() []string {
-		mu.Lock()
-		defer mu.Unlock()
-		return slices.Clone(queries)
-	}
+	return p
 }
 
 // A reader asks a stopping program again, goes on after a break from the last

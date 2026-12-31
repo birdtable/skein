@@ -64,8 +64,8 @@ From source, with Go 1.27 or later:
 ```bash
 git clone https://github.com/birdtable/skein && cd skein
 go tool -modfile=tools/task.mod task build   # ./skein
-go build -o skein-engine ./cmd/skein-engine  # with cgo, for DuckDB
-go build -o skein-database ./cmd/skein-database  # the same
+go build -o skein-engine ./cmd/skein-engine
+go build -o skein-database ./cmd/skein-database  # with cgo, for DuckDB
 ```
 
 `go install github.com/birdtable/skein/cmd/skein@latest` gives `skein` alone, without
