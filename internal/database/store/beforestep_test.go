@@ -18,9 +18,12 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// older makes o's database as a skein whose last step was version left it,
+// olderAt is the record version older leaves a database at.
+const olderAt = 3
+
+// older makes o's database as a skein whose last step was olderAt left it,
 // with o's row in it, and is its path and all of today's steps.
-func older(t *testing.T, o opener, d paths.Dirs, version int) (string, []migrate.Step) {
+func older(t *testing.T, o opener, d paths.Dirs) (string, []migrate.Step) {
 	t.Helper()
 	p, err := o.path(d)
 	if err != nil {
@@ -33,7 +36,7 @@ func older(t *testing.T, o opener, d paths.Dirs, version int) (string, []migrate
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	db, hot, err := openLive(t.Context(), p, spec.FleetShare(), o.sc, all[:version])
+	db, hot, err := openLive(t.Context(), p, spec.FleetShare(), o.sc, all[:olderAt])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +72,7 @@ func TestAnOlderDatabaseIsCopiedBeforeItsStep(t *testing.T) {
 		t.Run(o.name, func(t *testing.T) {
 			t.Parallel()
 			d := paths.Dirs{State: isolate.TempDir(t)}
-			p, all := older(t, o, d, 3)
+			p, all := older(t, o, d)
 			if got := copiesOf(t, p); len(got) != 0 {
 				t.Fatalf("a database just made has the copies %v, want none", got)
 			}
@@ -108,13 +111,13 @@ func TestAStepThatFailsPutsTheDatabaseBack(t *testing.T) {
 		t.Run(o.name, func(t *testing.T) {
 			t.Parallel()
 			d := paths.Dirs{State: isolate.TempDir(t)}
-			p, all := older(t, o, d, 3)
+			p, all := older(t, o, d)
 			bad := append(slices.Clone(all), migrate.Step{Version: len(all) + 1, Statements: []string{"ALTER TABLE no_such_table ADD COLUMN a BIGINT"}})
 			_, _, err := openLive(t.Context(), p, spec.FleetShare(), o.sc, bad)
 			if err == nil || !strings.Contains(err.Error(), "put back as it was") || !strings.Contains(err.Error(), "step "+strconv.Itoa(len(bad))) {
 				t.Fatalf("the open says %v, want the step that failed and that the database was put back", err)
 			}
-			db, hot, err := openLive(t.Context(), p, spec.FleetShare(), o.sc, all[:3])
+			db, hot, err := openLive(t.Context(), p, spec.FleetShare(), o.sc, all[:olderAt])
 			if err != nil {
 				t.Fatalf("the older skein does not open it: %v", err)
 			}
@@ -133,7 +136,7 @@ func TestAStepThatFailsPutsTheDatabaseBack(t *testing.T) {
 func TestNoStepIsMadeWithoutACopy(t *testing.T) {
 	t.Parallel()
 	o := openers()[0]
-	p, all := older(t, o, paths.Dirs{State: isolate.TempDir(t)}, 3)
+	p, all := older(t, o, paths.Dirs{State: isolate.TempDir(t)})
 	inTheWay := filepath.Join(p+beforeStep+"3", "a")
 	if err := os.MkdirAll(inTheWay, 0o700); err != nil {
 		t.Fatal(err)
@@ -177,7 +180,7 @@ func TestTheCopyJustMadeStaysBesideHigherOnes(t *testing.T) {
 	for _, o := range openers() {
 		t.Run(o.name, func(t *testing.T) {
 			t.Parallel()
-			p, all := older(t, o, paths.Dirs{State: isolate.TempDir(t)}, 3)
+			p, all := older(t, o, paths.Dirs{State: isolate.TempDir(t)})
 			for _, v := range []string{"5", "7"} {
 				if err := os.WriteFile(p+beforeStep+v, nil, 0o600); err != nil {
 					t.Fatal(err)
