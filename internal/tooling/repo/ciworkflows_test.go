@@ -200,8 +200,8 @@ func holdCIJob(t *testing.T, name, job string, lines []string) {
 		}
 		w := strings.TrimSpace(l)
 		nightly := name == "long-runs.yml" && (job == "report" && (w == "issues: write" || w == "actions: write"))
-		// go-release's publish asks for contents: write, and a called workflow may not hold more than its caller
-		if name == "long-runs.yml" && job == "release-dry-run" && w == "contents: write" && ciKey(lines, "uses") != "" && !slices.ContainsFunc(lines, func(l string) bool { return strings.TrimSpace(l) == "steps:" }) {
+		// go-release's publish asks for contents: write and its signing job for the other two, and a called workflow may not hold more than its caller
+		if name == "long-runs.yml" && job == "release-dry-run" && slices.Contains([]string{"contents: write", "id-token: write", "attestations: write"}, w) && ciKey(lines, "uses") != "" && !slices.ContainsFunc(lines, func(l string) bool { return strings.TrimSpace(l) == "steps:" }) {
 			nightly = true
 		}
 		// the budget run's comment job writes a pull request and runs nothing of the ref it measures
@@ -563,7 +563,7 @@ func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 	for _, want := range []string{
 		"uses: birdtable/ci/.github/workflows/go-nightly.yml@",
 		"domains-file: gate/domains.txt", "race-file: gate/race.txt",
-		`os-pr: '["ubuntu-latest"]'`, `os-extra: '["macos-latest", "macos-26-intel"]'`,
+		`os-pr: '["ubuntu-latest"]'`, `os-extra: '["macos-latest", "macos-26-intel"]'`, "intel-day: tuesday",
 		"race: linux", "fuzztime: 1m", "only-if-moved: false",
 		// the suite three times shuffled: go-nightly's test jobs run go test -shuffle=on -count=3
 		"count: 3",

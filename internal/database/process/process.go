@@ -181,6 +181,7 @@ func (c Config) answers(all *databases, stream spec.EngineStream, eng *engine, k
 			eng.unsettle()
 		}
 	}
+	mux.Handle("POST "+spec.DatabaseQuestionPath, socket.Questions(c.asked(all)))
 	mux.HandleFunc("GET "+spec.DatabaseFootprintsPath, c.footprints(all))
 	mux.Handle("GET "+spec.DatabaseStreamPath, socket.Streams(stream))
 	mux.Handle("POST "+spec.DatabaseAskPath+"{"+spec.DatabaseAskName+"}", socket.Asks(open))

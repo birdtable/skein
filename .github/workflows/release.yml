@@ -17,8 +17,10 @@
 # with those notes (a draft for a test tag, a pre-release for a candidate) and reads it back. What
 # each job does and every setting: birdtable/ci docs/go-release.md.
 #
-# This file has one job, the call, with no steps of its own. Its token reads, but contents: write on
-# the call alone, which go-release.yml gives its publish job and no other.
+# This file has one job, the call, with no steps of its own. Its token reads, but on the
+# call alone contents: write, which go-release.yml gives its publish job and no other, and
+# id-token: write and attestations: write, which its signing job takes once it has one: a called
+# workflow gets no more than its caller grants, so they are here before it.
 #
 # Its only credential is its own GITHUB_TOKEN (R6: skein holds none): every module and tool it
 # fetches is public. birdtable/ci is called at main, so its fixes reach the next run; an outside
@@ -56,6 +58,8 @@ jobs:
   release:
     permissions:
       contents: write
+      id-token: write
+      attestations: write
       actions: read
     uses: birdtable/ci/.github/workflows/go-release.yml@main
     with:

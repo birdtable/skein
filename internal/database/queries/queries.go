@@ -5,7 +5,6 @@ package queries
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -16,17 +15,17 @@ import (
 
 // The names of the questions.
 const (
-	Fleets   = "fleets"
-	Agents   = "agents"
-	Agent    = "agent"
-	Computer = "computer"
-	Needs    = "needs"
-	History  = "history"
-	Usage    = "usage"
+	Fleets   = spec.QuestionFleets
+	Agents   = spec.QuestionAgents
+	Agent    = spec.QuestionAgent
+	Computer = spec.QuestionComputer
+	Needs    = spec.QuestionNeeds
+	History  = spec.QuestionHistory
+	Usage    = spec.QuestionUsage
 )
 
 // ErrUnknownName refuses a question, a fleet or an agent nothing is named.
-var ErrUnknownName = errors.New("unknown name")
+var ErrUnknownName = spec.ErrUnknownName
 
 // timeLimit is how long one question may read.
 const timeLimit = 5 * time.Second
@@ -53,42 +52,11 @@ type Databases struct {
 	Now   func() time.Time
 }
 
-// An Ask is one question by name, with what it needs named.
-type Ask struct {
-	Name    string    `json:"name"`
-	Fleet   string    `json:"fleet,omitempty"` // agents, agent, history and usage
-	Agent   string    `json:"agent,omitempty"` // agent
-	Since   time.Time `json:"since,omitzero"`  // history; a day back when zero
-	Actions []string  `json:"actions,omitempty"`
-}
+// Ask is one question.
+type Ask = spec.Question
 
-// Covers is what an answer is about, and what of that could not be read.
-type Covers struct {
-	Says   string   `json:"says"`
-	Fleets []string `json:"fleets,omitempty"` // those read
-	Unread []Unread `json:"unread,omitempty"`
-}
-
-// Unread is a fleet whose database was not read: nothing of it is counted.
-type Unread struct {
-	Fleet string `json:"fleet"`
-	Why   string `json:"why"`
-}
-
-// An Answer is what one question read, as of when, and what it covers. The
-// field its question fills is set; a row's own times say when it was written.
-type Answer struct {
-	Question string    `json:"question"`
-	AsOf     time.Time `json:"as_of"`
-	Covers   Covers    `json:"covers"`
-
-	Fleets   []FleetCounts     `json:"fleets,omitempty"`
-	Agents   []spec.AgentShown `json:"agents,omitempty"`
-	Computer *Machine          `json:"computer,omitempty"`
-	Needs    []Need            `json:"needs,omitempty"`
-	History  []Line            `json:"history,omitempty"`
-	Usage    *spec.FleetUsage  `json:"usage,omitempty"`
-}
+// Answer is what a question read.
+type Answer = spec.QuestionAnswer
 
 // A question is one of the named questions.
 type question struct {
@@ -127,7 +95,7 @@ func Answered(ctx context.Context, db Databases, a Ask) (Answer, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeLimit)
 	defer cancel()
-	out := Answer{Question: a.Name, AsOf: db.Now().UTC(), Covers: Covers{Says: all[i].says}}
+	out := Answer{Question: a.Name, AsOf: db.Now().UTC(), Covers: spec.QuestionCovers{Says: all[i].says}}
 	if err := all[i].read(ctx, db, a, &out); err != nil {
 		return Answer{}, fmt.Errorf("ask %s: %w", a.Name, err)
 	}

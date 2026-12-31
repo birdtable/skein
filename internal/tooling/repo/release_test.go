@@ -375,12 +375,14 @@ func permissionGrants(lines []string, indent int) map[string]string {
 }
 
 // release.yml's token is contents: read and actions: read, and its one job, the call of
-// go-release.yml, adds contents: write (it publishes the release) and actions: read (it reads the
-// runs it proves the tag by) and nothing else: no id-token, packages or other write.
+// go-release.yml, adds contents: write (it publishes the release), id-token: write and
+// attestations: write (its signing job's, one never without the other) and actions: read (it reads
+// the runs it proves the tag by) and nothing else: no packages or other write. The nightly's dry
+// run grants the same, or the same workflow would not start there.
 //
 // What it costs when this fails: the call that can write releases also writes what it was never
 // meant to, and the shared workflow's own permission rule is the only thing that stops it.
-func TestTheReleaseCallHoldsContentsWriteAndActionsReadAlone(t *testing.T) {
+func TestTheReleaseCallHoldsItsPublishAndSigningGrantsAlone(t *testing.T) {
 	t.Parallel()
 	wf := readRepoFile(t, ".github/workflows/release.yml")
 	lines := strings.Split(wf, "\n")
@@ -391,10 +393,14 @@ func TestTheReleaseCallHoldsContentsWriteAndActionsReadAlone(t *testing.T) {
 	if len(jobs) != 1 {
 		t.Fatalf("release.yml has %d jobs, want the one call", len(jobs))
 	}
+	want := map[string]string{"contents": "write", "id-token": "write", "attestations": "write", "actions": "read"}
 	for name, job := range jobs {
-		if got, want := permissionGrants(job, 4), map[string]string{"contents": "write", "actions": "read"}; !maps.Equal(got, want) {
+		if got := permissionGrants(job, 4); !maps.Equal(got, want) {
 			t.Errorf("release.yml's job %s holds %v, want %v", name, got, want)
 		}
+	}
+	if got := permissionGrants(ciJobs(readRepoFile(t, ".github/workflows/long-runs.yml"))["release-dry-run"], 4); !maps.Equal(got, want) {
+		t.Errorf("long-runs.yml's release-dry-run holds %v, want release.yml's %v", got, want)
 	}
 	// the reader sees an added grant and a missing block, so a pass above is not a blind one
 	extra := []string{"    permissions:", "      contents: write", "      actions: read", "      id-token: write", "    uses: x"}

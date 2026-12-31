@@ -128,13 +128,15 @@ func TestDataRestoreAsksForTheBackupsName(t *testing.T) {
 	taken := time.Now().UTC().Add(-3 * time.Hour).Truncate(time.Second)
 	name := func(at time.Time) string { return "fleet-acme-" + at.Format(spec.BackupStamp) }
 	newest, old := name(taken), name(taken.Add(-48*time.Hour))
+	machine := "machine-" + taken.Format(spec.BackupStamp)
 	if err := errors.Join(os.Mkdir(folder, 0o700), os.WriteFile(filepath.Join(folder, old), nil, 0o600),
 		os.WriteFile(file, []byte("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[agents]\nhub = { kind = \"lead\", repo = \"me/acme\" }\n"), 0o600)); err != nil {
 		t.Fatal(err)
 	}
 	after := `{"at":"` + time.Now().UTC().Format(time.RFC3339) + `"}` + "\n"
 	swap(t, &EngineBackups, func(string) spec.EngineBackups {
-		return &fakeBackups{made: []spec.DatabaseBackup{{Database: "fleet-acme", Path: filepath.Join(folder, newest), Taken: taken}}}
+		return &fakeBackups{made: []spec.DatabaseBackup{{Database: "fleet-acme", Path: filepath.Join(folder, newest), Taken: taken},
+			{Database: "machine", Path: filepath.Join(folder, machine), Taken: taken}}}
 	})
 	for _, c := range []struct {
 		name, agent, lines string
@@ -154,6 +156,7 @@ func TestDataRestoreAsksForTheBackupsName(t *testing.T) {
 		{name: "a name that is no backup's", o: RestoreOptions{Yes: true, Backup: "fleet-acme.duckdb"}, code: ending.Code(ending.Failed), says: []string{"no backup of acme's database"}},
 		{name: "a backup of another folder", o: RestoreOptions{Yes: true, Backup: filepath.Join(root, old)}, code: ending.Code(ending.Failed), says: []string{"no backup of acme's database"}},
 		{name: "no terminal", lines: after, code: ending.Code(ending.Usage), says: []string{"--backup " + newest + " --yes"}},
+		{name: "no terminal, the machine's", o: RestoreOptions{Machine: true}, code: ending.Code(ending.Usage), says: []string{"data restore --machine-db --backup " + machine + " --yes"}},
 		{name: "--dry-run", lines: after, o: RestoreOptions{Preview: true}, says: []string{"nothing restored", newest}},
 		{name: "--json", lines: after, o: RestoreOptions{JSON: true}, says: []string{`"linesSince": 1`, `"database": "fleet-acme"`}},
 		{name: "--json and --yes", o: RestoreOptions{JSON: true, Yes: true}, code: ending.Code(ending.Usage), says: []string{"drop --yes"}},
