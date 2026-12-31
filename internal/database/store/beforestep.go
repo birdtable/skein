@@ -79,7 +79,7 @@ func keptFirst(ctx context.Context, path string, share spec.DatabaseShare, last 
 	}
 	kept, err := keepBefore(path, at)
 	if err != nil {
-		return "", fmt.Errorf("it is at record version %d and was not stepped to %d, as it could not be copied first: %w", at, last, err)
+		return "", fmt.Errorf("%w: it is at version %d and could not be copied before its step to %d: %w", spec.ErrNotStepped, at, last, err)
 	}
 	return kept, nil
 }
@@ -88,12 +88,12 @@ func keptFirst(ctx context.Context, path string, share spec.DatabaseShare, last 
 // failed with why and whose close with closed, and is what to say of it.
 func undone(kept, path string, why, closed error) error {
 	if errors.Is(closed, spec.ErrNotClosed) {
-		return errors.Join(why, closed, fmt.Errorf("the database as it was is at %s", kept))
+		return errors.Join(spec.ErrNotStepped, why, closed, fmt.Errorf("the database as it was is at %s", kept))
 	}
 	if err := putBefore(kept, path); err != nil {
-		return errors.Join(why, fmt.Errorf("the database as it was is at %s, and could not be put back: %w", kept, err))
+		return errors.Join(spec.ErrNotStepped, why, fmt.Errorf("the database as it was is at %s, and could not be put back: %w", kept, err))
 	}
-	return fmt.Errorf("the database was put back as it was before the step: %w", why)
+	return fmt.Errorf("%w, and was put back as it was: %w", spec.ErrNotStepped, why)
 }
 
 // versionOf is the record version db is at, 0 for one from before versions,

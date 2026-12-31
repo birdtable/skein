@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"slices"
 
 	"github.com/birdtable/skein/internal/database/store"
@@ -15,6 +16,23 @@ import (
 // exporter is a database that exports itself to Parquet: a fleet's writer.
 type exporter interface {
 	Export(ctx context.Context, name string) (string, store.Manifest, error)
+}
+
+// AsItIs is the database name, one that does not open, to be read and not
+// written, for its export.
+func (d Databases) AsItIs(ctx context.Context, name string) (io.Closer, error) {
+	p, err := d.path(name)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := os.Stat(p); err != nil { // the store would make one
+		return nil, err
+	}
+	s, err := store.OpenAsItIs(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
 // Export writes db's tables to Parquet in a new folder name beside it, then

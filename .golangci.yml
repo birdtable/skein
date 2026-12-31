@@ -827,10 +827,22 @@ linters:
             - pkg: github.com/birdtable/skein
               desc: "skein-database's process: it imports the kernel, the record schema, the database's own packages and the ledger's facts"
           allow:
+            - github.com/birdtable/skein/internal/database/queries$
             - github.com/birdtable/skein/internal/database/process$
             - github.com/birdtable/skein/internal/database/socket$
             - github.com/birdtable/skein/internal/database/store$
             - github.com/birdtable/skein/internal/facts/ledger$
+            - github.com/birdtable/skein/internal/kernel
+            - github.com/birdtable/skein/schema
+        database-queries:
+          list-mode: lax
+          files: ["**/internal/database/queries/*.go", "!$test"]
+          deny:
+            - pkg: github.com/birdtable/skein
+              desc: "the databases' shared questions: they import the store and the kernel, nothing of the Engine and no transport"
+          allow:
+            - github.com/birdtable/skein/internal/database/queries$
+            - github.com/birdtable/skein/internal/database/store$
             - github.com/birdtable/skein/internal/kernel
             - github.com/birdtable/skein/schema
         database-socket:
@@ -840,6 +852,7 @@ linters:
             - pkg: github.com/birdtable/skein
               desc: "skein-database's socket: it imports the kernel and the answering side, never the store or upkeep, which reach it through what the process hands in"
           allow:
+            - github.com/birdtable/skein/internal/database/queries$
             - github.com/birdtable/skein/internal/database/socket$
             - github.com/birdtable/skein/internal/database/answer$
             - github.com/birdtable/skein/internal/kernel

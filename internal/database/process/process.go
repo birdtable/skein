@@ -267,7 +267,7 @@ func opened(all *databases, w http.ResponseWriter, r *http.Request, name string)
 }
 
 func refuse(w http.ResponseWriter, code int, err error) {
-	answer(w, code, spec.DatabaseProgramRefusal{Error: err.Error()})
+	answer(w, code, spec.DatabaseProgramRefusal{Kind: spec.RefusalOf(err).Kind, Error: err.Error()})
 }
 
 func answer(w http.ResponseWriter, code int, v any) {

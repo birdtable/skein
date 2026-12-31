@@ -52,16 +52,6 @@ func keepBinding(ctx context.Context, tx *sql.Tx, b spec.Binding) error {
 	return nil
 }
 
-// A StartBinder is what a session's start e makes of its agent's binding,
-// old as it was read with err: the binding to keep, whether to keep it, and
-// a note on what was kept, "" for none. The program hands it in
-// (BindStarts), since its rules are the hook's (hooks.BindAtStart).
-type StartBinder func(e spec.SpoolEvent, old spec.Binding, err error) (b spec.Binding, put bool, note string)
-
-// BindStarts has each session's start this writer is given keep its agent's
-// binding as b says, asked before the write is queued (putStart).
-func (w *Writer) BindStarts(b StartBinder) { w.starts.Store(&b) }
-
 // eventKept is whether an event of id is in the events. Only a start asks:
 // it writes the binding, which a start already kept must not write again; a
 // stamp is not written where its row is kept, as the insert keeps the first
@@ -70,16 +60,6 @@ func eventKept(ctx context.Context, tx *sql.Tx, id string) (bool, error) {
 	var n int
 	err := tx.QueryRowContext(ctx, `SELECT count(*) FROM events WHERE id = ?`, id).Scan(&n)
 	return n > 0, err
-}
-
-// startsBy is the StartBinder that says what e makes of its agent's binding,
-// nil where e is no session's start of an agent, or none was handed in.
-func (w *Writer) startsBy(e spec.SpoolEvent) StartBinder {
-	b := w.starts.Load()
-	if b == nil || e.Kind != spec.SpoolSessionStart || !e.OfAgent() {
-		return nil
-	}
-	return *b
 }
 
 // Binding is spec.BindingRows', read from the database directly:

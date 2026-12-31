@@ -146,7 +146,9 @@ type DatabaseFootprints struct {
 }
 
 // DatabaseProgramRefusal is the program's answer that is not a 200, in
-// words. A database's own refusal of a message is a DatabaseRefusal.
+// words. A database's own refusal of a message is a DatabaseRefusal, whose
+// Kind this one's is too.
 type DatabaseProgramRefusal struct {
+	Kind  string `json:"kind,omitempty"`
 	Error string `json:"error"`
 }
