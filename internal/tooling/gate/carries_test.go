@@ -144,35 +144,35 @@ func rpm(paths ...string) []byte {
 	return append(append(lead, sig...), rpmHeaderBytes(paths)...)
 }
 
-// macArchive is what a Mac's archive holds: Skein.app, with packaging's own
-// list, icon and links and a stand-in for each program.
-func macArchive(t *testing.T) map[string][]byte {
+// packaging is the repo's own folder of what a system's archive adds.
+var packaging = filepath.Join("..", "..", "..", "packaging") //nolint:gochecknoglobals // a path
+
+// appArchive is what the archive a holds by its layout in packaging, with a
+// stand-in for each program, and where the Engine and the app's list are in it.
+func appArchive(t *testing.T, a string) (files map[string][]byte, engine, list string) {
 	t.Helper()
-	from := filepath.Join("..", "..", "..", "packaging", "darwin")
-	files := map[string][]byte{"README.md": nil}
-	for _, rel := range []string{"skein-app/Skein.app/Contents/Info.plist", "skein-app/Skein.app/Contents/Resources/Skein.icns"} {
-		b, err := os.ReadFile(filepath.Join(from, filepath.FromSlash(rel)))
-		if err != nil {
-			t.Fatal(err)
-		}
-		files[rel] = b
+	l, err := readLayout(layoutFor(packaging, a))
+	if err != nil {
+		t.Fatal(err)
 	}
-	for name, program := range map[string]string{"skein": "Skein", "skein-engine": "Skein Engine", "skein-database": "Skein Database"} {
-		at := "skein-app/Skein.app/Contents/MacOS/" + program
-		if to, err := os.Readlink(filepath.Join(from, "links", name)); err != nil || filepath.ToSlash(to) != at {
-			t.Errorf("packaging's link %s leads to %q, want %q: %v", name, to, at, err)
+	files = map[string][]byte{"README.md": nil}
+	for name, b := range l.files {
+		if files[name] = b; bytes.Contains(b, []byte("CFBundleIdentifier")) {
+			list = name
 		}
-		files[at], files[name] = []byte("mach-o"), []byte(linkTo+at)
 	}
-	return files
+	for name, to := range l.links {
+		files[name], files[to] = []byte(linkTo+to), []byte("a program")
+	}
+	return files, l.links["skein-engine"], list
 }
 
 // A release carries skein-engine, which GoReleaser builds, and skein-database,
 // built on each system's runner and joined in, and gate carries holds it: four
 // archives each with skein and both at the top, each Linux one statically
 // linked, and a .deb and an .rpm for each Linux arch putting both in /usr/bin.
-// A Mac's holds the three in Skein.app, with its name, icon and identifier,
-// and a link to each at its top. The plants, for each of the two: an archive without it, a Linux one that
+// One with a layout in packaging holds the
+// three in its app, with its name, icon and identifier, and a link to each at its top. The plants, for each of the two: an archive without it, a Linux one that
 // names an interpreter, a .deb and an .rpm without it; and an archive without
 // skein, and a package missing.
 //
@@ -187,10 +187,11 @@ func TestEveryArchiveAndPackageCarriesBothProgramsAndLinuxsAreStatic(t *testing.
 	}
 	hook, engine := "/usr/bin/skein-hook", "/usr/bin/skein-engine"
 	database := path.Join(path.Dir(engine), "skein-database")
-	mac := macArchive(t)
+	const inApp = "skein_1.0.0_darwin_arm64.tar.gz"
+	app, appEngine, appList := appArchive(t, inApp)
 	whole := map[string][]byte{
-		"skein_1.0.0_darwin_amd64.tar.gz": tarBytes(t, mac),
-		"skein_1.0.0_darwin_arm64.tar.gz": tarBytes(t, mac),
+		"skein_1.0.0_darwin_amd64.tar.gz": tarBytes(t, app),
+		inApp:                             tarBytes(t, app),
 		"skein_1.0.0_linux_amd64.tar.gz":  tarBytes(t, map[string][]byte{"skein": nil, "skein-engine": static, "skein-database": static}),
 		"skein_1.0.0_linux_arm64.tar.gz":  tarBytes(t, map[string][]byte{"./skein": nil, "./skein-engine": static, "./skein-database": static}),
 		"skein_1.0.0_linux_amd64.deb":     deb(t, hook, engine, database),
@@ -216,7 +217,7 @@ func TestEveryArchiveAndPackageCarriesBothProgramsAndLinuxsAreStatic(t *testing.
 			}
 		}
 		var out, errs bytes.Buffer
-		code := carries(dist, &lines{w: &out}, &lines{w: &errs})
+		code := carries(dist, packaging, &lines{w: &out}, &lines{w: &errs})
 		t.Logf("%s: exit %d\n%s%s", name, code, out.String(), errs.String())
 		return code, errs.String()
 	}
@@ -240,26 +241,50 @@ func TestEveryArchiveAndPackageCarriesBothProgramsAndLinuxsAreStatic(t *testing.
 			plant{"a .deb without " + gone, map[string][]byte{"skein_1.0.0_linux_arm64.deb": deb(t, hook, two[1])}, "arm64.deb puts no " + two[0]},
 			plant{"an .rpm without " + gone, map[string][]byte{"skein_1.0.0_linux_amd64.rpm": rpm(hook, two[1])}, "amd64.rpm puts no " + two[0]})
 	}
-	// each part of Skein.app and each link beside it, taken out of a Mac's archive or changed in it
+	// each part of the app and each link beside it, taken out of an archive or changed in it
 	without := func(name string, instead []byte) map[string][]byte {
-		files := maps.Clone(mac)
+		files := maps.Clone(app)
 		if delete(files, name); instead != nil {
 			files[name] = instead
 		}
-		return map[string][]byte{"skein_1.0.0_darwin_arm64.tar.gz": tarBytes(t, files)}
+		return map[string][]byte{inApp: tarBytes(t, files)}
 	}
-	list := mac["skein-app/Skein.app/Contents/Info.plist"]
 	plants = append(plants,
-		plant{"no Engine in the app", without("skein-app/Skein.app/Contents/MacOS/Skein Engine", nil), "does not carry skein-app/Skein.app/Contents/MacOS/Skein Engine"},
+		plant{"no Engine in the app", without(appEngine, nil), "does not carry " + appEngine},
 		plant{"no link for an old login item", without("skein-engine", nil), "does not carry skein-engine at its top as a link"},
 		plant{"a link that leads elsewhere", without("skein", []byte(linkTo+"Skein")), `it leads to "Skein"`},
-		plant{"no icon", without("skein-app/Skein.app/Contents/Resources/Skein.icns", nil), "does not carry an icon"},
-		plant{"no list", without("skein-app/Skein.app/Contents/Info.plist", nil), "Info.plist can't be read"},
-		plant{"another identifier", without("skein-app/Skein.app/Contents/Info.plist", bytes.Replace(list, []byte("dev.skein"), []byte("dev.other"), 1)), `CFBundleIdentifier is "dev.other"`},
-		plant{"another name", without("skein-app/Skein.app/Contents/Info.plist", bytes.Replace(list, []byte("<key>CFBundleName</key><string>Skein"), []byte("<key>CFBundleName</key><string>skein"), 1)), `CFBundleName is "skein"`})
+		plant{"another list", without(appList, []byte("<plist/>")), "does not carry " + appList})
 	for _, plant := range plants {
 		if code, said := run(plant.name, plant.change); code != 1 || !strings.Contains(said, plant.want) || strings.Count(said, "\n") != 1 {
 			t.Errorf("%s: exit %d, want 1 naming %q and nothing else:\n%s", plant.name, code, plant.want, said)
+		}
+	}
+}
+
+// The app's own name, icon and identifier are read out of the archive's
+// files, and each one missing or changed is named.
+//
+// What it costs when this fails: an app under another identifier or with no
+// icon is released, and a person allows skein to run at login all over again.
+func TestAnAppSaysItsNameIconAndIdentifier(t *testing.T) {
+	t.Parallel()
+	files, _, list := appArchive(t, "skein_1.0.0_darwin_arm64.tar.gz")
+	if err := saysItsApp(files); err != nil {
+		t.Errorf("the repo's own: %v", err)
+	}
+	for _, c := range []struct{ old, to, want string }{
+		{"dev.skein", "dev.other", `CFBundleIdentifier is "dev.other"`},
+		{"<key>CFBundleName</key>", "<key>Other</key>", `CFBundleName is ""`},
+		{"<key>CFBundleIconFile</key>", "<key>Other</key>", "no icon is called"},
+		{"CFBundleIdentifier", "Other", "nothing in it says"},
+		{"</dict>", "", "can't be read"},
+	} {
+		changed := maps.Clone(files)
+		if changed[list] = bytes.Replace(files[list], []byte(c.old), []byte(c.to), 1); bytes.Equal(changed[list], files[list]) {
+			t.Fatalf("the list holds no %q", c.old)
+		}
+		if err := saysItsApp(changed); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q as %q: %v, want %q", c.old, c.to, err, c.want)
 		}
 	}
 }

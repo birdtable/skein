@@ -196,7 +196,7 @@ func commands() map[string]command {
 			}
 			return notices(r[0], targets, after, "THIRD_PARTY_NOTICES", o, e)
 		}},
-		"carries":        {n(1), func(_ cfg, r []string, o, e *lines) int { return carries(r[0], o, e) }},
+		"carries":        {n(1), func(_ cfg, r []string, o, e *lines) int { return carries(r[0], "packaging", o, e) }},
 		"engine-image":   {n(1), func(_ cfg, r []string, o, e *lines) int { return engineImage(r[0], o, e) }},
 		"engine-table":   {atLeast(2), func(_ cfg, r []string, o, e *lines) int { return engineTable(r[0], r[1:], o, e) }},
 		"mtime":          {atLeast(2), func(_ cfg, r []string, o, e *lines) int { return mtime(r[0], r[1:], o, e) }},

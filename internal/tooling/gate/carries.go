@@ -26,19 +26,19 @@ func joined() []string {
 }
 
 // carries holds what GoReleaser made in dist to carrying the joined programs:
-// each of the four archives holds skein and each of them at its top, a Mac's as
-// links into the Skein.app it holds whole (macapp.go), each .deb
+// each of the four archives holds skein and each of them at its top, one with a
+// layout of its own in packaging as links into it (packaging.go), each .deb
 // and .rpm puts each in /usr/bin, and each one in a Linux archive is statically
 // linked, so the packages depend on no glibc or libstdc++. It reads every file
 // itself and starts nothing.
-func carries(dist string, o, e *lines) int {
+func carries(dist, packaging string, o, e *lines) int {
 	var faults []string
 	archives, _ := filepath.Glob(filepath.Join(dist, "*.tar.gz")) //nolint:errcheck // the pattern is fixed and well formed
 	if len(archives) != 4 {
 		faults = append(faults, fmt.Sprintf("%s holds %d archives, want 4", dist, len(archives)))
 	}
 	for _, a := range archives {
-		faults = append(faults, archiveFaults(a)...)
+		faults = append(faults, archiveFaults(a, packaging)...)
 	}
 	packages := 0
 	for _, kind := range []struct {
@@ -65,11 +65,12 @@ func carries(dist string, o, e *lines) int {
 	return 0
 }
 
-// archiveFaults is what the archive at path a lacks: in a Linux one, skein or a
-// joined program at its top, or one that is static; any other is a Mac's.
-func archiveFaults(a string) []string {
-	if !strings.Contains(filepath.Base(a), "_linux_") {
-		return macFaults(a)
+// archiveFaults is what the archive at path a lacks: of its system's layout in
+// packaging, or where it has none, which is a Linux one, skein or a joined
+// program at its top, or one that is static.
+func archiveFaults(a, packaging string) []string {
+	if dir := layoutFor(packaging, a); dir != "" {
+		return layoutFaults(a, dir)
 	}
 	held, err := tarGz(a, joined()...)
 	if err != nil {
@@ -108,13 +109,11 @@ func packageFaults(p string, files []string, err error) []string {
 }
 
 // packed is what a .tar.gz holds: the name of each entry, without a leading
-// ./, the bytes of each one asked for, where each link leads, and the names of
-// the files a person may run.
+// ./, the bytes of each one asked for, and where each link leads.
 type packed struct {
 	names []string
 	kept  map[string][]byte
 	links map[string]string
-	runs  map[string]bool
 }
 
 // tarGz reads the .tar.gz at path, keeping the bytes of each entry keep names.
@@ -133,7 +132,7 @@ func tarOf(r io.Reader, keep ...string) (packed, error) {
 	if err != nil {
 		return packed{}, err
 	}
-	p := packed{kept: map[string][]byte{}, links: map[string]string{}, runs: map[string]bool{}}
+	p := packed{kept: map[string][]byte{}, links: map[string]string{}}
 	t := tar.NewReader(z)
 	for {
 		h, err := t.Next()
@@ -145,7 +144,6 @@ func tarOf(r io.Reader, keep ...string) (packed, error) {
 		}
 		name := strings.TrimPrefix(h.Name, "./")
 		p.names = append(p.names, name)
-		p.runs[name] = h.Typeflag == tar.TypeReg && h.Mode&0o111 == 0o111
 		if h.Typeflag == tar.TypeSymlink {
 			p.links[name] = h.Linkname
 		}

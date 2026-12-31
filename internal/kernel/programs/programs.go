@@ -7,7 +7,6 @@
 package programs
 
 import (
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -120,8 +119,7 @@ func isApp(dir string) bool {
 // followed is the file path leads to where path is a link, else path as it
 // is: a folder on the way that is a link stays as the caller wrote it.
 func followed(path string) string {
-	fi, err := os.Lstat(path)
-	if err != nil || fi.Mode()&fs.ModeSymlink == 0 {
+	if _, err := os.Readlink(path); err != nil {
 		return path
 	}
 	if to, err := filepath.EvalSymlinks(path); err == nil {

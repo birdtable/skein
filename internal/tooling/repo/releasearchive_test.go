@@ -82,8 +82,7 @@ func archiveContentsFaults(cfg string) []string {
 // rest of Skein.app and the links beside it.
 var macFiles = []string{
 	".tools/engine/{{ .Os }}_{{ .Arch }}/Skein Database*",
-	"packaging/{{ .Os }}/skein-app/Skein.app/Contents/*.plist",
-	"packaging/{{ .Os }}/skein-app/Skein.app/Contents/Resources/*",
+	"packaging/{{ .Os }}/skein-app/**/*",
 	"packaging/{{ .Os }}/links/*",
 }
 

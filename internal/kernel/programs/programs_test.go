@@ -33,7 +33,7 @@ func TestEachProgramFindsTheOthersInItsFolder(t *testing.T) {
 	t.Parallel()
 	root := isolate.TempDir(t)
 	plain := filled(t, filepath.Join(root, "bin"), "skein", "skein-engine", "skein-database")
-	app := filled(t, filepath.Join(root, "skein-app", "Skein.app", "Contents", "MacOS"), "Skein", "Skein Engine", "Skein Database")
+	app := filled(t, filepath.Join(root, "skein-app", "Skein.app", "Contents", "Programs"), "Skein", "Skein Engine", "Skein Database")
 	for _, from := range All() {
 		for _, to := range All() {
 			at := func(dir, name string) string { return filepath.Join(dir, proc.LocalFileName(name)) }
@@ -55,9 +55,9 @@ func TestEachProgramFindsTheOthersInItsFolder(t *testing.T) {
 func TestALinkToAProgramLeadsToItsApp(t *testing.T) {
 	t.Parallel()
 	root := isolate.TempDir(t)
-	app := filled(t, filepath.Join(root, "skein-app", "Skein.app", "Contents", "MacOS"), "Skein", "Skein Engine", "Skein Database")
+	app := filled(t, filepath.Join(root, "skein-app", "Skein.app", "Contents", "Programs"), "Skein", "Skein Engine", "Skein Database")
 	link := filepath.Join(root, "skein-engine")
-	if err := os.Symlink(filepath.Join("skein-app", "Skein.app", "Contents", "MacOS", proc.LocalFileName("Skein Engine")), link); err != nil {
+	if err := os.Symlink(filepath.Join("skein-app", "Skein.app", "Contents", "Programs", proc.LocalFileName("Skein Engine")), link); err != nil {
 		t.Fatal(err)
 	}
 	skein := filepath.Join(app, proc.LocalFileName("Skein"))
@@ -116,7 +116,7 @@ func TestTheFolderAReleaseIsIn(t *testing.T) {
 	bin := filepath.Join("box", "bin")
 	for _, path := range []string{
 		filepath.Join(bin, "skein-engine"),
-		filepath.Join(bin, "skein-app", "Skein.app", "Contents", "MacOS", "Skein Engine"),
+		filepath.Join(bin, "skein-app", "Skein.app", "Contents", "Programs", "Skein Engine"),
 	} {
 		if got := Folder(path); got != bin {
 			t.Errorf("%s is in %s, want %s", path, got, bin)
