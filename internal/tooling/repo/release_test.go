@@ -144,7 +144,7 @@ func TestTheReleaseChecksItsArchivesBeforeItPublishes(t *testing.T) {
 	if want := "    - env SKEIN_GATE_DIR=gate-goreleaser go tool -modfile=tools/task.mod task run IDS=licences\n"; !strings.Contains(g, want) {
 		t.Errorf(".goreleaser.yaml lacks %q", want)
 	}
-	if files, want := archiveFiles([]byte(g)), []string{"README.md", "CHANGELOG.md", "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES", ".tools/engine/{{ .Os }}_{{ .Arch }}/skein-engine*", ".tools/engine/{{ .Os }}_{{ .Arch }}/skein-database*"}; !slices.Equal(files, want) {
+	if files, want := archiveFiles([]byte(g)), []string{"README.md", "CHANGELOG.md", "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES", ".tools/engine/{{ .Os }}_{{ .Arch }}/skein-database*"}; !slices.Equal(files, want) {
 		t.Errorf(".goreleaser.yaml's archives carry %v, want %v", files, want)
 	}
 	wf := readRepoFile(t, ".github/workflows/release.yml")
@@ -174,8 +174,8 @@ func TestTheReleaseChecksItsArchivesBeforeItPublishes(t *testing.T) {
 			t.Errorf("the call does not stage *.%s: assets are %v", ext, assets)
 		}
 	}
-	// GoReleaser joins the engine jobs' skein-engine and skein-database into the archives and packages, and the check
-	// holds each one to carrying it before anything is staged
+	// GoReleaser builds skein-engine and joins the engine jobs' skein-database into the archives and packages, and
+	// the check holds each one to carrying both before anything is staged
 	if lines := strings.Split(check, "\n"); lines[len(lines)-1] != "go tool -modfile=tools/task.mod task release-carries" {
 		t.Error("the call's check-command does not hold every archive and package to carrying skein-engine and skein-database (task release-carries)")
 	}
@@ -262,9 +262,9 @@ func TestTheLicencesAreReadOnEveryTargetTheReleaseBuilds(t *testing.T) {
 	noticed := func(mod string) bool {
 		return slices.ContainsFunc(heads, func(h []string) bool { return h[1] == mod || strings.HasPrefix(h[1], mod+"/") })
 	}
-	// skein is built without cgo, skein-engine and skein-database with it (task release-engine), so each is read
-	// as it is built: with cgo, the files that link DuckDB's library are read once a program reaches them
-	programs := map[string]string{"./cmd/skein": "CGO_ENABLED=0", "./cmd/skein-engine": "CGO_ENABLED=1", "./cmd/skein-database": "CGO_ENABLED=1"}
+	// skein and skein-engine are built without cgo and skein-database with it (task release-engine), so each is read
+	// as it is built: with cgo, the files that link DuckDB's library are read
+	programs := map[string]string{"./cmd/skein": "CGO_ENABLED=0", "./cmd/skein-engine": "CGO_ENABLED=0", "./cmd/skein-database": "CGO_ENABLED=1"}
 	for _, target := range want {
 		goos, arch, _ := strings.Cut(target, "/")
 		for _, prog := range slices.Sorted(maps.Keys(programs)) {

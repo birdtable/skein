@@ -55,7 +55,7 @@ func duckdbFaults(module, root string, closure map[string]string, imports map[st
 // few milliseconds, so no package a program of the client links may be a
 // DuckDB one, whether the module's own or the driver's. Nor may the Engine's,
 // cmd/skein-engine: the databases' own program, cmd/skein-database, alone opens
-// a DuckDB file, and the Engine asks it. The release's CGO_ENABLED=0 build of the client would
+// a DuckDB file, and the Engine asks it. The release's CGO_ENABLED=0 build of each would
 // fail on a cgo-only package too, but later and without the chain.
 //
 // What it costs when this fails: the hook's start time and the binary's
@@ -70,7 +70,7 @@ func TestTheClientLinksNoDuckDB(t *testing.T) {
 			t.Fatalf("no package at %s, so a link to it is not seen: %v", own, err)
 		}
 	}
-	for _, program := range append(clientCommands(), "cmd/skein-engine") {
+	for _, program := range plainCommands() {
 		from := module + "/" + program
 		if _, ok := imports[from]; !ok {
 			t.Errorf("go list found no %s, so there is no build to hold", from)

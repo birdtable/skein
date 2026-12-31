@@ -98,23 +98,23 @@ script it names must exist, and every asset it lists must be one the release bui
      commit to main (validate-sha), asks for the `proved-tree-<tree>` artifact a green drain run
      of `test.yml` uploaded, and refuses without one. A proof line from the Mac does not stand for
      it, and nothing weakens it;
-   - **engine:** `skein-engine` and `skein-database` are built with cgo, for DuckDB's library, on each system's own
+   - **engine:** `skein-database` is built with cgo, for DuckDB's library, on each system's own
      runner (`task release-engine`): Linux on ubuntu for each arch, fully static, and both darwin
      targets on macOS 15, asking for macOS 15.0 or later. Each target is built twice, once for
-     build and once for rebuild, on hosted runners of their own. The Linux programs are linked in
+     build and once for rebuild, on hosted runners of their own. The Linux ones are linked in
      one image, `engine-image`, Ubuntu 24.04's by its digest: on arm64 the `libc.a` of Ubuntu 22.04
      and Debian 12 reaches only the first 4,096 entries of the program's table of addresses, and DuckDB
-     needs more, so a static engine doesn't link there. Each drain links the arm64 ones the same way
-     (`task ci-engine-link`), and says how many entries each one's table holds;
-   - **build:** GoReleaser builds `skein`, joins the engine jobs' `skein-engine` and `skein-database` for each target, and
+     needs more, so a static `skein-database` doesn't link there. Each drain links the arm64 one the same way
+     (`task ci-engine-link`), and says how many entries its table holds;
+   - **build:** GoReleaser builds `skein` and `skein-engine`, joins the engine jobs' `skein-database` for each target, and
      makes the archives, the Linux packages and `checksums.txt`, and publishes nothing. Its before hook, `task run
      IDS=licences`, stops on a module whose licence is off the list. `hatch release check`
      holds each archive and package to `checksums.txt`, and `task release-carries` holds each to
      carrying both and each Linux one to being static;
-   - **rebuild:** the same build again, on a hosted runner of its own, with the engine's second pass. Each
+   - **rebuild:** the same build again, on a hosted runner of its own, with `skein-database`'s second pass. Each
      build takes the commit's time and no path of the runner (`-trimpath`, `mod_timestamp`, and
      every archive file's `mtime`, and `task release-times` before the packages, since the .rpm
-     takes LICENSE's and those programs' time from disk), so two builds of a tag are the same byte
+     takes LICENSE's and `skein-database`'s time from disk), so two builds of a tag are the same byte
      for byte;
    - **install:** the Linux archive (`linux_amd64`) and the macOS one (`darwin_arm64`), each on
      its own system, unpacked into a home of its own, run version, init, check, a dry-run plan
@@ -159,7 +159,7 @@ version you give them:
 
     task candidate VERSION=v0.4.1-rc.1
 
-It builds `skein`, and `skein-engine` and `skein-database` with cgo, into `.tools/candidate`, and
+It builds `skein` and `skein-engine`, and `skein-database` with cgo, into `.tools/candidate`, and
 runs each to say its version: `skein version`, `skein-engine --version` and `skein-database --version` all name
 `v0.4.1-rc.1` and the commit. Without `VERSION` the stamp is what git describes, as a plain
 `task build` gives. `INTO=<folder>` builds into another folder. It runs on any branch of a
@@ -228,8 +228,8 @@ is not a task of the Taskfile (`TestTheLongRunsAreTargets`).
   `CHANGELOG.md`, `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES`. The last is the licence text of
   every module the three binaries link, and DuckDB's own licence files, for DuckDB's library and
   what it holds of other fleets (`tools/notices-duckdb.txt`).
-- `skein-engine` and `skein-database` are built with cgo. On macOS they need macOS 15.0 or later.
-  On Linux they are statically linked and need no glibc or C++ library of a given version.
+- `skein-database` is built with cgo, and on macOS it needs macOS 15.0 or later.
+  On Linux every program is statically linked and needs no glibc or C++ library of a given version.
 - A `.deb` and an `.rpm` for each Linux arch: `skein_<version>_linux_amd64.deb`,
   `skein_<version>_linux_arm64.deb`, `skein_<version>_linux_amd64.rpm` and
   `skein_<version>_linux_arm64.rpm`. Each holds `/usr/bin/skein`, `/usr/bin/skein-hook` (the

@@ -18,8 +18,9 @@ import (
 	kernelspec "github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// joined is the programs the release's engine jobs build outside GoReleaser,
-// with cgo, and it joins into each archive and package.
+// joined is the programs each archive and package carries beside skein:
+// skein-engine, which GoReleaser builds, and skein-database, which the
+// release's engine jobs build with cgo and it joins in.
 func joined() []string {
 	return []string{kernelspec.EngineProgram, kernelspec.DatabaseProgram}
 }

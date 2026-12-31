@@ -136,8 +136,8 @@ func rpm(paths ...string) []byte {
 	return append(append(lead, sig...), rpmHeaderBytes(paths)...)
 }
 
-// The release joins skein-engine and skein-database, built on each system's
-// runner, into what GoReleaser makes, and gate carries holds that join: four
+// A release carries skein-engine, which GoReleaser builds, and skein-database,
+// built on each system's runner and joined in, and gate carries holds it: four
 // archives each with skein and both at the top, each Linux one statically
 // linked, and a .deb and an .rpm for each Linux arch putting both in /usr/bin.
 // The plants, for each of the two: an archive without it, a Linux one that

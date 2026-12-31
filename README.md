@@ -57,7 +57,7 @@ Upgrading from 0.5 or older? Read "Before you update" in [v0.6.0's notes](CHANGE
 
 On Linux the same page has a `.deb` and an `.rpm`, which put the same programs and
 `skein-hook`, skein under its hook command's name, in `/usr/bin`. On
-a Mac, `skein-engine` and `skein-database` need macOS 15 or later. The binaries are not signed.
+a Mac, `skein-database` needs macOS 15 or later. The binaries are not signed.
 
 From source, with Go 1.27 or later:
 

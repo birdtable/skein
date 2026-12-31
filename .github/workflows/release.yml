@@ -5,11 +5,11 @@
 # main, with .changes/<version>.md the latest notes; a test tag is vX.Y.Z-ci-test, published as a
 # draft); verdict refuses a tag whose
 # tree no green drain proved (test.yml's proved-tree-<tree>, through validate-sha and tree-proof);
-# engine builds skein-engine and skein-database, with cgo for DuckDB's library, on each system's own runner, twice,
-# once for build and once for rebuild; build and rebuild each have GoReleaser build skein, join
-# that pass's two for each target, and make the four archives, four Linux packages and checksums.txt;
+# engine builds skein-database, with cgo for DuckDB's library, on each system's own runner, twice,
+# once for build and once for rebuild; build and rebuild each have GoReleaser build skein and skein-engine,
+# join that pass's skein-database for each target, and make the four archives, four Linux packages and checksums.txt;
 # build holds them to it, runs the Linux archive's binary and holds every archive and package to
-# carrying both; install unpacks the archive for its runner, on Linux and on macOS, into a
+# carrying skein-engine and skein-database; install unpacks the archive for its runner, on Linux and on macOS, into a
 # home of its own and runs it; os is skipped, since this call names no system for it: go test on
 # macOS, arm and Intel, is the nightly's, which holds no release; and check holds the two builds to the
 # same bytes and hands back the assets and the version's notes as one artifact; publish, the call's
@@ -70,9 +70,9 @@ jobs:
       engine-targets: >-
         [{"target": "linux_amd64", "os": "ubuntu-latest"}, {"target": "linux_arm64", "os": "ubuntu-24.04-arm"},
         {"target": "darwin_amd64", "os": "macos-15"}, {"target": "darwin_arm64", "os": "macos-15"}]
-      # The image both Linux engines are linked in, Ubuntu 24.04's. Its libc.a reaches the program's
+      # The image both Linux skein-databases are linked in, Ubuntu 24.04's. Its libc.a reaches the program's
       # table of addresses (the GOT) at any size. On arm64 the libc.a of go-release's own default,
-      # Ubuntu 22.04, reaches only the first 4,096 entries, fewer than DuckDB needs, and v0.5.1's engine
+      # Ubuntu 22.04, reaches only the first 4,096 entries, fewer than DuckDB needs, and v0.5.1's
       # did not link there. long-runs.yml's dry run names the same image.
       engine-image: buildpack-deps:noble@sha256:a0d10ee2f90330d0edd3cd4031828cae6c68b40b1b735b015e99481dcf91a2bb
       engine-command: go tool -modfile=tools/task.mod task release-engine TARGET="$TARGET"

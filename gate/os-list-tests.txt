@@ -81,7 +81,7 @@
 6 internal/tooling/gate/taskfile_test.go stays: the systems the Taskfile builds for are the subject
 1 internal/tooling/isolate/tempdir_test.go stays: a TMPDIR that is a link is the subject
 3 internal/tooling/repo/ciworkflows_test.go stays: the text of a hosted script and of the workflows' labels
-18 internal/tooling/repo/deb_test.go stays: where the Linux packages put their files is the subject
+17 internal/tooling/repo/deb_test.go stays: where the Linux packages put their files is the subject
 3 internal/tooling/repo/exitcodes_test.go stays: cmd is this repo's folder, not Windows' shell
 11 internal/tooling/repo/gitleaksr7_test.go stays: a person's home folder on each system is what the secrets rule must find
 4 internal/tooling/repo/ledgerlock_test.go stays: the lock is read in the files each system builds
@@ -90,7 +90,7 @@
 2 internal/tooling/repo/oneworker_test.go stays: names this repo's own files, which git lists with / on every system
 4 internal/tooling/repo/release_stage_test.go stays: the systems a release ships for are the subject
 1 internal/tooling/repo/release_test.go stays: the text of a line in the Taskfile
-6 internal/tooling/repo/releasearchive_test.go stays: the systems a release ships for are the subject
+4 internal/tooling/repo/releasearchive_test.go stays: the systems a release ships for are the subject
 4 internal/tooling/repo/releasedocs_test.go stays: what the install page says of each system is the subject
 4 internal/tooling/repo/releasetools_test.go stays: the systems a release ships for are the subject
 2 internal/tooling/repo/shellstandins_test.go stays: the login services' own commands, which a script's stand-ins are named for
