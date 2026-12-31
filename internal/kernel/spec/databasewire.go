@@ -8,21 +8,26 @@ import (
 
 // A DatabaseMessage is one ask of skein-database. Args are the method's
 // parameters in their order, the context and an output stream left out. Run
-// and Number name the asker's run and count its messages, from 1.
+// and Number name the asker's run and count its messages, from 1. Copy names
+// the copy of the database a write is meant for, as an answer named it: a
+// restore makes another, which refuses the write (ErrDatabaseReplaced).
 type DatabaseMessage struct {
 	Version int
 	Name    string
 	Run     string
 	Number  uint64
+	Copy    string `json:",omitempty"`
 	Args    []json.RawMessage
 }
 
 // A DatabaseAnswer is what a message came to: the method's results in their
 // order, the error left out, and the error apart. A method that writes to a
-// stream answers with what it wrote, as the first result.
+// stream answers with what it wrote, as the first result. Copy names the copy
+// of the database that answered.
 type DatabaseAnswer struct {
 	Results []json.RawMessage
 	Refused *DatabaseRefusal
+	Copy    string `json:",omitempty"`
 	// Standing is filled by the client, from the answer's headers.
 	Standing DatabaseStanding `json:"-"`
 }
@@ -46,7 +51,7 @@ func databaseErrorKinds() map[string]error {
 	return map[string]error{
 		"at_bound": ErrDatabaseAtBound, "no_agent_state": ErrNoAgentState, "no_binding": ErrNoBinding,
 		"no_config": ErrNoConfig, "not_closed": ErrNotClosed, "not_stepped": ErrNotStepped, "not_yet": ErrNotYet,
-		"notice_exists": ErrNoticeExists, "refused_row": ErrRefusedRow,
+		"notice_exists": ErrNoticeExists, "refused_row": ErrRefusedRow, "replaced": ErrDatabaseReplaced,
 	}
 }
 
