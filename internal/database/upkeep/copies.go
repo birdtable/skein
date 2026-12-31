@@ -84,7 +84,7 @@ func (k *Keeper) Export(ctx context.Context, db io.Closer, fleet, name string) (
 		return spec.EngineExported{}, errors.New("this engine holds no database to export")
 	}
 	got, err := k.Disk.Export(ctx, db, name)
-	line, lerr := ledger.ExportedLine(k.Host, fleet, k.now(), got, err)
+	line, lerr := ledger.ExportedLine(k.Host, fleet, k.By, k.now(), got, err)
 	if lerr == nil {
 		// Whoever asked may have gone, and the line is still owed.
 		lerr = k.tell(context.WithoutCancel(ctx), fleet, db, line)

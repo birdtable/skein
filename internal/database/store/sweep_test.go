@@ -250,7 +250,7 @@ func TestVerifyPassesAfterSweep(t *testing.T) {
 	}
 	rule := spec.SweepRule{KeepDays: 30, From: "skein.toml [record] keep_days", Config: "abc123"}
 	for _, s := range got {
-		record(ledger.SweptLine("box", "acme", sweepDay(), s, rule))
+		record(ledger.SweptLine("box", "acme", "", sweepDay(), s, rule))
 	}
 	lines := chainOf(t, w)
 	if len(lines) != 1+len(got) || lines[len(lines)-1].Action != ledger.Swept || lines[len(lines)-1].Config != "abc123" {

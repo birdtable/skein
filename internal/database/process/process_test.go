@@ -280,9 +280,9 @@ func TestAnOrderIsOfTheDatabaseItNames(t *testing.T) {
 	o := &opener{opened: map[string]int{}}
 	names := make(chan string, 10)
 	c := serve(t, process.Config{Databases: o, Waiting: func() (int, error) { return 0, nil },
-		Upkeep: func(ctx context.Context, name string, open func(context.Context) (io.Closer, error), _ spec.DatabaseMessage) spec.DatabaseAnswer {
+		Upkeep: func(ctx context.Context, name string, db spec.OrderedDatabase, _ spec.DatabaseMessage) spec.DatabaseAnswer {
 			names <- name
-			if _, err := open(ctx); err != nil {
+			if _, err := db.Open(ctx); err != nil {
 				return spec.DatabaseAnswer{Refused: spec.RefusalOf(err)}
 			}
 			return spec.DatabaseAnswer{}

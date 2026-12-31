@@ -31,9 +31,14 @@ type databases struct {
 	hold   func() (release func())                  // keeps the process while one opens
 	moved  func(project string, moved []spec.Moved) // told each database's commits
 
+	// replaced is told a database whose file a restore replaced, before
+	// anyone is handed the new one.
+	replaced func(name string)
+
 	mu     sync.Mutex
 	ending bool
 	all    map[string]*database
+	gates  map[string]gate
 	opens  sync.WaitGroup
 	orders sync.WaitGroup
 }
@@ -46,7 +51,7 @@ type database struct {
 }
 
 func newDatabases(ctx context.Context, o Opener, hold func() func(), moved func(string, []spec.Moved)) *databases {
-	return &databases{ctx: ctx, opener: o, hold: hold, moved: moved, all: map[string]*database{}}
+	return &databases{ctx: ctx, opener: o, hold: hold, moved: moved, replaced: func(string) {}, all: map[string]*database{}, gates: map[string]gate{}}
 }
 
 // An announcer is a database whose writer tells which tables each commit
@@ -108,7 +113,7 @@ func (d *databases) database(ctx context.Context, name string) (io.Closer, error
 }
 
 // order begins one order of upkeep, whose context also ends when the process
-// does. No database is closed until done.
+// does. The process closes no database until done.
 func (d *databases) order(ctx context.Context) (_ context.Context, done func(), err error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()

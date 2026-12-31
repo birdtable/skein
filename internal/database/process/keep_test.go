@@ -185,3 +185,54 @@ func TestUpkeepUnderWayKeepsTheProgram(t *testing.T) {
 		t.Error("the database closed before upkeep had ended")
 	}
 }
+
+// A restore of a fleet's database takes nothing back but the grant's line,
+// which the next write leaves in the restored ledger. One of the machine's,
+// which holds the settings, stops the scheduled upkeep until the Engine says
+// again that they are right.
+//
+// What it costs when this fails: rows are deleted under settings as old as
+// the backup, or a restored ledger does not say who writes to it.
+func TestARestoreTakesTheEnginesWordBack(t *testing.T) {
+	t.Parallel()
+	begun, db := make(chan keeping, 1), &written{}
+	p := serve(t, process.Config{Databases: db, Waiting: func() (int, error) { return 0, nil }, Machine: "box", Keep: keeper(begun),
+		Installed: func(context.Context, int) (bool, error) { return true, nil },
+		Upkeep: func(ctx context.Context, _ string, db spec.OrderedDatabase, _ spec.DatabaseMessage) spec.DatabaseAnswer {
+			if err := db.Replace(ctx, func(context.Context) (bool, error) { return true, nil }); err != nil {
+				return spec.DatabaseAnswer{Refused: spec.RefusalOf(err)}
+			}
+			return spec.DatabaseAnswer{}
+		}})
+	asEngine(t, p)
+	client := databaseclient.New(p.To("fleet-acme"), "a run")
+	write := func(want int) {
+		t.Helper()
+		if err := client.DropStart(t.Context(), "acme", "box", "hub"); err != nil {
+			t.Fatal(err)
+		}
+		if _, grants := db.seen(); len(grants) != want {
+			t.Errorf("acme's ledger has %d lines of who writes, want %d", len(grants), want)
+		}
+	}
+	restore := func(name string) {
+		t.Helper()
+		if a, err := p.To(name)(t.Context(), spec.DatabaseMessage{Version: spec.DatabaseMessagesVersion, Name: "Restore"}); err != nil || a.Refused != nil {
+			t.Fatalf("a restore of %s: %+v, %v", name, a.Refused, err)
+		}
+	}
+	write(1)
+	if err := p.Settled(t.Context(), []string{"machine", "fleet-acme"}); err != nil {
+		t.Fatal(err)
+	}
+	k := <-begun
+	restore("fleet-acme")
+	if got := namesOf(k.swept); !slices.Equal(got, []string{"machine=", "fleet-acme=acme"}) {
+		t.Errorf("after a restore of acme's it sweeps %q, want both still", got)
+	}
+	write(2)
+	restore("machine")
+	if swept, copied := namesOf(k.swept), namesOf(k.copied); len(swept)+len(copied) != 0 {
+		t.Errorf("after a restore of the machine's it sweeps %q and backs up %q, want none before the Engine's word", swept, copied)
+	}
+}

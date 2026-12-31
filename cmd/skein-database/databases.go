@@ -40,7 +40,9 @@ func (d databases) Open(ctx context.Context, name string) (io.Closer, error) {
 
 // disk is what the upkeep reaches those databases' files through, on the
 // machine host.
-func (d databases) disk(host string) upkeep.Disk { return upkeep.Databases{Dirs: d.dirs, Host: host} }
+func (d databases) disk(host string) upkeep.Disk {
+	return upkeep.Databases{Dirs: d.dirs, Host: host, By: spec.DatabaseProgram}
+}
 
 // sizeOf is the size a share grows from: 0, the floor, where it can't be read.
 func sizeOf(path string, err error) int64 {

@@ -1,10 +1,10 @@
 package upkeep
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"path/filepath"
 	"strings"
 
@@ -12,12 +12,11 @@ import (
 )
 
 // Order does what m, a message of spec.DatabaseUpkeep, orders for the
-// database name, "machine" or "fleet-<name>", and answers it. open opens that
-// database, and is called only by an order that needs it open: the newest
-// backup is most wanted of a database that does not open. Whoever hands it
-// open closes no database while Order runs.
-func (k *Keeper) Order(ctx context.Context, name string, open func(context.Context) (io.Closer, error), m spec.DatabaseMessage) spec.DatabaseAnswer {
-	got, err := k.order(ctx, name, open, m)
+// database name, "machine" or "fleet-<name>", and answers it. db is that
+// database, opened only by an order that needs it open: the newest backup and
+// a restore are most wanted of a database that does not open.
+func (k *Keeper) Order(ctx context.Context, name string, db spec.OrderedDatabase, m spec.DatabaseMessage) spec.DatabaseAnswer {
+	got, err := k.order(ctx, name, db, m)
 	if err != nil {
 		return spec.DatabaseAnswer{Refused: spec.RefusalOf(err)}
 	}
@@ -30,7 +29,7 @@ func (k *Keeper) Order(ctx context.Context, name string, open func(context.Conte
 	return a
 }
 
-func (k *Keeper) order(ctx context.Context, name string, open func(context.Context) (io.Closer, error), m spec.DatabaseMessage) (any, error) {
+func (k *Keeper) order(ctx context.Context, name string, db spec.OrderedDatabase, m spec.DatabaseMessage) (any, error) {
 	switch m.Name {
 	case "Backup":
 		var folder string
@@ -44,18 +43,18 @@ func (k *Keeper) order(ctx context.Context, name string, open func(context.Conte
 		if keep < 1 {
 			return nil, fmt.Errorf("a backup keeps at least 1 file, not %d", keep)
 		}
-		db, err := open(ctx)
+		open, err := db.Open(ctx)
 		if err != nil {
 			return nil, err
 		}
-		return k.Backup(ctx, only{Name: name, DB: db}, folder, keep)[0], nil
+		return k.Backup(ctx, only{Name: name, DB: open}, folder, keep)[0], nil
 	case "LastBackup":
 		return k.lastOf(name, m)
 	case "Compact":
 		if err := arguments(m); err != nil {
 			return nil, err
 		}
-		db, err := open(ctx)
+		open, err := db.Open(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -63,9 +62,79 @@ func (k *Keeper) order(ctx context.Context, name string, open func(context.Conte
 		if !ok {
 			fleet = machineKey
 		}
-		return k.compact(ctx, k.Compact, fleet, db)
+		return k.compact(ctx, k.Compact, fleet, open)
+	case "Check":
+		return checked(ctx, name, db, m)
+	case "Export":
+		return k.export(ctx, name, db, m)
+	case "Restore":
+		return k.restore(ctx, name, db, m)
 	}
 	return nil, fmt.Errorf("%s: this skein-database does no such upkeep yet", m.Name)
+}
+
+// checked is what a check of the database name read.
+func checked(ctx context.Context, name string, db spec.OrderedDatabase, m spec.DatabaseMessage) (any, error) {
+	if err := arguments(m); err != nil {
+		return nil, err
+	}
+	open, err := db.Open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	c, ok := open.(spec.Checker)
+	if !ok {
+		return nil, fmt.Errorf("%s's database is of a kind that is not checked", name)
+	}
+	return c.Check(ctx)
+}
+
+// export is a fleet's database exported to the folder m names.
+func (k *Keeper) export(ctx context.Context, name string, db spec.OrderedDatabase, m spec.DatabaseMessage) (any, error) {
+	var folder string
+	if err := arguments(m, &folder); err != nil {
+		return nil, err
+	}
+	fleet, ok := strings.CutPrefix(name, "fleet-")
+	if !ok {
+		return nil, errors.New("the machine's database is not exported: only a fleet's is")
+	}
+	open, err := db.Open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return k.Export(ctx, open, fleet, folder)
+}
+
+// restore puts the backup m names in the database name's place, and answers
+// where the one it replaced is kept. A fleet's ledger says it, and k.Say the
+// machine's, whose database holds none.
+func (k *Keeper) restore(ctx context.Context, name string, db spec.OrderedDatabase, m spec.DatabaseMessage) (any, error) {
+	var backup, kept string
+	if err := arguments(m, &backup); err != nil {
+		return nil, err
+	}
+	if err := wholePath(backup); err != nil {
+		return nil, err
+	}
+	fleet, _ := strings.CutPrefix(name, "fleet-")
+	if name == spec.MachineDatabaseName {
+		fleet = machineKey
+	}
+	var failed error
+	err := db.Replace(ctx, func(ctx context.Context) (bool, error) {
+		kept, failed = k.Restore(ctx, fleet, backup)
+		// Where none was replaced and the gap's line failed, nobody had
+		// anything of this database to forget.
+		return failed == nil || kept != "", failed
+	})
+	if failed == nil && err != nil && kept != "" { // restored, and then not opened
+		err = fmt.Errorf("restored, the replaced database kept at %s: %w", kept, err)
+	}
+	if fleet == machineKey && err == nil {
+		k.say("the machine's database is restored from %s, the replaced one kept at %s", backup, cmp.Or(kept, "no place: there was none"))
+	}
+	return kept, err
 }
 
 // lastOf is the newest backup of the database name in the folder m names.
@@ -96,10 +165,11 @@ func arguments(m spec.DatabaseMessage, into ...any) error {
 	return nil
 }
 
-// wholePath refuses a folder that would be read against skein-database's own.
-func wholePath(folder string) error {
-	if !filepath.IsAbs(folder) || filepath.Clean(folder) != folder {
-		return errors.New("a backup's folder is named by its whole path, and this is not one: " + folder)
+// wholePath refuses a path that would be read against skein-database's own
+// folder.
+func wholePath(path string) error {
+	if !filepath.IsAbs(path) || filepath.Clean(path) != path {
+		return errors.New("a backup and its folder are named by their whole path, and this is not one: " + path)
 	}
 	return nil
 }

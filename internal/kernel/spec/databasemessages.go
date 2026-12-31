@@ -49,7 +49,8 @@ func DatabaseWrites() []string {
 //	Compact() Compacted
 //	Export(name string) EngineExported
 //	Restore(backup string) (kept string)
-//	Check(), Stop(), Upgrade()
+//	Check() DatabaseChecked
+//	Stop(), Upgrade()
 func DatabaseUpkeep() []string {
 	return []string{"Backup", "Check", "Compact", "Export", "LastBackup", "Restore", "Stop", "Upgrade"}
 }

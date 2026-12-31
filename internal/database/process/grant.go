@@ -67,6 +67,14 @@ func (g *grants) allow(ctx context.Context, name string, db any, pid int) error 
 	return nil
 }
 
+// forget has the next write to the database name leave its line again: the
+// one it left is not in a restored ledger.
+func (g *grants) forget(name string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	delete(g.given, name)
+}
+
 // tell adds the grant's line to the database's own ledger, before its first
 // write. The machine's database holds no ledger, so its grant is a line of
 // the program's log.

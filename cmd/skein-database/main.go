@@ -168,7 +168,7 @@ func run(ctx context.Context, o options, getenv func(string) string, errw io.Wri
 	}
 	machine := event.LocalMachine()
 	all := databases{dirs: d, options: o}
-	keeper := &upkeep.Keeper{Disk: all.disk(machine), Host: machine, Say: say, Rule: upkeep.RuleIn, Schedule: upkeep.ScheduleIn,
+	keeper := &upkeep.Keeper{Disk: all.disk(machine), Host: machine, By: spec.DatabaseProgram, Say: say, Rule: upkeep.RuleIn, Schedule: upkeep.ScheduleIn,
 		Compact: upkeep.CompactRuleOn(func() spec.DiskReading { return osmachine.Disk(d.State) })}
 	err = process.Run(ctx, process.Config{
 		State: d.State, Sockets: sockets, Start: ownStart(say), Build: versionLine(version, commit),

@@ -49,7 +49,7 @@ func (k *Keeper) compact(ctx context.Context, rule spec.CompactRule, fleet strin
 	if fleet == machineKey {
 		return got, err
 	}
-	line, herr := ledger.CompactedLine(k.Host, fleet, k.now(), got, err)
+	line, herr := ledger.CompactedLine(k.Host, fleet, k.By, k.now(), got, err)
 	if herr == nil {
 		// Whoever ordered it may have gone, and the line is still owed.
 		herr = k.tell(context.WithoutCancel(ctx), fleet, db, line)
