@@ -66,7 +66,7 @@ func (f *Fleets) openOne(name string) (FleetDatabase, error) {
 func (f *Fleets) wire(name string, db FleetDatabase) {
 	if a, ok := db.(announcer); ok {
 		a.Announce(func(moved []spec.Moved) {
-			f.stream.moved(name, moved)
+			f.stream.Moved(name, moved)
 			if slices.ContainsFunc(moved, func(m spec.Moved) bool { return m.Table == spec.MovedHostTimers }) {
 				f.timersMoved()
 			}

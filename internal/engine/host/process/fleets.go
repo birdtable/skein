@@ -127,7 +127,7 @@ type Fleets struct {
 
 	// stream is the owned fleets' commits, as each one's writer announces
 	// them (stream.go).
-	stream *stream
+	stream spec.CommitStream
 }
 
 // NewFleets is a keeper that owns no fleet, now telling it the time a fleet
@@ -135,7 +135,7 @@ type Fleets struct {
 func NewFleets(now func() time.Time) *Fleets {
 	f := &Fleets{owned: map[string]spec.EngineFleet{}, env: map[string]map[string]string{}, now: now, dbs: map[string]FleetDatabase{},
 		used: map[string]time.Time{}, lastUse: map[string]time.Time{}, usedBy: map[string]string{}, closing: map[string]chan struct{}{}, refused: map[string]unkept{}, reached: map[string]spec.Fleet{}, handed: map[string]int{}}
-	f.stream = newStream(f.ownedNames)
+	f.stream = noStream{}
 	f.taken, f.timed, f.fresh, f.listed = make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1)
 	return f
 }

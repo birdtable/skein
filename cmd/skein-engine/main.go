@@ -47,6 +47,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/nowline"
 	"github.com/birdtable/skein/internal/app/prune"
+	"github.com/birdtable/skein/internal/database/socket"
 	"github.com/birdtable/skein/internal/database/upkeep"
 	dredact "github.com/birdtable/skein/internal/domain/redact"
 	"github.com/birdtable/skein/internal/engine/host/door"
@@ -216,6 +217,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 			go worker.Door(ctx, limit, every, engineclient.AtSocket(d.State).Up, errw)
 		},
 		Databases:      held,
+		Stream:         commitStream,
 		HandRows:       rows.hand,
 		Processes:      func() []spec.EngineProcess { return append(processes(), rounds.loops(os.Getpid())...) },
 		OwnCPU:         proc.OwnCPU,
@@ -383,4 +385,10 @@ func withoutUnit(environ []string) []string {
 	return slices.DeleteFunc(environ, func(kv string) bool {
 		return strings.HasPrefix(kv, spec.EngineServiceEnv+"=") || strings.HasPrefix(kv, spec.EngineDayLogEnv+"=")
 	})
+}
+
+// commitStream is the stream of the owned fleets' commits: skein-database's
+// own, fed here while the Engine holds the databases.
+func commitStream(projects func() []string) spec.CommitStream {
+	return socket.NewStream(spec.EngineProgram, projects)
 }

@@ -88,6 +88,7 @@ func await(t *testing.T, c <-chan string, what string) string {
 func watching(t *testing.T, db *boundDB, w *madeWatch, with func(*Fleets)) (*Fleets, func() []string) {
 	t.Helper()
 	fl := NewFleets(time.Now)
+	fl.stream = &toldStream{}
 	fl.dbs["acme"] = db
 	if with != nil {
 		with(fl)
@@ -138,7 +139,7 @@ func TestASessionsProcessEndingIsKeptForItsAgent(t *testing.T) {
 
 	w.run(14, "d")
 	db.bind("builder-1", "s-b1", 14, "d")
-	fl.stream.moved("acme", []spec.Moved{{Table: spec.MovedEvents, Agent: "builder-1", What: spec.SpoolSessionStart}})
+	fl.stream.Moved("acme", []spec.Moved{{Table: spec.MovedEvents, Agent: "builder-1", What: spec.SpoolSessionStart}})
 	if got := await(t, w.adds, "watch of a session started since"); got != "14 d" {
 		t.Errorf("watched %q, want builder-1's process", got)
 	}
