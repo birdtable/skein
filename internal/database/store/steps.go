@@ -179,17 +179,22 @@ func steps(sc scope) ([]migrate.Step, error) {
 	return out, nil
 }
 
-// stepUp makes the steps of sc that db has not had, through a writer of
-// go-sql's on db, closed again before the store's own Writer starts: one
-// writer at a time. A database newer than the program is refused, naming
-// both versions.
+// stepUp makes the steps of sc that db has not had (stepThrough).
 func stepUp(ctx context.Context, db *sql.DB, sc scope) error {
 	all, err := steps(sc)
 	if err != nil {
 		return err
 	}
+	return stepThrough(ctx, db, all)
+}
+
+// stepThrough makes those of all that db has not had, through a writer of
+// go-sql's on db, closed again before the store's own Writer starts: one
+// writer at a time. A database newer than the program is refused, naming
+// both versions.
+func stepThrough(ctx context.Context, db *sql.DB, all []migrate.Step) error {
 	w := gowrite.New(db, gowrite.Options{})
-	err = migrate.Run(ctx, w, ddl.DuckDB, all)
+	err := migrate.Run(ctx, w, ddl.DuckDB, all)
 	if errors.Is(err, ErrNewer) {
 		err = fmt.Errorf("a newer skein wrote it, so this one reads none of it: %w", err)
 	}

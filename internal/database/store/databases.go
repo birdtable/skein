@@ -38,7 +38,8 @@ func HasFleet(d paths.Dirs, fleet string) (bool, error) {
 // store opened for one fleet holds no row of another's. It holds the
 // store's tables (schema), the record's live tables of a fleet and the fact
 // tables the Writer writes (liveTables), stepped to the record's version
-// (steps). A database a newer skein wrote is refused with ErrNewer.
+// (steps), a copy of one already there kept first (openLive). A database a
+// newer skein wrote is refused with ErrNewer.
 func OpenFleet(ctx context.Context, d paths.Dirs, fleet string) (*Store, error) {
 	return OpenFleetOn(ctx, d, fleet, spec.FleetShare())
 }
@@ -52,12 +53,9 @@ func OpenFleetOn(ctx context.Context, d paths.Dirs, fleet string, share spec.Dat
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return nil, fmt.Errorf("make the folder of %s's database: %w", fleet, err)
 	}
-	db, hot, err := connectHot(ctx, p, share)
+	db, hot, err := openLive(ctx, p, share, fleetScope)
 	if err != nil {
-		return nil, err
-	}
-	if err := makeLive(ctx, db, fleetScope); err != nil {
-		return nil, errors.Join(fmt.Errorf("open %s's database at %s: %w", fleet, p, err), db.Close())
+		return nil, fmt.Errorf("open %s's database at %s: %w", fleet, p, err)
 	}
 	return &Store{db: db, hot: hot}, nil
 }
@@ -185,12 +183,9 @@ func OpenMachineOn(ctx context.Context, d paths.Dirs, share spec.DatabaseShare) 
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return nil, fmt.Errorf("make the folder of the machine's database: %w", err)
 	}
-	db, hot, err := connectHot(ctx, p, share)
+	db, hot, err := openLive(ctx, p, share, machineScope)
 	if err != nil {
-		return nil, err
-	}
-	if err := makeLive(ctx, db, machineScope); err != nil {
-		return nil, errors.Join(fmt.Errorf("open the machine's database at %s: %w", p, err), db.Close())
+		return nil, fmt.Errorf("open the machine's database at %s: %w", p, err)
 	}
 	return &Machine{path: p, db: db, hot: hot}, nil
 }
