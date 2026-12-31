@@ -214,7 +214,8 @@ cache holds a package nothing changed.
 
 ## Tests on Windows
 
-No push, pull request or release runs a test on Windows. `windows-tests.yml` does, by hand
+One test runs on Windows in every drain: `ci-update`, the update from the last release to this tree and back
+([releasing.md](./releasing.md)). No other push, pull request or release runs a test there. `windows-tests.yml` does, by hand
 (`gh workflow run windows-tests.yml`), on a hosted runner: `task windows-tests` runs each package
 `gate/windows.txt` lists, under the seconds its row gives it. The run is red on a failed test, on a
 skipped one, and on a package none of whose tests passed, so a test that skips because the runner lacks a

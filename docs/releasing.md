@@ -190,10 +190,13 @@ Each long check has a place:
   birdtable/ci's `ref-against-base.yml`. The tables, and their diff, are the job summary and one comment
   on the pull request, posted by ci's `sticky-comment.yml`; the fleet's databases are in actions/cache by
   size and by `internal/tooling/perf`'s files. Only its `comment` job writes, and it runs none of the ref.
-- **The update from the release before**, before the tag, on ubuntu and on macOS:
-  `gh workflow run flake-hunt.yml -f test=TestAnUpdateFromTheReleaseBeforeKeepsTheFleet -f package=./internal/tooling/acceptance -f count=2`,
-  and again with `-f os=macos-latest`. It updates a running fleet from the latest release to this tree, goes back
-  with `skein engine stop --back-to`, and updates again. Once a release is out, give it a row in `databaseLayouts`
+- **The update from the release before** runs in every drain, on Linux, macOS and Windows (`task ci-update`).
+  It replaces the programs of a running fleet in place, from the latest release to this tree, goes back
+  with `skein engine stop --back-to`, and updates again; a first try with a broken skein-database is taken back with
+  the programs kept beside the new ones. A session from before the update makes its tool calls all through, by the
+  hook it started with. By hand, on one system:
+  `gh workflow run flake-hunt.yml -f test=TestAnUpdateFromTheReleaseBeforeKeepsTheFleet -f package=./internal/tooling/acceptance -f tags=update -f count=1 -f os=windows-latest`.
+  Once a release is out, give it a row in `databaseLayouts`
   (`internal/kernel/spec/databaselayout.go`): without one there is no way back to it, and this test is red.
   The job's page shows what a person reads between the two programs.
 - **One test, many times:** `flake-hunt.yml`, started by hand, runs one test on one system at one

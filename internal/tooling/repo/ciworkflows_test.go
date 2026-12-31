@@ -289,11 +289,11 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 			t.Errorf("test.yml's ci job lacks %q", want)
 		}
 	}
-	// A drain is proven on Linux, and the call says so: macOS is never part of its proof, and ci:os adds a runner by hand. Windows is
-	// WSL's, as Linux (docs/wsl.md), so it is a build target and nothing else.
+	// A drain's go test runs on Linux, and the call says so: ci:os adds macOS by hand. Windows is WSL's, as
+	// Linux (docs/wsl.md), so it is a build target. ci-update alone runs on all three.
 	for _, want := range []string{`os-pr: '["ubuntu-latest"]'`, `os-label: '["macos-latest"]'`, "macos: never"} {
 		if !strings.Contains(call, want) {
-			t.Errorf("test.yml's ci job lacks %q: macOS is no part of a drain's proof, and ci:os adds it", want)
+			t.Errorf("test.yml's ci job lacks %q: a drain runs no go test of every package on macOS, and ci:os adds it", want)
 		}
 	}
 	// ci:full carries ci:race-all alone, and the header says so: a drain's proof is Linux, and macOS is the
@@ -309,12 +309,16 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	if !strings.Contains(readRepoFile(t, "docs/repo-settings.md"), "carries `ci:race-all` with it") {
 		t.Error("docs/repo-settings.md does not say that ci:full carries ci:race-all")
 	}
-	if strings.Contains(call, "windows-latest") {
-		t.Error("test.yml's ci job runs a test on Windows: it is WSL's, as Linux")
+	const update = `{"task": "ci-update", "systems": ["ubuntu-latest", "macos-latest", "windows-latest"]}`
+	if !strings.Contains(call, update) {
+		t.Errorf("test.yml's ci job lacks %s: the update from the last release and back is proven on each system", update)
+	}
+	if strings.Contains(strings.Replace(call, update, "", 1), "windows-latest") {
+		t.Error("test.yml's ci job runs a test on Windows beside ci-update: it is WSL's, as Linux")
 	}
 	// skein's own checks are tasks of the Taskfile, each of which exists
 	tasks := readRepoFile(t, "Taskfile.yml")
-	for _, task := range []string{"ci-hook-gate", "ci-linked-tmp", "ci-licences", "ci-new-tests-1", "ci-os-files", "ci-engine-link", "ci-lint"} {
+	for _, task := range []string{"ci-hook-gate", "ci-linked-tmp", "ci-licences", "ci-new-tests-1", "ci-os-files", "ci-update", "ci-engine-link", "ci-lint"} {
 		if !strings.Contains(call, `"task": "`+task+`"`) && !strings.Contains(call, "lint-task: "+task) {
 			t.Errorf("test.yml's ci job does not name the task %s", task)
 		}
