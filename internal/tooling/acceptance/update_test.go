@@ -262,6 +262,10 @@ func replacedAlone(ctx context.Context, t *testing.T, installed *programs, next,
 	if err != nil {
 		t.Fatal(err)
 	}
+	// an updated machine ran skein before, so its state folder is there
+	if err := os.MkdirAll(d.State, os.FileMode(0o700)); err != nil {
+		t.Fatal(err)
+	}
 	s := databaseclient.Starter{State: d.State, End: proc.EndDatabase, Start: func() (spec.EngineStarted, error) {
 		return proc.StartDatabase(installed.at("skein-database"), filepath.Join(d.State, names.Engine, spec.DatabasePanicFile), nil)
 	}}
