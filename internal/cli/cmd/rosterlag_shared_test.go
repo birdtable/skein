@@ -72,7 +72,7 @@ func sharedRoster(t *testing.T, file, body string, clones map[string]string) *ro
 // every round, status says the round will fast-forward it, the other
 // projects say nothing, and a roster change pushed for one of them waits
 // until a person pulls the clone by hand.
-func TestTheRoundFastForwardsARosterCloneSharedByProjects(t *testing.T) {
+func TestTheRoundFastForwardsARosterCloneSharedByProjects(t *testing.T) { //nolint:paralleltest // serial: isolate.Folders sets the environment
 	isolate.Folders(t)
 	swap(t, &GitWrite, workspace.GitWrite(gitwrite.Writer{}))
 	ctx := context.Background()

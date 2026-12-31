@@ -13,7 +13,7 @@ import (
 func FolderVars() appdirs.Folders {
 	vars, err := appdirs.Sources(appdirs.XDG)
 	if err != nil {
-		panic(err) // the layout is one appdirs has, and the system one skein is built for
+		panic(err) //nolint:forbidigo // the layout is one appdirs has, and the system one skein is built for
 	}
 	return vars
 }

@@ -512,7 +512,7 @@ func TestAFolderNamedInAnotherCaseIsTheSameWhereTheSystemSaysSo(t *testing.T) {
 //
 // What it costs when this fails: every round of a long watch says the clone
 // changed while it was read, and never names the file a person must commit.
-func TestTheRoundNamesAChangeMadeSinceItsKeptReading(t *testing.T) {
+func TestTheRoundNamesAChangeMadeSinceItsKeptReading(t *testing.T) { //nolint:paralleltest // serial: isolate.Folders sets the environment
 	isolate.Folders(t)
 	swap(t, &GitWrite, workspace.GitWrite(gitwrite.Writer{}))
 	roster, clone := staleRoster(t)

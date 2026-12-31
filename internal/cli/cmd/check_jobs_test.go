@@ -37,7 +37,7 @@ func TestCheckSaysWhatEachJobCatches(t *testing.T) {
 //
 // What it costs when this fails: check prints job lines for a machine that
 // declares no job commands or nothing to test them on.
-func TestCheckSaysNoCatchWithoutCommandsOrExamples(t *testing.T) {
+func TestCheckSaysNoCatchWithoutCommandsOrExamples(t *testing.T) { //nolint:paralleltest // serial: isolate.Folders sets the environment
 	isolate.Folders(t)
 	for name, body := range map[string]string{
 		"no machine file": "",

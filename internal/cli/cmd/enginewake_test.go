@@ -157,7 +157,7 @@ func TestADryRunOfAReadStartsNoEngine(t *testing.T) { //nolint:paralleltest // i
 //
 // What it costs when this fails: an agent's session starts the Engine,
 // which only a person does.
-func TestTheHookNeverStartsTheEngine(t *testing.T) {
+func TestTheHookNeverStartsTheEngine(t *testing.T) { //nolint:paralleltest // serial: engineHere swaps the Engine's door
 	unit := &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseStopped}}
 	door := &fakeDoor{}
 	engineHere(t, door, unit)

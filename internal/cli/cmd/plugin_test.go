@@ -25,7 +25,7 @@ func newPluginMachine(t *testing.T) pluginMachine {
 	for _, p := range []*string{&m.installed, &m.candidate} {
 		d := t.TempDir()
 		*p = skeinIn(t, d)
-		if err := os.WriteFile(*p, []byte("a program no test runs"), 0o700); err != nil { //nolint:gosec // an executable stand-in
+		if err := os.WriteFile(*p, []byte("a program no test runs"), 0o700); err != nil {
 			t.Fatal(err)
 		}
 		// skein compares binaries by their real paths, and a temp folder may
