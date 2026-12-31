@@ -125,9 +125,7 @@ func newDatabase(ctx context.Context, w wiring) *database {
 			return w.read(ctx, m)
 		}
 		a, err := w.write(ctx, m)
-		if err == nil && a.Refused == nil {
-			db.stored(m.Name) // before the write's caller hears of it
-		}
+		db.tried(m.Name) // before the write's caller hears of it
 		return a, err
 	}, writesHeld)
 	db.q.Say = func(format string, args ...any) { w.say("%s: %s", w.name, fmt.Sprintf(format, args...)) }
@@ -160,11 +158,11 @@ type database struct {
 	stop  context.CancelFunc
 	letGo func()
 
-	mu        sync.Mutex
-	confirmed func(write string)
-	replaced  func()
-	fleet     *fleetDatabase // asFleet's, nil until asked for
-	held      heldTables     // what is held of it, nil until it is a fleet's or the machine's
+	mu       sync.Mutex
+	onWrite  func(write string)
+	replaced func()
+	fleet    *fleetDatabase // asFleet's, nil until asked for
+	held     heldTables     // what is held of it, nil until it is a fleet's or the machine's
 }
 
 // holds has d drop held, what is held of it, as its writes and its life say.
@@ -172,7 +170,7 @@ func (d *database) holds(held heldTables, movedBy map[string][]string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.held = held
-	d.confirmed = func(write string) { held.stored(movedBy, write) }
+	d.onWrite = func(write string) { held.tried(movedBy, write) }
 }
 
 // dropHeld lets go of all that is held of d.
@@ -183,17 +181,19 @@ func (d *database) dropHeld() {
 	held.dropAll()
 }
 
-// Confirmed has tell told the name of each write skein-database stored, before
-// the write's caller is answered.
-func (d *database) Confirmed(tell func(write string)) {
+// OnWrite has tell told the name of each write after every try of it, before
+// the write's caller is answered: also of one refused or not answered, which
+// may be stored all the same. Its answer was lost, and sent again it is
+// refused as there already.
+func (d *database) OnWrite(tell func(write string)) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.confirmed = tell
+	d.onWrite = tell
 }
 
-func (d *database) stored(write string) {
+func (d *database) tried(write string) {
 	d.mu.Lock()
-	tell := d.confirmed
+	tell := d.onWrite
 	d.mu.Unlock()
 	if tell != nil {
 		tell(write)

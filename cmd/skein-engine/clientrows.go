@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"slices"
-	"sync"
 
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/hooks"
@@ -86,80 +84,4 @@ func (f *fleetDatabase) PutEventLater(ctx context.Context, e spec.SpoolEvent, pa
 		return hooks.PutStart(ctx, f.Client, e, payload, proc.Alive)
 	}
 	return f.Client.PutEventLater(ctx, e, payload)
-}
-
-// machineDatabase is the machine's database, its registry of projects kept in
-// memory until a write or a restore moves it: every hook call looks one up.
-type machineDatabase struct {
-	*database
-
-	mu       sync.Mutex
-	projects []spec.ProjectEntry
-	read     bool
-	moved    int // counts the drops, so a read a write overtook is not kept
-}
-
-// Projects is the registry, by name.
-func (m *machineDatabase) Projects(ctx context.Context) ([]spec.ProjectEntry, error) {
-	m.mu.Lock()
-	kept, read, moved := m.projects, m.read, m.moved
-	m.mu.Unlock()
-	if read {
-		return slices.Clone(kept), nil
-	}
-	now, err := m.Client.Projects(ctx)
-	if err != nil {
-		return nil, err
-	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.moved == moved {
-		m.projects, m.read = now, true
-	}
-	return slices.Clone(now), nil
-}
-
-// stored drops the registry once a write of it is stored, whether its caller
-// still waited or not.
-func (m *machineDatabase) stored(write string) {
-	if write == "PutProject" || write == "ForgetProject" {
-		m.drop()
-	}
-}
-
-func (m *machineDatabase) drop() {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.projects, m.read = nil, false
-	m.moved++
-}
-
-// holdsProjects is db as the machine's database, its registry of projects held
-// as the one under state (spec.HoldProjectRows).
-func holdsProjects(state string, db *database) *machineDatabase {
-	m := &machineDatabase{database: db}
-	db.Confirmed(m.stored)
-	spec.HoldProjectRows(state, m)
-	return m
-}
-
-// Reopen is the database's, the registry read again.
-func (m *machineDatabase) Reopen() {
-	m.drop()
-	m.database.Reopen()
-}
-
-// FleetList is the list of the fleets the Engine owns.
-func (m *machineDatabase) FleetList() spec.FleetList { return fleetList{m} }
-
-type fleetList struct{ m *machineDatabase }
-
-func (l fleetList) Read(ctx context.Context) ([]spec.Fleet, error) { return l.m.Client.FleetList(ctx) }
-
-func (l fleetList) Hand(ctx context.Context, f spec.Fleet) (bool, error) {
-	return l.m.HandFleet(ctx, f)
-}
-
-func (l fleetList) Take(ctx context.Context, name string) (bool, error) {
-	return l.m.TakeFleet(ctx, name)
 }

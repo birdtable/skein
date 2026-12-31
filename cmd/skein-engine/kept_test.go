@@ -18,7 +18,6 @@ import (
 
 	"github.com/birdtable/skein/internal/database/answer"
 	"github.com/birdtable/skein/internal/database/store"
-	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -26,8 +25,9 @@ import (
 // asked is a fleet's store behind the Engine's client of it, and every
 // message the client sent, by name.
 type asked struct {
-	db    *fleetDatabase
-	store *store.Writer
+	db      *fleetDatabase
+	machine *machineDatabase // askedMachine's, in place of db
+	store   *store.Writer
 
 	mu     sync.Mutex
 	names  []string
@@ -36,10 +36,20 @@ type asked struct {
 
 func askedFleet(t *testing.T) *asked {
 	t.Helper()
-	w, err := store.OpenFleetWriter(t.Context(), paths.Dirs{State: isolate.TempDir(t)}, "acme")
-	if err != nil {
-		t.Fatal(err)
-	}
+	a, db := askedOf(t, fleetWriter(t))
+	a.db = db.asFleet()
+	return a
+}
+
+func askedMachine(t *testing.T) *asked {
+	t.Helper()
+	a, db := askedOf(t, machineWriter(t))
+	a.machine = holdsProjects(isolate.TempDir(t), db)
+	return a
+}
+
+func askedOf(t *testing.T, w *store.Writer) (*asked, *database) {
+	t.Helper()
 	a := &asked{store: w}
 	db := wired(t, isolate.TempDir(t), t.Logf, func(m spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
 		a.mu.Lock()
@@ -53,12 +63,8 @@ func askedFleet(t *testing.T) *asked {
 		}
 		return answer.Message(context.WithoutCancel(t.Context()), w, m), nil
 	})
-	a.db = db.asFleet()
-	t.Cleanup(func() {
-		db.stop()
-		_ = w.Close()
-	})
-	return a
+	t.Cleanup(db.stop)
+	return a, db
 }
 
 // sent is what was sent since it was last asked.
@@ -95,6 +101,10 @@ func (a *asked) fleetOf(t *testing.T, n int) []string {
 				Launcher: "tmux", Session: "s-" + name, Since: at, Seen: at}),
 			a.db.ShowAgents(ctx, "acme", []spec.AgentShown{{Agent: name, State: &spec.ShownState{State: "busy", At: at}}}),
 			a.db.PutHolds(ctx, []spec.StopHold{{Project: "acme", Agent: name, By: "hub", Reason: "parked", At: at}}, false),
+			a.db.AddNotice(ctx, spec.Notice{Project: "acme", Ask: "a-" + name, Channel: "ntfy", To: "hub", Kind: "ask",
+				Agent: name, Text: "look", State: spec.NoticeHeld, Due: at, Created: at}),
+			a.db.PutQueued(ctx, spec.Queued{Project: "acme", Action: spec.QueueStart, Agent: name, Machine: "box", State: spec.QueueWaiting, CreatedAt: at}),
+			a.db.HoldStart(ctx, spec.HostQueued{Project: "acme", Machine: "box", Agent: name, WaitsFor: spec.WaitsForMemory, Reason: "no room", Since: at}),
 		} {
 			if err != nil {
 				t.Fatal(err)
@@ -110,7 +120,25 @@ func heldLists() map[string]string {
 	return map[string]string{
 		spec.MovedBindings: "Bindings", spec.MovedAgentStates: "AgentStates", spec.MovedAgentShown: "AgentsShown",
 		spec.MovedInbox: "FleetHeldNotes", spec.MovedLaunches: "Launches", spec.MovedConfigs: "StartedConfigs", spec.MovedHolds: "Holds",
+		noticesHeld: "OpenNotices", queueHeld: "Queued", startsHeld: "HeldStarts",
 	}
+}
+
+// queueReads are the lists only the Engine's own writes move.
+type queueReads interface {
+	OpenNotices(ctx context.Context, project string) ([]spec.Notice, error)
+	Queued(ctx context.Context, project string) ([]spec.Queued, error)
+	HeldStarts(ctx context.Context, project, machine string) ([]spec.HostQueued, error)
+}
+
+// queueAnswers is what db answers of those lists.
+func queueAnswers(t *testing.T, db queueReads) (out []any) {
+	t.Helper()
+	say := func(v ...any) { out = append(out, v) }
+	say(db.OpenNotices(t.Context(), "acme"))
+	say(db.Queued(t.Context(), "acme"))
+	say(db.HeldStarts(t.Context(), "acme", "box"))
+	return out
 }
 
 // heldAnswers is what the fleet's database db answers about agents, asked of every
@@ -125,10 +153,12 @@ func heldAnswers(t *testing.T, db interface {
 	Launch(context.Context, string, string) (spec.Launch, bool, error)
 	StartedConfig(context.Context, string, string) (spec.ConfigRow, error)
 	Holds(context.Context, string) ([]spec.StopHold, error)
+	queueReads
 }, agents []string,
 ) (out []any) {
 	t.Helper()
 	ctx := t.Context()
+	out = queueAnswers(t, db)
 	say := func(v ...any) { out = append(out, v) }
 	say(db.Bindings(ctx, "acme"))
 	say(db.AgentStates(ctx, "acme"))
@@ -264,7 +294,7 @@ func TestAWriteDropsWhatItsCommitMovedBeforeItsCallerIsAnswered(t *testing.T) {
 		k.bindings.rows, k.agents.rows, k.shown.rows = map[string][]spec.Binding{}, map[string][]spec.AgentState{}, map[string][]spec.AgentShown{}
 		k.notes.rows, k.launches.rows = map[string][]spec.HeldNote{}, map[string][]spec.Launch{}
 		k.configs.rows, k.holds.rows = map[string][]spec.ConfigRow{}, map[string][]spec.StopHold{}
-		k.tables().stored(movedBy, write)
+		k.tables().tried(movedBy, write)
 		for table, held := range map[string]bool{
 			spec.MovedBindings: k.bindings.rows != nil, spec.MovedAgentStates: k.agents.rows != nil, spec.MovedAgentShown: k.shown.rows != nil,
 			spec.MovedInbox: k.notes.rows != nil, spec.MovedLaunches: k.launches.rows != nil, spec.MovedConfigs: k.configs.rows != nil,
@@ -287,7 +317,7 @@ func TestNothingIsHeldAcrossARestore(t *testing.T) {
 	a := askedFleet(t)
 	names := a.fleetOf(t, 2)
 	for what, drop := range map[string]func(){
-		"a restore": a.db.Reopen, "a write it does not know": func() { a.db.stored("PutSomethingNew") },
+		"a restore": a.db.Reopen, "a write it does not know": func() { a.db.tried("PutSomethingNew") },
 	} {
 		heldAnswers(t, a.db, names)
 		a.sent()
@@ -382,5 +412,158 @@ func TestRowsMovedWhileReadAndFailuresAreNotHeld(t *testing.T) {
 	a.do(nil)
 	if _, ok, err := a.db.Launch(ctx, "acme", "builder-1"); err != nil || !ok {
 		t.Errorf("after a failure: %v, %v, want the launch", ok, err)
+	}
+}
+
+// Each write of the notices, the queue and the held starts is in what the
+// next read answers, though no stream tells of it, and moves its own list
+// alone.
+//
+// What it costs when this fails: a round acts on a queue as it was before its
+// own write, so a start that waits is made twice or never, or a notice that
+// was closed is sent again.
+func TestAWriteOfTheQueueIsReadAtOnce(t *testing.T) {
+	t.Parallel()
+	a := askedFleet(t)
+	a.fleetOf(t, 2)
+	ctx, at := t.Context(), time.Date(2026, 1, 3, 3, 4, 5, 0, time.UTC)
+	notice := spec.Notice{Project: "acme", Ask: "a-builder-1", Channel: "ntfy", To: "hub", Kind: "ask",
+		Agent: "builder-1", Text: "look", State: spec.NoticeClosed, Due: at, Closed: at, Created: at}
+	more := notice
+	more.Ask, more.State, more.Closed = "a-more", spec.NoticeHeld, time.Time{}
+	for _, w := range []struct {
+		name, asks string
+		do         func() error
+	}{
+		{"AddNotice", "OpenNotices", func() error { return a.db.AddNotice(ctx, more) }},
+		{"PutNotice", "OpenNotices", func() error { return a.db.PutNotice(ctx, notice) }},
+		{"PutQueued", "Queued", func() error {
+			return a.db.PutQueued(ctx, spec.Queued{Project: "acme", Action: spec.QueueStart, Agent: "hub", Machine: "box", State: spec.QueueWaiting, CreatedAt: at})
+		}},
+		{"HoldQueued", "Queued", func() error { return a.db.HoldQueued(ctx, "acme", "builder-1", "box") }},
+		{"DoneQueued", "Queued", func() error { return a.db.DoneQueued(ctx, "acme", "builder-1") }},
+		{"HoldStart", "HeldStarts", func() error {
+			return a.db.HoldStart(ctx, spec.HostQueued{Project: "acme", Machine: "box", Agent: "hub", WaitsFor: spec.WaitsForPlace, Reason: "full", Since: at})
+		}},
+		{"DropStart", "HeldStarts", func() error { return a.db.DropStart(ctx, "acme", "box", "builder-1") }},
+	} {
+		was := queueAnswers(t, a.db)
+		a.sent()
+		if err := w.do(); err != nil {
+			t.Fatalf("%s: %v", w.name, err)
+		}
+		got, sent := queueAnswers(t, a.db), a.sent()
+		if want := queueAnswers(t, a.store); !reflect.DeepEqual(got, want) {
+			t.Errorf("after %s: held %+v\nstored %+v", w.name, got, want)
+		}
+		if reflect.DeepEqual(got, was) {
+			t.Errorf("%s changed nothing, so it proves nothing", w.name)
+		}
+		if want := []string{w.name, w.asks}; !slices.Equal(sent, want) {
+			t.Errorf("after %s: sent %v, want %v", w.name, sent, want)
+		}
+	}
+}
+
+// machineAnswers is what the machine's database db answers of its lists held.
+func machineAnswers(t *testing.T, db interface {
+	spec.ProjectRows
+	FleetList() spec.FleetList
+	RoomHeld(ctx context.Context, machine string) ([]spec.RoomHolding, error)
+	UpkeepSettings(ctx context.Context) ([]spec.UpkeepSettings, error)
+},
+) (out []any) {
+	t.Helper()
+	ctx := t.Context()
+	say := func(v ...any) { out = append(out, v) }
+	say(db.Projects(ctx))
+	say(db.FleetList().Read(ctx))
+	say(db.RoomHeld(ctx, "box"))
+	say(db.UpkeepSettings(ctx))
+	return out
+}
+
+// The machine's lists are each asked for once, then again only after a write
+// that may have moved them or a restore, and what is held of them is what the
+// store answers.
+//
+// What it costs when this fails: the Engine asks for the list of its fleets
+// all day with nothing running, or a start counts a room that another start
+// has just taken, so the machine runs out of memory.
+func TestTheMachinesListsAreAskedForAgainOnlyOnceMoved(t *testing.T) {
+	t.Parallel()
+	a := askedMachine(t)
+	ctx, at := t.Context(), time.Date(2026, 1, 3, 3, 4, 5, 0, time.UTC)
+	room := spec.RoomHolding{Machine: "box", Resource: spec.RoomMemory, Holder: "acme/hub", Project: "acme", Amount: 1, Since: at}
+	fleet := spec.Fleet{Name: "acme", File: "/acme/skein.toml", Env: map[string]string{"ACME_REGION": "north"}}
+	all := []string{"Projects", "FleetList", "RoomHeld", "UpkeepSettings"}
+	machineAnswers(t, a.machine)
+	if sent := a.sent(); !slices.Equal(sent, all) {
+		t.Fatalf("asked %v, want %v", sent, all)
+	}
+	for _, w := range []struct {
+		name string
+		asks []string
+		do   func() error
+	}{
+		{"PutProject", all[:1], func() error {
+			return a.machine.PutProject(ctx, spec.ProjectEntry{Name: "acme", File: "/acme/skein.toml", Registered: at})
+		}},
+		{"HandFleet", all[1:2], func() error { _, err := a.machine.FleetList().Hand(ctx, fleet); return err }},
+		{"HoldRoom", all[2:3], func() error { return a.machine.HoldRoom(ctx, room) }},
+		{"ShowSlots", all[2:3], func() error {
+			return a.machine.ShowSlots(ctx, "box", []spec.RoomHolding{{Machine: "box", Resource: spec.RoomJobSlot, Holder: "check", Amount: 2, Since: at,
+				Slot: spec.RoomSlot{Queue: "check", Number: spec.SlotWaits}}})
+		}},
+		{"PutUpkeepSettings", all[3:], func() error {
+			return a.machine.PutUpkeepSettings(ctx, spec.UpkeepSettings{Database: spec.MachineDatabaseName, SetAt: at, Sweep: spec.SweepRule{KeepDays: 30, From: "machine.toml", Every: time.Hour}})
+		}},
+		{"PutMachineEvents", nil, func() error {
+			return a.machine.PutMachineEvents(ctx, []spec.SpoolEvent{{ID: "m-1", TS: at, Kind: "cli.run.start", Src: "cli", Machine: "box"}})
+		}},
+		{"ReleaseRoom", all[2:3], func() error { return a.machine.ReleaseRoom(ctx, "box", spec.RoomMemory, "acme/hub") }},
+		{"TakeFleet", all[1:2], func() error { _, err := a.machine.FleetList().Take(ctx, "acme"); return err }},
+		{"ForgetProject", all[:1], func() error { _, err := a.machine.ForgetProject(ctx, "acme"); return err }},
+	} {
+		was := machineAnswers(t, a.machine)
+		a.sent()
+		if err := w.do(); err != nil {
+			t.Fatalf("%s: %v", w.name, err)
+		}
+		got, sent := machineAnswers(t, a.machine), a.sent()
+		if want := machineAnswers(t, a.store); !reflect.DeepEqual(got, want) {
+			t.Errorf("after %s: held %+v\nstored %+v", w.name, got, want)
+		}
+		if moved := !reflect.DeepEqual(got, was); moved != (w.asks != nil) {
+			t.Errorf("%s moved what is held: %v", w.name, moved)
+		}
+		if want := append([]string{w.name}, w.asks...); !slices.Equal(sent, want) {
+			t.Errorf("after %s: sent %v, want %v", w.name, sent, want)
+		}
+	}
+	a.machine.Reopen()
+	machineAnswers(t, a.machine)
+	if sent := a.sent(); !slices.Equal(sent, all) {
+		t.Errorf("after a restore it asked %v, want %v", sent, all)
+	}
+}
+
+// A reader may change a fleet's environment as it was given it.
+//
+// What it costs when this fails: a loop started later runs with what an
+// earlier reader made of its environment.
+func TestAFleetsEnvironmentIsItsReadersOwn(t *testing.T) {
+	t.Parallel()
+	a := askedMachine(t)
+	list := a.machine.FleetList()
+	if _, err := list.Hand(t.Context(), spec.Fleet{Name: "acme", File: "/acme/skein.toml", Env: map[string]string{"ACME_REGION": "north"}}); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		got, err := list.Read(t.Context())
+		if err != nil || len(got) != 1 || got[0].Env["ACME_REGION"] != "north" {
+			t.Fatalf("the list is %+v (%v), want acme in the north", got, err)
+		}
+		got[0].Env["ACME_REGION"] = "south"
 	}
 }
