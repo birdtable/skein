@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -231,5 +232,27 @@ func TestWorkNotReadSaysWhy(t *testing.T) {
 	none := 0
 	if w := shownWork("", spec.Settled{Dirty: &none, Unpushed: &none}); w.Why != "" {
 		t.Errorf("a clean folder says why: %q", w.Why)
+	}
+}
+
+// What a stop read of an agent's folder goes to that agent's row as it was
+// read, in one message, though the stop's own time is up.
+//
+// What it costs when this fails: a stop refused over unsaved work leaves the
+// row saying what the last turn's end left, and the screen says clean.
+func TestAStopsReadingGoesToTheRow(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineShown
+	kept := &keptShown{}
+	swap(t, &EngineShown, func(string) spec.ShownAgents { return kept })
+	fl := &crew{Roster: &roster.Formation{Project: "acme"}}
+	over, cancel := context.WithCancel(t.Context())
+	cancel()
+	dirty, none := 1, 0
+	standing{fl}.Found(over, "a1", "1 file is changed", spec.Settled{Dirty: &dirty, Unpushed: &none})
+	sent := kept.taken()
+	if len(sent) != 1 || len(sent[0]) != 1 || sent[0][0].Agent != "a1" {
+		t.Fatalf("a stop's reading sent %+v, want one message of a1 alone", sent)
+	}
+	if w := sent[0][0].Work; w == nil || w.Dirty == nil || *w.Dirty != 1 || w.Unpushed == nil || *w.Unpushed != 0 || w.Why != "1 file is changed" {
+		t.Errorf("the stop's reading is sent as %+v, want what it read", w)
 	}
 }
