@@ -207,16 +207,16 @@ func TestTheWriterKeepsTheFactRowsContract(t *testing.T) {
 // written with, or a sweep retires a file in a folder it never walked.
 func TestASweepsFolderHoldsAPathHoweverItsSeparatorsAreWritten(t *testing.T) {
 	t.Parallel()
-	folder := "/srv/acme/.claude"
+	folder := "/box/acme/.claude"
 	cases := []struct {
 		path string
 		want bool
 	}{
-		{"/srv/acme/.claude/projects/a/s.jsonl", true},
-		{filepath.FromSlash("/srv/acme/.claude/projects/a/s.jsonl"), true},
-		{"/srv/acme/.claude", true},
-		{"/srv/acme/.claude-work/projects/a/s.jsonl", false},
-		{"/srv/acme", false},
+		{"/box/acme/.claude/projects/a/s.jsonl", true},
+		{filepath.FromSlash("/box/acme/.claude/projects/a/s.jsonl"), true},
+		{"/box/acme/.claude", true},
+		{"/box/acme/.claude-work/projects/a/s.jsonl", false},
+		{"/box/acme", false},
 		{"", false},
 	}
 	for _, c := range cases {
@@ -226,7 +226,7 @@ func TestASweepsFolderHoldsAPathHoweverItsSeparatorsAreWritten(t *testing.T) {
 			}
 		}
 	}
-	if within("/srv/acme/.claude/s.jsonl", nil) {
+	if within("/box/acme/.claude/s.jsonl", nil) {
 		t.Error("a sweep of no folder holds a path")
 	}
 }
