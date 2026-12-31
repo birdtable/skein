@@ -273,7 +273,7 @@ func reread(ctx context.Context, fl *crew) *crew {
 		fl.warn("%s now names fleet %s, not %s: the rounds keep the roster they last read", fl.Roster.Path(), nfl.Roster.Project, fl.Roster.Project)
 		return fl
 	}
-	nfl.Watching, nfl.Taken, nfl.PastLimit, nfl.Account, nfl.Rows, nfl.DiskWaits, nfl.By, nfl.Mark, nfl.Lived = fl.Watching, fl.Taken, fl.PastLimit, fl.Account, fl.Rows, fl.DiskWaits, fl.By, fl.Mark, fl.Lived
+	nfl.Watching, nfl.Taken, nfl.PastLimit, nfl.Account, nfl.Rows, nfl.DiskWaits, nfl.By, nfl.Mark = fl.Watching, fl.Taken, fl.PastLimit, fl.Account, fl.Rows, fl.DiskWaits, fl.By, fl.Mark
 	nfl.turns = fl.turns
 	nfl.roundLines()
 	return nfl

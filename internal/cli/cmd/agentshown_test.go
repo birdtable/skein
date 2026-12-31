@@ -219,7 +219,7 @@ func TestANeedSaysWhy(t *testing.T) {
 // about seven programs each, or work left unsaved is not shown.
 func TestUnsavedWorkIsReadOnceATurn(t *testing.T) {
 	t.Parallel()
-	b := &begunTurns{told: make(chan struct{}, 1), began: map[string]time.Time{}, open: map[string]time.Time{}, saved: map[string]bool{}, rows: &agentrows.Shown{}}
+	b := &begunTurns{told: make(chan struct{}, 1), began: map[string]time.Time{}, open: map[string]time.Time{}, saved: map[string]bool{}, down: map[string]int{}, rows: &agentrows.Shown{}}
 	idle, working := string(contract.Idle), string(contract.Working)
 	due := func(what, state string, want bool) {
 		t.Helper()

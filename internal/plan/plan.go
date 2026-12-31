@@ -333,9 +333,9 @@ type Observed struct {
 	Ended   string
 	Cleared bool
 	// Live is the work an on-demand agent that is down still holds, in
-	// words: what its folder holds unsaved. "" is none,
-	// or none read, which restarts nothing (R5).
-	Live string
+	// words: what its folder holds unsaved. "" is none, or none read, which
+	// restarts nothing; LiveUnread is why its folder was not read (R5).
+	Live, LiveUnread string
 	// Holding are the live processes whose session records name Session,
 	// the agent's own (OwnPID, its binding's) among them: more than one is
 	// a hand-run resume of its conversation (#315). HoldersUnread is why
@@ -901,6 +901,7 @@ func classify(w World, a Agent, o Observed, now time.Time) (act Action, ok bool,
 		if w.BootUnread != "" {
 			act.Reason += "; boot time unread, so a crash is not told from an exit: " + w.BootUnread
 		}
+		act.Reason += o.liveUnread()
 	case o.Dead:
 		act.Do = Restart
 		act.Then, act.Reason = restart(w, a, o)
@@ -920,7 +921,7 @@ func classify(w World, a Agent, o Observed, now time.Time) (act Action, ok bool,
 	case a.OnDemand && a.Parked:
 		act.Do, act.Reason = Leave, ParkedNote
 	case a.OnDemand:
-		act.Do, act.Reason = Leave, onDemandNote
+		act.Do, act.Reason = Leave, onDemandNote+o.liveUnread()
 	case a.Parked:
 		// Its conversation and its worktree were both kept for this: the
 		// rule resumes it unless a fresh reason holds.
@@ -1030,10 +1031,22 @@ func (a Action) Behind() string {
 // onDemandNote is what the plan says of an agent on demand and down.
 const onDemandNote = "on-demand: skein agent start starts it, or a note sent to it"
 
+// folderUnread begins what the plan adds of a down agent whose folder was not
+// read, before why.
+const folderUnread = "; its folder is unread, so work it may hold starts nothing: "
+
+// liveUnread is what the plan adds of o's folder where it was not read, else "".
+func (o Observed) liveUnread() string {
+	if o.LiveUnread == "" {
+		return ""
+	}
+	return folderUnread + o.LiveUnread
+}
+
 // OnANote is whether the plan leaves the agent down until a note, or a start of
 // its own, wakes it.
 func (a Action) OnANote() bool {
-	return a.Do == Leave && (a.Reason == onDemandNote || a.Reason == AsleepNote || a.Reason == ParkedNote)
+	return a.Do == Leave && (a.Reason == onDemandNote || strings.HasPrefix(a.Reason, onDemandNote+folderUnread) || a.Reason == AsleepNote || a.Reason == ParkedNote)
 }
 
 // AsleepNote is what plan and status say of an agent asleep and down.
