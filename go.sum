@@ -52,8 +52,8 @@ github.com/aymerick/douceur v0.2.0 h1:Mv+mAeH1Q+n9Fr+oyamOlAkUNPWPlA8PPGR0QAaYuP
 github.com/aymerick/douceur v0.2.0/go.mod h1:wlT5vV2O3h55X9m7iVYN0TBM0NH/MmbLnd30/FjWUq4=
 github.com/birdtable/go-console v0.26.1 h1:klpXKzDEIFKLCKrsNaNh0yBZQrND/l1BtLBsjKh8osk=
 github.com/birdtable/go-console v0.26.1/go.mod h1:5AFJ0jeQgbYsBziF7TD7nNPs2j34DuBVaLZCRhCb4yI=
-github.com/birdtable/go-files v0.42.0 h1:HpMfJBp1esY6VuOlzXpAiacg3uJuuXk8DL+V+wyZsfQ=
-github.com/birdtable/go-files v0.42.0/go.mod h1:AxFbIfcaHk7Q8v9/UVt/DPly74qUtg352PQ0Nbm9Qd8=
+github.com/birdtable/go-files v0.43.1 h1:xn8franGFToCFrxgDb6B+v6BrI0Rk57DaQMbONCPhe8=
+github.com/birdtable/go-files v0.43.1/go.mod h1:AxFbIfcaHk7Q8v9/UVt/DPly74qUtg352PQ0Nbm9Qd8=
 github.com/birdtable/go-gitrun v0.11.0 h1:ir4fqFMbzO5iyf4B4HKJt0Ze9lUE5wzd+rhI0IRIJes=
 github.com/birdtable/go-gitrun v0.11.0/go.mod h1:Gja4XKKLLxEoje06hnMNd3gQrfu5NvNfwIG6thEWCO4=
 github.com/birdtable/go-proc v0.59.0 h1:UHfqtopgqlry4xknKmF/Dd/L3CR5Oqbg29nMY8z1an4=
