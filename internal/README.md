@@ -62,8 +62,9 @@ If you're looking for something, start here.
                  the only importer of database/sql. One
                  database per fleet, <state>/<fleet>/fleet.duckdb, and the machine's own,
                  <state>/_machine/machine.duckdb (kernel/paths), each opened with its live
-                 tables: a fleet's those keyed by its name, the machine's machine_room,
-                 sends and engine_runs.
+                 tables: a fleet's those keyed by its name, the machine's machine_room
+                 (what its agents hold and, written by the Engine alone as they change, who holds
+                 and waits for each job slot), sends and engine_runs.
                  Outside it the database is
                  opened with OpenWriter, its one writer: one goroutine that commits the writes
                  waiting at once in one transaction, a failed write failing alone. fleet.go

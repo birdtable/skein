@@ -5,3 +5,13 @@ holder	text	no	3
 project	text	yes	0
 amount	integer	no	0
 since	time	no	0
+queue	text	yes	0
+slot	integer	yes	0
+job	text	yes	0
+agent	text	yes	0
+kind	text	yes	0
+priority	integer	yes	0
+pid	integer	yes	0
+command	text	yes	0
+read_since	time	yes	0
+unread	text	yes	0

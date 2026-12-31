@@ -36,7 +36,7 @@ func DatabaseWrites() []string {
 		"DropHostTimer", "DropStart", "PutBinding", "PutConfig", "PutHostTimer", "PutInstance", "PutLaunch",
 		"PutProbe", "PutTimer", "PutWait", "RemoveWait",
 		// the machine's
-		"KeepJobRun", "PutEngineRun", "PutProject", "PutUpkeepSettings", "ReleaseRoom",
+		"KeepJobRun", "PutEngineRun", "PutProject", "PutUpkeepSettings", "ReleaseRoom", "ShowSlots",
 	}
 }
 

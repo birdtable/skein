@@ -62,6 +62,11 @@ func (c *Client) PutUpkeepSettings(ctx context.Context, s spec.UpkeepSettings) e
 	return c.write(ctx, "PutUpkeepSettings", s)
 }
 
+// ShowSlots is the message of its name.
+func (c *Client) ShowSlots(ctx context.Context, machine string, rows []spec.RoomHolding) error {
+	return c.write(ctx, "ShowSlots", machine, rows)
+}
+
 // ReleaseRoom is the message of its name.
 func (c *Client) ReleaseRoom(ctx context.Context, machine string, resource string, holder string) error {
 	return c.write(ctx, "ReleaseRoom", machine, resource, holder)
