@@ -19,7 +19,7 @@ func DatabaseReads() []string {
 		"AgentStates", "AgentsShown", "AnchorState", "Anchors", "AppLooked", "Binding", "Bindings", "Config", "EventPage",
 		"EventsHeld", "EventsOfKind", "FactsHeld", "FleetHeldNotes", "Head", "HeldNotes", "HeldStarts",
 		"Holds", "HostTimers", "Instance", "Instances", "Jobs", "LastGiven", "LastHooks", "Launch",
-		"LedgerAfter", "LedgerLines", "LedgerPicked", "OpenNotices", "Probes", "Query", "Queued", "Report",
+		"LedgerAfter", "LedgerLines", "LedgerPicked", "NoteNeeded", "OpenNotices", "Probes", "Query", "Queued", "Report",
 		"StartedConfig", "Usage", "Waits",
 		// the machine's
 		"DatabaseSizes", "FleetList", "JobRuns", "MachineEventSums", "Projects", "RoomHeld", "RunsOfEngine",
@@ -37,14 +37,14 @@ func DatabaseWrites() []string {
 	return []string{
 		// a fleet's database
 		"AddNotice", "BindSession", "DenyDecision", "DoneQueued", "DropHostTimer", "DropNotes", "DropShown",
-		"DropStart", "HandNotes", "HoldMessage", "HoldNote", "HoldQueued", "HoldStart", "MoveBinding",
+		"DropStart", "EndSession", "HandNotes", "HoldMessage", "HoldNote", "HoldQueued", "HoldStart", "MoveBinding",
 		"MoveConfigs", "PutAgentState", "PutAnchor", "PutAppLook", "PutBinding", "PutConfig", "PutDecision",
 		"PutEvent", "PutEventLater", "PutFacts", "PutGiven", "PutHolds", "PutHostTimer", "PutInstance",
-		"PutLaunch", "PutNotice", "PutOrchestrator", "PutProbe", "PutQueued", "PutTimer", "PutWait",
+		"PutLaunch", "PutMessage", "PutNotice", "PutOrchestrator", "PutProbe", "PutQueued", "PutTimer", "PutWait",
 		"RecordLine", "ReleaseHolds", "RemoveWait", "SeeAgent", "ShowAgents",
 		// the machine's
-		"CountSend", "ForgetProject", "HoldRoom", "KeepJobRun", "PutEngineRun", "PutMachineEvents", "PutProject",
-		"PutUpkeepSettings", "ReleaseRoom", "ShowSlots",
+		"CountSend", "ForgetProject", "HandFleet", "HoldRoom", "KeepJobRun", "PutEngineRun", "PutMachineEvents", "PutProject",
+		"PutUpkeepSettings", "ReleaseRoom", "ShowSlots", "TakeFleet",
 	}
 }
 

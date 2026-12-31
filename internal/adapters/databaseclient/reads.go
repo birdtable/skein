@@ -154,6 +154,11 @@ func (c *Client) LedgerPicked(ctx context.Context, machine string, pick spec.Led
 	return err
 }
 
+// NoteNeeded is the message of its name.
+func (c *Client) NoteNeeded(ctx context.Context, path string, since time.Time) (bool, error) {
+	return one[bool](ctx, c, "NoteNeeded", path, since)
+}
+
 // OpenNotices is the message of its name.
 func (c *Client) OpenNotices(ctx context.Context, project string) ([]spec.Notice, error) {
 	return one[[]spec.Notice](ctx, c, "OpenNotices", project)
