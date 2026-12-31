@@ -12,8 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dustin/go-humanize/english"
-
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/observe"
 	observed "github.com/birdtable/skein/internal/app/observe/contract"
@@ -312,8 +310,7 @@ func LastStart(lines []ledger.Line, agent string) time.Time {
 // StatusDrift is status's side of each question it and the view decide
 // apart today (observed.Drift): each is a ticket.
 func StatusDrift() observed.Drift {
-	return observed.Drift{BoundRuns: true, AdoptedDown: true, DeadUnlogged: true,
-		Count: func(n int) string { return english.Plural(n, "session record", "session records") }}
+	return observed.Drift{BoundRuns: true, AdoptedDown: true, DeadUnlogged: true}
 }
 
 // folds is the fleet's index where in carries the round's ledger and the

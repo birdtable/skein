@@ -54,9 +54,6 @@ type Drift struct {
 	// session may still run is unknown, never not running. The
 	// view reads on to the ledger.
 	BoundRuns bool
-	// Count (status) words how many records could not be read; nil
-	// is the view's "%d session records".
-	Count func(n int) string
 	// DeadUnlogged (status): a record its process outlived, of an
 	// agent the ledger never started, reads not started. Both surfaces take
 	// the ledger's word on how a logged run ended; the view leaves
