@@ -164,9 +164,12 @@ exits 2. `--dry-run` and `--json` give the plan alone.
 
 A restore has the Engine put the newest backup in the fleet
 database's place, keep the replaced one beside it, write one `gap` line in the restored history
-naming the backup's time, and check the history's chain. `skein data restore --machine-db` does the same
-for the machine's own database, which holds no history, so there is no `gap` line and no chain to
-check. Only a person applies a restore.
+naming the backup's time, and check the history's chain. An agent kept from starting in either of the two
+databases, by a person's stop or by skein, is so in the restored one, and the `gap` line names
+those of the replaced one; where that one can't be read the line says so, and an agent stopped
+since the backup may start again. `skein data restore --machine-db` does the same
+for the machine's own database, which holds no history and no holds, so there is no `gap` line and no
+chain to check. Only a person applies a restore.
 
 ## Which roster a command reads
 

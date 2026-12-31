@@ -167,7 +167,7 @@ func TestARestoreThatFailsAtTheEndLosesNothing(t *testing.T) {
 		t.Fatal("the stopped database holds no write the backup lacks, so this proves nothing")
 	}
 
-	if kept, err := restore(t.Context(), backup, database, time.Unix(0, 0), failing); err == nil || kept != "" {
+	if kept, err := restore(t.Context(), backup, database, time.Unix(0, 0), nil, failing); err == nil || kept != "" {
 		t.Fatalf("a restore whose last step failed: kept %q, %v", kept, err)
 	}
 	if got := shape(t, database); !slices.Equal(got, want) {
@@ -183,7 +183,7 @@ func TestARestoreThatFailsAtTheEndLosesNothing(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := restore(t.Context(), backup, database, time.Unix(0, 0), failing); err == nil {
+	if _, err := restore(t.Context(), backup, database, time.Unix(0, 0), nil, failing); err == nil {
 		t.Fatal("a restore whose last step failed said it did not")
 	}
 	if got, err := os.ReadFile(database + ".wal"); err != nil || string(got) != "its log" {

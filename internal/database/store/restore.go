@@ -33,7 +33,7 @@ const (
 // as of at. kept is where the replaced database went, "" where there was
 // none or the restore failed.
 func Restore(ctx context.Context, backup, path string, at time.Time) (string, error) {
-	return restore(ctx, backup, path, at, move)
+	return restore(ctx, backup, path, at, nil, move)
 }
 
 // move gives the file at from the name to, over what is there.
@@ -41,8 +41,9 @@ func move(from, to string) error {
 	return os.Rename(from, to) //nolint:forbidigo // a move of a file already whole, not a write: go-files has none
 }
 
-// restore is Restore, into being the last step: the tests make it fail.
-func restore(ctx context.Context, backup, path string, at time.Time, into func(from, to string) error) (kept string, err error) {
+// restore is Restore, with, where set, writing to the checked copy before
+// anything moves, and into being the last step: the tests make it fail.
+func restore(ctx context.Context, backup, path string, at time.Time, with func(ctx context.Context, part string) error, into func(from, to string) error) (kept string, err error) {
 	if err := checkClosed(path); err != nil {
 		return "", err
 	}
@@ -53,6 +54,11 @@ func restore(ctx context.Context, backup, path string, at time.Time, into func(f
 	defer func() { err = errors.Join(err, removePart(part)) }()
 	if err := checkedCopy(ctx, backup, part); err != nil {
 		return "", fmt.Errorf("restore %s from %s: %w", path, backup, err)
+	}
+	if with != nil {
+		if err := with(ctx, part); err != nil {
+			return "", fmt.Errorf("restore %s from %s: %w", path, backup, err)
+		}
 	}
 	if err := fold(ctx, path); err != nil {
 		return "", fmt.Errorf("restore %s: %w", path, err)
