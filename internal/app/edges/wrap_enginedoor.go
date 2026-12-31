@@ -175,7 +175,24 @@ func WrapEngineRows(rows spec.EngineRows, r *Recorder, l Link) (spec.EngineRows,
 	if err := Register(l); err != nil {
 		return nil, err
 	}
-	return engineRowsEdge{rows: rows, r: r, adapter: l.Adapter}, nil
+	w := engineRowsEdge{rows: rows, r: r, adapter: l.Adapter}
+	if round, ok := rows.(spec.RoundRows); ok {
+		return roundRowsEdge{engineRowsEdge: w, round: round}, nil
+	}
+	return w, nil
+}
+
+// roundRowsEdge is engineRowsEdge over rows that take a round in one message.
+type roundRowsEdge struct {
+	engineRowsEdge
+	round spec.RoundRows
+}
+
+// PutAgentRound is spec.RoundRows' PutAgentRound, recorded.
+func (w roundRowsEdge) PutAgentRound(ctx context.Context, a spec.AgentRound) error {
+	return w.r.CallContext(ctx, w.adapter, "agent-round", a.Project, func() (Sent, error) {
+		return Sent{}, w.round.PutAgentRound(ctx, a)
+	})
 }
 
 type engineRowsEdge struct {

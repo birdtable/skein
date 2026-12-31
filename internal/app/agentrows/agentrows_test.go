@@ -201,3 +201,44 @@ func TestAFailedSendIsSaidAndSentAgain(t *testing.T) {
 		t.Errorf("the Orchestrator row that moved was not sent: %q", got)
 	}
 }
+
+// rounds is engine taking a round in one call.
+type rounds struct {
+	*engine
+	got  []spec.AgentRound
+	down error
+}
+
+func (r *rounds) PutAgentRound(_ context.Context, a spec.AgentRound) error {
+	r.got = append(r.got, a)
+	return r.down
+}
+
+// Where the rows take a round in one message, a round sends one, holding what
+// moved and the signs of life due; a round with neither sends none, and one
+// that failed is sent again.
+func TestARoundIsOneMessage(t *testing.T) {
+	t.Parallel()
+	r := &rounds{engine: &engine{rows: map[string]spec.AgentState{}}}
+	s := &Sender{Rows: r, Project: "acme", Machine: "box", Every: time.Minute}
+	t0 := time.Date(2026, 12, 7, 8, 0, 0, 0, time.UTC)
+	hub := spec.AgentSight{Agent: "hub", State: spec.AgentRunning, Session: "s1", Launcher: "tmux"}
+	two := spec.AgentSight{Agent: "builder-2", State: spec.AgentParked}
+	r.down = errors.New("down")
+	if failed := s.Round(t.Context(), t0, []spec.AgentSight{hub, two}); len(failed) != 1 {
+		t.Fatalf("a failed round said %v", failed)
+	}
+	r.down = nil
+	for _, m := range []int{0, 0, 1} {
+		if failed := s.Round(t.Context(), t0.Add(time.Duration(m)*time.Minute), []spec.AgentSight{hub, two}); failed != nil {
+			t.Fatalf("round %d: %v", m, failed)
+		}
+	}
+	var got []string
+	for _, a := range r.got {
+		got = append(got, fmt.Sprintf("%d+%d", len(a.Rows), len(a.Seen)))
+	}
+	if want := "2+0 2+0 0+1"; strings.Join(got, " ") != want {
+		t.Errorf("rounds sent %v, want %s", got, want)
+	}
+}

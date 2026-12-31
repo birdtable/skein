@@ -119,7 +119,7 @@ func TestAWriteThatFailedLeavesTheAgentAsItWas(t *testing.T) {
 		t.Fatal(err)
 	}
 	refused := errors.New("refused")
-	end := []agentMove{{"acme", "builder-1", agentmarks.Exit("s1", at.Add(time.Minute))}}
+	end := []agentMove{{project: "acme", agent: "builder-1", mark: agentmarks.Exit("s1", at.Add(time.Minute))}}
 	if err := w.changing(ctx, end, func(_ []spec.AgentStateChange, told func(error)) error {
 		told(refused)
 		return refused

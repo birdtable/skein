@@ -37,7 +37,7 @@ func (w *Writer) PutEvents(ctx context.Context, puts []EventPut) error {
 		}
 		writes = append(writes, w.keepingHooks(wr, p.Event))
 		if m, ok := agentmarks.OfEvent(p.Event); ok {
-			moves = append(moves, agentMove{p.Event.Project, p.Event.Agent, m})
+			moves = append(moves, agentMove{project: p.Event.Project, agent: p.Event.Agent, mark: m})
 		}
 	}
 	return w.changing(ctx, moves, func(states []spec.AgentStateChange, told func(error)) error {

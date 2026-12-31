@@ -19,18 +19,25 @@ import (
 // The writes' paths.
 const (
 	AgentStatePath = spec.EngineAgentStatePath
+	AgentRoundPath = spec.EngineAgentRoundPath
 	SeenPath       = spec.EngineSeenPath
 	AgentsPath     = spec.EngineAgentsPath
 )
 
-// Rows are a fleet's rows, as its one writer commits them: each call
-// returns once its write has committed, or with why it did not.
-type Rows interface {
+// agentRows are the writes of a fleet's agent_state rows.
+type agentRows interface {
+	spec.RoundRows // a worker's round of them
 	// PutAgentState writes an agent_state row whole.
 	PutAgentState(ctx context.Context, a spec.AgentState) error
 	// SeeAgent moves an agent's last seen time forward to at, and is
 	// spec.ErrNoAgentState when the agent has no row on machine.
 	SeeAgent(ctx context.Context, project, machine, agent string, at time.Time) error
+}
+
+// Rows are a fleet's rows, as its one writer commits them: each call
+// returns once its write has committed, or with why it did not.
+type Rows interface {
+	agentRows
 	// AgentStates are the fleet project's agent_state rows, by agent, as
 	// they have committed.
 	AgentStates(ctx context.Context, project string) ([]spec.AgentState, error)
@@ -91,9 +98,15 @@ type HostRows interface {
 
 // rowRoutes adds each write of a fleet's rows to mux, reaching k.
 func rowRoutes(mux *http.ServeMux, k Keeper) {
+	//nolint:dupl // one write a route, each its own message
 	write(mux, k, AgentStatePath, func(m *spec.EngineAgentState) (*int, string) { return &m.Contract, m.Project },
 		func(ctx context.Context, r Rows, m *spec.EngineAgentState) error {
 			return r.PutAgentState(ctx, m.Row())
+		})
+	//nolint:dupl // one write a route, each its own message
+	write(mux, k, AgentRoundPath, func(m *spec.EngineAgentRound) (*int, string) { return &m.Contract, m.Project },
+		func(ctx context.Context, r Rows, m *spec.EngineAgentRound) error {
+			return r.PutAgentRound(ctx, m.Round())
 		})
 	write(mux, k, SeenPath, func(m *spec.EngineSeen) (*int, string) { return &m.Contract, m.Project },
 		func(ctx context.Context, r Rows, m *spec.EngineSeen) error {

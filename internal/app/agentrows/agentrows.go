@@ -65,6 +65,12 @@ func (s *Sender) Round(ctx context.Context, now time.Time, sights []spec.AgentSi
 			return failed
 		}
 	}
+	if rows, ok := s.Rows.(spec.RoundRows); ok {
+		if err := s.round(ctx, rows, now, sights); err != nil {
+			failed = append(failed, fmt.Errorf("the agents' rows: %w", err))
+		}
+		return failed
+	}
 	for _, g := range sights {
 		err := s.send(ctx, now, g)
 		if err == nil {
@@ -92,22 +98,23 @@ func (s *Sender) orchestrate(ctx context.Context) error {
 	return nil
 }
 
-// send is g's row whole, or its sign of life, as Round says.
-func (s *Sender) send(ctx context.Context, now time.Time, g spec.AgentSight) error {
+// due is what Round sends of g at now, when due: its row whole, or for a sign
+// of life the row last sent with its Seen at now.
+func (s *Sender) due(now time.Time, g spec.AgentSight) (row spec.AgentState, sign, due bool) {
 	last, ok := s.sent[g.Agent]
 	if ok && last.State == g.State && last.Session == g.Session && last.Launcher == g.Launcher {
 		if g.State != spec.AgentRunning || now.Sub(last.Seen) < s.Every {
-			return nil
+			return row, false, false
 		}
-		err := s.Rows.SeeAgent(ctx, s.Project, s.Machine, g.Agent, now)
-		if !errors.Is(err, spec.ErrNoAgentState) {
-			if err == nil {
-				last.Seen = now
-				s.sent[g.Agent] = last
-			}
-			return err
-		}
+		last.Seen = now
+		return last, true, true
 	}
+	return s.whole(now, g), false, true
+}
+
+// whole is g's row whole at now.
+func (s *Sender) whole(now time.Time, g spec.AgentSight) spec.AgentState {
+	last, ok := s.sent[g.Agent]
 	row := spec.AgentState{Project: s.Project, Agent: g.Agent, Machine: s.Machine, State: g.State,
 		Session: g.Session, Launcher: g.Launcher, Since: now, Seen: now}
 	if ok && last.State == g.State {
@@ -115,6 +122,25 @@ func (s *Sender) send(ctx context.Context, now time.Time, g spec.AgentSight) err
 	}
 	if ok && g.State != spec.AgentRunning {
 		row.Seen = last.Seen
+	}
+	return row
+}
+
+// send is g's row whole, or its sign of life, as Round says, a message each.
+func (s *Sender) send(ctx context.Context, now time.Time, g spec.AgentSight) error {
+	row, sign, due := s.due(now, g)
+	if !due {
+		return nil
+	}
+	if sign {
+		err := s.Rows.SeeAgent(ctx, s.Project, s.Machine, g.Agent, now)
+		if err == nil {
+			s.sent[g.Agent] = row
+		}
+		if !errors.Is(err, spec.ErrNoAgentState) {
+			return err
+		}
+		row = s.whole(now, g)
 	}
 	if err := s.Rows.PutAgentState(ctx, row); err != nil {
 		return err
@@ -145,4 +171,29 @@ func Machine() string {
 		return "local"
 	}
 	return LocalMachine()
+}
+
+// round sends what Round sends of sights in one message through rows.
+func (s *Sender) round(ctx context.Context, rows spec.RoundRows, now time.Time, sights []spec.AgentSight) error {
+	r := spec.AgentRound{Project: s.Project, Machine: s.Machine}
+	for _, g := range sights {
+		row, sign, due := s.due(now, g)
+		switch {
+		case !due:
+		case sign:
+			r.Seen = append(r.Seen, row)
+		default:
+			r.Rows = append(r.Rows, row)
+		}
+	}
+	if len(r.Rows)+len(r.Seen) == 0 {
+		return nil
+	}
+	if err := rows.PutAgentRound(ctx, r); err != nil {
+		return err
+	}
+	for _, row := range append(r.Rows, r.Seen...) {
+		s.sent[row.Agent] = row
+	}
+	return nil
 }

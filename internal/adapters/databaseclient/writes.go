@@ -108,6 +108,11 @@ func (c *Client) MoveConfigs(ctx context.Context, project, from, to string) erro
 	return c.write(ctx, "MoveConfigs", project, from, to)
 }
 
+// PutAgentRound is the message of its name.
+func (c *Client) PutAgentRound(ctx context.Context, r spec.AgentRound) error {
+	return c.write(ctx, "PutAgentRound", r)
+}
+
 // PutAgentState is the message of its name.
 func (c *Client) PutAgentState(ctx context.Context, a spec.AgentState) error {
 	return c.write(ctx, "PutAgentState", a)
