@@ -93,7 +93,7 @@ func markAsleep(f *roster.Formation, r *StatusReport) error {
 			a.Note = strings.TrimPrefix(a.Note+"; "+plan.UnreadWords(f, a.Name, h.At, fleetNow()), "; ")
 			continue
 		}
-		if !ok || contract.State(a.State).Running() || a.State == string(contract.Unknown) {
+		if !ok || contract.State(a.State).Running() || a.State == string(contract.Unknown) && !a.gone {
 			continue
 		}
 		said := plan.HoldNote(h, a.Name)
@@ -177,11 +177,12 @@ func blind(r *StatusReport, noList []string) {
 		a := &r.Agents[i]
 		switch {
 		case contract.State(a.State).Running():
-		case a.State == string(contract.Unknown) && a.Why != nothing.Why:
+		case a.State == string(contract.Unknown) && a.Why != nothing.Why && !a.gone:
 			// Its own reason, such as a record that could not be read, is
 			// the nearer one.
 		default:
-			a.State, a.Why = string(contract.Unknown), r.NoList
+			// A session the list would have named may run, so none is gone.
+			a.State, a.Why, a.gone = string(contract.Unknown), r.NoList, false
 		}
 	}
 }

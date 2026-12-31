@@ -66,13 +66,12 @@ func TestWarmMakesAWorktreesSetupOutputsOnlyOnApply(t *testing.T) {
 	}
 }
 
-// Through the binary: warm --apply --again, the line a 0.6 Engine still up
-// after an update runs beside a session it starts, runs the setup step, and
-// --apply on any other line of warm is refused and runs nothing.
+// Through the binary: --apply on any line of warm is refused as every other
+// command's is, --again beside it or not, and the setup step does not run.
 //
-// What it costs when this fails: an agent started as skein is updated waits
-// on a setup step that nobody runs.
-func TestWarmTakesTheLineOfAnEngineOfTheReleaseBefore(t *testing.T) {
+// What it costs when this fails: warm alone still takes a flag that skein
+// says is gone.
+func TestWarmRefusesApply(t *testing.T) {
 	t.Parallel()
 	env, wt := dueSetup(t)
 	made := func() bool {
@@ -80,13 +79,10 @@ func TestWarmTakesTheLineOfAnEngineOfTheReleaseBefore(t *testing.T) {
 		return err == nil
 	}
 	caller := asCaller(env, "builder-2")
-	for _, line := range [][]string{{"warm", "--apply"}, {"warm", "--apply", "--again", "--dry-run"}} {
+	for _, line := range [][]string{{"warm", "--apply"}, {"warm", "--apply", "--again"}, {"warm", "--apply", "--again", "--dry-run"}} {
 		if r := clitest.RunIn(t, wt, caller, line...); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "--apply is gone") || made() {
 			t.Errorf("skein %s: exit %d, ran the step %t:\n%s", strings.Join(line, " "), r.Code, made(), r.Out())
 		}
-	}
-	if r := clitest.RunIn(t, wt, caller, "warm", "--apply", "--again"); r.Code != 0 || !made() {
-		t.Errorf("a 0.6 Engine's line: exit %d, ran the step %t:\n%s", r.Code, made(), r.Out())
 	}
 }
 

@@ -1,0 +1,3 @@
+body: |-
+  - When skein tidies a database's file, it now puts the smaller file in place only once no tool call or command waits for that database. Before, one that already waited could wait for that step too.
+time: 2026-12-31T04:20:00Z

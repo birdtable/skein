@@ -352,6 +352,73 @@ func TestADiskWithoutRoomOrUnreadIsNotCompacted(t *testing.T) {
 	}
 }
 
+// A compaction holds the writer only when no request waits: a request queued
+// after the compaction's swap, both behind a write that holds the writer, is
+// committed before the copy takes the file's place. The test judges the
+// order, and no time.
+//
+// What it costs when this fails: a tool call that already waits for the
+// writer waits for the whole swap as well, up to the rule's hold.
+func TestACompactionWaitsForTheRequestsThatWait(t *testing.T) {
+	t.Parallel()
+	w, path := sweptDB(t)
+	running, release, errs := make(chan struct{}), make(chan struct{}), make(chan error, 2)
+	var swapped error // what the request found where the copy's file stands until the swap
+	w.copied = func() {
+		go func() {
+			errs <- w.queue(context.Background(), func(context.Context, *sql.Tx) error {
+				close(running)
+				<-release
+				return nil
+			})
+		}()
+		<-running
+		go func() {
+			defer close(release)
+			end := time.Now().Add(readHang)
+			until := func(what string, is func() bool) bool {
+				for !is() {
+					if time.Now().After(end) {
+						t.Errorf("%s was not queued in %s", what, readHang)
+						return false
+					}
+					runtime.Gosched()
+				}
+				return true
+			}
+			// the swap, in whichever queue it waits
+			if !until("the swap", func() bool { return len(w.in)+*w.below.state(time.Now()).Waiting > 0 }) {
+				errs <- nil
+				return
+			}
+			before := len(w.in)
+			go func() {
+				errs <- w.queue(context.Background(), func(ctx context.Context, tx *sql.Tx) error {
+					_, swapped = os.Stat(path + compactSuffix)
+					_, err := tx.ExecContext(ctx, `INSERT INTO calls (ts, kind, data) VALUES (now(), 'request', 'x')`)
+					return err
+				})
+			}()
+			until("the request", func() bool { return len(w.in) > before })
+		}()
+	}
+	got, err := w.Compact(t.Context(), compactRule())
+	if err != nil || got.Skipped != "" {
+		t.Fatalf("the compaction did not run: %v %s", err, got.Skipped)
+	}
+	for range cap(errs) {
+		if err := <-errs; err != nil {
+			t.Error(err)
+		}
+	}
+	if swapped != nil {
+		t.Errorf("the copy took the file's place before a request that waited: %v", swapped)
+	}
+	if n := rowsIn(t, w, "calls WHERE kind = 'request'"); n != 1 {
+		t.Errorf("the compacted file holds %d of the request's rows, want 1", n)
+	}
+}
+
 func TestCloseStopsACompaction(t *testing.T) {
 	t.Parallel()
 	w, path := sweptDB(t)

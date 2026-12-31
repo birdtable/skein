@@ -1,0 +1,124 @@
+package process
+
+// A fleet's bindings and agents' rows, which decisions read again and again,
+// held by the engine from their first read: a commit that moves either drops
+// it, before the write's caller hears of the commit, so the next read is made
+// after it. A database that tells no commits is read every time. The memory
+// is the open database's: a close, so a restore too, drops it.
+
+import (
+	"context"
+	"slices"
+	"sync"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// A memory is what the engine holds of one open fleet database. A nil one
+// holds nothing and reads each time.
+type memory struct {
+	bindings held[spec.Binding]
+	agents   held[spec.AgentState]
+}
+
+// moved drops what a commit moved.
+func (m *memory) moved(moved []spec.Moved) {
+	for _, mv := range moved {
+		switch mv.Table {
+		case spec.MovedBindings:
+			m.bindings.drop()
+		case spec.MovedAgentStates:
+			m.agents.drop()
+		}
+	}
+}
+
+// Bindings is from's Bindings of project.
+func (m *memory) Bindings(ctx context.Context, from spec.BindingLister, project string) ([]spec.Binding, error) {
+	if m == nil {
+		return from.Bindings(ctx, project)
+	}
+	return m.bindings.read(project, func() ([]spec.Binding, error) { return from.Bindings(ctx, project) })
+}
+
+// Binding is from's Binding of project's agent. Where the fleet's bindings
+// can't be listed, from is asked for the one.
+func (m *memory) Binding(ctx context.Context, from spec.BindingRows, project, agent string) (spec.Binding, error) {
+	l, lists := from.(spec.BindingLister)
+	if m == nil || !lists {
+		return from.Binding(ctx, project, agent)
+	}
+	all, err := m.Bindings(ctx, l, project)
+	if err != nil {
+		return from.Binding(ctx, project, agent)
+	}
+	for _, b := range all {
+		if b.Agent != agent {
+			continue
+		}
+		if b.PID != nil {
+			b.PID = new(*b.PID)
+		}
+		return b, nil
+	}
+	return spec.Binding{}, spec.ErrNoBinding
+}
+
+// An agentLister reads a fleet's agents' rows.
+type agentLister interface {
+	AgentStates(ctx context.Context, project string) ([]spec.AgentState, error)
+}
+
+// AgentStates is from's AgentStates of project.
+func (m *memory) AgentStates(ctx context.Context, from agentLister, project string) ([]spec.AgentState, error) {
+	if m == nil {
+		return from.AgentStates(ctx, project)
+	}
+	return m.agents.read(project, func() ([]spec.AgentState, error) { return from.AgentStates(ctx, project) })
+}
+
+// held is one table's rows, by project.
+type held[T any] struct {
+	mu    sync.Mutex
+	drops uint64 // how often a commit moved the table
+	rows  map[string][]T
+}
+
+// read is project's rows as held, else what load reads, held from then on
+// unless a commit moved the table while it read. The caller's to change.
+func (h *held[T]) read(project string, load func() ([]T, error)) ([]T, error) {
+	h.mu.Lock()
+	rows, ok := h.rows[project]
+	drops := h.drops
+	h.mu.Unlock()
+	if ok {
+		return slices.Clone(rows), nil
+	}
+	rows, err := load()
+	if err != nil {
+		return nil, err
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.drops == drops {
+		if h.rows == nil {
+			h.rows = map[string][]T{}
+		}
+		h.rows[project] = slices.Clone(rows)
+	}
+	return rows, nil
+}
+
+func (h *held[T]) drop() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.drops++
+	h.rows = nil
+}
+
+// memory is what is held of the fleet name's open database, nil for none.
+func (f *Fleets) memory(name string) *memory {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.memories[name]
+}
