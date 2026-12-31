@@ -72,6 +72,7 @@ type AgentShown struct {
 	Context *ShownContext `json:"context,omitempty"`
 	Work    *ShownWork    `json:"work,omitempty"`
 	Need    *ShownNeed    `json:"need,omitempty"`
+	Pane    *ShownPane    `json:"pane,omitempty"`
 }
 
 // A ShownState is what the agent does, in domain/state's words.
@@ -110,6 +111,40 @@ type ShownNeed struct {
 	At   time.Time `json:"at,omitzero"`
 }
 
+// The words a ShownPane says of a pane.
+const (
+	PaneHeld = "held" // the launcher holds it: its process runs
+	PaneGone = "gone" // its process ended, or the launcher holds nothing of it
+)
+
+// A ShownPane is what the launcher said of the agent's pane in the run begun
+// at Started. A pane gone in a run stays gone in it; one held is as old as the
+// last round, which writes nothing where it is held still.
+type ShownPane struct {
+	Pane    string    `json:"pane,omitempty"` // PaneHeld or PaneGone, "" where it was not read
+	Exit    *int      `json:"exit,omitempty"` // nil where the launcher read none
+	Why     string    `json:"why,omitempty"`  // why it was not read
+	Started time.Time `json:"started,omitzero"`
+	At      time.Time `json:"at,omitzero"`
+}
+
+// Of is whether p was read in the run begun at started.
+func (p *ShownPane) Of(started time.Time) bool {
+	return p != nil && !started.IsZero() && p.Started.Equal(shownTime(started))
+}
+
+// sound is whether p says held, gone, or why it says neither, and an exit of
+// a pane that is gone alone.
+func (p ShownPane) sound() bool {
+	switch p.Pane {
+	case PaneGone:
+		return true
+	case PaneHeld:
+		return p.Exit == nil
+	}
+	return p.Pane == "" && p.Why != "" && p.Exit == nil
+}
+
 // Check is why s can't be kept, nil where it can: it names an agent and a
 // state, counts nothing below 0, and says why where it was not read.
 func (s AgentShown) Check() error {
@@ -125,6 +160,9 @@ func (s AgentShown) Check() error {
 	}
 	if w := s.Work; w != nil && (!counted(w.Dirty, w.Why) || !counted(w.Unpushed, w.Why)) {
 		errs = append(errs, errors.New("its unsaved work is below 0, or unread with no reason"))
+	}
+	if p := s.Pane; p != nil && !p.sound() {
+		errs = append(errs, fmt.Errorf("its pane is %q, with an exit or unread with no reason", p.Pane))
 	}
 	if len(errs) == 0 {
 		return nil
@@ -173,6 +211,13 @@ func (s AgentShown) With(told AgentShown, now time.Time) (AgentShown, bool) {
 		next.At = now
 		s.Need, moved = &next, true
 	}
+	if t := told.Pane; t != nil {
+		next := *t
+		next.Started, next.At = shownTime(t.Started), now
+		if s.Pane == nil || !next.same(*s.Pane) {
+			s.Pane, moved = &next, true
+		}
+	}
 	return s, moved
 }
 
@@ -186,6 +231,10 @@ func (c ShownContext) same(o ShownContext) bool {
 
 func (w ShownWork) same(o ShownWork) bool {
 	return sameCount(w.Dirty, o.Dirty) && sameCount(w.Unpushed, o.Unpushed) && w.Why == o.Why
+}
+
+func (p ShownPane) same(o ShownPane) bool {
+	return p.Pane == o.Pane && sameCount(p.Exit, o.Exit) && p.Why == o.Why && p.Started.Equal(o.Started)
 }
 
 // sameCount is whether a and b are one count, or both unread.

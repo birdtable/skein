@@ -1,8 +1,8 @@
 package cmd
 
 // What a screen shows of each agent, as a fleet's worker sends it to
-// skein-engine after a round read it: its state, its context and what it
-// needs of a person, each as this round read it. A row is of one agent, so
+// skein-engine after a round read it: its state, its context, its pane
+// and what it needs of a person, each as this round read it. A row is of one agent, so
 // one that could not be read spoils its own alone.
 
 import (
@@ -66,7 +66,7 @@ func (fl *crew) shownNow(ctx context.Context) []spec.AgentShown {
 	seen, unread := seenHeld(fl.Dirs, fl.Roster.Project, read, holding, err)
 	out, left := make([]spec.AgentShown, 0, len(read)), workAnew
 	for i, a := range read {
-		s := spec.AgentShown{Agent: a.Name, State: a.shownState(), Context: a.shownContext()}
+		s := spec.AgentShown{Agent: a.Name, State: a.shownState(), Context: a.shownContext(), Pane: a.pane}
 		need, needs := contract.NeedFor(seen[i])
 		if needs || len(unread) == 0 { // else whether it needs a person was not read, and the row keeps what it said
 			s.Need = &spec.ShownNeed{Need: string(need), Why: a.needWhy(need, s.State, holding)}
