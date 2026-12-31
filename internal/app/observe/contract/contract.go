@@ -32,8 +32,6 @@ type Agent struct {
 	Ran, Clean spec.Tri
 	// Held is a person's stop holding it down; Queued is the plan's hold.
 	Held, Queued bool
-	// HasTurn is whether its session's transcript holds a turn yet.
-	HasTurn spec.Tri
 	// Hook is its session's last hook event (Hooks, HookOf), nil where
 	// none was read.
 	Hook *statecontract.HookReading

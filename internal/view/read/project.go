@@ -392,21 +392,12 @@ func (p *project) pickCurrent(ag *agent) {
 // for an agent that never ran (the Observer's Derive), with the hold's own
 // words over a held or a queued one.
 func (p *project) derive(ag *agent) contract.Derived {
-	in := observed.Agent{Binding: ag.binding, BindingErr: ag.bindErr, Records: ag.records, Alive: ag.alive, HasTurn: spec.Unread,
+	in := observed.Agent{Binding: ag.binding, BindingErr: ag.bindErr, Records: ag.records, Alive: ag.alive,
 		Hook: p.w.r.cfg.Observe.HookOf(p.hooks, ag.records)}
 	in.LedgerRead, in.LedgerErr = p.ledgerErr == nil, p.ledgerErr
 	in.Ran, in.Clean = p.ended(ag)
 	_, in.Queued = p.holding(ag)
 	_, in.Held = p.stops[ag.a.Name]
-	if ag.current != nil {
-		in.HasTurn = spec.No
-		for _, m := range ag.current.Minutes {
-			if m.Turns > 0 {
-				in.HasTurn = spec.Yes
-				break
-			}
-		}
-	}
 	in.Listed(observed.Listing{Sessions: ag.listed, Err: ag.filesErr,
 		Shared: slices.ContainsFunc(p.agents, func(o *agent) bool { return o != ag && o.dir != "" && o.dir == ag.dir })})
 	if p.w.r.cfg.Untrusted != nil {
