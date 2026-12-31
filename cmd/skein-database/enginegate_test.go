@@ -149,9 +149,8 @@ func (o *orders) next(step string) string {
 	}
 	switch how {
 	case byKill:
-		if self, err := os.FindProcess(os.Getpid()); err == nil {
-			_ = self.Kill() // it ends here
-		}
+		err := standin.Note(os.Getpid()).Signal(os.Kill) // it ends here
+		o.say("the kill at %q did not end it: %v", step, err)
 		select {}
 	case byHang:
 		select {}
