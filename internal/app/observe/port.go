@@ -26,8 +26,13 @@ func (Port) Match(reads []spec.SessionRead, cands []contract.Candidate) observed
 }
 
 // Derive is the package's Derive.
-func (Port) Derive(a observed.Agent, p observed.Project, alive spec.Liveness, d observed.Drift) observed.Answer {
-	return Derive(a, p, alive, d)
+func (Port) Derive(a observed.Agent, p observed.Project, alive spec.Liveness) observed.Answer {
+	return Derive(a, p, alive)
+}
+
+// ByPane is the package's ByPane.
+func (Port) ByPane(d contract.Derived, started time.Time, row func() observed.PaneRow) contract.Derived {
+	return ByPane(d, started, row)
 }
 
 // Others is the package's Others.

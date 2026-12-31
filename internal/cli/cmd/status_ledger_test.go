@@ -27,6 +27,7 @@ func TestQueuedOrStartingIsStatusOwn(t *testing.T) { //nolint:paralleltest // se
 	if out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }); len(p.starts()) != 1 || !strings.Contains(out, "cap 1 reached") {
 		t.Fatalf("up at cap 1: exit %d, starts %v\n%s", code, p.starts(), out)
 	}
+	paneRounds(t, envDirs(t), p.file)()
 	read := func() map[string]AgentStatus {
 		t.Helper()
 		rep, code := ReadStatus(context.Background(), envDirs(t), p.file)

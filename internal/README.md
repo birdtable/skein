@@ -17,8 +17,7 @@ If you're looking for something, start here.
                  Alive, whether a pid is still the process that started when a record says
     app/         the architecture design's L4: observe/, the one gathering of
                  what runs, matched to a roster and derived by one Derive, which status, the
-                 plan's world and the TUI each read through; its Drift names, by
-                 ticket, where status and the TUI still decide apart; lifecycle/, what a
+                 plan's world and the TUI each read through; lifecycle/, what a
                  start needs before it runs: its agent's folder, used, made or refused (G-605);
                  initfleet/, what skein fleet init writes for a new project, planned and checked
                  before it is written, and the one writer the command and the app's new
@@ -35,7 +34,9 @@ If you're looking for something, start here.
                  through spec.EngineRows, keeping only what it last sent;
                  Shown sends what a screen shows of each agent (spec.AgentShown) the same
                  way: one message a round, of the agents that moved, and none where none did,
-                 with an agent's unsaved work as its last turn's end, or a stop, read it;
+                 with an agent's unsaved work as its last turn's end, or a stop, read it, and
+                 its pane as the round's launcher said it, which status reads in place of
+                 asking the launcher;
                  hookask/, a hook's question to skein-engine, shared by skein's own hook and
                  the small hook program (cmd/skein-hook): who the session is, each entry's
                  budget, the ask through a restart, and an unanswered ask handed to skein
@@ -71,8 +72,9 @@ If you're looking for something, start here.
                  ledger, an export and the bytes each takes; and keeper.go's standing backup,
                  sweep of old rows, size limit, compaction and measures over the databases a
                  program holds; and order.go, a backup, the newest backup or a compaction as
-                 skein-database is ordered one. It imports the store and the ledger's lines and nothing of the
-                 Engine, whose one port (engine/host/process Upkeep) its Keeper fills
+                 skein-database is ordered one; Keeper.Keep runs the sweep, the backup and the
+                 measures side by side for skein-database. It imports the store and the ledger's
+                 lines and nothing of the Engine, whose one port (engine/host/process Upkeep) its Keeper fills
     kernel/tickets/ a ticket state read through a seam the binary fills in (B-631)
     kernel/forgelimit/ until when the login's calls of the forge are used up, kept in the state
                  folder: the forge asks nothing before it, status and doctor say it (B-732)
@@ -219,7 +221,7 @@ same session.
                  its own program replaced, and looks on its own once a minute too
     adapters/databaseclient/   what the Engine asks of skein-database, one method a message
                  (spec.DatabaseMessage), over a send it is handed; nothing calls it yet. Program
-                 is the program itself (cmd/skein-database): its health, an open, and Starter.Up,
+                 is the program itself (cmd/skein-database): its health, an open, the Engine's word on the settings, and Starter.Up,
                  which starts it where none runs, never for an agent, waits where one ends, and
                  ends one that hangs through adapters/proc's EndDatabase
     database/answer/   the database's side of those messages: it calls the method one names
@@ -253,7 +255,9 @@ same session.
                  where.go, the one place a transcript's path is made
     database/process/   skein-database's life: the user's one database lock, its socket through
                  go-socket's listen, an open of each database once for all who ask, a broken one
-                 named with its reason, no database closed under an order of upkeep, and its
+                 named with its reason, no database closed under an order of upkeep, the
+                 upkeep on its schedule over the databases whose settings the connected
+                 Engine said are right (spec.DatabaseSettled, keep.go), and its
                  end once its rest has passed with no connection
     engine/host/   skein-engine's (cmd/skein-engine): door/, its socket, engine.sock in
                  the engine/ folder of skein's sockets folder (adapters/dirs' Sockets: the run

@@ -26,6 +26,7 @@ type grants struct {
 	state     string
 	machine   string
 	installed func(ctx context.Context, pid int) (bool, error)
+	say       func(format string, a ...any)
 
 	mu    sync.Mutex
 	given map[string]string // database to the writer it has a line for
@@ -67,15 +68,21 @@ func (g *grants) allow(ctx context.Context, name string, db any, pid int) error 
 }
 
 // tell adds the grant's line to the database's own ledger, before its first
-// write.
+// write. The machine's database holds no ledger, so its grant is a line of
+// the program's log.
 func (g *grants) tell(ctx context.Context, name string, db any, writer string) error {
+	why := spec.EngineProgram + ", process " + writer + ", writes to this database"
+	if name == spec.MachineDatabaseName {
+		g.say("%s: %s", name, why)
+		return nil
+	}
 	r, ok := db.(spec.LedgerRecorder)
 	if !ok {
 		return errors.New("this database keeps no ledger")
 	}
 	project := strings.TrimPrefix(name, "fleet-")
 	b, err := json.Marshal(ledger.Line{Machine: g.machine, At: time.Now().UTC(), Project: project, Action: ledger.WriteGranted, By: spec.DatabaseProgram,
-		Reason: spec.EngineProgram + ", process " + writer + ", writes to this database"})
+		Reason: why})
 	if err != nil {
 		return err
 	}

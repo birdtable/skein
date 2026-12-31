@@ -23,7 +23,8 @@ func (k *Keeper) Scheduled(ctx context.Context, held spec.HeldDatabases) {
 	for {
 		var s spec.BackupSchedule
 		var err error
-		if open := held.Held(); len(open) > 0 { // with none there is nothing to back up, nor to read it in
+		open := held.Held()
+		if len(open) > 0 { // with none there is nothing to back up, nor to read it in
 			s, err = k.Schedule(ctx, open)
 		}
 		switch {
@@ -34,11 +35,13 @@ func (k *Keeper) Scheduled(ctx context.Context, held spec.HeldDatabases) {
 			unread = ""
 		}
 		if err == nil && s.Every > 0 {
+			release := k.working(len(open))
 			for _, b := range k.backup(ctx, held, s.To, s.Keep, k.due(s.To, s.Every, k.now(), tried)) {
 				if b.Error != "" {
 					k.say("%s was not backed up whole: %s", b.Database, b.Error)
 				}
 			}
+			release()
 		}
 		select {
 		case <-ctx.Done():

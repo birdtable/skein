@@ -113,7 +113,7 @@ func TestGather(t *testing.T) {
 			if !c.unread(g) {
 				t.Errorf("not marked unread: %+v", g)
 			}
-			if got := Derive(g.Agents["builder-3"], g.Project, s.Alive, observed.Drift{}); got.State != c.state {
+			if got := Derive(g.Agents["builder-3"], g.Project, s.Alive); got.State != c.state {
 				t.Errorf("builder-3 reads %s (%s), want %s", got.State, got.Why, c.state)
 			}
 		})
@@ -200,7 +200,7 @@ func TestGatherListsTranscriptsWhereTheyDecide(t *testing.T) { // B-617
 			if !slices.Equal(asked, c.asked) {
 				t.Errorf("listed %v, want %v", asked, c.asked)
 			}
-			if got := Derive(g.Agents["builder-3"], g.Project, s.Alive, observed.Drift{}); got.State != c.state {
+			if got := Derive(g.Agents["builder-3"], g.Project, s.Alive); got.State != c.state {
 				t.Errorf("builder-3 reads %s (%s), want %s", got.State, got.Why, c.state)
 			}
 		})

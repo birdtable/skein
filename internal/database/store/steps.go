@@ -97,6 +97,17 @@ var engineRunsStep4 = []string{ //nolint:gochecknoglobals // the step's statemen
 	"ALTER TABLE engine_runs ADD COLUMN IF NOT EXISTS rested BOOLEAN DEFAULT false",
 }
 
+// agentShownStep5 gives agent_shown what the launcher said of the agent's pane, each column made only
+// where it is missing: step 4 makes the table as the record has it now, whole in a fresh database and
+// without them in one an older skein stepped. spec.AgentShown's Check holds the pane's words.
+var agentShownStep5 = []string{ //nolint:gochecknoglobals // the step's statements, read only
+	"ALTER TABLE agent_shown ADD COLUMN IF NOT EXISTS pane VARCHAR",
+	"ALTER TABLE agent_shown ADD COLUMN IF NOT EXISTS pane_exit BIGINT",
+	"ALTER TABLE agent_shown ADD COLUMN IF NOT EXISTS pane_why VARCHAR",
+	"ALTER TABLE agent_shown ADD COLUMN IF NOT EXISTS pane_started TIMESTAMPTZ",
+	"ALTER TABLE agent_shown ADD COLUMN IF NOT EXISTS pane_at TIMESTAMPTZ",
+}
+
 // laterTables are the live tables a step after the first makes, each by the
 // version of its step: a table the record gained after v0.4.0, kept out of
 // step 1 so that step stays as v0.4.0 made it.
@@ -157,6 +168,9 @@ func steps(sc scope) ([]migrate.Step, error) {
 			return nil, err
 		}
 		out = append(out, migrate.Step{Version: v, Statements: later})
+	}
+	if sc == fleetScope {
+		out = append(out, migrate.Step{Version: 5, Statements: agentShownStep5})
 	}
 	built, _ := strconv.Atoi(stepsBuilt) //nolint:errcheck // a build that links none, or no number, has the record's steps alone
 	for v := out[len(out)-1].Version + 1; v <= built; v++ {

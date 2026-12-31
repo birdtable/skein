@@ -392,31 +392,26 @@ func (p *project) pickCurrent(ag *agent) {
 // for an agent that never ran (the Observer's Derive), with the hold's own
 // words over a held or a queued one.
 func (p *project) derive(ag *agent) contract.Derived {
-	in := observed.Agent{Binding: ag.binding, BindingErr: ag.bindErr, Records: ag.records, Alive: ag.alive, HasTurn: spec.Unread,
+	in := observed.Agent{Binding: ag.binding, BindingErr: ag.bindErr, Records: ag.records, Alive: ag.alive,
 		Hook: p.w.r.cfg.Observe.HookOf(p.hooks, ag.records)}
 	in.LedgerRead, in.LedgerErr = p.ledgerErr == nil, p.ledgerErr
 	in.Ran, in.Clean = p.ended(ag)
 	_, in.Queued = p.holding(ag)
 	_, in.Held = p.stops[ag.a.Name]
-	if ag.current != nil {
-		in.HasTurn = spec.No
-		for _, m := range ag.current.Minutes {
-			if m.Turns > 0 {
-				in.HasTurn = spec.Yes
-				break
-			}
-		}
-	}
 	in.Listed(observed.Listing{Sessions: ag.listed, Err: ag.filesErr,
 		Shared: slices.ContainsFunc(p.agents, func(o *agent) bool { return o != ag && o.dir != "" && o.dir == ag.dir })})
 	if p.w.r.cfg.Untrusted != nil {
 		in.Untrusted = func() string { return p.w.r.untrusted(p.w.ctx, ag.dir) }
 	}
-	ans := p.w.r.cfg.Observe.Derive(in, p.matched, p.w.runs, observed.Drift{AdoptedDown: true})
+	ans := p.w.r.cfg.Observe.Derive(in, p.matched, p.w.runs)
 	if ans.AdoptedDown {
 		ans.Note = plan.AdoptedDown // its person's to end, in status's words
 	}
-	return p.held(ag, ans.Derived)
+	var started time.Time
+	if ans.Unended {
+		started = spec.LedgerLastStart(p.ledger, ag.a.Name)
+	}
+	return p.held(ag, p.w.r.cfg.Observe.ByPane(ans.Derived, started, func() observed.PaneRow { return p.paneRow(ag.a.Name) }))
 }
 
 // readStops is the project's stop holds, none when it holds none, and

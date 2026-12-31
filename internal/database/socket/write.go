@@ -61,27 +61,52 @@ func Writes(open Open, grant Grant) http.Handler {
 			refused(w, fmt.Sprintf("%s: the message has no run and number", m.Name))
 			return
 		}
-		pid, err := writerOf(r)
-		if err != nil {
-			refused(w, err.Error())
-			return
+		if db, ok := granted(w, r, r.PathValue(spec.DatabaseAskName), open, grant); ok {
+			ctx, cancel := context.WithTimeout(r.Context(), questionWait)
+			defer cancel()
+			say(w, http.StatusOK, answer.Message(ctx, db, m))
 		}
-		name := r.PathValue(spec.DatabaseAskName)
-		db, ok := open(w, r, name)
-		if !ok {
-			return
-		}
-		ctx, cancel := context.WithTimeout(r.Context(), questionWait)
-		defer cancel()
-		if err := grant(ctx, name, db, pid); errors.Is(err, ErrNotWriter) {
-			refused(w, err.Error())
-			return
-		} else if err != nil {
-			say(w, http.StatusServiceUnavailable, spec.DatabaseProgramRefusal{Error: err.Error()})
-			return
-		}
-		say(w, http.StatusOK, answer.Message(ctx, db, m))
 	})
+}
+
+// Settled hands a DatabaseSettled to tell, from a process grant lets write to
+// the machine's database.
+func Settled(open Open, grant Grant, tell func(databases []string)) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var said spec.DatabaseSettled
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxMessage)).Decode(&said); err != nil {
+			say(w, http.StatusBadRequest, spec.DatabaseProgramRefusal{Error: fmt.Sprintf("this word on the settings can't be read: %v", err)})
+			return
+		}
+		if _, ok := granted(w, r, spec.MachineDatabaseName, open, grant); ok {
+			tell(said.Databases)
+			say(w, http.StatusOK, spec.DatabaseAnswer{})
+		}
+	})
+}
+
+// granted is the database name, open, where grant lets the process that asks
+// write to it; where not, it has answered why.
+func granted(w http.ResponseWriter, r *http.Request, name string, open Open, grant Grant) (any, bool) {
+	pid, err := writerOf(r)
+	if err != nil {
+		refused(w, err.Error())
+		return nil, false
+	}
+	db, ok := open(w, r, name)
+	if !ok {
+		return nil, false
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), questionWait)
+	defer cancel()
+	if err := grant(ctx, name, db, pid); errors.Is(err, ErrNotWriter) {
+		refused(w, err.Error())
+		return nil, false
+	} else if err != nil {
+		say(w, http.StatusServiceUnavailable, spec.DatabaseProgramRefusal{Error: err.Error()})
+		return nil, false
+	}
+	return db, true
 }
 
 func refused(w http.ResponseWriter, why string) {

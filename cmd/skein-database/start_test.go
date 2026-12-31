@@ -28,6 +28,7 @@ const hang = time.Minute // a wait past it is a hang, not a limit
 // a home is an account's folders of a test's own, short enough for a socket.
 type home struct {
 	own  []string // the variables that name them
+	exe  string   // the program, or this test binary where it is
 	dirs paths.Dirs
 }
 
@@ -52,12 +53,22 @@ func newHome(t *testing.T) home {
 	return h
 }
 
-// start runs the program in h with env and args, ended with t.
-func (h home) start(t *testing.T, env []string, args ...string) (*exec.Cmd, *bufio.Reader, spec.EngineStarted) {
+// itself is this test binary's file.
+func itself(t *testing.T) string {
 	t.Helper()
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
+	}
+	return exe
+}
+
+// start runs the program in h with env and args, ended with t.
+func (h home) start(t *testing.T, env []string, args ...string) (*exec.Cmd, *bufio.Reader, spec.EngineStarted) {
+	t.Helper()
+	exe := h.exe
+	if exe == "" {
+		exe = itself(t)
 	}
 	c := exec.Command(exe, append([]string{asItself}, args...)...) //nolint:gosec,noctx // this test binary, ended below
 	c.Env = append(append(testkit.Clean(os.Environ()), h.own...), env...)

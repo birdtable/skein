@@ -81,7 +81,7 @@ func (fl *crew) whileRuns(ctx context.Context, name, session string) ui.Ending {
 		return ui.Done(fmt.Sprintf("%s; whether a dialog holds it up could not be read: %v", took, err))
 	}
 	if h := last[session]; h != nil {
-		if d, ok := contract.HookSays(h, spec.Unread); ok && d.Note == contract.AccountNote {
+		if d, ok := contract.HookSays(h); ok && d.Note == contract.AccountNote {
 			return ui.NeedsYou(fmt.Sprintf("%s, and %s does not read it until a person answers the account dialog in its session; %s", notePosted, name, d.Note), "")
 		}
 	}

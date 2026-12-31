@@ -3,13 +3,19 @@
 package main
 
 import (
+	"bufio"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-testkit"
+
+	engineprogram "github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A fleet's damaged file is named with its reason, and the machine's
@@ -104,5 +110,54 @@ func TestAPersonOrdersABackupAndACompaction(t *testing.T) {
 	}
 	if order("fleet-acme", "LastBackup", &last, folder); last.Path != older {
 		t.Errorf("the damaged fleet's newest backup is %+v, want %s", last, older)
+	}
+}
+
+// With the settings an Engine wrote and said are right, the program backs
+// the machine's database up by itself.
+//
+// What it costs when this fails: the databases are held by a program that
+// never backs them up, and a person learns it when they need a backup.
+func TestItBacksUpOnTheScheduleTheEngineWrote(t *testing.T) {
+	t.Parallel()
+	h := newHome(t)
+	bin := isolate.TempDir(t)
+	h.exe = filepath.Join(bin, "skein-database")
+	eng := engineprogram.Beside(h.exe)
+	for _, to := range []string{h.exe, eng} {
+		if err := os.Link(itself(t), to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	up(t, h.starter(t))
+	folder := filepath.Join(filepath.Dir(h.dirs.State), "backups")
+	c := exec.Command(eng, asEngine, h.dirs.State, folder) //nolint:gosec,noctx // this test binary, ended below
+	c.Env = append(testkit.Clean(os.Environ()), h.own...)
+	out, err := c.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = c.Process.Kill(), c.Wait() }) // it may have ended
+	if said, err := bufio.NewReader(out).ReadString('\n'); strings.TrimSpace(said) != asEngine {
+		t.Fatalf("the Engine said %q, %v", said, err)
+	}
+	tick := time.NewTicker(20 * time.Millisecond)
+	defer tick.Stop()
+	for end := time.After(hang); ; {
+		made, err := filepath.Glob(filepath.Join(folder, "machine-*"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(made) > 0 {
+			return
+		}
+		select {
+		case <-tick.C:
+		case <-end:
+			t.Fatal("no backup was made")
+		}
 	}
 }

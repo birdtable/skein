@@ -16,7 +16,7 @@ func hooked(f Facts) (contract.Derived, bool) {
 	if h == nil || r == nil || r.Err != nil || f.Alive != spec.Yes || h.Session == "" || h.Session != r.Record.SessionID {
 		return contract.Derived{}, false
 	}
-	d, ok := contract.HookSays(h, f.HasTurn)
+	d, ok := contract.HookSays(h)
 	if ok && d.State == contract.Working && d.Note == "" && idleSince(r.Record, h) {
 		return contract.Derived{}, false
 	}

@@ -24,9 +24,7 @@ func TestEachStateComesFromWhatD4Says(t *testing.T) {
 	}{
 		{"busy", Facts{Record: rec("busy"), Alive: spec.Yes}, contract.Working},
 		{"waiting", Facts{Record: rec("waiting"), Alive: spec.Yes}, contract.WaitingOnYou},
-		{"idle", Facts{Record: rec("idle"), Alive: spec.Yes, HasTurn: spec.Yes}, contract.Idle},
-		{"idle with the transcript unread", Facts{Record: rec("idle"), Alive: spec.Yes}, contract.Idle},
-		{"a record with no turn yet", Facts{Record: rec("idle"), Alive: spec.Yes, HasTurn: spec.No}, contract.Starting},
+		{"idle", Facts{Record: rec("idle"), Alive: spec.Yes}, contract.Idle},
 		{"a launcher entry and no record", Facts{LauncherLive: spec.Yes}, contract.Starting},
 		{"held for the cap", Facts{Queued: true}, contract.Queued},
 		{"stand-down sent", Facts{Record: rec("busy"), Alive: spec.Yes, StanddownSent: spec.Yes}, contract.StandingDown},
@@ -64,7 +62,7 @@ func TestEachStateComesFromWhatD4Says(t *testing.T) {
 // An unreadable record is unknown, never idle, even
 // when everything else about the agent looks quiet.
 func TestAnUnreadableRecordIsNeverIdle(t *testing.T) {
-	f := Facts{Record: &spec.SessionRead{Path: "1.json", Err: errors.New("bad")}, Alive: spec.Yes, HasTurn: spec.Yes, EndedClean: spec.Yes}
+	f := Facts{Record: &spec.SessionRead{Path: "1.json", Err: errors.New("bad")}, Alive: spec.Yes, EndedClean: spec.Yes}
 	if got := Derive(f); got.State != contract.Unknown || !strings.Contains(got.Why, "could not be read") {
 		t.Errorf("%+v", got)
 	}
@@ -150,7 +148,7 @@ func TestAHookEventIsTheFirstWordOnALiveSession(t *testing.T) {
 		{"a turn started", Facts{Record: live(spec.StatusIdle), Alive: spec.Yes, Hook: hook(contract.HookTurnStart, "", false)}, contract.Derived{State: contract.Working, Source: contract.SourceHook}},
 		{"a turn ended", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook(contract.HookTurnEnd, "", true)}, contract.Derived{State: contract.Idle, Source: contract.SourceHook}},
 		{"a turn failed", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook(contract.HookTurnError, "", false)}, contract.Derived{State: contract.Idle, Source: contract.SourceHook}},
-		{"a session started, no turn yet", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, HasTurn: spec.No, Hook: hook(contract.HookSessionStart, "", false)}, contract.Derived{State: contract.Starting, Source: contract.SourceHook}},
+		{"a session started, no turn yet", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook(contract.HookSessionStart, "", false)}, contract.Derived{State: contract.Idle, Source: contract.SourceHook}},
 		{"a permission asked", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook(contract.HookAttention, "permission", false)}, contract.Derived{State: contract.WaitingOnYou, Note: "permission prompt", Source: contract.SourceHook}},
 		{"a question asked", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook(contract.HookAttention, "question", false)}, contract.Derived{State: contract.WaitingOnYou, Note: "question", Source: contract.SourceHook}},
 		{"an elicitation", Facts{Record: live(spec.StatusBusy), Alive: spec.Yes, Hook: hook(contract.HookAttention, "elicitation", false)}, contract.Derived{State: contract.WaitingOnYou, Note: "elicitation", Source: contract.SourceHook}},
