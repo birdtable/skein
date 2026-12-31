@@ -118,8 +118,15 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 		t.Fatalf("skein agent stop builder-5: exit %d", stopped.Code)
 	}
 	const note = "held over the update: ticket 43"
-	if r := person("agent", "send", "builder-5", note); !strings.Contains(r.Out(), "waits in its inbox") {
-		t.Fatalf("the note is not held: exit %d", r.Code)
+	must("agent", "send", "builder-5", note)
+	// held is whether the installed skein lists the note, whatever its words
+	held := func() bool {
+		t.Helper()
+		r := person("agent", "send", "--held", "builder-5", "--dry-run")
+		return r.Code == 0 && strings.Contains(r.Out(), note)
+	}
+	if !held() {
+		t.Fatal("the note is not held")
 	}
 	session := hosted(t, env, "tidy", "builder-1")
 
@@ -183,8 +190,8 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 				t.Errorf("%s, %s reads %q, %q before", when, a, now[a], was[a])
 			}
 		}
-		if held := person("agent", "send", "--held", "builder-5", "--dry-run"); held.Code != 0 || !strings.Contains(held.Out(), note) {
-			t.Errorf("%s, the held note is gone: exit %d", when, held.Code)
+		if !held() {
+			t.Errorf("%s, the held note is gone", when)
 		}
 		for _, args := range [][]string{{"fleet", "show"}, {"agent"}, {"doctor"}} {
 			if said := person(args...).Out(); strings.Contains(said, reasons.RestartEngine()) {
