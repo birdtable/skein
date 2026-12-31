@@ -48,33 +48,22 @@ type Words struct {
 
 // Input is what a Report is read from.
 type Input struct {
-	// Ledger, when not nil, is the fleet's ledger as the round read it,
-	// which Report reads in place of asking the ledger again; nil, Report
-	// takes it through the process's index (ledger.TakeNow).
+	// Gathered is what each agent's state is derived from (observe.Gather),
+	// of every agent the roster declares, whichever Members are reported.
+	Gathered observe.Gathered
+	// Ledger is the ledger Gathered was gathered with, for what a report
+	// says of a run beside its state.
 	Ledger *ledger.Taken
 
 	Members []Member
-	Reads   []spec.SessionRead
-	// Candidates are the members as records are matched to them, and
-	// Unbound why a member's binding could not be read.
-	Candidates []contract.Candidate
-	Unbound    map[string]string
 	// Folders are where the project's sessions work.
 	Folders []string
-	// Held are the agents a person's stop holds down, and Limits each
-	// agent's context limit, with the share it is warned at and the window
-	// its context's rise is read over, and its model and effort, as its
-	// start passes them.
-	Held   map[string]bool
+	// Limits is each agent's context limit, with the share it is warned at
+	// and the window its context's rise is read over, and its model and
+	// effort, as its start passes them.
 	Limits map[string]ContextLimit
-	// Hooks is the hook events' last word on the matched sessions, or why
-	// they could not be read.
-	Hooks func(d paths.Dirs, project string, found map[string][]spec.SessionRead) (map[string]*contract.HookReading, error)
-	// Untrusted is the root of dir's repository where the runtime does not
-	// trust it, "" otherwise.
-	Untrusted func(dir string) string
-	Words     Words
-	Drift     observed.Drift
+	Words  Words
+	Drift  observed.Drift
 }
 
 // A ContextLimit is an agent's context limit in tokens, the share of it in
@@ -145,62 +134,39 @@ type Report struct {
 func (r Reader) Report(ctx context.Context, in Input) Report {
 	var out Report
 	var f facts
-	in.Ledger = in.taken(r)
-	f.lines, _, f.ledgerErr = in.Ledger.Read()
-	f.project = observe.Match(in.Reads, in.Candidates).Living(func(rd spec.SessionRead) spec.Tri { return observe.Alive(rd, r.Alive) })
-	hooks, err := in.Hooks(r.Dirs, r.Project, f.project.Found)
-	if err != nil {
+	if in.Ledger != nil {
+		f.lines = in.Ledger.Lines
+	}
+	if err := in.Gathered.HooksErr; err != nil {
 		out.HooksUnread = err.Error() + "; the hook events are unread, so states are read from the runtime's session list and records"
 	}
-	f.hooks = hooks
 	f.pending, f.pendingErr = unsent.Agents(r.Dirs.State, r.Project, r.Now())
 	for _, m := range in.Members {
 		out.Agents = append(out.Agents, r.agent(ctx, in, f, m))
 	}
-	out.Others, out.Elsewhere = r.others(in.Folders, f.project.Unmatched)
+	out.Others, out.Elsewhere = r.others(in.Folders, in.Gathered.Project.Unmatched)
 	return out
 }
 
 // facts are what a Report reads once for every agent.
 type facts struct {
-	lines     []ledger.Line
-	ledgerErr error
-	project   observed.Project
-	hooks     map[string]*contract.HookReading
+	lines []ledger.Line
 	// pending are the agents with an event that has no row yet, and
 	// pendingErr why they could not be read.
 	pending    map[string]time.Time
 	pendingErr error
 }
 
-// observed is what f holds of the declared agent named name, as the state
-// is derived from it.
-func (r Reader) observed(in Input, f facts, name string) observed.Agent {
-	mine, dir := f.project.Found[name], dirOf(in.Candidates, name)
-	a := observed.Agent{Binding: boundTo(in.Candidates, name), Records: mine, Held: in.Held[name], LedgerRead: f.ledgerErr == nil, Hook: observe.HookOf(f.hooks, mine),
-		Untrusted: func() string { return in.Untrusted(dir) }}
-	if u := in.Unbound[name]; u != "" {
-		a.BindingErr = errors.New(u)
-	}
-	if a.LedgerRead {
-		a.Ran, a.Clean = in.ended(f.lines, name)
-	}
-	if len(mine) == 1 {
-		a.Alive = observe.Alive(mine[0], r.Alive)
-	}
-	return a
-}
-
 // agent is the reading of m, one declared agent.
 func (r Reader) agent(ctx context.Context, in Input, f facts, m Member) Agent {
 	l := in.Limits[m.Name]
 	s := Agent{Member: m, ContextLimit: l.Tokens, Model: l.Model, Effort: l.Effort}
-	a := r.observed(in, f, m.Name)
-	ans := observe.Derive(a, f.project, r.Alive, in.Drift)
+	a, project := in.Gathered.Agents[m.Name], in.Gathered.Project
+	ans := observe.Derive(a, project, r.Alive, in.Drift)
 	d := ans.Derived
 	s.BoundRuns, s.Several, s.AdoptedDown = ans.BoundRuns, ans.Several, ans.AdoptedDown
-	s.NoSession = len(a.Records) == 0 && f.project.Unreadable == 0
-	s.LedgerDown = ledgerDown(a, f.ledgerErr)
+	s.NoSession = len(a.Records) == 0 && project.Unreadable == 0
+	s.LedgerDown = ledgerDown(a, in.Gathered.LedgerErr)
 	if ans.Unended {
 		s.Started = in.lastStart(f.lines, m.Name)
 	}
@@ -213,7 +179,7 @@ func (r Reader) agent(ctx context.Context, in Input, f facts, m Member) Agent {
 		rd := a.Records[0]
 		s.PID, s.Session, s.Home, s.ID = rd.Record.PID, rd.Record.SessionID, rd.Home, rd.Record.ShortID
 		s.IdleSince = idleSince(d, rd, a.Hook)
-		s.Adopted = adoptedOutside(in.Candidates, m.Name, rd, d)
+		s.Adopted = adoptedOutside(in.Gathered.Candidates, m.Name, rd, d)
 		if a.LedgerRead && d.State.Running() {
 			link = in.linkNote(f.lines, m.Name, rd.Record)
 		}
@@ -231,9 +197,9 @@ func (r Reader) agent(ctx context.Context, in Input, f facts, m Member) Agent {
 	if link != "" {
 		s.Note = strings.TrimPrefix(s.Note+"; "+link, "; ")
 	}
-	s.markResumed(r.resumedNote(ctx, in.Reads, m.Name, dirOf(in.Candidates, m.Name)))
-	s.Note = r.withHolders(s.Note, in.Reads, s.Session, a.Binding, s.PID)
-	s.Note = lifecycle.WithHeld(lifecycle.WithRunningHeld(r.Dirs, r.withOutside(s.Note, m.Name, in.Reads, s.Session, a.Binding), r.Project, m.Name, d.State.Running(), r.Now()), lifecycle.HeldFor(r.Dirs, r.Project, m.Name, r.Now()))
+	s.markResumed(r.resumedNote(ctx, in.Gathered.Reads, m.Name, dirOf(in.Gathered.Candidates, m.Name)))
+	s.Note = r.withHolders(s.Note, in.Gathered.Reads, s.Session, a.Binding, s.PID)
+	s.Note = lifecycle.WithHeld(lifecycle.WithRunningHeld(r.Dirs, r.withOutside(s.Note, m.Name, in.Gathered.Reads, s.Session, a.Binding), r.Project, m.Name, d.State.Running(), r.Now()), lifecycle.HeldFor(r.Dirs, r.Project, m.Name, r.Now()))
 	s.Note = lifecycle.WithWaiting(s.Note, r.Dirs, r.Project, m.Name)
 	s.markAdopted(in.Words)
 	return s
@@ -298,19 +264,12 @@ func idleSince(d contract.Derived, rd spec.SessionRead, hook *contract.HookReadi
 // order, and how many run elsewhere on the machine.
 func (r Reader) others(folders []string, unmatched []spec.SessionRead) ([]Other, int) {
 	out, elsewhere := []Other{}, 0
-	for _, rd := range unmatched {
-		o := Other{PID: rd.PID(), Cwd: rd.Record.Cwd, Name: rd.Record.Name}
-		alive := observe.Alive(rd, r.Alive)
-		if alive == spec.No || (rd.Err == nil && rd.Record.PID <= 0 && rd.Record.BgState != "") {
-			continue // a record its process outlived, or a finished background session: nothing runs
-		}
-		if rd.Err == nil && rd.Record.Cwd != "" && !slices.ContainsFunc(folders, func(dir string) bool { return state.Within(rd.Record.Cwd, dir, spec.WiredSameFolder()) }) {
+	for _, o := range observe.Others(unmatched, func(rd spec.SessionRead) spec.Tri { return observe.Alive(rd, r.Alive) }) {
+		if o.Err == nil && o.Cwd != "" && !slices.ContainsFunc(folders, func(dir string) bool { return state.Within(o.Cwd, dir, spec.WiredSameFolder()) }) {
 			elsewhere++ // another project's, or nobody's: not here
 			continue
 		}
-		d := observe.Session(rd, alive)
-		o.State, o.Why = string(d.State), d.Why
-		out = append(out, o)
+		out = append(out, Other{PID: o.PID, Cwd: o.Cwd, Name: o.Name, State: string(o.State), Why: o.Why})
 	}
 	slices.SortFunc(out, func(a, b Other) int { return cmp.Compare(a.PID, b.PID) })
 	return out, elsewhere
@@ -324,16 +283,6 @@ func dirOf(cands []contract.Candidate, agent string) string {
 		}
 	}
 	return ""
-}
-
-// boundTo is agent's binding among cands, nil for none.
-func boundTo(cands []contract.Candidate, agent string) *state.Binding {
-	for _, c := range cands {
-		if c.Agent == agent {
-			return c.Binding
-		}
-	}
-	return nil
 }
 
 // adoptedOutside is whether one of cands, agent's, has a binding that is
@@ -376,15 +325,6 @@ func (in Input) folds() (*ledger.Index, bool) {
 	return in.Ledger.Folds()
 }
 
-// ended is what the ledger says of agent's last session: from the
-// fleet's index where it answers, else from lines.
-func (in Input) ended(lines []ledger.Line, agent string) (ran, clean spec.Tri) {
-	if x, ok := in.folds(); ok {
-		return x.Ended(agent)
-	}
-	return ledger.Ended(lines, agent)
-}
-
 // lastStart is LastStart, from the fleet's index where it answers.
 func (in Input) lastStart(lines []ledger.Line, agent string) time.Time {
 	if x, ok := in.folds(); ok {
@@ -406,18 +346,6 @@ func (in Input) linkNote(lines []ledger.Line, agent string, rec spec.Session) st
 		runs = ledger.RunsOf(lines, agent)
 	}
 	return in.Words.Link(agent, runs, rec.Version, rec.RemoteLink)
-}
-
-// taken is the round's ledger where in carries one, else the ledger taken
-// now through this process's index of it (ledger.TakeNow), which asks only
-// for the lines past its last read: a command the worker serves reads the
-// history its rounds have not, never all of it again.
-func (in Input) taken(r Reader) *ledger.Taken {
-	if in.Ledger != nil {
-		return in.Ledger
-	}
-	t := ledger.TakeNow(r.Dirs, r.Project)
-	return &t
 }
 
 // withRefused is note with what h says of a refused last call, for a session

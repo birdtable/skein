@@ -81,6 +81,19 @@ type Answer struct {
 	Unended bool
 }
 
+// An Other is a session no agent claims, by its record alone.
+type Other struct {
+	PID       int
+	Cwd, Name string
+	State     statecontract.State
+	// Why says what an unknown one's state could not be read from.
+	Why string
+	// Runs is Yes, or Unread for one whose process could not be told.
+	Runs spec.Tri
+	// Err is why its record could not be read, nil for one that was.
+	Err error
+}
+
 // A Project is a roster's sessions as matched: each agent's records, the
 // readings no agent matched, and how many of those could not be read,
 // any of which could be an agent's.

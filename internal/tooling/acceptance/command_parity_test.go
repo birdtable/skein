@@ -107,7 +107,7 @@ func parityRun(t *testing.T, action string, args []string) string {
 	t.Helper()
 	_, env, run := fleetMachine(t) // the table reads the ledger, which the Engine keeps
 	setUpTidy(t, env, run)
-	machineToml := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
+	machineToml := filepath.Join(env[clitest.VarConfig], "skein", "machine.toml")
 	if err := os.MkdirAll(filepath.Dir(machineToml), 0o750); err != nil {
 		t.Fatal(err)
 	}

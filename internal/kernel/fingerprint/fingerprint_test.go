@@ -245,3 +245,32 @@ func TestAPrintSaysWhatChangedSinceATime(t *testing.T) {
 		t.Errorf("%q, %v; want near moved", path, moved)
 	}
 }
+
+// A print from a Look is not settled where a path it looked at reads
+// otherwise after the read: removed, made or rewritten.
+//
+// What it costs when this fails: a file removed while it is read leaves its
+// old fact kept for as long as it stays away.
+func TestALooksPrintIsNotSettledWhereAPathMovedDuringTheRead(t *testing.T) {
+	t.Parallel()
+	old := time.Now().Add(-time.Hour)
+	for _, c := range []struct {
+		what   string
+		during func(*files)
+		young  string
+	}{
+		{"nothing", func(*files) {}, ""},
+		{"a removed", func(f *files) { f.drop("a") }, "a"},
+		{"b made", func(f *files) { f.set("b", info{mod: old}) }, "b"},
+		{"a rewritten", func(f *files) { f.set("a", info{size: 9, mod: old}) }, "a"},
+	} {
+		f := &files{by: map[string]info{"a": {size: 1, mod: old}}}
+		l := Begin(f.stat, time.Now(), []string{"a", "b"})
+		c.during(f)
+		for what, p := range map[string]Print{"its own paths": l.Take(nil), "more paths": l.Take([]string{"c", "a", "b"})} {
+			if path, moved := p.Moved(); path != c.young || moved != (c.young != "") || p.Settled() == moved {
+				t.Errorf("%s, %s: Moved is %q %v, want %q", c.what, what, path, moved, c.young)
+			}
+		}
+	}
+}

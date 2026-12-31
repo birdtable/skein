@@ -153,7 +153,7 @@ func protectedMachine(t *testing.T) protected {
 	t.Helper()
 	engine := map[string]string{}
 	enginetest.Start(t, isolate.TempDir(t), engine)
-	state, fleet, work := engine["XDG_STATE_HOME"], isolate.TempDir(t), isolate.TempDir(t)
+	state, fleet, work := engine[clitest.VarState], isolate.TempDir(t), isolate.TempDir(t)
 	roster, err := os.ReadFile(filepath.Join("testdata", "protected", "skein.toml"))
 	if err != nil {
 		t.Fatal(err)
@@ -165,7 +165,7 @@ func protectedMachine(t *testing.T) protected {
 	for name, body := range map[string]string{
 		"skein/skein.toml":  string(roster),
 		"skein/notes.ipynb": "{}\n",
-		"hooks/pre-push":    "#!/bin/sh\nexit 1\n",
+		"hooks/pre-push":    "exit 1\n",
 		"src/main.go":       "package main\n",
 		"README.md":         "# acme\n",
 	} {
@@ -181,9 +181,9 @@ func protectedMachine(t *testing.T) protected {
 		t.Fatal(err)
 	}
 	return protected{
-		env: map[string]string{"XDG_STATE_HOME": state, "XDG_DATA_HOME": isolate.TempDir(t), "XDG_CONFIG_HOME": engine["XDG_CONFIG_HOME"],
-			"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"],
-			"SKEIN_FLEET":     "acme", "SKEIN_AGENT": "builder-2"},
+		env: map[string]string{clitest.VarState: state, clitest.VarData: isolate.TempDir(t), clitest.VarConfig: engine[clitest.VarConfig],
+			clitest.VarRun: engine[clitest.VarRun],
+			"SKEIN_FLEET":  "acme", "SKEIN_AGENT": "builder-2"},
 		work:    work,
 		state:   state,
 		entries: preToolUseEntries(t),

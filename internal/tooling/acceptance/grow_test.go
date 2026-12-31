@@ -19,7 +19,7 @@ import (
 // and data folders and one config home, with claude the fake.
 // stateOf is skein's state folder for the home env names, as paths.State finds it, so a
 // test hands it to a function as a value and sets no variable of the process.
-func stateOf(env map[string]string) string { return filepath.Join(env["XDG_STATE_HOME"], "skein") }
+func stateOf(env map[string]string) string { return filepath.Join(env[clitest.VarState], "skein") }
 
 // grown is a confined machine with a skein-engine up on its state folder,
 // which a stop and a hook ask and which keeps the ledger.
@@ -36,7 +36,7 @@ func ungrown(t *testing.T) (dir string, env map[string]string, run func(args ...
 	t.Helper()
 	dir = isolate.TempDir(t) // the Engine compares a roster's path as text with the CLI's
 	env = map[string]string{
-		"XDG_CONFIG_HOME": t.TempDir(), "XDG_STATE_HOME": t.TempDir(), "XDG_DATA_HOME": t.TempDir(), "XDG_CACHE_HOME": isolate.TempDir(t),
+		clitest.VarConfig: t.TempDir(), clitest.VarState: t.TempDir(), clitest.VarData: t.TempDir(), clitest.VarCache: isolate.TempDir(t),
 		"CLAUDE_CONFIG_DIR": clitest.SignedIn(t, t.TempDir()),
 	}
 	run = func(args ...string) clitest.Result {
@@ -134,7 +134,7 @@ func TestRemoveRefusesAWorktreeWithUnsavedWork(t *testing.T) {
 	dir, env, run := grown(t)
 	run("fleet", "init", "--name", "tidy", "--repo", "me/tidy")
 	run("agent", "add", "e2e", "--kind", "e2e")
-	wt := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "e2e")
+	wt := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "e2e")
 	gitDir(t, wt)
 	if err := os.WriteFile(filepath.Join(wt, "notes.txt"), []byte("not saved"), 0o600); err != nil {
 		t.Fatal(err)
@@ -177,7 +177,7 @@ func TestAdoptTakesASessionFromEitherHome(t *testing.T) {
 	t.Parallel()
 	dir, env, run := grown(t)
 	run("fleet", "init", "--name", "tidy", "--repo", "me/tidy")
-	home := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy")
+	home := filepath.Join(env[clitest.VarData], "skein", "tidy")
 	work, outside := t.TempDir(), t.TempDir()
 	if err := os.MkdirAll(filepath.Join(home, "agents", "poc"), 0o700); err != nil {
 		t.Fatal(err)
@@ -188,7 +188,7 @@ func TestAdoptTakesASessionFromEitherHome(t *testing.T) {
 	files := map[string]string{
 		filepath.Join(env["CLAUDE_CONFIG_DIR"], "fake-agents.json"):    entry("aaaaaaaa-1111-4111-8111-111111111111", "spike", outside),
 		filepath.Join(work, "fake-agents.json"):                        entry("bbbbbbbb-1111-4111-8111-111111111111", "poc", filepath.Join(home, "agents", "poc")),
-		filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml"): string(enginetest.Machine("[accounts]\nhomes = [{ label = \"work\", dir = \"" + work + "\" }]\n")),
+		filepath.Join(env[clitest.VarConfig], "skein", "machine.toml"): string(enginetest.Machine("[accounts]\nhomes = [{ label = \"work\", dir = \"" + work + "\" }]\n")),
 	}
 	for p, body := range files {
 		_ = os.MkdirAll(filepath.Dir(p), 0o700)
@@ -234,7 +234,7 @@ func TestASessionOutsideTheLauncherIsLeftAndRefused(t *testing.T) {
 	t.Parallel()
 	dir, env, run := grown(t)
 	run("fleet", "init", "--name", "tidy", "--repo", "me/tidy")
-	home := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy")
+	home := filepath.Join(env[clitest.VarData], "skein", "tidy")
 	if err := os.MkdirAll(filepath.Join(home, "agents", "poc"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -312,7 +312,7 @@ func TestAnAdoptedHubRunsItsTeamWithItsGuardsOff(t *testing.T) {
 		t.Fatalf("adopt: exit %d:\n%s", r.Code, r.Out())
 	}
 	// builder's folder is there, so its start needs no worktree
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder"))
 	if r := run("fleet", "start", "-n"); !strings.Contains(r.Out(), "would start      builder ") ||
 		!strings.Contains(r.Out(), "hub                 runs outside skein's launcher, idle: guards off (imported, runs outside skein); restart through skein to turn them on") {
 		t.Errorf("plan after adopt: exit %d:\n%s", r.Code, r.Out())

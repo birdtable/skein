@@ -23,8 +23,8 @@ func TestPruneDeletesAnOrphanOnlyOnApply(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "skein.toml"), []byte(setupRoster), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	env := map[string]string{"XDG_STATE_HOME": t.TempDir(), "XDG_DATA_HOME": t.TempDir(), "XDG_CONFIG_HOME": t.TempDir()}
-	agents := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents")
+	env := map[string]string{clitest.VarState: t.TempDir(), clitest.VarData: t.TempDir(), clitest.VarConfig: t.TempDir()}
+	agents := filepath.Join(env[clitest.VarState], "skein", "tidy", "agents")
 	gone, kept := filepath.Join(agents, "gone", "scratch", "notes.md"), filepath.Join(agents, "builder", "scratch", "draft.md")
 	for _, p := range []string{gone, kept} {
 		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {

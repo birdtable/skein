@@ -147,7 +147,7 @@ func TestSessionStartBriefsTheAgent(t *testing.T) {
 	engine := map[string]string{}
 	enginetest.Start(t, isolate.TempDir(t), engine)
 	enginetest.Register(t, engine, "acme", acme(t))
-	env := map[string]string{"XDG_STATE_HOME": engine["XDG_STATE_HOME"], "XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "XDG_DATA_HOME": t.TempDir(), "XDG_CONFIG_HOME": engine["XDG_CONFIG_HOME"],
+	env := map[string]string{clitest.VarState: engine[clitest.VarState], clitest.VarRun: engine[clitest.VarRun], clitest.VarData: t.TempDir(), clitest.VarConfig: engine[clitest.VarConfig],
 		"SKEIN_FLEET": "acme", "SKEIN_AGENT": "hub", "SKEIN_ROSTER": acme(t), "CLAUDE_PID": "", "SKEIN_CONFIG": "3f2a9c1d0e4b"}
 	r := clitest.RunStdin(t, t.TempDir(), env, `{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","source":"compact"}`, "hook", "claude", "SessionStart")
 	var out struct {
@@ -166,7 +166,7 @@ func TestSessionStartBriefsTheAgent(t *testing.T) {
 	if strings.Count(r.Stdout, "\n") != 1 {
 		t.Errorf("SessionStart printed more than its one JSON line: %q", r.Stdout)
 	}
-	if _, err := os.Stat(filepath.Join(env["XDG_STATE_HOME"], "skein", "acme", "agents", "hub", "session.json")); err == nil {
+	if _, err := os.Stat(filepath.Join(env[clitest.VarState], "skein", "acme", "agents", "hub", "session.json")); err == nil {
 		t.Error("the start wrote a binding file, which nothing reads")
 	}
 }
@@ -182,7 +182,7 @@ func TestTheClosedGuardsDenyThroughTheBinary(t *testing.T) {
 	t.Parallel()
 	engine := map[string]string{}
 	enginetest.Start(t, isolate.TempDir(t), engine)
-	state, fleet := engine["XDG_STATE_HOME"], t.TempDir()
+	state, fleet := engine[clitest.VarState], t.TempDir()
 	roster := "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n" +
 		"[states.night]\nunattended = true\nask = [\"hub\"]\n[rules.irreversible]\ntags = [\"bash:git push *\"]\n" +
 		"[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\nbuilder-2 = { kind = \"builder\", repo = \"acme/shop\", reports_to = \"hub\" }\n"
@@ -190,8 +190,8 @@ func TestTheClosedGuardsDenyThroughTheBinary(t *testing.T) {
 		t.Fatal(err)
 	}
 	enginetest.Register(t, engine, "acme", filepath.Join(fleet, "skein.toml"))
-	env := map[string]string{"XDG_STATE_HOME": state, "XDG_DATA_HOME": t.TempDir(), "XDG_CONFIG_HOME": engine["XDG_CONFIG_HOME"],
-		"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "SKEIN_FLEET": "acme", "SKEIN_AGENT": "builder-2"}
+	env := map[string]string{clitest.VarState: state, clitest.VarData: t.TempDir(), clitest.VarConfig: engine[clitest.VarConfig],
+		clitest.VarRun: engine[clitest.VarRun], "SKEIN_FLEET": "acme", "SKEIN_AGENT": "builder-2"}
 	// acme's database is opened here, by a first row, so a guard's row has not
 	// that to wait for; the report reads the refusals from the Engine
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
@@ -235,8 +235,8 @@ func TestASessionWithoutItsRosterIsBriefedThatItIsUnread(t *testing.T) {
 	engine := map[string]string{}
 	enginetest.Start(t, isolate.TempDir(t), engine)
 	enginetest.Register(t, engine, "acme", acme(t))
-	env := map[string]string{"XDG_STATE_HOME": engine["XDG_STATE_HOME"], "XDG_DATA_HOME": isolate.TempDir(t), "XDG_CONFIG_HOME": engine["XDG_CONFIG_HOME"],
-		"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "SKEIN_FLEET": "acme", "SKEIN_AGENT": "builder-2", "SKEIN_ROSTER": ""}
+	env := map[string]string{clitest.VarState: engine[clitest.VarState], clitest.VarData: isolate.TempDir(t), clitest.VarConfig: engine[clitest.VarConfig],
+		clitest.VarRun: engine[clitest.VarRun], "SKEIN_FLEET": "acme", "SKEIN_AGENT": "builder-2", "SKEIN_ROSTER": ""}
 	r := clitest.RunStdin(t, isolate.TempDir(t), env, `{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","source":"compact"}`, "hook", "claude", "SessionStart")
 	if r.Code != 0 || !strings.Contains(r.Stdout, "roster          the roster is unread") || !strings.Contains(r.Stdout, "SKEIN_ROSTER") || !strings.Contains(r.Stdout, "start the agent again") {
 		t.Errorf("exit %d\nstdout %q\nstderr %q", r.Code, r.Stdout, r.Stderr)

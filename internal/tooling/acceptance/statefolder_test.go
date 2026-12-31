@@ -36,7 +36,7 @@ func TestAJourneyLeavesOnlyDatabasesInTheStateFolder(t *testing.T) {
 	}
 	session := map[string]string{"SKEIN_FLEET": "tidy", "SKEIN_AGENT": "builder-1", "CLAUDE_PID": ""}
 	maps.Copy(session, env)
-	folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1")
+	folder := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1")
 	const sid = `"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","cwd":"` // the session builder's start launched
 	for _, ev := range []struct{ name, payload string }{
 		{"SessionStart", `{` + sid + folder + `","source":"startup"}`},
@@ -55,7 +55,7 @@ func TestAJourneyLeavesOnlyDatabasesInTheStateFolder(t *testing.T) {
 	if r := run("agent", "stop", "builder-1", "--wait", "1s"); !strings.Contains(r.Out(), "it stays stopped until skein fleet start") {
 		t.Errorf("stop builder-1: exit %d, want it said to stay stopped:\n%s", r.Code, r.Out())
 	}
-	state := filepath.Join(env["XDG_STATE_HOME"], "skein")
+	state := filepath.Join(env[clitest.VarState], "skein")
 	for _, rel := range notTheDatabases(t, state) {
 		t.Errorf("%s is in the state folder, and is no database, Engine's file, watched file, hook's signal, runtime's file or log", rel)
 	}

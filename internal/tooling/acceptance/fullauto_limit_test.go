@@ -25,7 +25,7 @@ func fullAutoLimit(t *testing.T) {
 	accountsAt(t, env, 100)
 	office := clitest.SignedIn(t, isolate.TempDir(t))
 	enginetest.Start(t, dir, env)
-	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
+	mt := filepath.Join(env[clitest.VarConfig], "skein", "machine.toml")
 	more := "\n[accounts]\nhomes = [{ label = \"office\", dir = \"" + office + "\", account = \"1\" }]\n\n[guards]\naccount = false\n\n" +
 		"[notify]\nturn_retry_gap = \"1s\"\nturn_retries = 2\n"
 	if err := os.WriteFile(mt, []byte(readFile(mt)+more), 0o600); err != nil {

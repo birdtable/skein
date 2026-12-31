@@ -29,7 +29,7 @@ func outOfChainSend(t *testing.T, sender, agent string) (clitest.Result, int) {
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", agent))
+	pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", agent))
 	env["SKEIN_AGENT"] = sender
 	r := run("agent", "send", agent, "see https://github.com/me/tidy/issues/1")
 	led := enginetest.Ledger(t, env, "tidy")

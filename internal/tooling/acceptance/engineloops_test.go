@@ -42,10 +42,10 @@ type loopFleets struct {
 func loopsInside(t *testing.T, more map[string]string) loopFleets {
 	t.Helper()
 	_, env, _ := unkeptFleetMachine(t)
-	env["XDG_STATE_HOME"], env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t), testkit.ShortDir(t) // the Engine's socket, held to a socket path's length
+	env[clitest.VarState], env[clitest.VarRun] = testkit.ShortDir(t), testkit.ShortDir(t) // the Engine's socket, held to a socket path's length
 	maps.Copy(env, more)
 	engineBesideSkein(t, env) // which up looks for before it hands a fleet over
-	conf := filepath.Join(env["XDG_CONFIG_HOME"], "skein")
+	conf := filepath.Join(env[clitest.VarConfig], "skein")
 	if err := os.MkdirAll(conf, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func loopsInside(t *testing.T, more map[string]string) loopFleets {
 	if err := os.WriteFile(filepath.Join(conf, "machine.toml"), enginetest.Machine("[engine]\nsafety_round = \"10s\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	l := loopFleets{env: env, client: engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein")), started: filepath.Join(isolate.TempDir(t), "started")}
+	l := loopFleets{env: env, client: engineclient.AtSocket(filepath.Join(env[clitest.VarState], "skein")), started: filepath.Join(isolate.TempDir(t), "started")}
 	program := installedEngine(t, func(folder string) {
 		fake.Program(t, folder, "skein",
 			fake.When("*engine web*", fake.Sleep(10*time.Minute)), // Skein Web, which is no fleet's

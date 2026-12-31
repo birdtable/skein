@@ -213,7 +213,7 @@ func TestTheStarterIsAValidFormation(t *testing.T) {
 // home's default under XDG_DATA_HOME, with ~ the person's home.
 func TestAnAgentsFolderComesFromHome(t *testing.T) {
 	t.Parallel()
-	const home = "/home/someone"
+	const home = "/box/someone"
 	d := paths.Dirs{Home: home, Data: home + "/.local/share/skein"}
 	f := &roster.Formation{Project: "acme"}
 	for _, c := range []struct {
@@ -223,7 +223,7 @@ func TestAnAgentsFolderComesFromHome(t *testing.T) {
 	}{
 		{"", roster.Agent{Name: "hub"}, home + "/.local/share/skein/acme/agents/hub"},
 		{"~/skein/acme", roster.Agent{Name: "hub"}, home + "/skein/acme/agents/hub"},
-		{"/srv/acme/", roster.Agent{Name: "builder-2"}, "/srv/acme/agents/builder-2"},
+		{"/box/acme/", roster.Agent{Name: "builder-2"}, "/box/acme/agents/builder-2"},
 		{"~/skein/acme", roster.Agent{Name: "old", Dir: "~/old/place"}, home + "/old/place"},
 	} {
 		f.Home = c.home
@@ -420,7 +420,7 @@ func TestStandDownUnreadAfterDefaultsToTenMinutes(t *testing.T) {
 // plan writes other.toml, and a person opens the wrong file to check it.
 func TestARosterIsNamedByItsFile(t *testing.T) {
 	for path, want := range map[string]string{"": roster.FileName, "skein.toml": roster.FileName, "other.toml": "other.toml",
-		"../fleet/other.toml": "other.toml", "/srv/acme/skein.toml": roster.FileName} {
+		"../fleet/other.toml": "other.toml", "/box/acme/skein.toml": roster.FileName} {
 		if got := roster.Named(path); got != want {
 			t.Errorf("Named(%q) = %q, want %q", path, got, want)
 		}

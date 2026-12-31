@@ -44,7 +44,9 @@ runs, so `which cliclick` and an install pass. A program that `xargs`, `find -ex
 runs counts as run. A program given no script of its own, as `osascript` at the end of a pipe or
 before a heredoc, is matched against the whole line, and so are one that `xargs` runs, a shell
 reading a pipe and a program that is a variable. A
-reading the system doesn't give doesn't hold a call, and the event record says what was unread. Set `mode = "measure"` first: every call goes through, and each one that would have
+reading the system doesn't give doesn't hold a call, and the event record says what was unread: macOS
+gives both, Windows gives them to a program of the session at the machine's own screen, and Linux gives
+neither. Keys and clicks an agent sends may count as input. Set `mode = "measure"` first: every call goes through, and each one that would have
 been held is recorded as `measure` under the agent's name, so you can count what holding would
 cost.
 
@@ -772,6 +774,13 @@ flag between wildcards, such as `Bash(git push * --no-verify*)`, also refuses a 
 quotes the flag, or that has the same flag in a command chained after it. `skein fleet check` warns on
 each one and prints the `[rules]` table to put in its place: skein's gate matches a `[rules]` deny
 against each command's own words, so it catches the flag however it is spelled and nothing else.
+
+One deny is enough for a command, whatever runs it. skein's hook reads the command inside
+`skein job … --`, `sh -c`, `env`, `nice`, `nohup`, `timeout`, `time`, `command`, `exec`, `sudo`,
+`xargs` and `find -exec`, in a script the line itself writes to a shell (`echo … | bash`, a
+heredoc), and behind a variable the line sets (`G=go; $G vet ./...`). A command that is only
+quoted, as in a note or a commit message, passes. What a file or another program holds is not in
+the line, so `bash run.sh` and `curl … | sh` are matched by their own words alone.
 
 A deny rule on a skein command's name from before 0.6 still holds: skein adds the same rule on the
 names the command has now, in what Claude is started with, in the hook's answer and for a `[rules]`

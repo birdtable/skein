@@ -93,17 +93,23 @@ func AnswerID(ask string) string { return "answer:" + ask }
 // by its sender, asked when the ask's first notice was made (else as the
 // note was sent), decided as it was sent, the text by its digest and the
 // agent whose opinion it took. Its line on the chain is about the asker,
-// the agent the note goes to.
-func putAnswer(ctx context.Context, tx *sql.Tx, n spec.HeldNote) error {
+// the agent the note goes to. An ask answered already keeps its answer, which
+// is returned, and nothing is written.
+func putAnswer(ctx context.Context, tx *sql.Tx, n spec.HeldNote) (*spec.AskAnswer, error) {
 	id := AnswerID(n.Decides)
-	var put int
-	if err := tx.QueryRowContext(ctx, decisionSeen, id).Scan(&put); err != nil || put > 0 {
-		return err
+	stands := spec.AskAnswer{Ask: n.Decides}
+	var opinion sql.NullString
+	switch err := tx.QueryRowContext(ctx, `SELECT "by", decided_at, opinion FROM decisions WHERE id = ?`, id).Scan(&stands.By, &stands.At, &opinion); {
+	case err == nil:
+		stands.At, stands.Opinion = stands.At.UTC(), opinion.String
+		return &stands, nil
+	case !errors.Is(err, sql.ErrNoRows):
+		return nil, fmt.Errorf("read the answer to %s: %w", n.Decides, err)
 	}
 	var asked sql.NullTime
 	if err := tx.QueryRowContext(ctx, `SELECT min(created_at) FROM notices WHERE project = ? AND ask = ?`,
 		n.Project, n.Decides).Scan(&asked); err != nil {
-		return fmt.Errorf("when %s was asked: %w", n.Decides, err)
+		return nil, fmt.Errorf("when %s was asked: %w", n.Decides, err)
 	}
 	at := n.At.UTC()
 	if asked.Valid {
@@ -111,7 +117,7 @@ func putAnswer(ctx context.Context, tx *sql.Tx, n spec.HeldNote) error {
 	}
 	source, err := hookSource(ctx, tx, spec.Decision{Machine: n.Machine, Asked: at})
 	if err != nil {
-		return fmt.Errorf("the source of the answer to %s: %w", n.Decides, err)
+		return nil, fmt.Errorf("the source of the answer to %s: %w", n.Decides, err)
 	}
 	sum := sha256.Sum256([]byte(n.Text))
 	if _, err := tx.ExecContext(ctx, `INSERT INTO decisions
@@ -119,18 +125,29 @@ func putAnswer(ctx context.Context, tx *sql.Tx, n spec.HeldNote) error {
 		VALUES (?, 'answer', ?, 'answered', ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO NOTHING`,
 		id, n.From, at, n.At.UTC(), source, hex.EncodeToString(sum[:]), null(n.Opinion)); err != nil {
-		return fmt.Errorf("put the answer to %s: %w", n.Decides, refusedRow(err))
+		return nil, fmt.Errorf("put the answer to %s: %w", n.Decides, refusedRow(err))
 	}
-	return chainWrite(ctx, tx, n.Project, spec.LedgerEntry{Machine: n.Machine, At: n.At,
+	return nil, chainWrite(ctx, tx, n.Project, spec.LedgerEntry{Machine: n.Machine, At: n.At,
 		Action: spec.LedgerDecision, Reason: spec.DecisionAnswered + " " + n.Decides, Agent: n.Agent, By: n.From})
 }
 
-// DenyDecision turns the allow in d's row into a deny: the answer was ready
+// DenyDecision is TurnToDeny, where any other row, and an id with none, is
+// left as it is and is no error.
+func (w *Writer) DenyDecision(ctx context.Context, d spec.Decision) error {
+	err := w.TurnToDeny(ctx, d)
+	if way, _ := errors.AsType[*spec.DecisionInTheWay](err); way != nil {
+		err = nil
+	}
+	return err
+}
+
+// TurnToDeny turns the allow in d's row into a deny: the answer was ready
 // too late for its hook, which refused the call. The row and its deny line
 // on its machine's chain, about d's agent at d.Decided, are written in one
-// transaction, so the chain never holds only the allow. Any other row, and
-// an id with none, is left as it is and adds no line.
-func (w *Writer) DenyDecision(ctx context.Context, d spec.Decision) error {
+// transaction, so the chain never holds only the allow. A row that says deny
+// is done already and adds no line; any other, and an id with none, is a
+// *spec.DecisionInTheWay, and nothing is written.
+func (w *Writer) TurnToDeny(ctx context.Context, d spec.Decision) error {
 	switch {
 	case d.Project == "":
 		return errNoProject
@@ -138,10 +155,16 @@ func (w *Writer) DenyDecision(ctx context.Context, d spec.Decision) error {
 		return fmt.Errorf("%w: a denied decision names its id and its machine, and %q on %q does not", spec.ErrRefusedRow, d.ID, d.Machine)
 	}
 	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
-		var allowed int
-		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM decisions WHERE id = ? AND outcome = ?`,
-			d.ID, spec.DecisionAllow).Scan(&allowed); err != nil || allowed == 0 {
-			return err
+		var outcome string
+		if err := tx.QueryRowContext(ctx, `SELECT outcome FROM decisions WHERE id = ?`, d.ID).Scan(&outcome); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("read the decision %s: %w", d.ID, err)
+		}
+		switch outcome {
+		case spec.DecisionAllow:
+		case spec.DecisionDeny:
+			return nil
+		default:
+			return &spec.DecisionInTheWay{ID: d.ID, Outcome: outcome}
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE decisions SET outcome = ? WHERE id = ? AND outcome = ?`,
 			spec.DecisionDeny, d.ID, spec.DecisionAllow); err != nil {

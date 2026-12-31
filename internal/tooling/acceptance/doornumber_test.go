@@ -30,7 +30,7 @@ const doorBuilt = "github.com/birdtable/skein/internal/kernel/spec.doorBuilt"
 func doorMachine(t *testing.T) (string, map[string]string) {
 	t.Helper()
 	dir, env, _ := unkeptFleetMachine(t)
-	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the socket's path is held to its length
+	env[clitest.VarState] = testkit.ShortDir(t) // the socket's path is held to its length
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"], env["SKEIN_FAKE_SYSTEMCTL_DIR"] = isolate.TempDir(t), isolate.TempDir(t)
 	return dir, env
 }
@@ -65,7 +65,7 @@ func TestTwoBuildsOfAnotherDoorNumberRefuseEachOther(t *testing.T) {
 			dir, env := doorMachine(t)
 			launchctl, systemctl := env["SKEIN_FAKE_LAUNCHCTL_DIR"], env["SKEIN_FAKE_SYSTEMCTL_DIR"]
 			writtenFleet(t, dir, "tidy", "me/tidy") // no Engine but the one the case starts at its own number
-			folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1")
+			folder := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1")
 			pushed(t, folder)
 
 			units := func() map[string]string {

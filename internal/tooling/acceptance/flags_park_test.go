@@ -104,7 +104,7 @@ func parkIdle(t *testing.T, env map[string]string, run func(args ...string) clit
 	if !strings.Contains(calls(t, env), "kill-session -t =tidy_builder-1") {
 		t.Errorf("the session was not closed:\n%s", calls(t, env))
 	}
-	wt := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1")
+	wt := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1")
 	if _, err := os.Stat(filepath.Join(wt, ".git")); err != nil {
 		t.Errorf("the worktree is not kept: %v", err)
 	}
@@ -123,13 +123,13 @@ func parkWorking(t *testing.T, env map[string]string, run func(args ...string) c
 
 func parkDry(t *testing.T, env map[string]string, run func(args ...string) clitest.Result) {
 	enginetest.Settled(t, env)
-	before := tree(t, env["XDG_STATE_HOME"])
+	before := tree(t, env[clitest.VarState])
 	r := run("agent", "pause", "builder-1", "--dry-run")
 	if r.Code != 0 || !strings.Contains(r.Out(), "would pause      builder-1") || !strings.Contains(r.Out(), "dry run, nothing closed") {
 		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
 	}
 	// the Engine's rounds write beside the dry run
-	after := tree(t, env["XDG_STATE_HOME"])
+	after := tree(t, env[clitest.VarState])
 	dropRounds(before)
 	dropRounds(after)
 	var wrote []string

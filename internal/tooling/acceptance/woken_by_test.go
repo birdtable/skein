@@ -47,7 +47,7 @@ func wokenMachine(t *testing.T, roster string) (map[string]string, func(as strin
 		t.Fatal(err)
 	}
 	for _, a := range []string{"lead", "builder", "reviewer"} {
-		pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", a))
+		pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", a))
 	}
 	as := func(who string, args ...string) clitest.Result {
 		t.Helper()

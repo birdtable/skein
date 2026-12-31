@@ -62,20 +62,20 @@ func asked(t *testing.T, state string) *atomic.Int32 {
 func TestASessionsStartNeverAsksTheEngine(t *testing.T) {
 	t.Parallel()
 	_, env, run := unkeptFleetMachine(t)
-	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the socket's path is held to its length
+	env[clitest.VarState] = testkit.ShortDir(t) // the socket's path is held to its length
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
+	pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1"))
 	enginetest.Start(t, isolate.TempDir(t), env) // setup writes the registry, a row of its database
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := rosterOf(t, env, "tidy") // read before the count starts
-	n := asked(t, filepath.Join(env["XDG_STATE_HOME"], "skein"))
+	n := asked(t, filepath.Join(env[clitest.VarState], "skein"))
 	agent := map[string]string{"SKEIN_FLEET": "tidy", "SKEIN_AGENT": "builder-1", "SKEIN_ROSTER": roster, "CLAUDE_PID": ""} // builder's session, as skein starts it
 	maps.Copy(agent, env)
-	folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1")
+	folder := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1")
 	r := clitest.RunStdin(t, folder, agent, `{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","source":"startup"}`, "hook", "claude", "SessionStart")
 	if r.Code != 0 || !strings.Contains(r.Stdout, "you are") {
 		t.Errorf("hook claude SessionStart: exit %d, and no brief, so the hook's own work never ran:\n%s", r.Code, r.Out())

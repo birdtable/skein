@@ -84,8 +84,7 @@ type Writer struct {
 	// hooks is each session's hook state, kept as its events are written
 	// (hookstate.go).
 	hooks hookState
-	// moves are each agent's marks, of which its agent_state row is the
-	// fold (agent_moves.go).
+	// moves are what each agent's row is worked out from (agent_moves.go).
 	moves agentMoves
 	// kinds are the events of the kinds a command reads each time, kept as
 	// they are written (keptkinds.go).
@@ -106,7 +105,10 @@ type job struct {
 	table string
 	what  string // who queued it (caller), for a slow write line
 	err   chan error
-	id    uint64 // its place in its lane's account (jobstate.go)
+	// told, where set, is called once as the job ends, before err is given,
+	// whether its caller still waits or not.
+	told func(error)
+	id   uint64 // its place in its lane's account (jobstate.go)
 }
 
 // OpenWriter opens the database at path as Open does and starts its one
@@ -287,6 +289,9 @@ func (w *Writer) commitWrites(batch []job) {
 	w.slowWrite(batch, began)
 	w.moved(batch, errs, marks)
 	for i, j := range batch {
+		if j.told != nil {
+			j.told(errs[i])
+		}
 		j.err <- errs[i]
 	}
 }
@@ -312,6 +317,12 @@ func (w *Writer) queueOn(ctx context.Context, q chan job, l *lane, table string,
 	return w.send(ctx, q, l, job{w: w.once(ctx, wr), table: table, what: caller(), err: make(chan error, 1)})
 }
 
+// queueTold is queueTo for a write whose end told is called with once, also
+// where it is never queued.
+func (w *Writer) queueTold(ctx context.Context, table string, wr write, told func(error)) error {
+	return w.send(ctx, w.in, w.requests, job{w: wr, table: table, what: caller(), err: make(chan error, 1), told: told})
+}
+
 // alone hands do to the writer's queue of requests, to run alone and in no
 // transaction once the writes before it have committed, and waits for its
 // end; what names it in the Engine's account of the writer's jobs. Once
@@ -324,22 +335,28 @@ func (w *Writer) alone(ctx context.Context, what string, do func(ctx context.Con
 // send hands j to the writer's queue q, counted in l, and waits for its
 // error.
 func (w *Writer) send(ctx context.Context, q chan job, l *lane, j job) error {
-	if err := ctx.Err(); err != nil {
+	unsent := func(err error) error {
+		if j.told != nil {
+			j.told(err)
+		}
 		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return unsent(err)
 	}
 	j.id = l.enter(time.Now())
 	w.mu.RLock()
 	if w.closed {
 		w.mu.RUnlock()
 		l.leave(j.id)
-		return ErrClosed
+		return unsent(ErrClosed)
 	}
 	select {
 	case q <- j:
 	case <-ctx.Done():
 		w.mu.RUnlock()
 		l.leave(j.id)
-		return ctx.Err()
+		return unsent(ctx.Err())
 	}
 	w.mu.RUnlock()
 	if j.do != nil {

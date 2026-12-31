@@ -395,7 +395,7 @@ func TestADrainPushThroughTheHookReachesTheDrainTierAlone(t *testing.T) {
 	// the go after it for all else, with PATH as it was: hatch run by go tool would find go's own
 	// folder first on its PATH and hand the task the real go, never this one.
 	shim := t.TempDir()
-	program(t, shim, "go", "#!/bin/sh\ncase \"$1 $2 $3\" in\n"+
+	script(t, shim, "go", "case \"$1 $2 $3\" in\n"+
 		"'tool -modfile=tools/hatch.mod hatch') shift 3; exec "+filepath.ToSlash(hatchBin(t))+" \"$@\" ;;\n"+
 		"'tool -modfile=tools/task.mod task') shift 3; exec "+filepath.ToSlash(taskBin(t))+" \"$@\" ;;\nesac\n"+
 		"s='"+shim+"'\ncase \":$PATH:\" in *\":$s:\"*) p=\":$PATH:\"; p=\"${p%%:\"$s\":*}:${p#*:\"$s\":}\"; p=${p#:}; PATH=${p%:} ;; esac\n"+

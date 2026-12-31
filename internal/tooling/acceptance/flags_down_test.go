@@ -3,7 +3,6 @@ package acceptance
 import (
 	"os"
 	"path/filepath"
-	goruntime "runtime"
 	"strings"
 	"testing"
 
@@ -22,11 +21,11 @@ func downMachine(t *testing.T) (map[string]string, func(args ...string) string, 
 	dir, env, run := unkeptFleetMachine(t)
 	engineBesideSkein(t, env)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"] = t.TempDir()
-	env["XDG_STATE_HOME"], env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t), testkit.ShortDir(t) // the Engine's socket, held to a socket path's length
+	env[clitest.VarState], env[clitest.VarRun] = testkit.ShortDir(t), testkit.ShortDir(t) // the Engine's socket, held to a socket path's length
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
+	pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -51,9 +50,7 @@ func downMachine(t *testing.T) (map[string]string, func(args ...string) string, 
 // the watch, and with it every restart after a reboot.
 func TestADryFleetStopLeavesTheEngineItsFleet(t *testing.T) {
 	t.Parallel()
-	if goruntime.GOOS != "darwin" {
-		t.Skip("launchd is macOS's")
-	}
+	onlyLaunchd(t)
 	env, run, plist := downMachine(t)
 	before := tree(t, filepath.Join(clitest.Home(t), "Library", "LaunchAgents"))
 	if listed := engineFleets(t, env); len(listed) != 1 || listed[0].Name != "tidy" {
@@ -97,9 +94,7 @@ func TestADryFleetStopLeavesTheEngineItsFleet(t *testing.T) {
 // the Engine, which starts it again.
 func TestAFleetStopLeavesTheEngineAndASessionItCannotSettle(t *testing.T) {
 	t.Parallel()
-	if goruntime.GOOS != "darwin" {
-		t.Skip("launchd is macOS's")
-	}
+	onlyLaunchd(t)
 	env, run, plist := downMachine(t)
 	launchctl := filepath.Join(env["SKEIN_FAKE_LAUNCHCTL_DIR"], "calls.log")
 	loaded, err := os.ReadFile(launchctl)

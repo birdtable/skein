@@ -6,65 +6,45 @@ package dir
 // after such a cd the folder stays the one the text names, and is said unknown.
 
 import (
-	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/birdtable/go-shell/shell/bash"
 )
 
-// physicalShell is a shell started in physical mode.
-var physicalShell = regexp.MustCompile(`(?:^|[\s;&|/\\(])(?:ba|da|z|k)?sh(?:\.exe)?(?:\s+[-+]\S+)*\s+-(?:[A-Za-z]*P|[A-Za-z]*o\s+physical)`)
-
-// setsCDPATH is CDPATH given a value. It is looked for in the text, since an
-// assignment that is a command of its own is not among the line's commands.
-var setsCDPATH = regexp.MustCompile(`(?:^|\W)CDPATH\+?=(?:[^\s;&|()<>'"]|"[^"]|'[^'])`)
-
-// cdAside is why a cd of line may not go where its text says, "" when nothing
-// on the line says so: physical is for every cd, named only for one to a name
-// that is not a whole path.
-func cdAside(line string, cmds []bash.Command) (physical, named string) {
-	code := unquoted(line, cmds)
-	if setsCDPATH.MatchString(code) {
+// cdAside is why a cd of the line said may not go where its text says, "" when
+// nothing on the line says so: physical is for every cd, named only for one to a
+// name that is not a whole path.
+func cdAside(said bash.Line) (physical, named string) {
+	if slices.ContainsFunc(said.Assignments, func(a bash.Assign) bool {
+		value, known := a.Value.Value()
+		return strings.EqualFold(assigned(a), "CDPATH") && (!known || value != "")
+	}) {
 		named = "CDPATH changes where cd goes"
 	}
-	if physicalShell.MatchString(code) || slices.ContainsFunc(cmds, func(c bash.Command) bool { return turnsPhysical(c.Words) }) {
+	if turnsOn(said, "P", "physical") {
 		physical = "the shell's physical mode changes where cd goes"
 	}
 	return physical, named
 }
 
-// unquoted is line without the words of cmds that hold a space: a message or
-// other prose, which sets nothing. The script a shell is given is read as
-// commands of its own, so it is no word and stays.
-func unquoted(line string, cmds []bash.Command) string {
-	for _, c := range cmds {
-		for i, w := range c.Words {
-			if i > 0 && strings.ContainsAny(w, " \t\n") {
-				line = strings.ReplaceAll(line, w, "")
-			}
-		}
-	}
-	return line
+// turnsOn is whether the line said turns on the shell's option letter, or long as its long name is:
+// by set, shopt, a shell's own options, or SHELLOPTS, which a shell takes them from.
+func turnsOn(said bash.Line, letter, long string) bool {
+	return slices.ContainsFunc(said.Options, func(o bash.Option) bool {
+		name, known := o.Name.Value()
+		return known && (name == letter || name == long) && o.State != bash.StateOff
+	}) || slices.ContainsFunc(said.Assignments, func(a bash.Assign) bool {
+		value, known := a.Value.Value()
+		return strings.EqualFold(assigned(a), "SHELLOPTS") && (!known || slices.Contains(strings.Split(value, ":"), long))
+	})
 }
 
-// turnsPhysical is whether words, a command's, turn the shell's physical mode on.
-func turnsPhysical(words []string) bool {
-	if len(words) == 0 {
-		return false
+// assigned is the name a gives a value, as written where it is not known.
+func assigned(a bash.Assign) string {
+	if name, known := a.Name.Value(); known {
+		return name
 	}
-	switch words[0] {
-	case "set":
-		for i, w := range words[1:] {
-			if len(w) < 2 || w[0] != '-' || w[1] == '-' {
-				continue
-			}
-			if strings.Contains(w, "P") || strings.HasSuffix(w, "o") && i+2 < len(words) && words[i+2] == "physical" {
-				return true
-			}
-		}
-	case "shopt":
-		return slices.Contains(words, "physical")
-	}
-	return false
+	name, _, _ := strings.Cut(a.Name.Written, "=")
+	return strings.Trim(name, `'"+`)
 }

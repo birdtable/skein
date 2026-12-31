@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	gp "github.com/birdtable/go-proc/service"
+
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/standin"
@@ -86,7 +88,7 @@ func TestABootstrapThatKeepsExiting5SaysWhatIsStillLoaded(t *testing.T) {
 	if waits == 0 || waits > 10 {
 		t.Errorf("waits: %d, want a few", waits)
 	}
-	if !strings.Contains(err.Error(), string(spec.ManagerLaunchd)+" holds no "+u.Label) {
+	if !strings.Contains(err.Error(), gp.ManagerLaunchd.String()+" holds no "+u.Label) {
 		t.Errorf("the error does not say what is loaded: %v", err)
 	}
 }

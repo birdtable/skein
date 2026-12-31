@@ -56,7 +56,7 @@ func TestTheVersionLeavesTheIndexAlone(t *testing.T) {
 	git := func(args ...string) string {
 		t.Helper()
 		c := exec.Command("git", append([]string{"-C", dir}, args...)...) //nolint:noctx // a test's own repository
-		c.Env = append(testkit.Clean(os.Environ()), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com",
+		c.Env = append(testkit.Clean(os.Environ()), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com",
 			"GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
 		out, err := c.CombinedOutput()
 		if err != nil {

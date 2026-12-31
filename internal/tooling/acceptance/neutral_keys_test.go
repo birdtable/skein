@@ -97,7 +97,7 @@ func TestNeutralKeySet(t *testing.T) {
 	if err := os.CopyFS(home, os.DirFS(acmeset.ConfigHome())); err != nil {
 		t.Fatalf("copy acme's config home: %v", err)
 	}
-	env := map[string]string{"XDG_CONFIG_HOME": home, "XDG_STATE_HOME": t.TempDir()}
+	env := map[string]string{clitest.VarConfig: home, clitest.VarState: t.TempDir()}
 	r := clitest.Run(t, env, "agent", "show", "web-builder", "--json", "--file", acmeset.Roster("acme"))
 	if r.Code != 0 {
 		t.Fatalf("config show web-builder --json: exit %d\n%s", r.Code, r.Stderr)

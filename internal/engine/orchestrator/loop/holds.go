@@ -7,55 +7,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sync"
 
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/kernel/step"
 	"github.com/birdtable/skein/internal/plan"
 )
 
-// statesAtOnce is how many sessions a read asks its launcher about at once.
-// A launcher may answer one workspace a call, about 1.7 s each on a loaded Mac,
-// so a fleet's sessions asked in turn took 14 s of every send and park.
-const statesAtOnce = 8
-
-// HeldState is what the launcher said of one session it holds.
-type HeldState struct {
-	Hold spec.Holding
-	Err  error
+// States is the launcher's word on each of held, in held's order.
+func (c *Crew) States(ctx context.Context, held []spec.Handle) []observe.Pane {
+	return observe.PanesOf(ctx, c.Launcher, held)
 }
 
-// States is the launcher's word on each of held, in held's order, asked
-// statesAtOnce at a time.
-func (c *Crew) States(ctx context.Context, held []spec.Handle) []HeldState {
-	out := make([]HeldState, len(held))
-	room := make(chan struct{}, statesAtOnce)
-	var wg sync.WaitGroup
-	for i, h := range held {
-		room <- struct{}{}
-		wg.Go(func() {
-			defer func() { <-room }()
-			// a panic is this session's error too: its hold is unread, never gone
-			out[i].Err = step.Guard(ctx, func() (err error) {
-				out[i].Hold, _, err = c.Launcher.State(ctx, h)
-				return err
-			})()
-		})
-	}
-	wg.Wait()
-	return out
-}
-
-// Held is what c's launcher holds. A launcher this build does not run has
-// started nothing, so it holds nothing: what runs by hand is in the runtime's
-// own list, which the plan leaves, and each start says the command it would
-// have run.
+// Held is what c's launcher holds of its project (observe.Held).
 func (c *Crew) Held(ctx context.Context) ([]spec.Handle, error) {
-	h, err := c.Launcher.List(ctx, c.Roster.Project)
-	if errors.Is(err, spec.ErrNotRun) || errors.Is(err, spec.ErrNotBuilt) {
-		return nil, nil
-	}
-	return h, err
+	return observe.Held(ctx, c.Launcher, c.Roster.Project)
 }
 
 // PaneOf is what the launcher said of an agent's pane, as read observed

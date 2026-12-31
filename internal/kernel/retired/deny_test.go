@@ -172,7 +172,7 @@ func TestADenyHoldsTheNewNameHoweverItWritesTheProgram(t *testing.T) {
 	for _, c := range []struct{ rule, line string }{
 		{`"C:/skein/skein.exe" stop*`, `"C:/skein/skein.exe" agent stop web`},
 		{`"C:/skein/skein.exe" stop*`, `"C:/skein/skein.exe" fleet stop`},
-		{`'/opt/skein' stop *`, `'/opt/skein' agent stop web`},
+		{`'/box/skein' stop *`, `'/box/skein' agent stop web`},
 		{`*skein.exe" stop*`, `"C:/skein/skein.exe" agent stop web`},
 		{`SKEIN.EXE stop*`, `SKEIN.EXE agent stop web`},
 		{`skein* down*`, "skein fleet stop"},
@@ -190,7 +190,7 @@ func TestADenyHoldsTheNewNameHoweverItWritesTheProgram(t *testing.T) {
 	for _, c := range []struct{ pattern, line string }{
 		{"skein *stop* *", "skein agent stop web"},
 		{"skein *stop* *", "skein fleet stop"},
-		{"/opt/skein stop *", "/opt/skein agent stop web"},
+		{"/box/skein stop *", "/box/skein agent stop web"},
 		{"skein * down *", "skein --fleet acme fleet stop"},
 	} {
 		if held := append([]string{c.pattern}, DeniedWords(c.pattern)...); !gated(held, c.line) {
@@ -338,7 +338,7 @@ func TestANounsListIsReadUnderItsOldNames(t *testing.T) {
 	t.Parallel()
 	for line, want := range map[string]string{
 		"skein agent --fleet acme --json":      "skein status --fleet acme --json",
-		"/opt/skein.exe --fleet acme agent":    "/opt/skein.exe --fleet acme status",
+		"/box/skein.exe --fleet acme agent":    "/box/skein.exe --fleet acme status",
 		"skein fleet -q":                       "skein projects -q",
 		"skein agent --fleet acme list --json": "skein status --fleet acme --json",
 		"skein agent --fleet acme send web":    "",

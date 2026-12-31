@@ -39,7 +39,7 @@ func deprecatedMachine(t *testing.T, roster string) (string, map[string]string, 
 	if err := os.WriteFile(filepath.Join(dir, "skein.toml"), b, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder"))
 	return dir, env, run
 }
 

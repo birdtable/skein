@@ -1,5 +1,0 @@
-body: |-
-    - **See one agent whole.** `skein agent show hub` now starts with what the agent does: its status, since when it is up, how full its context is and its account. Its config follows, then the last 20 tool calls of its session. What can't be read says unread.
-    - **Read the brief an agent is given.** `skein agent brief hub` prints it. The list of token sizes it printed before is `skein agent brief hub --size`.
-    - **A changed config is no longer a failure.** `skein agent diff hub` exits 0 whether or not the config changed since the last start, and `--json` says which in `differs`. It exits 4 when no start was recorded.
-time: 2026-12-30T16:40:00Z

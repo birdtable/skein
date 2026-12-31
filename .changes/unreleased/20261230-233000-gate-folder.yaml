@@ -1,4 +1,0 @@
-kind: Fixed
-body: |-
-  - Fixed: the push gate took the `+1` of `pushd +1 && git push` for a folder's name, and refused the push because that folder isn't there. It still refuses it, and now says the line's text alone does not give the folder. On Windows it names a folder reached by `..` without the dots: `C:/work/other`, not `C:/work/me/../other`.
-time: 2026-12-30T23:30:00.000000Z

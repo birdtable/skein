@@ -10,6 +10,7 @@ import (
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // restartHeld begins the reason a plan gives for an agent held by the
@@ -54,7 +55,7 @@ func fullAutoRestart(t *testing.T) {
 
 	// the Engine's round holds it and tells its lead, once
 	keptByTheEngine(t, dir, env, run)
-	engine := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
+	engine := engineclient.AtSocket(filepath.Join(env[clitest.VarState], "skein"))
 	told := noticesWhere(t, engine, 2*time.Minute, func(n spec.Notice) bool {
 		return n.Agent == "builder-1" && n.To == "lead" && strings.Contains(n.Ask, "held by the restart bound")
 	})

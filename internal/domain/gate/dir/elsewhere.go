@@ -15,10 +15,13 @@ import (
 	"github.com/birdtable/skein/internal/domain/gate"
 )
 
-// setAside is why the git commands of cmds, one line's, run on a repo apart from their
+// setAside is why the git commands of the line said run on a repo apart from their
 // directory, "" when nothing on the line says so.
-func setAside(cmds []bash.Command) string {
-	for _, c := range cmds {
+func setAside(said bash.Line) string {
+	if exportsAll(said) {
+		return "set -a hands every variable set to later commands"
+	}
+	for _, c := range said.Commands {
 		for _, p := range c.Prefixes {
 			if why := prefixSetsAside(p); why != "" {
 				return why
@@ -31,10 +34,14 @@ func setAside(cmds []bash.Command) string {
 	return ""
 }
 
-// wrapperMoves is whether a wrapper before a command of cmds may run it in another folder.
+// exportsAll is whether the line said hands every variable it sets to later commands.
+func exportsAll(said bash.Line) bool { return turnsOn(said, "a", "allexport") }
+
+// wrapperMoves is whether a wrapper before a command of cmds, or a find, may run it in another
+// folder.
 func wrapperMoves(cmds []bash.Command) bool {
 	return slices.ContainsFunc(cmds, func(c bash.Command) bool {
-		return slices.ContainsFunc(c.Prefixes, func(p bash.Prefix) bool {
+		return gate.MovesGit(c.Words) || slices.ContainsFunc(c.Prefixes, func(p bash.Prefix) bool {
 			return p.Kind != bash.Assignment && prefixSetsAside(p) != ""
 		})
 	})
@@ -79,7 +86,7 @@ func prefixSetsAside(p bash.Prefix) string {
 }
 
 // commandSetsAside is setAside for a command that changes what later ones are given: export and
-// its like of a repo's variable, and set -a.
+// its like of a repo's variable; and for a find that runs git where it finds.
 func commandSetsAside(words []string) string {
 	if len(words) == 0 {
 		return ""
@@ -94,8 +101,9 @@ func commandSetsAside(words []string) string {
 				return why
 			}
 		}
-	case "set":
-		return setSetsAside(words)
+	}
+	if gate.MovesGit(words) {
+		return "find runs the command in the folder of what it finds"
 	}
 	return ""
 }
@@ -110,20 +118,6 @@ func readerSetsAside(words []string) string {
 	}
 	if reads != "" && !plain(reads) {
 		return reads + ", which reads a script, is named by a word the shell expands"
-	}
-	return ""
-}
-
-// setSetsAside is commandSetsAside for set, words[0], with -a or its long name on.
-func setSetsAside(words []string) string {
-	for i, w := range words[1:] {
-		if len(w) < 2 || w[0] != '-' || w[1] == '-' {
-			continue
-		}
-		long := strings.HasSuffix(w, "o") && i+2 < len(words) && words[i+2] == "allexport"
-		if long || strings.Contains(w, "a") {
-			return "set -a hands every variable set to later commands"
-		}
 	}
 	return ""
 }
@@ -164,19 +158,36 @@ func prefixGitDir(prefixes []bash.Prefix) string {
 	return last
 }
 
-// lineGitDirs are every GIT_DIR the line sets: before a command, or by export and its like.
-func lineGitDirs(cmds []bash.Command) []string {
+// declares are the builtins that may hand a variable to later commands.
+var declares = []string{"export", "declare", "typeset", "readonly", "local"} //nolint:gochecknoglobals // read only
+
+// lineGitDirs are every GIT_DIR the line said sets for a command: before it, by export and its
+// like, or by itself where the line exports it apart from that.
+func lineGitDirs(said bash.Line) []string {
 	var out []string
-	for _, c := range cmds {
-		values := []string{prefixGitDir(c.Prefixes)}
-		if len(c.Words) > 0 && slices.Contains([]string{"export", "declare", "typeset", "readonly", "local"}, c.Words[0]) {
-			for _, w := range c.Words[1:] {
-				values = append(values, gitDir(w))
-			}
-		}
+	exported := exportsAll(said)
+	for _, c := range said.Commands {
+		exported = exported || len(c.Words) > 0 && slices.Contains(declares, c.Words[0]) &&
+			slices.ContainsFunc(c.Words[1:], func(w string) bool { return strings.EqualFold(w, "GIT_DIR") })
+	}
+	add := func(values ...string) {
 		for _, v := range values {
 			if v != "" && !slices.Contains(out, v) {
 				out = append(out, v)
+			}
+		}
+	}
+	for _, a := range said.Assignments {
+		if exported && strings.EqualFold(assigned(a), "GIT_DIR") {
+			value, _ := a.Value.Value()
+			add(cmp.Or(value, a.Value.Written))
+		}
+	}
+	for _, c := range said.Commands {
+		add(prefixGitDir(c.Prefixes))
+		if len(c.Words) > 0 && slices.Contains(declares, c.Words[0]) {
+			for _, w := range c.Words[1:] {
+				add(gitDir(w))
 			}
 		}
 	}

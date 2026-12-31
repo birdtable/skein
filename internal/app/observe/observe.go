@@ -4,9 +4,9 @@
 // and the view each read the machine through it, so they cannot drift
 // apart without a test saying so.
 //
-// It reaches no adapter by its package: the runtime's session list and
-// the process table's liveness are handed in as Sources, which the wiring
-// fills, and the hook events are read through the index (Hooks).
+// It reaches no adapter by its package: what it reads is handed in as
+// Sources, which the wiring fills, and Gather is the one call that joins
+// them into each agent's inputs.
 // Every command and the view take an agent's state from Derive.
 package observe
 
@@ -32,6 +32,17 @@ type Sources struct {
 	Sessions func(ctx context.Context) (reads []spec.SessionRead, unread, noList []string)
 	// Alive is the process table's word on a record's pid.
 	Alive spec.Liveness
+	// Binding reads one agent's binding.
+	Binding observed.BindingReader
+	// Ledger is how each agent's last run ended (ledger.Ended).
+	Ledger func(ctx context.Context) (ended func(agent string) (ran, clean spec.Tri), err error)
+	// Stopped are the agents a person's stop holds down.
+	Stopped func(ctx context.Context) (map[string]bool, error)
+	// Hooks is the last hook event of each session in found, by session.
+	Hooks func(ctx context.Context, found map[string][]spec.SessionRead) (map[string]*contract.HookReading, error)
+	// Untrusted is the root of dir's repository where the runtime does not
+	// trust it, "" otherwise; asked only as observed.Agent.Untrusted is.
+	Untrusted func(dir string) string
 }
 
 // An Observation is the machine's sessions as read.

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // On a home Claude is not signed in to, doctor prints one
@@ -20,11 +21,11 @@ func TestDoctorExitOnAHomeWithNoSignInIsUps(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
+	pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	for _, home := range []string{env["CLAUDE_CONFIG_DIR"], env["HOME"]} {
+	for _, home := range []string{env["CLAUDE_CONFIG_DIR"], env[clitest.VarHome]} {
 		if home == "" {
 			continue
 		}

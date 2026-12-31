@@ -33,13 +33,13 @@ func TestTheMachinesProjectsAreRows(t *testing.T) {
 		t.Error("a roster by a relative path was kept")
 	}
 	at := time.Date(2026, 12, 9, 5, 0, 0, 0, time.UTC)
-	acme, tidy := spec.ProjectEntry{Name: "acme", File: "/srv/acme/skein.toml", Registered: at}, spec.ProjectEntry{Name: "tidy", File: "/srv/tidy/skein.toml", Registered: at}
+	acme, tidy := spec.ProjectEntry{Name: "acme", File: "/box/acme/skein.toml", Registered: at}, spec.ProjectEntry{Name: "tidy", File: "/box/tidy/skein.toml", Registered: at}
 	for _, e := range []spec.ProjectEntry{tidy, acme} {
 		if err := w.PutProject(ctx, e); err != nil {
 			t.Fatal(err)
 		}
 	}
-	moved := spec.ProjectEntry{Name: "tidy", File: "/srv/tidy2/skein.toml", Registered: at}
+	moved := spec.ProjectEntry{Name: "tidy", File: "/box/tidy2/skein.toml", Registered: at}
 	if err := w.PutProject(ctx, moved); err != nil {
 		t.Fatal(err)
 	}
@@ -81,14 +81,14 @@ func TestTheRegistryIsReadOnceUntilAWriteMovesIt(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = w.Close() })
 	at := time.Date(2026, 12, 9, 5, 0, 0, 0, time.UTC)
-	acme := spec.ProjectEntry{Name: "acme", File: "/srv/acme/skein.toml", Registered: at}
+	acme := spec.ProjectEntry{Name: "acme", File: "/box/acme/skein.toml", Registered: at}
 	if err := w.PutProject(ctx, acme); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := w.Projects(ctx); err != nil || len(got) != 1 {
 		t.Fatalf("the first read: %v, %v", got, err)
 	}
-	if _, err := w.s.db.ExecContext(ctx, `INSERT INTO projects (name, roster, registered_at) VALUES ('past', '/srv/past/skein.toml', ?)`, at); err != nil {
+	if _, err := w.s.db.ExecContext(ctx, `INSERT INTO projects (name, roster, registered_at) VALUES ('past', '/box/past/skein.toml', ?)`, at); err != nil {
 		t.Fatal(err)
 	}
 	got, err := w.Projects(ctx)
@@ -96,7 +96,7 @@ func TestTheRegistryIsReadOnceUntilAWriteMovesIt(t *testing.T) {
 		t.Errorf("a second read with no write between read the database again: %v, %v", got, err)
 	}
 	got[0].Name = "changed" // a caller's copy is its own
-	tidy := spec.ProjectEntry{Name: "tidy", File: "/srv/tidy/skein.toml", Registered: at}
+	tidy := spec.ProjectEntry{Name: "tidy", File: "/box/tidy/skein.toml", Registered: at}
 	if err := w.PutProject(ctx, tidy); err != nil {
 		t.Fatal(err)
 	}

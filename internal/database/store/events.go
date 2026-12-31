@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/birdtable/skein/internal/kernel/agentmarks"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -42,18 +43,30 @@ func (w *Writer) PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte
 
 // PutEventLater is PutEvent below every request: the event is a job of the
 // intake (queueIntake), so a request never waits behind it, and it waits for
-// as long as requests do. It is for an event no answer depends on.
+// as long as requests do. It is for an event no answer depends on. One that
+// moves its agent's state goes in as a request all the same: the agent's
+// next move waits for it, and a request may bring that one.
 func (w *Writer) PutEventLater(ctx context.Context, e spec.SpoolEvent, payload []byte) error {
 	return w.putEvent(ctx, w.low, w.below, e, payload)
 }
 
-// putEvent is PutEvent, queued on q.
+// putEvent is PutEvent, queued on q where e moves no agent's state.
 func (w *Writer) putEvent(ctx context.Context, q chan job, l *lane, e spec.SpoolEvent, payload []byte) error {
-	wr, err := w.eventWrite(e, payload)
+	if binder := w.startsBy(e); binder != nil {
+		return w.putStart(ctx, binder, e, payload)
+	}
+	wr, err := eventWrite(e, payload)
 	if err != nil {
 		return err
 	}
-	return w.queueOn(ctx, q, l, eventsTable, w.keepingHooks(wr, e))
+	wr = w.keepingHooks(wr, e)
+	m, ok := agentmarks.OfEvent(e)
+	if !ok {
+		return w.queueOn(ctx, q, l, eventsTable, wr)
+	}
+	return w.changing(ctx, []agentMove{{e.Project, e.Agent, m}}, func(states []spec.AgentStateChange, told func(error)) error {
+		return w.queueTold(ctx, eventsTable, changingStates(states, wr), told)
+	})
 }
 
 // checkEvent is e's data fields, or why PutEvent refuses e and its payload
@@ -75,34 +88,39 @@ func checkEvent(e spec.SpoolEvent, payload []byte) (sql.NullString, error) {
 	return fields, nil
 }
 
-// eventWrite is the write of e and its payload, or why PutEvent refuses
-// them before the transaction.
-func (w *Writer) eventWrite(e spec.SpoolEvent, payload []byte) (write, error) {
+// eventWrite is the write of e and its payload, stamped where e is to be
+// (StampEvent), or why PutEvent refuses them before the transaction.
+func eventWrite(e spec.SpoolEvent, payload []byte) (write, error) {
+	if e.ToStamp() {
+		return stampWrite(spec.EventToStamp{Event: e, Payload: payload})
+	}
 	fields, err := checkEvent(e, payload)
 	if err != nil {
 		return nil, err
 	}
 	return func(ctx context.Context, tx *sql.Tx) error {
-		if len(payload) > 0 {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO content (digest, bytes) VALUES (?, ?)
-				ON CONFLICT (digest) DO NOTHING`, e.DataBlob, payload); err != nil {
-				return fmt.Errorf("put the content %s of the event %s: %w", e.DataBlob, e.ID, err)
-			}
-		}
-		e, fields, err := w.takeIn(ctx, tx, e, fields)
-		if err != nil {
-			return err
-		}
-		if err := insertEvent(ctx, tx, e, fields); err != nil {
-			return err
-		}
-		m := spec.Moved{Table: eventsTable, Agent: e.Agent, What: e.Kind, At: e.TS}
-		if e.Kind == spec.SpoolSessionStart {
-			m.Source = e.Str("source")
-		}
-		mark(ctx, m)
-		return nil
+		return putEventRow(ctx, tx, e, fields, payload)
 	}, nil
+}
+
+// putEventRow puts e's row in tx, its data fields, and the content it names,
+// and marks what it moved.
+func putEventRow(ctx context.Context, tx *sql.Tx, e spec.SpoolEvent, fields sql.NullString, payload []byte) error {
+	if len(payload) > 0 {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO content (digest, bytes) VALUES (?, ?)
+			ON CONFLICT (digest) DO NOTHING`, e.DataBlob, payload); err != nil {
+			return fmt.Errorf("put the content %s of the event %s: %w", e.DataBlob, e.ID, err)
+		}
+	}
+	if err := insertEvent(ctx, tx, e, fields); err != nil {
+		return err
+	}
+	m := spec.Moved{Table: eventsTable, Agent: e.Agent, What: e.Kind, At: e.TS}
+	if e.Kind == spec.SpoolSessionStart {
+		m.Source = e.Str("source")
+	}
+	mark(ctx, m)
+	return nil
 }
 
 var _ spec.MachineEvents = (*Writer)(nil)

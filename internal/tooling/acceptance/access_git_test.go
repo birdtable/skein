@@ -22,7 +22,7 @@ func gitless(t *testing.T, remote string, n int) (map[string]string, func(args .
 	t.Helper()
 	dir, env, run := fleetMachine(t)
 	home := t.TempDir()
-	env["HOME"] = home
+	env[clitest.VarHome] = home
 	gittest.Rewrite(t, home, remote, "https://github.com/")
 	if r := run("fleet", "init", "--name", "acme", "--repo", "me/acme"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
@@ -96,7 +96,7 @@ func TestAGitLoginThatReachesNoRosterRepoIsOneFindingDoctorAndUpShare(t *testing
 	if !strings.Contains(out, flat(strings.TrimPrefix(line, "git: "))) {
 		t.Errorf("up refuses with %q, which doctor does not print:\n%s", line, doctor.Out())
 	}
-	agents, _ := os.ReadDir(filepath.Join(env["XDG_DATA_HOME"], "skein", "acme", "agents"))
+	agents, _ := os.ReadDir(filepath.Join(env[clitest.VarData], "skein", "acme", "agents"))
 	if len(agents) != 0 {
 		t.Errorf("up made %d agents' folders with the login missing", len(agents))
 	}

@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-proc/proc"
+
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -101,13 +103,11 @@ func unpack(archive, dir string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	for _, name := range []string{"skein", "skein.exe"} {
-		bin := filepath.Join(dir, name)
-		if _, err := os.Stat(bin); err == nil {
-			return bin, nil
-		}
+	bin := filepath.Join(dir, proc.LocalFileName("skein")) // the smoke runs it, so it is this system's
+	if _, err := os.Stat(bin); err != nil {
+		return "", fmt.Errorf("the archive holds no skein: %w", err)
 	}
-	return "", errors.New("the archive holds no skein")
+	return bin, nil
 }
 
 func unzip(f *os.File, dir string) error {
@@ -211,8 +211,13 @@ func TestTheInstallSmokeNamesTheStepThatBroke(t *testing.T) {
 			t.Fatal(err)
 		}
 		isolate.WriteProgram(t, filepath.Join(filepath.Dir(inner), "skein-engine"), engine, 0o700) // beside the skein that runs
-		wrapper := "#!/bin/sh\nif [ \"$1\" = hook ]; then echo 'unknown command \"hook\" for \"skein\"' >&2; exit 64; fi\nexec '" + inner + "' \"$@\"\n"
-		err := smoke(t, pack(t, []byte(wrapper), engine))
+		script := filepath.Join(isolate.TempDir(t), "wrapper")
+		isolate.Script(t, script, "if [ \"$1\" = hook ]; then echo 'unknown command \"hook\" for \"skein\"' >&2; exit 64; fi\nexec '"+inner+"' \"$@\"\n")
+		wrapper, err := os.ReadFile(script)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = smoke(t, pack(t, wrapper, engine))
 		if err == nil || !strings.HasPrefix(err.Error(), "step hook:") {
 			t.Errorf("the smoke over a skein with no hook: %v", err)
 		}

@@ -199,7 +199,7 @@ func TestAStartRefusedForItsNameLeavesTheOldUnit(t *testing.T) { //nolint:parall
 	swap(t, &loginServiceHere, true)
 	dryRun(t, false)
 	unit := "dev.skein.acme"
-	units := &oldUnits{runs: map[string]string{unit: "/opt/skein/bin/skein"}}
+	units := &oldUnits{runs: map[string]string{unit: "/box/bin/skein"}}
 	swap(t, &launchd, func() spec.Service { return units })
 	fl, code := startFleet(t.Context(), p.file)
 	if code != 0 {
@@ -218,7 +218,7 @@ func TestAStartRefusedForItsNameLeavesTheOldUnit(t *testing.T) { //nolint:parall
 	if err := os.Remove(other); err != nil { // its name is free now
 		t.Fatal(err)
 	}
-	units.runs[unit] = "/usr/bin/backup"
+	units.runs[unit] = "/box/bin/backup"
 	if out, code := start(); code != 0 || units.runs[unit] == "" || strings.Contains(out, unit) {
 		t.Errorf("a unit skein did not write: exit %d, %v:\n%s", code, units.runs, out)
 	}
@@ -226,7 +226,7 @@ func TestAStartRefusedForItsNameLeavesTheOldUnit(t *testing.T) { //nolint:parall
 	if out, code := start(); code != 0 || len(units.runs) != 1 || !strings.Contains(out, unit+" is left as it is") {
 		t.Errorf("a unit that can't be read: exit %d, %v:\n%s", code, units.runs, out)
 	}
-	units.runs[unit] = "/opt/skein/bin/skein"
+	units.runs[unit] = "/box/bin/skein"
 	if out, code := start(); code != 0 || len(units.runs) != 0 {
 		t.Errorf("its own old unit: exit %d, %v:\n%s", code, units.runs, out)
 	}

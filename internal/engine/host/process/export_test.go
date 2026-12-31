@@ -3,6 +3,7 @@ package process
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,29 +15,33 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// exports exports by saying so, naming the database it was handed; where
+// exports is an Upkeep that exports by saying so, naming the database it was handed; where
 // gate is set it says it has begun and waits to be let go on.
 type exports struct {
+	Upkeep
 	o           *opened
 	begun, gate chan struct{}
 }
 
-func (e exports) Export(_ context.Context, db FleetDatabase, name string) (spec.EngineExported, error) {
+func (e exports) Export(_ context.Context, db io.Closer, handed, name string) (spec.EngineExported, error) {
 	if e.gate != nil {
 		e.begun <- struct{}{}
 		<-e.gate
 	}
 	fleet := db.(fleetDB).name //nolint:forcetypeassert // opened hands out fleetDB alone
+	if handed != fleet {
+		return spec.EngineExported{}, errors.New("handed " + fleet + "'s database as " + handed + "'s")
+	}
 	e.o.say("export " + fleet + " as " + name)
 	return spec.EngineExported{Folder: "/" + fleet + "/exports/" + name, Tables: []spec.ExportedTable{{Name: "events", File: "events.parquet", Rows: 2}}}, nil
 }
 
 // exporting is a keeper owning each fleet named, its databases opened by o
 // and exported by e.
-func exporting(t *testing.T, o *opened, e Exports, names ...string) *Fleets {
+func exporting(t *testing.T, o *opened, e Upkeep, names ...string) *Fleets {
 	t.Helper()
 	f := NewFleets(time.Now)
-	f.exports = e
+	f.upkeep = e
 	f.open = func(name string) (FleetDatabase, error) { return o.Fleet(t.Context(), name) }
 	roster := filepath.Join(isolate.TempDir(t), "skein.toml")
 	if err := os.WriteFile(roster, []byte("fleet = \"acme\"\n"), 0o600); err != nil {

@@ -14,22 +14,24 @@ import (
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-const lefthookShimText = `#!/bin/sh
-if ! command -v lefthook >/dev/null 2>&1; then
+// lefthookShimText is the shim's own text, below the line that names its shell.
+const lefthookShimText = `if ! command -v lefthook >/dev/null 2>&1; then
   echo "Can't find lefthook in PATH"
   exit 0
 fi
 exec lefthook run "pre-commit" "$@"
 `
 
-func putFile(t *testing.T, path, body string, mode os.FileMode) {
+// putFile writes body to path, making its folder.
+func putFile(t *testing.T, path, body string) {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte(body), mode); err != nil {
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -54,10 +56,14 @@ func TestDoctorTellsADeclaredManagerWhoseProgramIsMissingFromAnOrphanShim(t *tes
 	swap(t, &untrustedIn, func(context.Context, spec.Git, []claude.Home, string, string) string { return "" })
 	t.Cleanup(spec.RegisterHooks(gitread.HookPort{}))
 	// builder's repo tracks the manager's config; hub's has only the shim
-	putFile(t, filepath.Join(builder, "lefthook.yml"), "pre-commit:\n  commands: {}\n", 0o644)
+	putFile(t, filepath.Join(builder, "lefthook.yml"), "pre-commit:\n  commands: {}\n")
 	git(t, builder, "add", "lefthook.yml")
-	putFile(t, filepath.Join(builder, ".git", "hooks", "pre-commit"), lefthookShimText, 0o755)
-	putFile(t, filepath.Join(hub, ".git", "hooks", "prepare-commit-msg"), lefthookShimText, 0o755)
+	for _, hook := range []string{filepath.Join(builder, ".git", "hooks", "pre-commit"), filepath.Join(hub, ".git", "hooks", "prepare-commit-msg")} {
+		if err := os.MkdirAll(filepath.Dir(hook), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		isolate.Script(t, hook, lefthookShimText)
+	}
 
 	w := strings.Join(ReadDoctor(context.Background(), time.Now, p.file).Warnings, "\n")
 	for _, want := range []string{
@@ -76,7 +82,7 @@ func TestDoctorTellsADeclaredManagerWhoseProgramIsMissingFromAnOrphanShim(t *tes
 
 	// with the program on the PATH the declared case is gone, and the orphan is
 	// still an orphan
-	putFile(t, filepath.Join(bin, "lefthook"), "#!/bin/sh\nexit 0\n", 0o755)
+	isolate.Script(t, filepath.Join(bin, "lefthook"), "exit 0\n")
 	w = strings.Join(ReadDoctor(context.Background(), time.Now, p.file).Warnings, "\n")
 	if strings.Contains(w, "needs lefthook") || !strings.Contains(w, "hub: this repo's prepare-commit-msg hook is a lefthook shim") {
 		t.Errorf("with lefthook on the PATH:\n%s", w)

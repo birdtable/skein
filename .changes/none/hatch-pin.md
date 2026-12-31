@@ -1,1 +1,0 @@
-The repo's names test runs the hatch the gate pins, and a planted file that does not parse is in the commit tier's test; the program skein ships is the same, so a person running skein would notice nothing.

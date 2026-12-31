@@ -51,10 +51,10 @@ func restingEngine(t *testing.T, more map[string]string, seed func(ctx context.C
 	t.Helper()
 	_, env, _ := unkeptFleetMachine(t) // the stand-ins a round reads
 	home := testkit.ShortDir(t)
-	maps.Copy(env, map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_CONFIG_HOME": filepath.Join(home, "c"), "XDG_DATA_HOME": filepath.Join(home, "d")})
+	maps.Copy(env, map[string]string{clitest.VarHome: home, clitest.VarState: filepath.Join(home, "s"), clitest.VarConfig: filepath.Join(home, "c"), clitest.VarData: filepath.Join(home, "d")})
 	maps.Copy(env, more)
 	roster := filepath.Join(isolate.TempDir(t), "skein.toml")
-	conf := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
+	conf := filepath.Join(env[clitest.VarConfig], "skein", "machine.toml")
 	if err := os.MkdirAll(filepath.Dir(conf), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func restingEngine(t *testing.T, more map[string]string, seed func(ctx context.C
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	engine := installedEngine(t, func(folder string) { fake.Program(t, folder, "skein", fake.Sleep(10*time.Minute)) })
-	r := resting{ended: make(chan clitest.Result, 1), state: filepath.Join(env["XDG_STATE_HOME"], "skein")}
+	r := resting{ended: make(chan clitest.Result, 1), state: filepath.Join(env[clitest.VarState], "skein")}
 	r.p, r.client = engineUp(ctx, t, engine, isolate.TempDir(t), env)
 	if _, err := r.client.Own(ctx, spec.Fleet{Name: "tidy", File: roster}); err != nil {
 		t.Fatalf("own tidy: %v\n%s", err, r.p.Out())

@@ -479,6 +479,16 @@ linters:
             - github.com/birdtable/skein/internal/engine/host/worker$
             - github.com/birdtable/skein/internal/kernel
             - github.com/birdtable/skein/schema
+        adapter-databaseclient:
+          list-mode: lax
+          files: ["**/internal/adapters/databaseclient/**", "!$test"]
+          deny:
+            - pkg: github.com/birdtable/skein
+              desc: "L1 adapter: it imports the kernel, the record schema and itself; another adapter's type comes through kernel/spec"
+          allow:
+            - github.com/birdtable/skein/internal/adapters/databaseclient
+            - github.com/birdtable/skein/internal/kernel
+            - github.com/birdtable/skein/schema
         adapter-engineclient:
           list-mode: lax
           files: ["**/internal/adapters/engineclient/**", "!$test"]
@@ -810,6 +820,18 @@ linters:
             - github.com/birdtable/skein/internal/adapters/template
             - github.com/birdtable/skein/internal/kernel
             - github.com/birdtable/skein/schema
+        database-process:
+          list-mode: lax
+          files: ["**/internal/database/process/*.go", "!$test"]
+          deny:
+            - pkg: github.com/birdtable/skein
+              desc: "skein-database's process: it imports the kernel, the record schema, the database's own packages and the ledger's facts"
+          allow:
+            - github.com/birdtable/skein/internal/database/process$
+            - github.com/birdtable/skein/internal/database/store$
+            - github.com/birdtable/skein/internal/facts/ledger$
+            - github.com/birdtable/skein/internal/kernel
+            - github.com/birdtable/skein/schema
         database-store:
           list-mode: lax
           files: ["**/internal/database/store/*.go", "!$test"]
@@ -818,6 +840,18 @@ linters:
               desc: "L1 adapter: it imports the kernel, the record schema and itself; another adapter's type comes through kernel/spec"
           allow:
             - github.com/birdtable/skein/internal/database/store$
+            - github.com/birdtable/skein/internal/kernel
+            - github.com/birdtable/skein/schema
+        database-upkeep:
+          list-mode: lax
+          files: ["**/internal/database/upkeep/*.go", "!$test"]
+          deny:
+            - pkg: github.com/birdtable/skein
+              desc: "the databases' upkeep imports the store, the ledger's lines, the kernel and the record schema; what else it needs is handed in by cmd/skein-engine"
+          allow:
+            - github.com/birdtable/skein/internal/database/store$
+            - github.com/birdtable/skein/internal/database/upkeep$
+            - github.com/birdtable/skein/internal/facts/ledger$
             - github.com/birdtable/skein/internal/kernel
             - github.com/birdtable/skein/schema
         # The database is to be a program of its own: it takes nothing of the
@@ -829,10 +863,10 @@ linters:
             - pkg: github.com/birdtable/skein/internal/engine
               desc: "the database imports nothing of the Engine's; a test of the two together sits in cmd/skein-engine"
         no-database-outside:
-          files: ["$all", "!**/internal/database/**", "!**/cmd/skein-engine/*.go", "!**/internal/tooling/**"]
+          files: ["$all", "!**/internal/database/**", "!**/cmd/skein-database/*.go", "!**/cmd/skein-engine/*.go", "!**/internal/tooling/**"]
           deny:
             - pkg: github.com/birdtable/skein/internal/database
-              desc: "the one store: only cmd/skein-engine and the test tooling import internal/database; ask the Engine, through a port of kernel/spec"
+              desc: "the one store: only cmd/skein-database, cmd/skein-engine and the test tooling import internal/database; ask the Engine, through a port of kernel/spec"
         layer-facts:
           list-mode: lax
           files: ["**/internal/facts/**", "!$test"]

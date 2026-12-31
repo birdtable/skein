@@ -1,0 +1,160 @@
+package process
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/birdtable/go-socket/listen"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// The steps of a start, in order, as Config's Step is told them and the
+// lock's note says them.
+const (
+	StepLocked    = "holds the lock" // and has not said so in the note yet
+	StepNoted     = "starting"
+	StepListening = "listening"
+	StepRecorded  = "recorded its socket"
+	StepServing   = "serving"
+	stepEnding    = "ending"
+)
+
+// Steps is every step of a start, in order.
+func Steps() []string {
+	return []string{StepLocked, StepNoted, StepListening, StepRecorded, StepServing}
+}
+
+// Config is what one skein-database runs with.
+type Config struct {
+	State     string // skein's state folder: the lock and the socket's record
+	Sockets   string // the folder its socket goes in
+	Start     string // when this process started, as the process table says it
+	Build     string // its build, for its health
+	Databases Opener
+	Waiting   func() (int, error) // how many files of events wait to be taken in
+	Rest      time.Duration       // how long it stays after its last connection, spec.DatabaseRest where 0
+	Step      func(step string)   // told each step of the start, once it is done
+}
+
+const (
+	grace      = 5 * time.Second // what a call open as it stops gets
+	headerWait = 10 * time.Second
+	// quietConnection is how long a connection with no call in it stays
+	// open: longer than any client keeps one, since closing one here would
+	// end the hold its client has on the process.
+	quietConnection = 30 * 24 * time.Hour
+	maxAsk          = 4 << 10
+)
+
+// Run holds the lock, listens and serves until ctx ends or its rest is over.
+// It stops listening first, then closes each database, and lets the lock go
+// last, so whoever waits for the lock finds every database closed. Another
+// that holds the lock is ErrRunning.
+func Run(ctx context.Context, c Config) (err error) {
+	h, err := hold(ctx, c.State, c.Start)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, h.l.Release()) }()
+	c.told(StepLocked)
+	if err := h.at(StepNoted); err != nil {
+		return err
+	}
+	c.told(StepNoted)
+	l, err := listenLocal(ctx, c.Sockets)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, closed(l.Close())) }()
+	if err := h.at(StepListening); err != nil {
+		return err
+	}
+	c.told(StepListening)
+	if err := record(c.State, l.Addr().String()); err != nil {
+		return err
+	}
+	if err := h.at(StepRecorded); err != nil {
+		return err
+	}
+	c.told(StepRecorded)
+	return c.serve(ctx, h, l)
+}
+
+// serve answers until ctx ends or the rest is over, then closes the
+// databases.
+func (c Config) serve(ctx context.Context, h *held, l *listen.Listener) error {
+	rest := c.Rest
+	if rest == 0 {
+		rest = spec.DatabaseRest
+	}
+	idle := listen.NewIdle(rest, grace)
+	l.Listener = connections{Listener: l.Listener, hold: idle.Hold}
+	opens, stop := context.WithCancel(ctx)
+	defer stop()
+	all := newDatabases(opens, c.Databases, idle.Hold)
+	if err := h.at(StepServing); err != nil {
+		return err
+	}
+	c.told(StepServing)
+	err := listen.Serve(ctx, []*listen.Listener{l}, listen.Same(c.answers(all)),
+		listen.Options{Idle: idle, Grace: grace, ReadHeaderTimeout: headerWait, KeepAlive: quietConnection})
+	stop()
+	return errors.Join(err, h.at(stepEnding), all.close(h.at))
+}
+
+func (c Config) told(step string) {
+	if c.Step != nil {
+		c.Step(step)
+	}
+}
+
+// answers is what the socket serves. The health waits for no database.
+func (c Config) answers(all *databases) http.Handler {
+	since := time.Now().UTC()
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET "+spec.DatabaseHealthPath, func(w http.ResponseWriter, _ *http.Request) {
+		out := spec.DatabaseHealth{PID: os.Getpid(), Build: c.Build, Since: since, Broken: all.broken()}
+		n, err := c.Waiting()
+		if out.Waiting = n; err != nil {
+			out.Waiting, out.WaitingUnread = 0, err.Error()
+		}
+		answer(w, http.StatusOK, out)
+	})
+	mux.HandleFunc("POST "+spec.DatabaseOpenPath, func(w http.ResponseWriter, r *http.Request) {
+		var ask spec.DatabaseOpen
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxAsk)).Decode(&ask); err != nil {
+			refuse(w, http.StatusBadRequest, fmt.Errorf("this ask can't be read: %w", err))
+			return
+		}
+		if fleet, ok := strings.CutPrefix(ask.Database, "fleet-"); ask.Database != "machine" && (!ok || fleet == "") {
+			refuse(w, http.StatusBadRequest, fmt.Errorf("%q names no database: machine, or fleet-<name>", ask.Database))
+			return
+		}
+		switch err := all.open(r.Context(), ask.Database); {
+		case errors.Is(err, ErrNoDatabase):
+			refuse(w, http.StatusNotFound, err)
+		case err != nil:
+			refuse(w, http.StatusServiceUnavailable, err)
+		default:
+			answer(w, http.StatusOK, ask)
+		}
+	})
+	return mux
+}
+
+func refuse(w http.ResponseWriter, code int, err error) {
+	answer(w, code, spec.DatabaseProgramRefusal{Error: err.Error()})
+}
+
+func answer(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(v) //nolint:errcheck // a caller that went away has no one left to tell
+}

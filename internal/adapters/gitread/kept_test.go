@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/fingerprint"
 	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -194,5 +195,34 @@ func TestAFetchThatBroughtNothingKeepsTheClonesFacts(t *testing.T) { //nolint:pa
 	must(t, Fetch(ctx, clone))
 	if l := read(); l.Behind != 1 {
 		t.Errorf("a fetch that moved origin reads %+v, want one behind", l)
+	}
+}
+
+// A file removed while a kept fact is read, from a folder the print does not
+// hold, is not read as never there: the fact is read again.
+//
+// What it costs when this fails: a setting or a ref removed during a read
+// leaves the old answer kept for as long as it stays away.
+func TestAFactIsNotKeptWhereAFileWasRemovedAsItWasRead(t *testing.T) {
+	t.Parallel()
+	root := isolate.TempDir(t)
+	dir, other := filepath.Join(root, "dir"), filepath.Join(root, "else", "config")
+	must(t, os.MkdirAll(dir, 0o700))
+	must(t, os.MkdirAll(filepath.Dir(other), 0o700))
+	must(t, os.WriteFile(other, []byte("x"), 0o600))
+	agedBack(t, root)
+	var k fingerprint.Kept[string, int]
+	reads := 0
+	for range 2 {
+		_, err := keptIn(&k, "test", dir, dir, []string{other}, func() (int, error) {
+			if reads++; reads == 1 {
+				must(t, os.Remove(other))
+			}
+			return reads, nil
+		})
+		must(t, err)
+	}
+	if reads != 2 {
+		t.Errorf("read %d times, want 2: the fact read as the file went was kept", reads)
 	}
 }

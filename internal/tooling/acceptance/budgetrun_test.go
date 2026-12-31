@@ -120,9 +120,9 @@ func budgetFleet(t *testing.T, cache string, s perf.FleetDB) (context.Context, e
 			float64(wrote.Bytes)/(1<<20), wrote.Took.Round(time.Second))
 	}
 	dir, env, run := unkeptFleetMachine(t)
-	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in the state folder, held to a socket path's length
+	env[clitest.VarState] = testkit.ShortDir(t) // the Engine's socket is in the state folder, held to a socket path's length
 	roster := budgetRoster(t, dir, env, run, s.Agents)
-	fleetDB := filepath.Join(env["XDG_STATE_HOME"], "skein", perf.Project, "fleet.duckdb")
+	fleetDB := filepath.Join(env[clitest.VarState], "skein", perf.Project, "fleet.duckdb")
 	if err := copyFile(db, fleetDB); err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +161,7 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 	}
 	// what the setup and the worker's rounds kept of the clones is dropped, so
 	// the first command reads each with git, and those measured find what it kept
-	kept := filepath.Join(env["XDG_CACHE_HOME"], "skein", "_machine", "git")
+	kept := filepath.Join(env[clitest.VarCache], "skein", "_machine", "git")
 	if files, err := os.ReadDir(kept); err != nil || len(files) == 0 {
 		t.Fatalf("no clone's facts are kept in %s: %d files, %v", kept, len(files), err)
 	}
@@ -211,7 +211,7 @@ func budgetRoster(t *testing.T, dir string, env map[string]string, run func(...s
 	}
 	roster := filepath.Join(dir, "skein.toml")
 	b, _ := os.ReadFile(roster)
-	home := filepath.Join(env["XDG_DATA_HOME"], "skein", perf.Project)
+	home := filepath.Join(env[clitest.VarData], "skein", perf.Project)
 	for k := range budgetRepos {
 		if k != 1 {
 			clitest.Pushed(t, filepath.Join(home, "repos", "me", fmt.Sprintf("%s-%d", perf.Project, k)))
@@ -345,7 +345,7 @@ func servedPark(ctx context.Context, t *testing.T, client engineclient.Client, e
 // XDG_CONFIG_HOME, which every case's environment sets absolute.
 func parkConfig(t *testing.T, env map[string]string) string {
 	t.Helper()
-	x := env["XDG_CONFIG_HOME"]
+	x := env[clitest.VarConfig]
 	if !filepath.IsAbs(x) {
 		t.Fatalf("the case's XDG_CONFIG_HOME is %q, not an absolute folder", x)
 	}
@@ -361,7 +361,7 @@ func parkRuntimeHome(t *testing.T, env map[string]string) string {
 	if h := env[clauderuntime.ConfigDirVar]; h != "" {
 		return filepath.Clean(h)
 	}
-	home := env["HOME"]
+	home := env[clitest.VarHome]
 	if home == "" {
 		home = clitest.Home(t)
 	}

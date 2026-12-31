@@ -28,7 +28,7 @@ func TestTheEnginesLookupsReadTheRegistryInProcess(t *testing.T) { //nolint:para
 	t.Cleanup(spec.RegisterProjectRows(func(state string) spec.ProjectRows { return engineclient.AtSocket(state) }))
 	root := isolate.TempDir(t)
 	d := paths.Dirs{Home: root, State: root, Config: root}
-	held := inProcess{databases{dirs: d}}
+	held := inProcess{dirs: d}
 	m, err := held.Machine(t.Context())
 	if err != nil {
 		t.Fatal(err)

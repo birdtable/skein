@@ -24,6 +24,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // netAdapters are the adapters whose calls cross the network: GitHub
@@ -58,7 +59,7 @@ func TestAdoptionStep1(t *testing.T) {
 	if r := run("agent", "add", "scout", "--kind", "builder"); r.Code != 0 {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())
 	}
-	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
+	agents := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "builder-1"))
 	pushed(t, filepath.Join(agents, "scout"))
 	var outs []string
@@ -137,7 +138,7 @@ func chained(t *testing.T, ledgerText string) (starts int, faults []string) {
 // Linux can check, so the note of this test's own Engine names the test.
 func edgesSent(t *testing.T, env map[string]string) func() map[string][]string {
 	t.Helper()
-	record := filepath.Join(env["XDG_STATE_HOME"], "skein", spec.EngineSocketFolder, spec.EngineSocketRecord)
+	record := filepath.Join(env[clitest.VarState], "skein", spec.EngineSocketFolder, spec.EngineSocketRecord)
 	engine := strings.TrimSpace(readFile(record))
 	addr := filepath.Join(testkit.ShortDir(t), "tee.sock")
 	l, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", addr)
@@ -173,11 +174,11 @@ func edgesSent(t *testing.T, env map[string]string) func() map[string][]string {
 	})}
 	go func() { _ = srv.Serve(l) }()
 	t.Cleanup(func() { _ = srv.Close() })
-	enginetest.PutsBackSocket(t, filepath.Join(env["XDG_STATE_HOME"], "skein"))
+	enginetest.PutsBackSocket(t, filepath.Join(env[clitest.VarState], "skein"))
 	if err := os.WriteFile(record, []byte(addr+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	note := filepath.Join(env["XDG_STATE_HOME"], "skein", spec.EngineLockName+".note")
+	note := filepath.Join(env[clitest.VarState], "skein", spec.EngineLockName+".note")
 	was := readFile(note)
 	if was == "" {
 		t.Fatalf("the Engine's lock has no note at %s", note)

@@ -153,7 +153,7 @@ func keptFleet(t *testing.T) (func(args ...string) clitest.Result, map[string]st
 	if err := os.WriteFile(roster, []byte(grown), 0o600); err != nil || grown == string(b) {
 		t.Fatalf("the roster init wrote:\n%s", b)
 	}
-	agents := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents")
+	agents := filepath.Join(env[clitest.VarState], "skein", "tidy", "agents")
 	for i := range 31 {
 		name := "builder-1"
 		if i > 0 {
@@ -167,11 +167,11 @@ func keptFleet(t *testing.T) (func(args ...string) clitest.Result, map[string]st
 			t.Fatal(err)
 		}
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
+	pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	cache := filepath.Join(env["XDG_CACHE_HOME"], "skein", "tidy") // skein's cache folder, the case's own
+	cache := filepath.Join(env[clitest.VarCache], "skein", "tidy") // skein's cache folder, the case's own
 	kept, weighed := filepath.Join(cache, "observed.json"), filepath.Join(cache, "agents-disk.json")
 	log := keptByTheEngine(t, dir, env, run)
 	tick := time.NewTicker(100 * time.Millisecond)

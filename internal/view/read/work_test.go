@@ -226,7 +226,7 @@ func TestEverySessionOutsideTheFleetIsOneEntry(t *testing.T) {
 	from := func(name string, minute int) message {
 		return message{at: at.Add(time.Duration(minute) * time.Minute), from: name, fromOut: true, to: "hub"}
 	}
-	p := &project{f: acme, w: &world{projects: []projectscope.Project{
+	p := &project{f: acme, w: &world{r: &Reader{cfg: Config{Observe: observe.Port{}}}, projects: []projectscope.Project{
 		{Name: "tidy", Status: projectscope.OK, Formation: tidy}, {Name: "kit", Status: projectscope.OK, Formation: kit},
 	}}, msgs: []message{
 		from("scratch", 1), from("scratch", 2), from("reviewer", 3), from("scout [8f61ba]", 4), from("scout [9a72cb]", 5),
@@ -264,7 +264,7 @@ func TestAnOutsideSessionShowsItsSupersetTerminalTitle(t *testing.T) {
 		{"unread", func(context.Context) (map[string]string, error) { return nil, errors.New("no superset") }, "a session in no roster"},
 		{"not configured", nil, "a session in no roster"},
 	} {
-		p := &project{f: acme, w: &world{r: &Reader{cfg: Config{Terminals: c.titles}}}}
+		p := &project{f: acme, w: &world{r: &Reader{cfg: Config{Terminals: c.titles, Observe: observe.Port{}}}}}
 		if o := p.resolveOutside("scratch"); o.Description != c.want {
 			t.Errorf("%s: %q, want %q", c.name, o.Description, c.want)
 		}

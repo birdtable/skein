@@ -32,7 +32,7 @@ func leadFleet(t *testing.T, dir string, env map[string]string, run func(...stri
 	if err := os.WriteFile(roster, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	agents = filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
+	agents = filepath.Join(env[clitest.VarData], "skein", "tidy", "agents")
 	for _, a := range []string{"lead", "builder-1", "helper"} {
 		if a != "helper" || strings.Contains(more, "helper") {
 			pushed(t, filepath.Join(agents, a))

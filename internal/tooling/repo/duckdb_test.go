@@ -18,9 +18,13 @@ const duckdbMark = "duckdb"
 // with cgo on is not in the closure to find.
 const engineStore = "internal/database/store"
 
+// engineUpkeep is the package that opens the store's files for their
+// upkeep, which cgo off reads as empty too.
+const engineUpkeep = "internal/database/upkeep"
+
 // isDuckDB is whether the import d, of module, is a DuckDB package.
 func isDuckDB(module, d string) bool {
-	return strings.Contains(strings.ToLower(d), duckdbMark) || d == module+"/"+engineStore
+	return strings.Contains(strings.ToLower(d), duckdbMark) || d == module+"/"+engineStore || d == module+"/"+engineUpkeep
 }
 
 // duckdbFaults are the imports of closure that name a DuckDB package,
@@ -50,7 +54,7 @@ func duckdbFaults(module, root string, closure map[string]string, imports map[st
 // cmd/skein and cmd/skein-hook are built without cgo and a hook starts in a
 // few milliseconds, so no package a program of the client links may be a
 // DuckDB one, whether the module's own or the driver's. The Engine's own program,
-// cmd/skein-engine, is the one that opens a DuckDB file. The release's CGO_ENABLED=0 build would
+// cmd/skein-engine, and the databases', cmd/skein-database, are the ones that open a DuckDB file. The release's CGO_ENABLED=0 build would
 // fail on a cgo-only package too, but later and without the chain.
 //
 // What it costs when this fails: the hook's start time and the binary's
@@ -59,8 +63,10 @@ func duckdbFaults(module, root string, closure map[string]string, imports map[st
 func TestTheClientLinksNoDuckDB(t *testing.T) {
 	t.Parallel()
 	module, imports := goImports(t)
-	if _, err := os.Stat(filepath.Join(root(t), filepath.FromSlash(engineStore), "doc.go")); err != nil {
-		t.Fatalf("the store is not at %s, so a link to it is not seen: %v", engineStore, err)
+	for _, own := range []string{engineStore, engineUpkeep} {
+		if _, err := os.Stat(filepath.Join(root(t), filepath.FromSlash(own), "doc.go")); err != nil {
+			t.Fatalf("no package at %s, so a link to it is not seen: %v", own, err)
+		}
 	}
 	for _, program := range clientCommands() {
 		from := module + "/" + program
@@ -104,10 +110,12 @@ func TestDuckDBFaultsNameTheChain(t *testing.T) {
 	if got := duckdbFaults(m, root, plainClosure(m, root, imports), imports); len(got) != 0 {
 		t.Errorf("faults %q with no DuckDB import", got)
 	}
-	// the module's store, read with cgo off: no file, no import, and still found
-	imports[m+"/internal/cli/cmd"] = []string{m + "/" + engineStore}
-	imports[m+"/"+engineStore] = nil
-	if got := duckdbFaults(m, root, plainClosure(m, root, imports), imports); len(got) != 1 || !strings.HasPrefix(got[0], engineStore+" is linked into cmd/skein, by cmd/skein -> internal/cli/cmd -> "+engineStore+": ") {
-		t.Errorf("the module's store with no import: faults %q", got)
+	// the module's store and its upkeep, read with cgo off: no file, no import, and still found
+	for _, own := range []string{engineStore, engineUpkeep} {
+		imports[m+"/internal/cli/cmd"] = []string{m + "/" + own}
+		imports[m+"/"+own] = nil
+		if got := duckdbFaults(m, root, plainClosure(m, root, imports), imports); len(got) != 1 || !strings.HasPrefix(got[0], own+" is linked into cmd/skein, by cmd/skein -> internal/cli/cmd -> "+own+": ") {
+			t.Errorf("%s with no import: faults %q", own, got)
+		}
 	}
 }

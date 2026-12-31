@@ -21,10 +21,10 @@ const (
 	restMost = time.Minute
 )
 
-// RestedLine is the ledger line after head on machine's chain that says the
+// RestedLine is machine's ledger line, with no place on its chain yet, that says the
 // engine stopped by itself at at, nothing having needed it for grace, as
 // the bytes a store appends.
-type RestedLine func(head spec.Head, machine, project string, at time.Time, grace time.Duration) ([]byte, error)
+type RestedLine func(machine, project string, at time.Time, grace time.Duration) ([]byte, error)
 
 // need is what the engine's last ask found: why it is needed, "" for
 // nothing, and then when it ends if nothing comes.
@@ -164,7 +164,7 @@ func (f *Fleets) jobsNeed(c Config) reasonToStay {
 			return "a backup or an export runs", nil
 		}
 		f.copying.Unlock()
-		if f.tidying.Load() {
+		if f.tidies(c) {
 			return "it tidies its data", nil
 		}
 		if c.Waiting != nil {
@@ -221,16 +221,12 @@ func (f *Fleets) saysRested(ctx context.Context, c Config, at time.Time, grace t
 		if err == nil && db == nil {
 			err = errors.New("it has no database")
 		}
-		var head spec.Head
-		if err == nil {
-			head, err = db.Head(ctx, c.Machine)
-		}
 		var line []byte
 		if err == nil {
-			line, err = c.Rested(head, c.Machine, fl.Name, at, grace)
+			line, err = c.Rested(c.Machine, fl.Name, at, grace)
 		}
 		if err == nil {
-			_, err = db.Append(ctx, line)
+			err = db.RecordLine(ctx, fl.Name, line)
 		}
 		if err != nil {
 			said(c.Say)("%s's history does not say that the Engine stopped by itself: %v", fl.Name, err)

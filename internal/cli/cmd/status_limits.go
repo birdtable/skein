@@ -49,15 +49,14 @@ func (sr statusRead) sessionWarnings(ctx context.Context, file string) []string 
 }
 
 // stopHolds is which agents a person's stop holds down (the holds table),
-// each held by you; none when the file can't be read, which then
-// says nothing of an agent's state.
-func stopHolds(ctx context.Context, d paths.Dirs, project string) map[string]bool {
+// each held by you, or why the table can't be read.
+func stopHolds(ctx context.Context, d paths.Dirs, project string) (map[string]bool, error) {
 	out := map[string]bool{}
-	holds, _ := holdsOf(d, project).ReadStoppedIn(ctx) //nolint:errcheck // holds that can't be read say nothing of a state
+	holds, err := holdsOf(d, project).ReadStoppedIn(ctx)
 	for a, h := range holds {
 		out[a] = !plan.Wakes(h.Reason) // asleep or parked is not a person's hold
 	}
-	return out
+	return out, err
 }
 
 // contextLimits is each agent's context, model and effort with every level applied, machine to agent:
