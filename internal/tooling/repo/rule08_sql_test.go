@@ -44,8 +44,12 @@ var sqlWrite = regexp.MustCompile(`(?i)\b(?:` +
 var sqlWords = regexp.MustCompile(`(?i)\b(?:UPDATE|INSERT|DELETE\s+FROM|TRUNCATE\s+TABLE|MERGE\s+INTO)\s`)
 
 // sqlStatement is one writing statement: its table, what it does, the file,
-// and the function, constant or variable that holds it.
-type sqlStatement struct{ table, verb, file, decl string }
+// and the function, constant or variable that holds it, a value being one of
+// the last two, which another file can run by its name.
+type sqlStatement struct {
+	table, verb, file, decl string
+	value                   bool
+}
 
 // sqlStatements is every writing statement in the strings of files.
 func sqlStatements(files map[string][]byte) ([]sqlStatement, error) {
@@ -63,6 +67,7 @@ func sqlStatements(files map[string][]byte) ([]sqlStatement, error) {
 			for decl, node := range declared(d) {
 				for _, s := range statementsIn(node) {
 					s.file, s.decl = name, decl
+					_, s.value = node.(*ast.ValueSpec)
 					out = append(out, s)
 				}
 			}

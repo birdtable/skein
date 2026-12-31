@@ -1,0 +1,89 @@
+# Each table's one writer: "table file". "table - reason" is a table no statement writes, and
+# "table also file reason" a second file that writes one today: those rows only go, as the
+# statement moves to the owner. A table of * is one a statement is given as it runs.
+* internal/database/store/sweep.go
+agent_configs internal/database/store/configs.go
+agent_shown internal/database/store/agentshown.go
+agent_state internal/database/store/agent_state.go
+agent_versions - no statement writes it yet
+anchors internal/database/store/anchors.go
+api_calls internal/database/store/factwrite.go
+app_looks internal/database/store/applook.go
+artifacts internal/database/store/factrows.go
+backgrounds internal/database/store/factrows.go
+bindings internal/database/store/bindings.go
+checkpoints internal/database/store/factsources.go
+checkpoints also internal/database/store/sweepedges.go the sweep deletes the checkpoint of a file that is gone
+ci_waits internal/database/store/kept.go
+claims internal/database/store/commit.go
+compactions internal/database/store/factrows.go
+config_parts - no statement writes it yet
+config_starts internal/database/store/configs.go
+config_versions - no statement writes it yet
+content internal/database/store/events.go
+content also internal/database/store/ledger.go a ledger line's payload goes in with the line, in one write
+content also internal/database/store/sweep.go the sweep deletes the payloads no event names any more
+content also internal/database/store/tombstone.go an erasure deletes the piece in the write that adds its tombstone
+cost_lines internal/database/store/sweep.go
+cursors internal/database/store/commit.go
+database_sizes internal/database/store/databases.go
+decisions internal/database/store/decisions.go
+deliveries internal/database/store/link.go
+engine_fleets internal/database/store/enginefleets.go
+engine_runs internal/database/store/runs.go
+events internal/database/store/events.go
+events also internal/database/store/sweepedges.go the age limit rolls up skein's outside calls and deletes them
+facts internal/database/store/commit.go
+failures internal/database/store/factrows.go
+fleet_hosts internal/database/store/link.go
+fleet_orchestrator internal/database/store/fleet.go
+given_approvals internal/database/store/given.go
+given_config internal/database/store/given.go
+given_leases internal/database/store/given.go
+given_limits internal/database/store/given.go
+given_scopes internal/database/store/given.go
+holds internal/database/store/holds.go
+host_queue internal/database/store/hostqueue.go
+host_timers internal/database/store/host.go
+inbox internal/database/store/inbox.go
+incidents - no statement writes it yet
+instances internal/database/store/launches.go
+job_runs internal/database/store/jobruns.go
+job_takes internal/database/store/factrows.go
+launches internal/database/store/launches.go
+leases - no statement writes it yet
+ledger internal/database/store/ledger.go
+links - no statement writes it yet
+machine_room internal/database/store/room.go
+machines - no statement writes it yet
+messages internal/database/store/factwrite.go
+messages also internal/database/store/host.go the Engine's host puts a message as it is sent, before a transcript names it
+meta - no statement writes it yet
+notices internal/database/store/notices.go
+now_lines internal/database/store/factrows.go
+now_work internal/database/store/factrows.go
+outbox internal/database/store/link.go
+outcomes internal/database/store/factrows.go
+prices - no statement writes it yet
+probe_runs internal/database/store/probe.go
+projects internal/database/store/projects.go
+proofs - no statement writes it yet
+queue internal/database/store/fleet.go
+queue also internal/database/store/queueheld.go a waiting start is marked held, and a held one done, on its own row
+received internal/database/store/factrows.go
+runs - no statement writes it yet
+sends internal/database/store/kept.go
+sent_writes internal/database/store/sentwrites.go
+session_totals internal/database/store/factrows.go
+sessions internal/database/store/factwrite.go
+source_precedence - no statement writes it yet
+sources internal/database/store/factsources.go
+sources also internal/database/store/decisions.go a hook decision's source row is made where there is none
+starts internal/database/store/factrows.go
+steps internal/database/store/factwrite.go
+timers internal/database/store/fleet.go
+tombstones internal/database/store/tombstone.go
+tool_calls internal/database/store/factwrite.go
+tool_kinds internal/database/store/databases.go
+work internal/database/store/factrows.go
+work_items - no statement writes it yet
