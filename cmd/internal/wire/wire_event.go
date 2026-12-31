@@ -26,6 +26,15 @@ import (
 // engine; main flushes it as the program ends.
 var machineRecord = &event.Batch{} //nolint:gochecknoglobals // as recorder: this file wires it
 
+// MachineRecordTo sends the recorder's events to to, in place of the
+// engine's socket, for the program that keeps them itself, and returns a
+// function that puts back what took them before.
+func MachineRecordTo(to spec.MachineEvents) func() {
+	was := machineRecord.To
+	machineRecord.To = to
+	return func() { machineRecord.To = was }
+}
+
 // sumEvery is how often a process appends the sum of its ok, fast calls
 // instead of an event each: a fleet's worker asked the Engine a hundred
 // times a second, a row a call.

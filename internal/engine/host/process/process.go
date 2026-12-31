@@ -119,6 +119,10 @@ type Config struct {
 	// HandOwned, when not nil, is given the way to the rows of the fleets
 	// owned, with HandRows, for what the door serves of those alone.
 	HandOwned func(rows func(ctx context.Context, fleet string) (door.Rows, error))
+	// HandMachine, when not nil, is given what the machine's database keeps,
+	// with HandRows, so the program's own code reaches it without a request
+	// to its own door.
+	HandMachine func(Machine)
 	// Decide answers a hook's question; nil answers none, so each hook
 	// refuses its tool call.
 	Decide Decide
@@ -283,6 +287,9 @@ func Run(ctx context.Context, c Config) (err error) {
 	}
 	if c.HandOwned != nil {
 		c.HandOwned(fl.Rows)
+	}
+	if c.HandMachine != nil {
+		c.HandMachine(fl)
 	}
 	seen, stopped, leaves := fl.recordsRun(ctx, c, now)
 	left.leavesBy(leaves)

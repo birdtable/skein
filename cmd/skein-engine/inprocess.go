@@ -17,6 +17,7 @@ import (
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/domain/words"
 	"github.com/birdtable/skein/internal/engine/host/door"
+	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -40,6 +41,7 @@ type ownRows struct {
 	of     atomic.Pointer[rowsOf]
 	takeIn atomic.Pointer[func(context.Context, string)]
 	owns   atomic.Pointer[func(context.Context, string) (door.Rows, error)]
+	kept   atomic.Pointer[process.Machine]
 }
 
 // hand gives r the way to the fleets' rows.
