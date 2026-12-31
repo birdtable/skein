@@ -3,7 +3,6 @@ package acceptance
 import (
 	"os"
 	"path/filepath"
-	goruntime "runtime"
 	"strings"
 	"testing"
 
@@ -51,9 +50,7 @@ func downMachine(t *testing.T) (map[string]string, func(args ...string) string, 
 // the watch, and with it every restart after a reboot.
 func TestADryFleetStopLeavesTheEngineItsFleet(t *testing.T) {
 	t.Parallel()
-	if goruntime.GOOS != "darwin" {
-		t.Skip("launchd is macOS's")
-	}
+	onlyLaunchd(t)
 	env, run, plist := downMachine(t)
 	before := tree(t, filepath.Join(clitest.Home(t), "Library", "LaunchAgents"))
 	if listed := engineFleets(t, env); len(listed) != 1 || listed[0].Name != "tidy" {
@@ -97,9 +94,7 @@ func TestADryFleetStopLeavesTheEngineItsFleet(t *testing.T) {
 // the Engine, which starts it again.
 func TestAFleetStopLeavesTheEngineAndASessionItCannotSettle(t *testing.T) {
 	t.Parallel()
-	if goruntime.GOOS != "darwin" {
-		t.Skip("launchd is macOS's")
-	}
+	onlyLaunchd(t)
 	env, run, plist := downMachine(t)
 	launchctl := filepath.Join(env["SKEIN_FAKE_LAUNCHCTL_DIR"], "calls.log")
 	loaded, err := os.ReadFile(launchctl)
