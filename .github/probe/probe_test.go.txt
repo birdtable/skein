@@ -1,0 +1,28 @@
+//go:build cgo
+
+package acceptance
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"testing"
+
+	"github.com/birdtable/skein/internal/tooling/perf"
+)
+
+const probeScript = "/tmp/skein-probe/probe.sh"
+
+// probeRest runs the probe's script on the quiet fleet's processes.
+func probeRest(t *testing.T, watched []perf.Watched) bool {
+	if _, err := os.Stat(probeScript); err != nil {
+		return false
+	}
+	args := []string{probeScript}
+	for _, w := range watched {
+		args = append(args, fmt.Sprintf("%s:%d", w.Of, w.PID))
+	}
+	out, err := exec.Command("/bin/bash", args...).CombinedOutput()
+	t.Logf("probe: %v\n%s", err, out)
+	return true
+}

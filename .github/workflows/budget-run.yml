@@ -1,93 +1,49 @@
-# The Engine's budget run and the silent budget on a hosted runner, at the PR's head or any ref, beside the same run on main
-# (or the ref `compare-ref` names): the acceptance case that runs a real skein-engine and its worker
-# on a made-up fleet (internal/tooling/acceptance, SKEIN_BENCH=1) at the small sizes or the epic's
-# (SKEIN_BUDGET_SCALE=1, "full": three weeks past 200 MB against three days, which the operator's
-# machine cannot hold). By hand: workflow_dispatch, on the ref to measure. By label: `ci:budget` on a
-# pull request runs it at the head. birdtable/ci's ref-against-base runs both sides, keeps the fleet's
-# databases in actions/cache and writes the tables to the job summary; sticky-comment posts them to
-# the pull request. What each does and every setting: birdtable/ci docs/ref-against-base.md and
-# docs/sticky-comment.md. The workflow holds no secret; the one job that may write a pull request
-# runs none of the ref's code.
+# A throwaway probe on a branch that never lands: what a quiet fleet's two programs do at rest.
 name: budget-run
-
 on:
   workflow_dispatch:
     inputs:
-      scale:
-        description: the sizes, small or the epic's full
-        type: choice
-        options: [small, full]
-        default: small
-      compare-ref:
-        description: the ref to compare it with
+      sides:
+        description: the refs to probe, one after the other on one runner
         type: string
-        default: main
-  pull_request:
-    types: [labeled]
-
-# birdtable/ci's standard concurrency block: a superseded run of a drain or a ci:full pull request is
-# cancelled, and no other run ever is, a ci:budget label's included. What it reads: birdtable/ci
-# docs/own-ci.md
-concurrency:
-  group: >-
-    ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('budget-run-release-{0}', github.ref_name)
-    || github.event_name != 'pull_request' && format('budget-run-{0}', github.run_id)
-    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('budget-run-label-{0}', github.run_id)
-    || github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('budget-run-unread-{0}', github.run_id)
-    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('budget-run-{0}', github.ref)
-    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('budget-run-ci-full-{0}', github.ref)
-    || format('budget-run-{0}', github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
-
+        default: v0.7.0 v08-5256-rest
 permissions:
   contents: read
-
+concurrency:
+  group: budget-run-${{ github.run_id }}
+  cancel-in-progress: false
 jobs:
-  table:
-    if: ${{ !github.event.repository.private && (github.event_name == 'workflow_dispatch' || github.event.label.name == 'ci:budget') }}
-    uses: birdtable/ci/.github/workflows/ref-against-base.yml@main
-    permissions:
-      contents: read
-    with:
-      # The cases run one after the other, so none measures another's load, and any one's red is the
-      # run's. The silent budget always takes its ten minutes: only then are its limits held. The one
-      # after it is the same fleet with a regression built in, which the same limits must go red on.
-      # The table kept is the log from the budget run's first marker line to its end, every case's table.
-      # The CPU's line is the workflow's, so a base from before it says its own too, and it comes after the
-      # first case, since the table starts at that case's marker: the two sides' runners can differ.
-      command: >-
-        export SKEIN_TEST=all SKEIN_ACCEPT_TIMEOUT=120m SKEIN_BENCH=1
-        GOPROXY=https://proxy.golang.org GOFLAGS=-mod=mod; red=0;
-        SKEIN_BUDGET_SCALE=${{ inputs.scale == 'full' && '1' || '0' }}
-        SKEIN_BUDGET_FIXTURES="$FIXTURES"
-        go test ./internal/tooling/acceptance -run '^TestTheBudgetRunHoldsARoundAndEachCommand$'
-        -count=1 -v -timeout 130m 2>&1 || red=$?;
-        cpu=$(lscpu | sed -n 's/^ *Model name: *//p' | head -n 1);
-        echo "runner CPU: ${cpu:-unread}, $(nproc) of them";
-        SKEIN_BUDGET_SCALE=1 go test ./internal/tooling/acceptance -run '^TestTheSilentBudgetHoldsAQuietFleet$'
-        -count=1 -v -timeout 40m 2>&1 || red=$?;
-        go test ./internal/tooling/acceptance -run '^TestTheSilentBudgetRedsAPlantedRegression$'
-        -count=1 -v -timeout 30m 2>&1 || red=$?;
-        go test ./internal/tooling/perf -run '^TestTheExitNoticeTellsOfEachEnd$'
-        -count=1 -v -timeout 10m 2>&1 || red=$?;
-        exit $red
-      marker: 'budgetrun_test\.go:[0-9]+: *$'
-      end: ''
-      base: ${{ inputs.compare-ref }}
-      title: Budget run, ${{ inputs.scale || 'small' }} sizes, ref against base
-      name: budget-run
-      fixtures-key: budget-fixtures-${{ inputs.scale || 'small' }}
-      fixtures-hash: internal/tooling/perf/**
-      go-version-file: go.mod
-      timeout-minutes: 180
-
-  # The one job that may write a pull request: it posts the table as one comment kept up to date.
-  comment:
-    if: ${{ !github.event.repository.private && always() && github.event_name == 'pull_request' && needs.table.outputs.comment-artifact != '' }}
-    needs: table
-    uses: birdtable/ci/.github/workflows/sticky-comment.yml@main
-    permissions:
-      pull-requests: write
-    with:
-      header: budget-run
-      body-artifact: ${{ needs.table.outputs.comment-artifact }}
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: probe
+        env:
+          SIDES: ${{ inputs.sides }}
+        run: |
+          lscpu | grep 'Model name'
+          sudo apt-get install -y -q strace linux-tools-common "linux-tools-$(uname -r)" >/dev/null 2>&1 || echo "perf not installed"
+          sudo sysctl -w kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0
+          mkdir -p /tmp/skein-probe; cp .github/probe/probe.sh /tmp/skein-probe/
+          export GOPROXY=https://proxy.golang.org GOFLAGS=-mod=mod SKEIN_TEST=all SKEIN_BENCH=1 SKEIN_ACCEPT_TIMEOUT=60m
+          for side in $SIDES; do
+            ref=$side; git rev-parse -q --verify "$ref^{commit}" >/dev/null || ref=origin/$side
+            echo "${side//\//-}" >/tmp/skein-probe/side
+            git worktree add -f "/tmp/side-${side//\//-}" "$ref" >/dev/null 2>&1; ( cd "/tmp/side-${side//\//-}"
+            cp "$GITHUB_WORKSPACE/.github/probe/probe_test.go.txt" internal/tooling/acceptance/probe_test.go
+            sed -i 's/^\tfleet := quietFleet(t, installedEngine(t, nil))$/&\n\tif probeRest(t, fleet.watched) {\n\t\treturn\n\t}/' internal/tooling/acceptance/silentbudget_test.go
+            echo "######## $side $(git rev-parse --short HEAD)"
+            go test ./internal/tooling/acceptance -run '^TestTheSilentBudgetHoldsAQuietFleet$' -count=1 -v -timeout 40m 2>&1 | cut -c1-260 )
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: probe
+          path: /tmp/skein-probe/out
