@@ -9,12 +9,16 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
+	"hash/fnv"
 	"slices"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 )
@@ -40,10 +44,6 @@ func (fl *crew) showRound(ctx context.Context, from time.Time) {
 	}
 }
 
-// workAnew is how many agents' folders one round reads at most, each about
-// seven git programs; the rest are the next rounds'.
-const workAnew = 8
-
 // shownNow is what is shown of each agent this round read, with its unsaved
 // work where that is due (workDue).
 func (fl *crew) shownNow(ctx context.Context) []spec.AgentShown {
@@ -64,21 +64,92 @@ func (fl *crew) shownNow(ctx context.Context) []spec.AgentShown {
 		holding, err = holdsRead(fl.Dirs, fl.Roster.Project)
 	}
 	seen, unread := seenHeld(fl.Dirs, fl.Roster.Project, read, holding, err)
-	out, left := make([]spec.AgentShown, 0, len(read)), workAnew
+	out := make([]spec.AgentShown, 0, len(read))
 	for i, a := range read {
 		s := spec.AgentShown{Agent: a.Name, State: a.shownState(), Context: a.shownContext(), Pane: a.pane}
 		need, needs := contract.NeedFor(seen[i])
 		if needs || len(unread) == 0 { // else whether it needs a person was not read, and the row keeps what it said
 			s.Need = &spec.ShownNeed{Need: string(need), Why: a.needWhy(need, s.State, holding)}
 		}
-		if i := slices.IndexFunc(fl.Agents, func(p plan.Agent) bool { return p.Name == a.Name }); i >= 0 && left > 0 && fl.turns.workDue(a.Name, a.State) {
-			left--
-			why, st := lifecycle.Unsaved(ctx, workDir(fl, fl.Agents[i]), fl.Agents[i].Instance, gitRead)
-			s.Work = shownWork(why, spec.Settled{Dirty: st.Dirty, Unpushed: st.Unpushed})
+		if i := slices.IndexFunc(fl.Agents, func(p plan.Agent) bool { return p.Name == a.Name }); i >= 0 && fl.turns.workDue(a.Name, a.State) {
+			s.Work = fl.readWork(ctx, loop.Down{Agent: fl.Agents[i], RanAt: a.started})
 		}
 		out = append(out, s)
 	}
 	return out
+}
+
+// readWork is the unsaved work in a's folder as git reads it now, in the run
+// begun at a.RanAt.
+func (fl *crew) readWork(ctx context.Context, a loop.Down) *spec.ShownWork {
+	why, st := lifecycle.Unsaved(ctx, workDir(fl, a.Agent), a.Instance, gitRead)
+	w := shownWork(why, spec.Settled{Dirty: st.Dirty, Unpushed: st.Unpushed})
+	w.At = a.RanAt
+	return w
+}
+
+// downWork is loop.Crew's DownWork, from the agents' rows. A worker's round
+// first reads the folders still to be read since their agents went down,
+// before the round's other folders, and says nothing of one that has to wait
+// for a later round: its row may be older than its last turn. Any other
+// command is commandWork's.
+func (fl *crew) downWork(ctx context.Context, down []loop.Down) map[string]*spec.ShownWork {
+	if !fl.Watching || fl.turns == nil || fl.turns.rows == nil {
+		return fl.commandWork(ctx, down)
+	}
+	read, waits := map[string]*spec.ShownWork{}, []string{}
+	for _, a := range down {
+		switch due, now := fl.turns.downDue(a.Name); {
+		case now:
+			read[a.Name] = fl.readWork(ctx, a)
+			if w := read[a.Name]; w.Dirty != nil && w.Unpushed != nil {
+				fl.turns.downRead(a.Name)
+			}
+		case due:
+			waits = append(waits, a.Name)
+		}
+	}
+	work := fl.turns.workOf(ctx, read)
+	for _, a := range waits {
+		delete(work, a)
+	}
+	return work
+}
+
+// commandWork is downWork outside a worker's round: what each agent's row was
+// told since its last run, a reading git failed among them, and for the rest
+// the folder itself, at most workAnew of them, as in a round. It says nothing
+// of one past those, and writes no row, since a dry run reads this too. Rows
+// that can't be read, or no Engine, leave every folder to be read here (R5).
+func (fl *crew) commandWork(ctx context.Context, down []loop.Down) map[string]*spec.ShownWork {
+	rows, err := shownRows(ctx, fl.Dirs, fl.Roster.Project)
+	if err != nil {
+		rows = nil
+	}
+	told, work := agentrows.WorkOf(rows), map[string]*spec.ShownWork{}
+	var left []loop.Down
+	for _, a := range down {
+		if w := told[a.Name]; w != nil && !w.At.Before(a.RanAt.Truncate(time.Millisecond)) { // a row's times are held to the millisecond
+			work[a.Name] = w
+		} else {
+			left = append(left, a)
+		}
+	}
+	minute := fleetNow().Truncate(time.Minute)
+	slices.SortFunc(left, func(a, b loop.Down) int { return cmp.Compare(turnIn(minute, a.Name), turnIn(minute, b.Name)) })
+	for _, a := range left[:min(len(left), workAnew)] {
+		work[a.Name] = fl.readWork(ctx, a)
+	}
+	return work
+}
+
+// turnIn is agent's place among the folders the commands of one minute read.
+// It is the same for each of them, so a command that plans twice reads the
+// same folders, and another the next minute, so none is left out for good.
+func turnIn(minute time.Time, agent string) uint64 {
+	h := fnv.New64a()
+	_, _ = h.Write(fmt.Appendf(nil, "%d %s", minute.Unix(), agent)) // a hash's Write never fails
+	return h.Sum64()
 }
 
 // shownWork is what was counted of an agent's unsaved work, for its row, why

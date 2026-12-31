@@ -981,9 +981,19 @@ Neither its ticket nor an open pull request is live work: a loop's rounds
 make no call of the forge, so they read no ticket's state, no pull request and
 no CI run (B-722).
 
+The Engine reads an agent's folder after each of its turns, and once more when
+it finds the agent down, so a crash in the middle of a turn is seen too. Where
+git can't read the folder, it tries three times. It does not read the folder
+again while the agent is down. Work you push from that folder by hand is not
+seen, so the agent may be started again for it, and neither is work you leave
+there by hand. A command goes by what the Engine read since the agent's last
+run. Where the Engine read nothing since, or is down, the command reads the
+folder itself, at most 8 folders. The plan names each agent whose folder was
+not read, and a command a minute later reads others.
+
 An agent stays off when a person or a lead stopped it, paused it or asked it to stand down
 since its last start: the next round never undoes a pause. An agent whose live
-work could not be read stays off too, and `skein fleet start -n` says why. An always-on agent
+work could not be read stays off too, and the plan says so. An always-on agent
 was already started again whenever it went down. `[sweep]` adds only the
 on-demand ones.
 

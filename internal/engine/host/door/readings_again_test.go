@@ -19,7 +19,7 @@ func TestAReadingWordedAgainIsNoNewer(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 23, 16, 0, 0, 0, time.UTC)
 	now := at
-	h := newReadings(&now)
+	h := readingsAt(&now)
 	put := func(at time.Time, report string) {
 		h.put(spec.EngineReadingPut{Project: "acme", At: at, Report: []byte(report), World: []byte(`{}`)})
 	}

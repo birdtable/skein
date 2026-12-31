@@ -6,19 +6,21 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/database/store"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // Restore puts backup, which must be one of the fleet name's own, in the
-// place of its closed database, and writes the gap in its ledger. The name ""
-// is the machine's database, which holds no ledger.
+// place of its closed database, with the gap in its ledger and every agent
+// the replaced one kept from starting still so. The name "" is the machine's
+// database, which holds neither.
 func (d Databases) Restore(ctx context.Context, name, backup string) (string, error) {
 	if name == "" {
 		return d.restoreMachine(ctx, backup)
@@ -35,31 +37,27 @@ func (d Databases) Restore(ctx context.Context, name, backup string) (string, er
 	if err != nil {
 		return "", err
 	}
-	kept, err := store.Restore(ctx, backup, path, time.Now())
-	if err != nil {
-		return kept, err
-	}
-	// Whoever asked may have gone, and the line is still owed.
-	if err := d.writeGap(context.WithoutCancel(ctx), path, name, found[i].At); err != nil {
-		return kept, fmt.Errorf("restored, the replaced database kept at %s, but its history has no line for the gap: %w", kept, err)
-	}
-	return kept, nil
+	return store.RestoreFleet(ctx, name, backup, path, time.Now(), func(held []spec.StopHold, unread error) ([]byte, error) {
+		return d.gapLine(name, found[i].At, held, unread)
+	})
 }
 
-// writeGap adds to the ledger of the closed database at path, restored from a
-// backup taken at taken, one line on this machine's chain that says so.
-func (d Databases) writeGap(ctx context.Context, path, project string, taken time.Time) (err error) {
-	db, err := store.OpenWriter(ctx, path)
-	if err != nil {
-		return err
+// gapLine is the line of this machine's chain that says project was restored
+// from a backup taken at taken, and which agents the replaced database held
+// down, held here too, or why that is unread.
+func (d Databases) gapLine(project string, taken time.Time, held []spec.StopHold, unread error) ([]byte, error) {
+	reason := "restored from the backup of " + taken.UTC().Format(time.RFC3339) + ": what was written since is not in this record"
+	switch {
+	case unread != nil:
+		reason += fmt.Sprintf("; the agents stopped since are unread, so one of them may start again: %v", unread)
+	case len(held) > 0:
+		agents := make([]string, len(held))
+		for i, h := range held {
+			agents[i] = h.Agent
+		}
+		reason += "; still kept from starting, as in the replaced database: " + strings.Join(agents, ", ")
 	}
-	defer func() { err = errors.Join(err, db.Close()) }()
-	b, err := json.Marshal(ledger.Line{Machine: d.Host, At: time.Now().UTC(), Project: project, Action: ledger.Gap, By: cmp.Or(d.By, "engine"),
-		Reason: "restored from the backup of " + taken.UTC().Format(time.RFC3339) + ": what was written since is not in this record"})
-	if err != nil {
-		return err
-	}
-	return db.RecordLine(ctx, project, b)
+	return json.Marshal(ledger.Line{Machine: d.Host, At: time.Now().UTC(), Project: project, Action: ledger.Gap, By: cmp.Or(d.By, "engine"), Reason: reason})
 }
 
 // restoreMachine is Restore of the machine's database.

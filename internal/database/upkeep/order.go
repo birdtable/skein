@@ -124,7 +124,7 @@ func (k *Keeper) restore(ctx context.Context, name string, db spec.OrderedDataba
 	var failed error
 	err := db.Replace(ctx, func(ctx context.Context) (bool, error) {
 		kept, failed = k.Restore(ctx, fleet, backup)
-		// Where none was replaced and the gap's line failed, nobody had
+		// A restore that failed with nothing kept moved nothing, so nobody has
 		// anything of this database to forget.
 		return failed == nil || kept != "", failed
 	})

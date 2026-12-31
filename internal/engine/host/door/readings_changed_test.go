@@ -22,7 +22,7 @@ func TestAChangeOutdatesTheReadingBeforeIt(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
 	now := at
-	h := newReadings(&now)
+	h := readingsAt(&now)
 	told := 0
 	h.stale = func(string) { told++ }
 	second := func(n int) { now = at.Add(time.Duration(n) * time.Second) }
@@ -79,7 +79,7 @@ func TestWhatAWorkerDidOutdatesItsFleetsReading(t *testing.T) {
 	t.Parallel()
 	k := &keeper{owned: []spec.EngineFleet{{Name: "acme", File: "/box/acme/skein.toml"}, {Name: "tidy", File: "/box/tidy/skein.toml"}}}
 	c := newCommands(time.Now)
-	s := httptest.NewServer(serving(k, c, newRouteStats(time.Now), func() {}))
+	s := httptest.NewServer(serving(newInside(k), c, newRouteStats(time.Now), func() {}))
 	t.Cleanup(s.Close)
 	ok := func(what string, code int) {
 		t.Helper()

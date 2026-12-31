@@ -327,3 +327,25 @@ func TestARestoreOutOfAnAgentsSessionIsRefused(t *testing.T) { // it sets SKEIN_
 		t.Errorf("an agent's restore came to %+v, %v, want it refused, naming the agent", a.Refused, err)
 	}
 }
+
+// skein's stop ends the one that serves, by its lock, and leaves the lock
+// free, so the next asker has another.
+//
+// What it costs when this fails: skein engine stop says skein-database is
+// stopped while it holds the databases, or no start gets past its lock.
+func TestAStopEndsTheOneThatServes(t *testing.T) {
+	t.Parallel()
+	h := newHome(t)
+	s := h.starter(t)
+	_, first := up(t, s)
+	pid, err := databaseclient.Stop(t.Context(), h.dirs.State, proc.StopDatabase)
+	if err != nil || pid != first.PID {
+		t.Fatalf("the stop answered process %d, %v, want %d", pid, err, first.PID)
+	}
+	if pid, held, err := databaseclient.Held(h.dirs.State); held || err != nil {
+		t.Errorf("after the stop process %d holds the lock, %t, %v", pid, held, err)
+	}
+	if _, next := up(t, s); next.PID == first.PID || next.PID == 0 {
+		t.Errorf("after the stop process %d answers, want another than %d", next.PID, first.PID)
+	}
+}
