@@ -25,10 +25,16 @@ func LoadRoster(d paths.Dirs, path string) (*domainroster.Formation, error) {
 // LoadRosterSource is LoadRoster with the bytes the roster was read from, for a
 // caller that writes a file of its own from them.
 func LoadRosterSource(d paths.Dirs, path string) (*domainroster.Formation, []byte, error) {
-	files, err := spec.WiredConfigFiles()
+	files, err := oneLoad()
 	if err != nil {
 		return nil, nil, err
 	}
+	return loadRoster(files, d, path)
+}
+
+// loadRoster is LoadRosterSource through files, the reader of the load it
+// is part of.
+func loadRoster(files spec.ConfigFiles, d paths.Dirs, path string) (*domainroster.Formation, []byte, error) {
 	b, err := files.Read(path, MaxFile)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil, &NoRosterError{Path: path}
@@ -39,22 +45,22 @@ func LoadRosterSource(d paths.Dirs, path string) (*domainroster.Formation, []byt
 	if err != nil {
 		return nil, nil, err
 	}
-	f, err := ParseRoster(path, b)
+	f, err := parseRoster(files, path, b)
 	if err != nil {
 		return f, nil, err
 	}
-	takeMachine(f, d)
+	takeMachine(files, f, d)
 	return f, b, nil
 }
 
 // takeMachine puts machine.toml's [clones] and its launcher, from d's config
 // folder, on f, and neither where it can't be read: rostertree.Load is what says a
 // machine.toml does not read.
-func takeMachine(f *domainroster.Formation, d paths.Dirs) {
+func takeMachine(files spec.ConfigFiles, f *domainroster.Formation, d paths.Dirs) {
 	if d.Config == "" {
 		return
 	}
-	c, err := ReadMachine(filepath.Join(d.Config, "machine.toml"))
+	c, err := readMachine(files, filepath.Join(d.Config, "machine.toml"))
 	if err != nil {
 		return
 	}

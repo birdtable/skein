@@ -214,6 +214,10 @@ func (r removing) Read(path string, limit int64) ([]byte, error) {
 	return b, err
 }
 
+func (r removing) ForOneLoad() spec.ConfigFiles {
+	return removing{r.ConfigFiles.ForOneLoad(), r.path}
+}
+
 // A card removed while the tree is read, from a folder the tree never lists,
 // is not kept with the tree: the machine's, known before the read, and one
 // the roster names, known only once the roster is read.

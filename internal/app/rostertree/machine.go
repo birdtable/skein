@@ -31,10 +31,16 @@ var machines fingerprint.Kept[string, domainroster.Machine] //nolint:gochecknogl
 // is kept while the file and its folder stand, and handed back without a
 // second read; no caller may change it.
 func ReadMachine(path string) (domainroster.Machine, error) {
-	files, err := spec.WiredConfigFiles()
+	files, err := oneLoad()
 	if err != nil {
 		return domainroster.Machine{}, err
 	}
+	return readMachine(files, path)
+}
+
+// readMachine is ReadMachine through files, the reader of the load it is
+// part of.
+func readMachine(files spec.ConfigFiles, path string) (domainroster.Machine, error) {
 	return machines.Get(path, func(began time.Time) (domainroster.Machine, fingerprint.Print, error) {
 		var none fingerprint.Print
 		st, err := files.Stat(path)
