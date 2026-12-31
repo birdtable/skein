@@ -53,6 +53,9 @@ const (
 	// after a sweep: its bytes before and after, or why it did not run or
 	// failed, the file then as it was (CompactedLine).
 	Compacted = spec.LedgerCompacted
+	// Exported is the Engine's line for an export of a fleet's database: its
+	// tables, rows and folder, or what failed (ExportedLine).
+	Exported = "exported"
 	// Rested is the Engine's line for a stop of its own, nothing having
 	// needed it for the grace its reason names (RestedLine).
 	Rested = spec.LedgerRested

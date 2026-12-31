@@ -23,12 +23,15 @@ type exports struct {
 	begun, gate chan struct{}
 }
 
-func (e exports) Export(_ context.Context, db io.Closer, name string) (spec.EngineExported, error) {
+func (e exports) Export(_ context.Context, db io.Closer, handed, name string) (spec.EngineExported, error) {
 	if e.gate != nil {
 		e.begun <- struct{}{}
 		<-e.gate
 	}
 	fleet := db.(fleetDB).name //nolint:forcetypeassert // opened hands out fleetDB alone
+	if handed != fleet {
+		return spec.EngineExported{}, errors.New("handed " + fleet + "'s database as " + handed + "'s")
+	}
 	e.o.say("export " + fleet + " as " + name)
 	return spec.EngineExported{Folder: "/" + fleet + "/exports/" + name, Tables: []spec.ExportedTable{{Name: "events", File: "events.parquet", Rows: 2}}}, nil
 }
