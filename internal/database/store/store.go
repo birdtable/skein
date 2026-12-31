@@ -134,6 +134,17 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	return &Store{db: db, hot: hot}, nil
 }
 
+// OpenAsItIs opens the database at path to be read, with no step to this
+// skein's version and nothing written: for one that does not open, one a
+// newer skein wrote or one whose step fails.
+func OpenAsItIs(ctx context.Context, path string) (*Store, error) {
+	db, hot, err := connectHot(ctx, path, spec.FleetShare(), "&access_mode=read_only")
+	if err != nil {
+		return nil, fmt.Errorf("read the database at %s as it is: %w", path, err)
+	}
+	return &Store{db: db, hot: hot}, nil
+}
+
 // Close closes the database, once no read holds it (closeOnce), or says its
 // close has not returned (closeBounded).
 func (s *Store) Close() error { return closeBounded(s.hot.path, s.hot.within(), s.db) }
@@ -171,7 +182,7 @@ func connect(ctx context.Context, path string) (*sql.DB, error) {
 
 // connectHot is connect, on share, and the connector its
 // connections come from, which keeps the hot statements prepared (hot.go).
-func connectHot(ctx context.Context, path string, share spec.DatabaseShare) (*sql.DB, *preparing, error) {
+func connectHot(ctx context.Context, path string, share spec.DatabaseShare, options ...string) (*sql.DB, *preparing, error) {
 	// The driver reads what follows a ? in the path as configuration. The
 	// store adds its own there, asOpened, and a caller's path brings none.
 	if strings.ContainsAny(path, "?#") {
@@ -194,7 +205,7 @@ func connectHot(ctx context.Context, path string, share spec.DatabaseShare) (*sq
 	// Each connection the pool opens later runs this too, after the caller
 	// may be gone: its context is the caller's, never cancelled.
 	ctx = context.WithoutCancel(ctx)
-	remake := func() (driver.Connector, error) { return newConnector(ctx, path, set) }
+	remake := func() (driver.Connector, error) { return newConnector(ctx, path, set, options...) }
 	c, err := remake()
 	if err != nil {
 		return nil, nil, fmt.Errorf("open the database at %q: %w", path, err)
@@ -215,10 +226,10 @@ const asOpened = "?async_threads=0"
 // configuration is the database's: the first connection of each connector
 // sets it, and one opening beside it waits, so none sets it half way past
 // another's lock.
-func newConnector(ctx context.Context, path string, set []string) (driver.Connector, error) {
+func newConnector(ctx context.Context, path string, set []string, options ...string) (driver.Connector, error) {
 	var mu sync.Mutex
 	configured := false
-	c, err := duckdb.NewConnector(path+asOpened, func(c driver.ExecerContext) error {
+	c, err := duckdb.NewConnector(path+asOpened+strings.Join(options, ""), func(c driver.ExecerContext) error {
 		mu.Lock()
 		defer mu.Unlock()
 		if configured {
