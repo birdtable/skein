@@ -132,8 +132,8 @@ func panesToRead(r *StatusReport) []*AgentStatus {
 	return at
 }
 
-// bootGrace is observed.BootGrace, a var for the tests.
-var bootGrace = observed.BootGrace
+// bootGrace is observed.BootGrace.
+var bootGrace = observed.BootGrace //nolint:gochecknoglobals // a var for the tests, which set no clock
 
 // derivedOf is a's state with note, as observe takes one.
 func derivedOf(a *AgentStatus, note string) contract.Derived {
