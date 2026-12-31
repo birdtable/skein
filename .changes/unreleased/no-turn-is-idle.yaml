@@ -1,0 +1,3 @@
+body: |-
+  - Fixed: a session that is up and has had no turn yet reads `idle` in the app, as it does in `skein agent`. The app said `starting` until its first turn, for as long as nobody wrote to it.
+time: 2026-12-31T09:10:00Z
