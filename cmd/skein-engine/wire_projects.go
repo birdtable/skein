@@ -34,7 +34,7 @@ func wireProjects(own string) {
 // read, never empty (R5).
 type unopened struct{}
 
-var errRegistryShut = fmt.Errorf("the registry of projects is not open: %w", spec.ErrEngineDown)
+var errRegistryShut = fmt.Errorf("the list of fleets is not open: %w", spec.ErrEngineDown)
 
 func (unopened) Projects(context.Context) ([]spec.ProjectEntry, error) { return nil, errRegistryShut }
 
