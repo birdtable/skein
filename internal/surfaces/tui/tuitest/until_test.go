@@ -34,16 +34,21 @@ func TestUntilWaitsForTheReadsAndNotTheTimers(t *testing.T) {
 		ended.Store(true)
 		return nil
 	}}
-	before := time.Now()
-	Until(s, 80, 24, func(string) bool {
-		<-started
-		time.AfterFunc(100*time.Millisecond, func() { close(release) }) // answers after the frame is right
-		return true
-	})
+	returned := make(chan struct{})
+	go func() {
+		defer close(returned)
+		Until(s, 80, 24, func(string) bool {
+			<-started
+			time.AfterFunc(100*time.Millisecond, func() { close(release) }) // answers after the frame is right
+			return true
+		})
+	}()
+	select {
+	case <-returned:
+	case <-time.After(untilFor):
+		t.Fatal("Until is still running: it waits for the timer")
+	}
 	if !ended.Load() {
 		t.Error("the read was still running when Until returned")
-	}
-	if took := time.Since(before); took >= untilFor {
-		t.Errorf("Until took %s: it waited for the timer", took)
 	}
 }
