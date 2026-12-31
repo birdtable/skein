@@ -12,6 +12,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/birdtable/go-sql/migrate"
+
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/schema/record"
@@ -38,7 +40,8 @@ func HasFleet(d paths.Dirs, fleet string) (bool, error) {
 // store opened for one fleet holds no row of another's. It holds the
 // store's tables (schema), the record's live tables of a fleet and the fact
 // tables the Writer writes (liveTables), stepped to the record's version
-// (steps). A database a newer skein wrote is refused with ErrNewer.
+// (steps), a copy of one already there kept first (openLive). A database a
+// newer skein wrote is refused with ErrNewer.
 func OpenFleet(ctx context.Context, d paths.Dirs, fleet string) (*Store, error) {
 	return OpenFleetOn(ctx, d, fleet, spec.FleetShare())
 }
@@ -52,12 +55,13 @@ func OpenFleetOn(ctx context.Context, d paths.Dirs, fleet string, share spec.Dat
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return nil, fmt.Errorf("make the folder of %s's database: %w", fleet, err)
 	}
-	db, hot, err := connectHot(ctx, p, share)
+	all, err := steps(fleetScope)
 	if err != nil {
 		return nil, err
 	}
-	if err := makeLive(ctx, db, fleetScope); err != nil {
-		return nil, errors.Join(fmt.Errorf("open %s's database at %s: %w", fleet, p, err), db.Close())
+	db, hot, err := openLive(ctx, p, share, fleetScope, all)
+	if err != nil {
+		return nil, fmt.Errorf("open %s's database at %s: %w", fleet, p, err)
 	}
 	return &Store{db: db, hot: hot}, nil
 }
@@ -124,10 +128,10 @@ func liveTables(sc scope, step int) ([]string, error) {
 	return out, nil
 }
 
-// makeLive steps db to the record's version of sc (stepUp), then seeds a
+// makeLive steps db through all, the steps of sc (stepUp), then seeds a
 // fleet's tool_kinds (seedToolKinds) in one transaction of its own.
-func makeLive(ctx context.Context, db *sql.DB, sc scope) (err error) {
-	if err := stepUp(ctx, db, sc); err != nil {
+func makeLive(ctx context.Context, db *sql.DB, sc scope, all []migrate.Step) (err error) {
+	if err := stepUp(ctx, db, all); err != nil {
 		return err
 	}
 	if sc != fleetScope {
@@ -185,12 +189,13 @@ func OpenMachineOn(ctx context.Context, d paths.Dirs, share spec.DatabaseShare) 
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return nil, fmt.Errorf("make the folder of the machine's database: %w", err)
 	}
-	db, hot, err := connectHot(ctx, p, share)
+	all, err := steps(machineScope)
 	if err != nil {
 		return nil, err
 	}
-	if err := makeLive(ctx, db, machineScope); err != nil {
-		return nil, errors.Join(fmt.Errorf("open the machine's database at %s: %w", p, err), db.Close())
+	db, hot, err := openLive(ctx, p, share, machineScope, all)
+	if err != nil {
+		return nil, fmt.Errorf("open the machine's database at %s: %w", p, err)
 	}
 	return &Machine{path: p, db: db, hot: hot}, nil
 }
