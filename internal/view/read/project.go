@@ -386,10 +386,6 @@ func (p *project) pickCurrent(ag *agent) {
 	}
 }
 
-// viewDrift is the view's side of each question it and status decide
-// apart today (observed.Drift): each is a ticket.
-func viewDrift() observed.Drift { return observed.Drift{} }
-
 // derive is the agent's state now, by the Observer's Derive's order as far as skein reads it:
 // the record and the process table, then the transcripts and the binding
 // for an agent that never ran (the Observer's Derive), with the hold's own
@@ -415,7 +411,11 @@ func (p *project) derive(ag *agent) contract.Derived {
 	if p.w.r.cfg.Untrusted != nil {
 		in.Untrusted = func() string { return p.w.r.untrusted(p.w.ctx, ag.dir) }
 	}
-	return p.held(ag, p.w.r.cfg.Observe.Derive(in, p.matched, p.w.runs, viewDrift()).Derived)
+	ans := p.w.r.cfg.Observe.Derive(in, p.matched, p.w.runs, observed.Drift{AdoptedDown: true})
+	if ans.AdoptedDown {
+		ans.Note = plan.AdoptedDown // its person's to end, in status's words
+	}
+	return p.held(ag, ans.Derived)
 }
 
 // readStops is the project's stop holds, none when it holds none, and

@@ -75,13 +75,11 @@ func (a *Agent) Listed(l Listing) {
 	}
 }
 
-// Drift is where status and the view decide apart on the same facts today.
-// Each surface sets its own branch, so neither answer moved
-// with the gathering, and the same-answer test pins each. Each field goes
-// once its question is decided, and both surfaces answer alike.
+// Drift is the branches of Derive a caller asks for. Status and the view ask
+// for the same, so they give one answer, which the same-answer test holds.
 type Drift struct {
-	// AdoptedDown (status): an adopted agent stopped unexpectedly
-	// is its person's, exited. The view does not say so.
+	// AdoptedDown is that an adopted agent stopped unexpectedly is its
+	// person's, exited.
 	AdoptedDown bool
 }
 
