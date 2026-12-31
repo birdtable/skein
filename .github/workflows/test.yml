@@ -16,8 +16,8 @@
 #   a domain, the race list, static (gofmt, go vet, and golangci-lint for linux and darwin through
 #   task ci-lint), vet and build for every system skein builds, and skein's own checks, each a task
 #   of the Taskfile (ci-*): the hook gate, the linked-TMPDIR run, the
-#   licences, on an arm64 runner the engine's link as the release makes it, and on Linux, macOS and
-#   Windows the update from the last release to this tree and back (ci-update). verdict, the one required check, reads them all, and on a drain or the merge queue
+#   licences, on an arm64 runner the engine's link as the release makes it, and on Linux and macOS
+#   the update from the last release to this tree and back, of which Windows holds the programs' replacement (ci-update). verdict, the one required check, reads them all, and on a drain or the merge queue
 #   whose whole tree is green uploads proved-tree-<tree>. That is the landing gate.
 # - A push to main runs nothing: the caches are written by the nightly (long-runs.yml). A tag's
 #   release (release.yml, birdtable/ci's go-release) reads the proved-tree artifact of this workflow's

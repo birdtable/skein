@@ -194,7 +194,9 @@ Each long check has a place:
   It replaces the programs of a running fleet in place, from the latest release to this tree, goes back
   with `skein engine stop --back-to`, and updates again; a first try with a broken skein-database is taken back with
   the programs kept beside the new ones. A session from before the update makes its tool calls all through, by the
-  hook it started with. By hand, on one system:
+  hook it started with. A hosted Windows runner is elevated, where every command of skein refuses (R6), so there
+  the run holds less: the programs are replaced while skein-database runs, and the new one answers after the old
+  is ended. A running fleet's update, and the way back, are not proven on Windows. By hand, on one system:
   `gh workflow run flake-hunt.yml -f test=TestAnUpdateFromTheReleaseBeforeKeepsTheFleet -f package=./internal/tooling/acceptance -f tags=update -f count=1 -f os=windows-latest`.
   Once a release is out, give it a row in `databaseLayouts`
   (`internal/kernel/spec/databaselayout.go`): without one there is no way back to it, and this test is red.

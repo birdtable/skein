@@ -533,9 +533,10 @@ func TestADrainLinksTheArmEngineAsTheReleaseDoes(t *testing.T) {
 	}
 }
 
-// A drain updates a running fleet from the last release to its tree and back on each system, and no
-// other test of it runs on Windows, which is WSL's, as Linux. The test is behind a build tag and go
-// test exits 0 where nothing matches, so the task gives the tag and reads the test's own PASS line.
+// A drain updates a running fleet from the last release to its tree and back, or on an elevated
+// runner, Windows', replaces the programs alone, and no other test of it runs on Windows, which is
+// WSL's, as Linux. The test is behind a build tag and go test exits 0 where nothing matches, so the
+// task gives the tag and reads the test's own PASS line.
 //
 // What it costs when this fails: an update no drain has made reaches a person's machine, and the
 // first to learn that it loses an agent, or can't go back, is that person.
