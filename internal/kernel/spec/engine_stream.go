@@ -54,6 +54,11 @@ const (
 	MovedReading = "reading"
 )
 
+// MovedReplaced is the What of a Moved of Table "" that says why the fleet,
+// or the machine for Project "", is read again: a restore put a backup in its
+// database's place, so what a reader kept or queued is of the one before.
+const MovedReplaced = "replaced"
+
 // The tables a Moved names that the engine holds in memory, and reads again
 // once one is named. A commit that writes such a row names its table,
 // whatever else it writes.

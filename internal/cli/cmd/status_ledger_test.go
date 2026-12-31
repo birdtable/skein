@@ -6,7 +6,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/heldfake"
 )
 
 // A live trial: up at its cap started one agent and queued
@@ -50,6 +53,20 @@ func TestQueuedOrStartingIsStatusOwn(t *testing.T) { //nolint:paralleltest // se
 	}
 	if s := got[started]; s.State != string(contract.Starting) {
 		t.Errorf("the %s just started: %s %q, want starting", started, s.State, s.Note)
+	}
+
+	// Its pane runs, so a hold skein-engine has on its next start says nothing yet.
+	q := &heldfake.Queue{}
+	if err := q.HoldStart(t.Context(), spec.HostQueued{Project: "acme", Machine: agentrows.Machine(), Agent: started, Reason: "too little memory"}); err != nil {
+		t.Fatal(err)
+	}
+	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
+	swap(t, &EngineHostQueue, func(string) spec.EngineHostQueue { return q })
+	if _, err := Engine.List(envDirs(t).State).Hand(t.Context(), spec.Fleet{Name: "acme", File: realOf(t, p.file)}); err != nil {
+		t.Fatal(err)
+	}
+	if s := read()[started]; s.State != string(contract.Starting) {
+		t.Errorf("the %s whose pane runs, held by the Engine: %s %q, want starting", started, s.State, s.Why)
 	}
 
 	// A live record speaks for the queued agent: the record's state, not the ledger's hold.

@@ -13,13 +13,16 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	runclaude "github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
+	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/observe"
 	observed "github.com/birdtable/skein/internal/app/observe/contract"
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/heldfake"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/readtest"
 	"github.com/birdtable/skein/internal/view/read"
@@ -63,9 +66,15 @@ type situation struct {
 	// pid and source make a binding, none for pid 0.
 	pid    int
 	source string
-	// ledger is the actions the run ledger holds, in order.
+	// ledger is the actions the run ledger holds, in order, each for reason,
+	// "made up" for "".
 	ledger []string
-	want   answer
+	reason string
+	// held is why skein-engine holds its start on this machine, "" for no hold.
+	held string
+	// transcript is its session's transcript, "" for none.
+	transcript string
+	want       answer
 	// note is what is said beside the state, "" for nothing.
 	note string
 	// ago is how long ago the ledger's first line was, an hour for 0.
@@ -177,7 +186,7 @@ func (s situation) said(t *testing.T) (status contract.Derived, view answer, not
 		}
 	}
 	for i, action := range s.ledger {
-		l := ledger.Line{Schema: 1, At: s.begun().Add(time.Duration(i) * time.Minute), Project: "acme", Agent: subject, Action: action, Reason: "made up"}
+		l := ledger.Line{Schema: 1, At: s.begun().Add(time.Duration(i) * time.Minute), Project: "acme", Agent: subject, Action: action, Reason: cmp.Or(s.reason, "made up")}
 		if err := ledger.Append(d, l); err != nil {
 			t.Fatal(err)
 		}
@@ -188,6 +197,16 @@ func (s situation) said(t *testing.T) (status contract.Derived, view answer, not
 		}
 		return spec.No
 	}
+	if s.transcript != "" {
+		dir := readtest.Transcripts(cfg.ClaudeDir, subject)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, session+".jsonl"), []byte(s.transcript), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg.HeldStarts = s.heldStarts(t).HeldStarts
 	cfg.Untrusted = func(context.Context, string) string { return s.untrusted }
 	cfg.Shown = func(ctx context.Context, project string) ([]spec.AgentShown, error) {
 		if s.rowsDown != nil {
@@ -199,8 +218,28 @@ func (s situation) said(t *testing.T) (status contract.Derived, view answer, not
 	return s.statusSays(t, d, sessions, alive), view, notes
 }
 
+// heldStarts is skein-engine's held starts of s, asked as the app asks them.
+func (s situation) heldStarts(t *testing.T) engineHolds {
+	t.Helper()
+	q := &heldfake.Queue{}
+	if s.held != "" {
+		if err := q.HoldStart(t.Context(), spec.HostQueued{Project: "acme", Machine: agentrows.Machine(), Agent: subject, Reason: s.held}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return engineHolds{q}
+}
+
+type engineHolds struct{ q *heldfake.Queue }
+
+func (e engineHolds) open(string) spec.EngineHostQueue { return e.q }
+
+func (e engineHolds) HeldStarts(ctx context.Context, project string) ([]spec.HostQueued, error) {
+	return e.q.HeldStarts(ctx, project, agentrows.Machine())
+}
+
 // statusSays gathers the subject as status's report does, derives it, and
-// takes its pane from its row as status does.
+// takes its pane from its row and then the hold on its start as status does.
 func (s situation) statusSays(t *testing.T, d paths.Dirs, sessions string, alive spec.Liveness) contract.Derived {
 	t.Helper()
 	reads, err := runclaude.Records{Dir: sessions}.Sessions(context.Background())
@@ -224,10 +263,17 @@ func (s situation) statusSays(t *testing.T, d paths.Dirs, sessions string, alive
 	if ans.Unended {
 		from = spec.LedgerLastStart(lines, subject)
 	}
-	return observe.ByPane(ans.Derived, from, func() observed.PaneRow {
+	got := observe.ByPane(ans.Derived, from, func() observed.PaneRow {
 		last, err := readtest.LastRound(nil)
 		return observed.PaneRow{Pane: s.row(), Unread: s.rowsDown, Last: last, LastUnread: err, Now: readtest.Now, Grace: observed.BootGrace}
 	})
+	said := string(got.State)
+	statusread.ReadHeld(t.Context(), true, s.heldStarts(t).open, d.State, "acme").Mark(subject, ans.Gone, &said, &got.Why, &got.Note)
+	observe.MarkQueued(d, "acme", []string{subject}, func(name *string) (string, bool, *string, *string, *string) {
+		return *name, ans.Gone, &said, &got.Why, &got.Note
+	})
+	got.State = contract.State(said)
+	return got
 }
 
 // viewSays is the subject's state and reason in the view's live snapshot,

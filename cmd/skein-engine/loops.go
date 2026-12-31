@@ -59,7 +59,7 @@ func (l loopsWiring) wire() {
 	cmd.SetConsole(s)
 	cmd.SetBuild(version, commit)
 	l.commands(wire.Program{Version: version, Commit: commit, Skein: l.skein, Getenv: l.getenv, Hook: func() bool { return false }})
-	wireOwn(l.machine)
+	wireOwn(l.rows, l.state, l.machine)
 	wireSeams(l.rows, l.state, l.say)
 	cmd.Lines = l.logs.session
 	cmd.LoopRounds = l.rounds.measure
@@ -92,16 +92,24 @@ func answersIn(own []string, decide process.Decide) process.Decide {
 // answers. It takes out what is a client's alone: a way to start the Engine,
 // which this one, as it stops, would use to start another, and a hook's way
 // to ask it.
-func wireOwn(machine string) {
+func wireOwn(rows *ownRows, state, machine string) {
 	registry.Up, cmd.RunEngine = nil, nil
 	hook.Engine, hook.Traces = nil, nil
 	wireTranscripts()
-	wireProjects()
-	wireHolds()
-	useInbox(machine)
+	wireProjects(state)
+	wireHolds(rows, state)
+	wirePorts(rows, state)
+	wireFleetRows(rows, state)
+	useInbox(rows, state, machine)
 }
 
-// wireHolds is the way to a fleet's stop holds: this engine's own door.
-func wireHolds() {
-	spec.RegisterHolds(func(state string) spec.HoldRows { return engineclient.AtSocket(state) })
+// wireHolds is the way to a fleet's stop holds: rows for the fleets under
+// state, another state folder's Engine over its socket.
+func wireHolds(rows *ownRows, state string) {
+	spec.RegisterHolds(func(at string) spec.HoldRows {
+		if at == state {
+			return rows
+		}
+		return engineclient.AtSocket(at)
+	})
 }

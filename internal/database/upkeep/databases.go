@@ -15,6 +15,9 @@ import (
 type Databases struct {
 	Dirs paths.Dirs
 	Host string
+	// By is the program that restores, as a ledger line names it; "" is the
+	// Engine.
+	By string
 }
 
 // Size is the bytes the database name, "machine" or "fleet-<name>", takes on

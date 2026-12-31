@@ -61,15 +61,17 @@ func (p *project) apiAgent(ag *agent, at time.Time, live bool) api.Agent {
 		if d.Note != "" {
 			out.Annotate = append(out.Annotate, d.Note)
 		}
-		out.HeldByLimit = d.State == contract.Queued && p.heldByLimit(ag)
 		if ag.rec != nil && ag.alive == spec.Yes {
 			if t := ag.rec.Record.Since(); !t.IsZero() {
 				out.Since = ptr(t.UTC())
 			}
 		}
 		// a queued agent has waited since its hold began, not since the window
-		if t, ok := p.heldSince(ag); ok && d.State == contract.Queued {
-			out.Since = ptr(t.UTC())
+		if h, ok := p.holdOn(ag.a.Name); ok && d.State == contract.Queued {
+			out.HeldByLimit = h.byLimit()
+			if !h.since.IsZero() {
+				out.Since = new(h.since.UTC())
+			}
 		}
 	} else {
 		d := p.pastState(ag, at)

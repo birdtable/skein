@@ -15,7 +15,7 @@ import (
 // those in swept, which are the ones whose own settings are right, and backs
 // up those in copied, every open one. Both are none while no Engine that said
 // so is connected. It calls hold before each piece of work, which keeps the
-// process until release. No database closes before it is back.
+// process until release. The process closes no database before it is back.
 type Keep func(ctx context.Context, swept, copied spec.HeldDatabases, hold func() (release func()))
 
 // keeping runs c.Keep beside what is served, until ctx ends.
@@ -50,6 +50,14 @@ func (e *engine) settle(names []string) bool {
 	return true
 }
 
+// unsettle takes the word back once the machine's database, which holds the
+// settings, is another: its rows are as old as the backup.
+func (e *engine) unsettle() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.settled = nil
+}
+
 // right is whether the settings of name are right by the Engine's last word.
 func (e *engine) right(name string) bool {
 	e.mu.Lock()
@@ -74,9 +82,10 @@ func (s settled) Held() []spec.HeldDatabase {
 	return slices.DeleteFunc(s.all.held(), func(h spec.HeldDatabase) bool { return !s.any && !s.engine.right(h.Name) })
 }
 
-// WhileOpen is spec.HeldDatabases': whoever is handed it is an order of the
-// databases, and they close after it.
-func (s settled) WhileOpen(do func([]spec.HeldDatabase)) { do(s.Held()) }
+// WhileOpen is spec.HeldDatabases'. The process closes them after whoever is
+// handed them, an order of the databases, and a restore waits for do; Held's
+// may be closed by one, and then answer that they are.
+func (s settled) WhileOpen(do func([]spec.HeldDatabase)) { s.all.whileOpen(s.Held, do) }
 
 // held are the open databases, the machine's first and then each fleet's by
 // name.

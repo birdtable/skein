@@ -26,12 +26,33 @@ func MarkQueued[T any](d paths.Dirs, project string, rows []T, row func(*T) (nam
 	}
 	for i := range rows {
 		name, gone, st, why, note := row(&rows[i])
-		if !down(contract.State(*st), gone) {
-			continue
-		}
-		if reason, ok := holding(name); ok {
-			*st, *why, *note = string(contract.Queued), StatusWhy(reason), ""
-		}
+		MarkHold(gone, st, why, note, func() (string, bool) { return holding(name) })
+	}
+}
+
+// ByHold is d, an agent's state once its pane was read (ByPane), as the hold
+// on its next start leaves it: queued, with the hold's reason, where it runs
+// nothing, and d itself anywhere else. held is that hold's reason, false for
+// none, asked only of an agent that is down. gone is whether its process is
+// gone though its state is unknown (observed.Answer.Gone). Status and the
+// app both take queued from here.
+func ByHold(d contract.Derived, gone bool, held func() (reason string, ok bool)) contract.Derived {
+	if !down(d.State, gone) {
+		return d
+	}
+	reason, ok := held()
+	if !ok {
+		return d
+	}
+	return contract.Derived{State: contract.Queued, Why: QueuedWhy(reason)}
+}
+
+// MarkHold is ByHold written over a status row's state, why and note, in
+// status's words (StatusWhy).
+func MarkHold(gone bool, st, why, note *string, held func() (reason string, ok bool)) {
+	was := contract.State(*st)
+	if d := ByHold(contract.Derived{State: was}, gone, held); d.State != was {
+		*st, *why, *note = string(d.State), capNamed(d.Why), ""
 	}
 }
 
@@ -79,7 +100,9 @@ func QueuedWhy(reason string) string {
 // "cap" is skein.toml's, which a team's share is of too, so a person reads
 // it apart from the machine cap. The view keeps QueuedWhy's words, which
 // the page reads.
-func StatusWhy(reason string) string {
-	why := strings.Replace(QueuedWhy(reason), "queued: cap ", "queued: skein.toml's cap ", 1)
+func StatusWhy(reason string) string { return capNamed(QueuedWhy(reason)) }
+
+func capNamed(why string) string {
+	why = strings.Replace(why, "queued: cap ", "queued: skein.toml's cap ", 1)
 	return strings.Replace(why, " of cap ", " of skein.toml's cap ", 1)
 }
