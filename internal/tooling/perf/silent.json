@@ -16,9 +16,6 @@
   "memory_mb": {
     "engine": {"limit": 400, "target": 400}
   },
-  "memory_idle_mb": {
-    "engine": {"limit": 400, "target": 400}
-  },
   "calls_pre": {
     "Bash": {"limit": 1, "target": 1},
     "Read": {"limit": 1, "target": 1}

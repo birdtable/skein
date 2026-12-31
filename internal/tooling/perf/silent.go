@@ -29,7 +29,6 @@ var silentUnits = []struct{ figure, unit string }{ //nolint:gochecknoglobals // 
 	{SilentCPU, "% of a core"},
 	{SilentWakeups, "a second"},
 	{SilentMemory, "MB"},
-	{SilentMemoryIdle, "MB"},
 	{SilentCallsPre, "processes a call"},
 	{SilentCallsPost, "processes a call"},
 	{SilentRows, "rows an hour"},

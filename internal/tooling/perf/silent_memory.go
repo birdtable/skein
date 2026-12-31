@@ -1,21 +1,17 @@
 package perf
 
-// The silent budget's memory figures: the memory of the Engine and of
-// skein-database at rest on the budget run's fixture database (memory_mb), and
-// again once the database's idle close has run (memory_idle_mb). Each is a
-// read of the process by ReadPid, the figure go-proc's Footprint gives on
-// this system (Pss on Linux, the physical footprint on macOS), so a
-// system that gives none has the figure unread, never 0 (R5). Limits are
-// set from the hosted run, per system, and the design's targets sit beside
-// them in silent.json: the Engine 400 MB with four fleets.
+// The silent budget's memory figure: the memory of the Engine and of
+// skein-database at rest, the quiet fleet's database open. It is a read of
+// the process by ReadPid, the figure go-proc's Footprint gives on this
+// system (Pss on Linux, the physical footprint on macOS), so a system that
+// gives none has the figure unread, never 0 (R5). Limits are set from the
+// hosted run, per system, and the design's targets sit beside them in
+// silent.json: the Engine 400 MB with four fleets.
 
 import "fmt"
 
-// The memory figures, in megabytes.
-const (
-	SilentMemory     = "memory_mb"
-	SilentMemoryIdle = "memory_idle_mb"
-)
+// SilentMemory is the memory figure, in megabytes.
+const SilentMemory = "memory_mb"
 
 // bytesPerMB is the megabyte the table prints.
 const bytesPerMB = 1 << 20

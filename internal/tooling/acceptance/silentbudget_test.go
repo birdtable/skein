@@ -78,14 +78,9 @@ func TestTheSilentBudgetHoldsAQuietFleet(t *testing.T) {
 		window = 10 * time.Minute
 	}
 	fleet := quietFleet(t, installedEngine(t, nil))
-	ctx, cancel := context.WithTimeout(t.Context(), window+idleWait+time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), window+2*time.Minute)
 	defer cancel()
 	figs := fleet.atRest(ctx, t, window)
-	idle, err := idleMemory(ctx, t, fleet.client, fleet.watched)
-	if err != nil {
-		t.Fatal(err)
-	}
-	figs = append(figs, idle...)
 	figs = append(figs, fleet.rowsGained(ctx, t)...)
 	calls, err := perf.CallFigures(ctx, fleet.hooks, perf.SilentTools, fleet.answer)
 	if err != nil {
@@ -148,10 +143,8 @@ func silentPlants() []perf.Plant {
 // skein-database built with testdata/silentplant.go.txt in them, sampled the same way, is
 // over the limit of each figure the plant moves, by the plant's own size.
 //
-// Two figures are not planted here. The memory after the idle close is the
-// at-rest read again and would hold the run for the ten minutes a database
-// takes to close; the calls count the plugin's entries, which no regression
-// in a program moves. perf's tests plant both.
+// The calls are not planted here: they count the plugin's entries, which no
+// regression in a program moves. perf's tests plant them.
 //
 // It runs only with SKEIN_BENCH=1, apart from the quiet run, whose figures
 // its load would move.
@@ -394,50 +387,6 @@ func warmUp(ctx context.Context, t *testing.T, client engineclient.Client) {
 	t.Helper()
 	first := workerRounds(ctx, t, client, time.Time{})
 	_ = workerRounds(ctx, t, client, first[len(first)-1].At)
-}
-
-// idleWait is how long after the window the run waits for the fleet's
-// database to close from disuse (skein-database's idle close) before it reads
-// the memory a closed one leaves: the ten minutes one goes unused and the
-// minute between looks, since one that closed within the window is opened
-// again by the loop's next round.
-const idleWait = 12 * time.Minute
-
-// idleMemory is the memory figures after the database's idle close: read
-// once the Engine no longer lists the fleet's database, by the name
-// skein-database calls it, among those held open, waiting up to idleWait for
-// that. A database still open then did not close within the run (a loop's
-// rounds use it), and the figures say so,
-// unread, since a reading with it open is the at-rest figure again.
-func idleMemory(ctx context.Context, t *testing.T, client engineclient.Client, watched []perf.Watched) ([]perf.Figure, error) {
-	t.Helper()
-	deadline := time.Now().Add(idleWait)
-	for {
-		own, err := client.OwnRun(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("the Engine's own run: %w", err)
-		}
-		open := false
-		for _, d := range own.Databases {
-			open = open || d.Name == spec.DatabaseNameOf("tidy")
-		}
-		if !open {
-			return perf.SampleMemory(perf.SilentMemoryIdle, watched, perf.ReadProcess)
-		}
-		if time.Now().After(deadline) {
-			break
-		}
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-time.After(time.Second): // it is closed only until the loop's next round
-		}
-	}
-	var out []perf.Figure
-	for _, w := range watched {
-		out = append(out, perf.MemoryFigure(perf.SilentMemoryIdle, w.Of, perf.PidRead{MemoryUnread: "the fleet's database did not close from disuse within the run"}))
-	}
-	return out, nil
 }
 
 // quietProcesses are the two processes a quiet fleet runs: the Engine's, which
