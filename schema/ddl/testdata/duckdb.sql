@@ -931,6 +931,22 @@ CREATE TABLE IF NOT EXISTS tool_kinds (
   kind VARCHAR NOT NULL CHECK (kind IN ('read', 'write', 'run', 'search', 'web', 'spawn', 'message', 'mcp', 'other')),
   PRIMARY KEY (tool)
 );
+CREATE TABLE IF NOT EXISTS upkeep_settings (
+  database VARCHAR NOT NULL CHECK (database = 'machine' OR database LIKE 'fleet-_%'),
+  keep_days BIGINT NOT NULL CHECK (keep_days >= 0),
+  keep_from VARCHAR NOT NULL,
+  keep_config VARCHAR,
+  sweep_every_ms BIGINT NOT NULL CHECK (sweep_every_ms > 0),
+  edge_ok_days BIGINT NOT NULL CHECK (edge_ok_days >= 0),
+  edge_failed_days BIGINT NOT NULL CHECK (edge_failed_days >= 0),
+  max_bytes BIGINT NOT NULL CHECK (max_bytes >= 0),
+  backup_to VARCHAR,
+  backup_every_ms BIGINT CHECK (backup_every_ms >= 0),
+  backup_keep BIGINT CHECK (backup_keep >= 0),
+  set_at TIMESTAMPTZ NOT NULL,
+  unread VARCHAR,
+  PRIMARY KEY (database)
+);
 CREATE TABLE IF NOT EXISTS work (
   session_id VARCHAR NOT NULL,
   how VARCHAR NOT NULL CHECK (how IN ('dispatch', 'pr-link', 'branch', 'now-line')),

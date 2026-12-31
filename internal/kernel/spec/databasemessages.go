@@ -23,6 +23,7 @@ func DatabaseReads() []string {
 		"StartedConfig", "Usage", "Waits",
 		// the machine's
 		"DatabaseSizes", "FleetList", "JobRuns", "MachineEventSums", "Projects", "RoomHeld", "RunsOfEngine",
+		"UpkeepSettings",
 	}
 }
 
@@ -35,7 +36,7 @@ func DatabaseWrites() []string {
 		"DropHostTimer", "DropStart", "PutBinding", "PutConfig", "PutHostTimer", "PutInstance", "PutLaunch",
 		"PutProbe", "PutTimer", "PutWait", "RemoveWait",
 		// the machine's
-		"KeepJobRun", "PutEngineRun", "PutProject", "ReleaseRoom",
+		"KeepJobRun", "PutEngineRun", "PutProject", "PutUpkeepSettings", "ReleaseRoom",
 	}
 }
 

@@ -56,6 +56,9 @@ type Config struct {
 	// Traces reads what the engine leaves in Folder, for the read of its log;
 	// nil reads none.
 	Traces spec.EngineTraces
+	// Stream makes the stream of the owned fleets' commits, projects naming
+	// the fleets owned now; with none, they are told to nobody.
+	Stream func(projects func() []string) spec.CommitStream
 	// Workers is how each owned fleet's worker runs: its loop, environment,
 	// log and pauses. Its Fleets is the engine's own, the fleets it owns. No
 	// Loop runs no worker.
@@ -66,10 +69,14 @@ type Config struct {
 	// Upkeep, when not nil, keeps the databases the engine holds open in
 	// shape and copies them; nil leaves them as they are.
 	Upkeep Upkeep
-	// Sweep, when not nil, is a fleet's rule for its detail, read again each
-	// Tick, by which the long notes' files of Notes no note needs any more
-	// are removed (sweep.go); nil removes none.
-	Sweep func(fleet string) (spec.SweepRule, error)
+	// Sweep, when not nil, is a fleet's rule for its detail, or the machine's
+	// for "", and Schedule the standing backup, as the settings files say
+	// them, read again each Tick and written into the machine's database,
+	// where Upkeep reads them (settings.go). By Sweep the long notes' files
+	// of Notes no note needs any more are removed too (sweep.go). A nil Sweep
+	// writes no settings and removes none.
+	Sweep    func(fleet string) (spec.SweepRule, error)
+	Schedule func() (spec.BackupSchedule, error)
 	// IdleClose is how long a fleet's database goes unused before it is
 	// closed, checked each Tick; the fleet stays owned and its next call
 	// opens it again (idle.go). 0 closes none.
@@ -241,6 +248,9 @@ func Run(ctx context.Context, c Config) (err error) {
 	defer func() { err = left.failsAsAsked(ctx, err) }()
 	go left.limited(ctx, c, told, over)
 	fl := NewFleets(now)
+	if c.Stream != nil {
+		fl.stream = c.Stream(fl.ownedNames)
+	}
 	fl.traces = c.Traces
 	fl.procs, fl.ownCPU = c.Processes, c.OwnCPU
 	fl.decide, fl.host, fl.registered, fl.jobKeep = c.Decide, c.Machine, c.Registered, c.JobHistoryKeep
@@ -303,8 +313,10 @@ func Run(ctx context.Context, c Config) (err error) {
 	loops := runWorkers(wctx, c, fl, d) // here, before the door and the jobs below read what it sets in fl
 	left.beside("the fleets' loops", func() { ended <- <-loops })
 	if c.Upkeep != nil {
-		left.beside("the scheduled backup", func() { c.Upkeep.Scheduled(wctx, fl) })
-		left.beside("the sweep of old rows", func() { c.Upkeep.Sweep(wctx, fl) })
+		swept, copied, first := fl.settledFirst(wctx, c)
+		left.beside("the upkeep settings", func() { fl.settling(wctx, c, now, first) }) // settings.go
+		left.beside("the scheduled backup", func() { copied(c.Upkeep.Scheduled) })
+		left.beside("the sweep of old rows", func() { swept(c.Upkeep.Sweep) })
 		left.beside("the reading of the databases' sizes", func() { c.Upkeep.Measure(wctx, fl) })
 	}
 	left.beside("the removal of old notes' files", func() { fl.sweepingNotes(wctx, c, now) }) // sweep.go
@@ -319,7 +331,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	left.beside("the check of what needs the engine", func() { fl.restsWhenUnneeded(wctx, c, now, d, end) }) // rest.go
 	left.beside("the wait for processes' ends", func() { fl.watchExits(wctx, c, now) })                      // exits.go
 	left.beside("the hooks' port", func() { serveHooks(wctx, fl) })
-	go func() { <-ctx.Done(); fl.stream.stop() }() // a reader's stream ends as the door closes, never holding it open
+	go func() { <-ctx.Done(); fl.stream.Stop() }() // a reader's stream ends as the door closes, never holding it open
 	// a person's stop ends the run as a signal does, its workers with it: the
 	// door would wait out each worker's open call before they were told
 	d.Taken(func() { end(errStopTaken) })
@@ -328,7 +340,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	err = d.Serve(ctx)
 	told <- err
 	closed()
-	fl.stream.stop()
+	fl.stream.Stop()
 	endWorkers()
 	left.wait()
 	return errors.Join(err, <-ended)

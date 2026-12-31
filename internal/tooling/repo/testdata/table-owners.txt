@@ -77,5 +77,6 @@ timers internal/database/store/fleet.go
 tombstones internal/database/store/tombstone.go
 tool_calls internal/database/store/factwrite.go
 tool_kinds internal/database/store/databases.go
+upkeep_settings internal/database/store/upkeepsettings.go
 work internal/database/store/factrows.go
 work_items - no statement writes it yet

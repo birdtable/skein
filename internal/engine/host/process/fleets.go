@@ -119,6 +119,9 @@ type Fleets struct {
 	ownCPU  func() (time.Duration, error) // nil reads no CPU time (cost.go)
 	upkeep  Upkeep                        // nil keeps none of them: no backup, restore or export
 	copying sync.RWMutex
+	// settled is each database whose upkeep settings row the last round left
+	// as the files say, by its name among the held ones (settings.go).
+	settled map[string]bool
 	// tidying is whether old notes' files are being removed now, and need
 	// what the last ask of the rest found (rest.go).
 	tidying atomic.Bool
@@ -129,7 +132,7 @@ type Fleets struct {
 
 	// stream is the owned fleets' commits, as each one's writer announces
 	// them (stream.go).
-	stream *stream
+	stream spec.CommitStream
 }
 
 // NewFleets is a keeper that owns no fleet, now telling it the time a fleet
@@ -137,7 +140,7 @@ type Fleets struct {
 func NewFleets(now func() time.Time) *Fleets {
 	f := &Fleets{owned: map[string]spec.EngineFleet{}, env: map[string]map[string]string{}, now: now, dbs: map[string]FleetDatabase{}, memories: map[string]*memory{},
 		used: map[string]time.Time{}, lastUse: map[string]time.Time{}, usedBy: map[string]string{}, closing: map[string]chan struct{}{}, refused: map[string]unkept{}, reached: map[string]spec.Fleet{}, handed: map[string]int{}}
-	f.stream = newStream(f.ownedNames)
+	f.stream = noStream{}
 	f.taken, f.timed, f.fresh, f.listed = make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1)
 	return f
 }

@@ -92,6 +92,8 @@ type Kept struct {
 	runs  []spec.EngineRun
 	sizes []spec.DatabaseSize
 
+	upkeep []spec.UpkeepSettings // upkeepsettings.go
+
 	jobRuns  []spec.JobRun
 	projects []spec.ProjectEntry
 }
