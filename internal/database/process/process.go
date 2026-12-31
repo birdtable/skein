@@ -43,9 +43,11 @@ type Config struct {
 	// Installed is whether process pid runs the installed skein-engine; with
 	// none, nobody writes.
 	Installed func(ctx context.Context, pid int) (bool, error)
-	Waiting   func() (int, error) // how many files of events wait to be taken in
-	Rest      time.Duration       // how long it stays after its last connection, spec.DatabaseRest where 0
-	Step      func(step string)   // told each step of the start, once it is done
+	// Upkeep does the upkeep ordered of it; nil, every order is refused.
+	Upkeep  socket.Upkeep
+	Waiting func() (int, error) // how many files of events wait to be taken in
+	Rest    time.Duration       // how long it stays after its last connection, spec.DatabaseRest where 0
+	Step    func(step string)   // told each step of the start, once it is done
 }
 
 const (
@@ -150,6 +152,7 @@ func (c Config) answers(all *databases) http.Handler {
 	writers := &grants{state: c.State, machine: c.Machine, installed: installed, given: map[string]string{}}
 	mux.Handle("POST "+spec.DatabaseAskPath+"{"+spec.DatabaseAskName+"}", socket.Asks(open))
 	mux.Handle("POST "+spec.DatabaseWritePath+"{"+spec.DatabaseAskName+"}", socket.Writes(open, writers.allow))
+	mux.Handle("POST "+spec.DatabaseUpkeepPath+"{"+spec.DatabaseAskName+"}", socket.Orders(c.Upkeep))
 	return mux
 }
 

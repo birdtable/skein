@@ -39,10 +39,25 @@ func DatabaseWrites() []string {
 	}
 }
 
+// DatabaseUpkeep is the upkeep a person orders, or the Engine: the third
+// kind of message, neither asked nor stored once by number. Their arguments
+// and results:
+//
+//	Backup(folder string, keep int) DatabaseBackup
+//	LastBackup(folder string) DatabaseBackup
+//	Compact()
+//	Export(name string) EngineExported
+//	Restore(backup string) (kept string)
+//	Check(), Stop(), Upgrade()
+func DatabaseUpkeep() []string {
+	return []string{"Backup", "Check", "Compact", "Export", "LastBackup", "Restore", "Stop", "Upgrade"}
+}
+
 // KnownDatabaseMessage is nil where this side speaks name, and otherwise the
 // refusal, with both versions: theirs is the asker's.
 func KnownDatabaseMessage(name string, theirs int) error {
-	if slices.Contains(DatabaseReads(), name) || slices.Contains(DatabaseWrites(), name) {
+	if slices.Contains(DatabaseReads(), name) || slices.Contains(DatabaseWrites(), name) ||
+		slices.Contains(DatabaseUpkeep(), name) {
 		return nil
 	}
 	return fmt.Errorf("the database message %q is not known: asked at version %d of the messages, this side speaks version %d",
