@@ -157,8 +157,10 @@ func OpenMachineWriterOn(ctx context.Context, d paths.Dirs, share spec.DatabaseS
 // start is the one writer of s, the database's own table made and its
 // goroutine running. It closes s where it can't.
 func start(ctx context.Context, s *Store) (*Writer, error) {
-	if _, err := s.db.ExecContext(ctx, sentWrites); err != nil {
-		return nil, errors.Join(fmt.Errorf("make the table of sent writes: %w", err), s.Close())
+	for _, ddl := range []string{sentWrites, sentAnswers} {
+		if _, err := s.db.ExecContext(ctx, ddl); err != nil {
+			return nil, errors.Join(fmt.Errorf("make the table of sent writes: %w", err), s.Close())
+		}
 	}
 	w := newWriter(context.WithoutCancel(ctx), s)
 	go w.run()
@@ -320,7 +322,7 @@ func (w *Writer) queueOn(ctx context.Context, q chan job, l *lane, table string,
 // queueTold is queueTo for a write whose end told is called with once, also
 // where it is never queued.
 func (w *Writer) queueTold(ctx context.Context, table string, wr write, told func(error)) error {
-	return w.send(ctx, w.in, w.requests, job{w: wr, table: table, what: caller(), err: make(chan error, 1), told: told})
+	return w.send(ctx, w.in, w.requests, job{w: w.once(ctx, wr), table: table, what: caller(), err: make(chan error, 1), told: told})
 }
 
 // alone hands do to the writer's queue below the requests, to run alone and

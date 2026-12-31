@@ -172,12 +172,13 @@ func run(ctx context.Context, o options, getenv func(string) string, errw io.Wri
 		Compact: upkeep.CompactRuleOn(func() spec.DiskReading { return osmachine.Disk(d.State) })}
 	err = process.Run(ctx, process.Config{
 		State: d.State, Sockets: sockets, Start: ownStart(say), Build: versionLine(version, commit),
-		Databases: all,
-		Machine:   machine,
-		Upkeep:    keeper.Order,
-		Keep:      keeper.Keep,
-		Installed: installedEngine(say),
-		Say:       say,
+		Databases:  all,
+		Machine:    machine,
+		Upkeep:     keeper.Order,
+		Keep:       keeper.Keep,
+		Footprints: keeper.Footprints,
+		Installed:  installedEngine(say),
+		Say:        say,
 		Waiting: func() (int, error) {
 			n, _, err := unsent.Waiting(d.State)
 			return n, err

@@ -29,12 +29,7 @@ func StartDatabase(program, log string, args []string) (spec.EngineStarted, erro
 		return spec.EngineStarted{}, fmt.Errorf("skein-database's log: %w", err)
 	}
 	defer out.Close() //nolint:errcheck // the program holds its own copy
-	d := databaseDetached(program, args, out)
-	tree, err := gp.Start(d)
-	if errors.Is(err, gp.ErrNotHeld) { // Unix raises no nice back, so it starts at its starter's
-		d.Priority = gp.PriorityNormal
-		tree, err = gp.Start(d)
-	}
+	tree, err := startRaised(databaseDetached(program, args, out))
 	if errors.Is(err, gp.ErrNoBreakaway) {
 		return spec.EngineStarted{}, fmt.Errorf(NoWayOut+", and skein-database could end with it (%w)", err)
 	}

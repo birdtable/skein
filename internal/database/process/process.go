@@ -47,10 +47,12 @@ type Config struct {
 	// Upkeep does the upkeep ordered of it; nil, every order is refused.
 	Upkeep Upkeep
 	// Keep does the upkeep on a schedule; nil, there is none.
-	Keep    Keep
-	Waiting func() (int, error) // how many files of events wait to be taken in
-	Rest    time.Duration       // how long it stays after its last connection, spec.DatabaseRest where 0
-	Step    func(step string)   // told each step of the start, once it is done
+	Keep Keep
+	// Footprints reads what each database in held takes; nil, it is refused.
+	Footprints func(ctx context.Context, held spec.HeldDatabases) []spec.EngineDatabase
+	Waiting    func() (int, error) // how many files of events wait to be taken in
+	Rest       time.Duration       // how long it stays after its last connection, spec.DatabaseRest where 0
+	Step       func(step string)   // told each step of the start, once it is done
 	// Say takes a line for the program's log; nil says nothing.
 	Say func(format string, a ...any)
 }
@@ -180,6 +182,7 @@ func (c Config) answers(all *databases, stream spec.EngineStream, eng *engine, k
 		}
 	}
 	mux.Handle("POST "+spec.DatabaseQuestionPath, socket.Questions(c.asked(all)))
+	mux.HandleFunc("GET "+spec.DatabaseFootprintsPath, c.footprints(all))
 	mux.Handle("GET "+spec.DatabaseStreamPath, socket.Streams(stream))
 	mux.Handle("POST "+spec.DatabaseAskPath+"{"+spec.DatabaseAskName+"}", socket.Asks(open))
 	grant := func(ctx context.Context, name string, db any, pid int) error {
@@ -219,6 +222,24 @@ func (c Config) orders(all *databases) socket.Upkeep {
 	}
 }
 
+// footprints answers what each open database takes, none closed while it is
+// read.
+func (c Config) footprints(all *databases) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if c.Footprints == nil {
+			refuse(w, http.StatusNotFound, errors.New("this skein-database reads no database's footprint"))
+			return
+		}
+		ctx, done, err := all.order(r.Context())
+		if err != nil {
+			refuse(w, http.StatusServiceUnavailable, err)
+			return
+		}
+		defer done()
+		answer(w, http.StatusOK, spec.DatabaseFootprints{Databases: c.Footprints(ctx, allOpen{all})})
+	}
+}
+
 // named refuses a name that is no database's.
 func named(name string) error {
 	if fleet, ok := strings.CutPrefix(name, "fleet-"); name != "machine" && (!ok || fleet == "") {
@@ -247,7 +268,7 @@ func opened(all *databases, w http.ResponseWriter, r *http.Request, name string)
 }
 
 func refuse(w http.ResponseWriter, code int, err error) {
-	answer(w, code, spec.DatabaseProgramRefusal{Error: err.Error()})
+	answer(w, code, spec.DatabaseProgramRefusal{Kind: spec.RefusalOf(err).Kind, Error: err.Error()})
 }
 
 func answer(w http.ResponseWriter, code int, v any) {

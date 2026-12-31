@@ -5,6 +5,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -122,7 +123,7 @@ func TestAStepThatFailsPutsTheDatabaseBack(t *testing.T) {
 			p, all := older(t, o, d)
 			bad := append(slices.Clone(all), migrate.Step{Version: len(all) + 1, Statements: []string{"ALTER TABLE no_such_table ADD COLUMN a BIGINT"}})
 			_, _, err := openThrough(t, p, bad)
-			if err == nil || !strings.Contains(err.Error(), "put back as it was") || !strings.Contains(err.Error(), "step "+strconv.Itoa(len(bad))) {
+			if !errors.Is(err, spec.ErrNotStepped) || !strings.Contains(err.Error(), "put back as it was") || !strings.Contains(err.Error(), "step "+strconv.Itoa(len(bad))) {
 				t.Fatalf("the open says %v, want the step that failed and that the database was put back", err)
 			}
 			db, hot, err := openThrough(t, p, all[:olderAt])
@@ -149,7 +150,7 @@ func TestNoStepIsMadeWithoutACopy(t *testing.T) {
 	if err := os.MkdirAll(inTheWay, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := openThrough(t, p, all); err == nil || !strings.Contains(err.Error(), "could not be copied") {
+	if _, _, err := openThrough(t, p, all); !errors.Is(err, spec.ErrNotStepped) || !strings.Contains(err.Error(), "could not be copied") {
 		t.Fatalf("the open says %v, want that it could not be copied", err)
 	}
 	if v := numberAt(t, p, "SELECT max(version) FROM "+migrate.Table); v != 3 {

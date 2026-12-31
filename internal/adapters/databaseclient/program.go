@@ -124,6 +124,13 @@ func (p *Program) Question(ctx context.Context, q spec.Question) (spec.QuestionA
 	return a, nil
 }
 
+// Footprints is what each database it has open takes, read now.
+func (p *Program) Footprints(ctx context.Context) ([]spec.EngineDatabase, error) {
+	var out spec.DatabaseFootprints
+	err := p.call(ctx, openWait, http.MethodGet, spec.DatabaseFootprintsPath, nil, &out)
+	return out.Databases, err
+}
+
 func (p *Program) call(ctx context.Context, limit time.Duration, method, path string, ask, into any) error {
 	next, err := p.transport()
 	if err != nil {
@@ -195,8 +202,18 @@ func refusal(resp *http.Response, body []byte) error {
 	if resp.StatusCode == http.StatusBadRequest {
 		return &spec.DatabaseRefusal{Text: "skein-database refused: " + no.Error}
 	}
-	return fmt.Errorf("skein-database refused: %s", no.Error)
+	return refused{text: "skein-database refused: " + no.Error, is: (&spec.DatabaseRefusal{Kind: no.Kind}).Unwrap()}
 }
+
+// refused is the program's answer that asking again may change: its words, and
+// the error of spec's it is, nil for any other.
+type refused struct {
+	text string
+	is   error
+}
+
+func (r refused) Error() string { return r.text }
+func (r refused) Unwrap() error { return r.is }
 
 // unanswered is a call's err: the caller's own end and a permission refused
 // as they are, and everything else ErrNoAnswer.

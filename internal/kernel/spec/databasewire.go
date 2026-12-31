@@ -33,32 +33,60 @@ type DatabaseAnswer struct {
 type DatabaseRefusal struct {
 	Kind string
 	Text string
+	// What stood in the write's way, for a refusal that holds it.
+	Notice  *Notice    `json:",omitempty"`
+	Binding *Binding   `json:",omitempty"`
+	Configs *ConfigRow `json:",omitempty"`
 }
 
 // databaseErrorKinds are the errors an asker tells apart.
 func databaseErrorKinds() map[string]error {
 	return map[string]error{
 		"at_bound": ErrDatabaseAtBound, "no_agent_state": ErrNoAgentState, "no_binding": ErrNoBinding,
-		"no_config": ErrNoConfig, "not_closed": ErrNotClosed, "not_yet": ErrNotYet,
+		"no_config": ErrNoConfig, "not_closed": ErrNotClosed, "not_stepped": ErrNotStepped, "not_yet": ErrNotYet,
 		"notice_exists": ErrNoticeExists, "refused_row": ErrRefusedRow,
 	}
 }
 
-// RefusalOf is err as an answer carries it.
+// RefusalOf is err as an answer carries it. A failed step whose database
+// did not close either is ErrNotStepped: that one holds the Engine's start.
 func RefusalOf(err error) *DatabaseRefusal {
 	r := &DatabaseRefusal{Text: err.Error()}
 	for kind, is := range databaseErrorKinds() {
 		if errors.Is(err, is) {
 			r.Kind = kind
+			if is == ErrNotStepped { //nolint:errorlint // the table's own value, not a chain
+				break
+			}
 		}
+	}
+	if e, ok := errors.AsType[*NoticeTaken](err); ok {
+		r.Notice = &e.Held
+	}
+	if e, ok := errors.AsType[*BindingTaken](err); ok {
+		r.Binding = &e.Held
+	}
+	if e, ok := errors.AsType[*ConfigsTaken](err); ok {
+		r.Configs = &e.Held
 	}
 	return r
 }
 
 func (r *DatabaseRefusal) Error() string { return r.Text }
 
-// Unwrap is the error Kind names, nil where it names none.
-func (r *DatabaseRefusal) Unwrap() error { return databaseErrorKinds()[r.Kind] }
+// Unwrap is the refusal that holds what stood in the way, else the error
+// Kind names, nil where it names none.
+func (r *DatabaseRefusal) Unwrap() error {
+	switch {
+	case r.Notice != nil:
+		return &NoticeTaken{Held: *r.Notice}
+	case r.Binding != nil:
+		return &BindingTaken{Held: *r.Binding}
+	case r.Configs != nil:
+		return &ConfigsTaken{Held: *r.Configs}
+	}
+	return databaseErrorKinds()[r.Kind]
+}
 
 // A SentWrite names one message that writes: the asker's run and the
 // message's number in it. A database stores the same one once, however
