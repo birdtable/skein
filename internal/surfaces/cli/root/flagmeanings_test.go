@@ -46,7 +46,6 @@ func flagMeanings() map[string]flagMeaning {
 		"agent":       {"string", "an agent's name", []string{names.Job + " history"}},
 		"agents":      {"int", "how many agents", []string{names.Init}},
 		"all-fleets":  {"bool", "every fleet skein knows", []string{names.Agent, names.Agent + " list"}},
-		"apply":       {"bool", "nothing: a 0.6 Engine types it", []string{names.Warm}},
 		"as":          {"string", "the agent it becomes", []string{names.Adopt}},
 		"backup":      {"string", "a backup, by its file's name", []string{names.Restore}},
 		"body-file":   {"string", "the file the text is read from", []string{names.Send, names.Log + " " + names.Now}},

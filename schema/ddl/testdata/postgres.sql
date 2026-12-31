@@ -7,6 +7,29 @@ CREATE TABLE IF NOT EXISTS agent_configs (
   at BIGINT NOT NULL,
   PRIMARY KEY (project, agent, kind, key)
 );
+CREATE TABLE IF NOT EXISTS agent_shown (
+  project TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  state TEXT,
+  state_why TEXT,
+  state_note TEXT,
+  state_asks TEXT,
+  state_source TEXT,
+  state_since BIGINT,
+  state_at BIGINT,
+  context_used BIGINT CHECK (context_used >= 0),
+  context_limit BIGINT CHECK (context_limit > 0),
+  context_why TEXT,
+  context_at BIGINT,
+  dirty BIGINT CHECK (dirty >= 0),
+  unpushed BIGINT CHECK (unpushed >= 0),
+  work_why TEXT,
+  work_at BIGINT,
+  need TEXT,
+  need_why TEXT,
+  need_at BIGINT,
+  PRIMARY KEY (project, agent)
+);
 CREATE TABLE IF NOT EXISTS agent_state (
   project TEXT NOT NULL,
   agent TEXT NOT NULL,

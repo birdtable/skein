@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -193,17 +194,21 @@ func TestABackupIsOneFileHoldingTheWholeDatabase(t *testing.T) {
 	}
 }
 
-// A backup taken while writes go on holds a whole number of them: each Put
-// is two facts and its cursor, and the copy has both facts of every Put its
-// cursor names and nothing of a later one.
+// A backup taken while 1,000 writes go on restores to one whole state: each
+// Put is two facts and its cursor, and the restored database has both facts
+// of every Put its cursor names and nothing of a later one. The backup
+// begins after the first hundred, so its snapshot is taken between two
+// writes of many, and ends only once the 1,000 are committed.
 //
 // What it costs when this fails: a backup made while agents run holds half a
 // round, or cannot be made until they stop.
-func TestABackupWhileWritesGoOnHoldsWholeWritesAlone(t *testing.T) {
+func TestABackupWhileWritesGoOnRestoresToWholeWritesAlone(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	const before, during = 100, 1000
+	ctx := t.Context()
 	dir := isolate.TempDir(t)
-	w, err := OpenWriter(ctx, filepath.Join(dir, "record.duckdb"))
+	path, copied := filepath.Join(dir, "record.duckdb"), filepath.Join(dir, "copy.duckdb")
+	w, err := OpenWriter(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,12 +224,27 @@ func TestABackupWhileWritesGoOnHoldsWholeWritesAlone(t *testing.T) {
 	if err := put(1); err != nil {
 		t.Fatal(err)
 	}
-	stop, stopped := make(chan struct{}), make(chan error, 1)
+	begun, made, stopped := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+	stop := make(chan struct{})
+	w.reading = func(r io.Reader) io.Reader { // the copy is made, the backup not yet written
+		<-made
+		return r
+	}
 	go func() {
+		// where a write fails, neither the backup nor its end waits for the rest
+		reached := map[int]func(){before: sync.OnceFunc(func() { close(begun) }), before + during: sync.OnceFunc(func() { close(made) })}
+		defer func() {
+			for _, tell := range reached {
+				tell()
+			}
+		}()
 		for i := 2; ; i++ {
 			if err := put(i); err != nil {
 				stopped <- err
 				return
+			}
+			if tell := reached[i]; tell != nil {
+				tell()
 			}
 			select {
 			case <-stop:
@@ -234,13 +254,16 @@ func TestABackupWhileWritesGoOnHoldsWholeWritesAlone(t *testing.T) {
 			}
 		}
 	}()
-	copied := filepath.Join(dir, "copy.duckdb")
+	<-begun
 	berr := w.Backup(ctx, copied)
 	close(stop)
-	if err := errors.Join(berr, <-stopped); err != nil {
+	if err := errors.Join(berr, <-stopped, w.Close()); err != nil {
 		t.Fatal(err)
 	}
-	db, err := connect(t.Context(), copied)
+	if _, err := Restore(ctx, copied, path, time.Unix(0, 0)); err != nil {
+		t.Fatal(err)
+	}
+	db, err := connect(ctx, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -250,8 +273,8 @@ func TestABackupWhileWritesGoOnHoldsWholeWritesAlone(t *testing.T) {
 		Scan(&facts, &round); err != nil {
 		t.Fatal(err)
 	}
-	if round < 1 || facts != 2*round {
-		t.Errorf("the backup holds %d facts and cursor %d, want two facts for each write it names", facts, round)
+	if round < before || facts != 2*round {
+		t.Errorf("the restored database holds %d facts and cursor %d, want two facts for each write it names, and the %d made before it", facts, round, before)
 	}
 }
 

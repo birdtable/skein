@@ -1,0 +1,3 @@
+body: |-
+  - `skein warm --apply --again` is refused as every other line with that flag is: `--apply is gone: the command acts without it, and --dry-run previews`. 0.7 still took it, for an Engine of 0.6 left running through an update. If you update straight from 0.6, run `skein engine restart` before you start an agent.
+time: 2026-12-31T04:00:00Z

@@ -161,6 +161,7 @@ var Relations = []Relation{
 //
 //nolint:gochecknoglobals,goconst // the schema's data, read only; table and column names, not magic values
 var PrimaryKeys = map[string][]string{
+	"agent_shown":        {"project", "agent"},
 	"agent_state":        {"project", "agent"},
 	"agent_versions":     {"machine", "project", "agent", "from_at"},
 	"anchors":            {"machine", "anchored_at"},

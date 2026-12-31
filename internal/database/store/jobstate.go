@@ -101,10 +101,11 @@ func (l *lane) state(now time.Time) spec.JobState {
 }
 
 // Jobs is the writer's two lanes as the Engine says them: "writer", the
-// requests' transactions, and "intake", the history taken in and the sweep
-// (both go in the lane below the requests), each read now; and once a
-// compaction has run or runs, "compaction": what the one under way is
-// doing and since when, and when the last one ended and what it took.
+// requests' transactions, and "intake", the history taken in, the sweep and
+// a compaction's two ends (all in the lane below the requests), each read
+// now; and once a compaction has run or runs, "compaction": what the one
+// under way is doing and since when, and when the last one ended and what
+// it took.
 func (w *Writer) Jobs() []spec.JobState {
 	now := time.Now()
 	out := []spec.JobState{w.requests.state(now), w.below.state(now)}
