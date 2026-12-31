@@ -55,7 +55,7 @@ func caller() string {
 	frames := runtime.CallersFrames(pcs[:n])
 	for {
 		f, more := frames.Next()
-		name := f.Function[strings.LastIndex(f.Function, "/")+1:]
+		name, _, _ := strings.Cut(f.Function[strings.LastIndex(f.Function, "/")+1:], ".func")
 		if !strings.HasPrefix(name, "store.(*Writer).queue") {
 			return name
 		}

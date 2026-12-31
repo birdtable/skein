@@ -12,22 +12,27 @@ import (
 	"errors"
 	"maps"
 
+	"github.com/birdtable/skein/internal/kernel/agentmarks"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // BindSession keeps s's event, and s's binding where it brings one, in one
 // transaction, if the agent's binding is still the one s was decided over:
 // else it is a *spec.BindingInTheWay with the binding there, and nothing is
-// written. A start already kept is taken in again unchanged and binds
+// written. The agent's row goes in with them where s brings one, on its own
+// condition (ChangeAgent). A start already kept is taken in again unchanged and binds
 // nothing.
 func (w *Writer) BindSession(ctx context.Context, s spec.SessionBind) error {
-	return w.bindSession(ctx, w.in, w.requests, s)
+	return w.bindSession(ctx, s, nil)
 }
 
-// bindSession is BindSession, queued on q.
-func (w *Writer) bindSession(ctx context.Context, q chan job, l *lane, s spec.SessionBind) error {
+// bindSession is BindSession, told its write's end where told is set.
+func (w *Writer) bindSession(ctx context.Context, s spec.SessionBind, told func(error)) error {
 	fields, err := checkEvent(s.Event, s.Payload)
 	if err != nil {
+		if told != nil {
+			told(err)
+		}
 		return err
 	}
 	wr := func(ctx context.Context, tx *sql.Tx) error {
@@ -47,7 +52,11 @@ func (w *Writer) bindSession(ctx context.Context, q chan job, l *lane, s spec.Se
 		}
 		return putEventRow(ctx, tx, s.Event, fields, s.Payload)
 	}
-	return w.queueOn(ctx, q, l, eventsTable, w.keepingHooks(wr, s.Event))
+	wr = w.keepingHooks(wr, s.Event)
+	if s.State != nil {
+		wr = changingStates([]spec.AgentStateChange{*s.State}, wr)
+	}
+	return w.queueTold(ctx, eventsTable, wr, told)
 }
 
 // overHeld is s's condition in tx: nil where the agent's binding is the one
@@ -72,11 +81,21 @@ func overHeld(ctx context.Context, tx *sql.Tx, s spec.SessionBind) error {
 // putStart puts the session's start e as binder says of its agent's binding,
 // read before the write is queued. Where another binding came in between,
 // binder is asked again over that one, until its answer is kept or ctx ends.
-func (w *Writer) putStart(ctx context.Context, q chan job, l *lane, binder StartBinder, e spec.SpoolEvent, payload []byte) error {
+func (w *Writer) putStart(ctx context.Context, binder StartBinder, e spec.SpoolEvent, payload []byte) error {
+	var moves []agentMove
+	if m, ok := agentmarks.OfEvent(e); ok {
+		moves = append(moves, agentMove{e.Project, e.Agent, m})
+	}
 	old, err := bindingOf(ctx, w.s.db, e.Project, e.Agent)
 	for {
 		s := boundStart(binder, e, payload, old, err)
-		err = w.bindSession(ctx, q, l, s)
+		err = w.changing(ctx, moves, func(states []spec.AgentStateChange, told func(error)) error {
+			s.State = nil
+			if len(states) > 0 {
+				s.State = &states[0]
+			}
+			return w.bindSession(ctx, s, told)
+		})
 		var way *spec.BindingInTheWay
 		if !errors.As(err, &way) {
 			return err
