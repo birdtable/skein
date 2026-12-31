@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/databaseclient"
 	"github.com/birdtable/skein/internal/database/answer"
 	"github.com/birdtable/skein/internal/database/store"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -88,6 +89,46 @@ func TestADatabaseAnswersEveryMessage(t *testing.T) {
 		if a.Refused != nil && strings.Contains(a.Refused.Text, "does not answer") {
 			t.Errorf("%s: %s", name, a.Refused.Text)
 		}
+	}
+}
+
+// A write sent again, after its answer was lost, is stored once.
+//
+// What it costs when this fails: a resend writes an old row over a newer one,
+// or brings back a row that was removed since.
+func TestAWriteSentTwiceIsStoredOnce(t *testing.T) {
+	t.Parallel()
+	w, err := store.OpenFleetWriter(t.Context(), paths.Dirs{State: isolate.TempDir(t)}, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	var sent []spec.DatabaseMessage
+	client := databaseclient.New(func(ctx context.Context, m spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
+		sent = append(sent, m)
+		return answer.Message(ctx, w, m), nil
+	}, "run-1")
+	wait := spec.Wait{Agent: "hub", Repo: "acme/tidy", Ref: "main",
+		Since: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC), Until: time.Date(2026, 1, 2, 4, 4, 5, 0, time.UTC)}
+	if err := client.PutWait(t.Context(), "acme", wait); err != nil {
+		t.Fatal(err)
+	}
+	if err := client.RemoveWait(t.Context(), "acme", wait); err != nil {
+		t.Fatal(err)
+	}
+	if a := answer.Message(t.Context(), w, sent[0]); a.Refused != nil {
+		t.Fatalf("the put sent again: %+v", a.Refused)
+	}
+	left, err := w.Waits(t.Context(), "acme")
+	if err != nil || len(left) != 0 {
+		t.Errorf("the put sent again left %+v (%v), want none: it was stored before the remove", left, err)
+	}
+	// the same words as a message of their own are a write of their own
+	if err := client.PutWait(t.Context(), "acme", wait); err != nil {
+		t.Fatal(err)
+	}
+	if left, err = w.Waits(t.Context(), "acme"); err != nil || len(left) != 1 {
+		t.Errorf("a new put left %+v (%v), want the one wait", left, err)
 	}
 }
 

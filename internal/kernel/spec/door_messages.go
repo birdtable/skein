@@ -39,6 +39,7 @@ func DoorMessages() []DoorMessage {
 		{Method: get, Path: EngineFleetsPath, Answer: EngineFleets{}},
 		{Method: get, Path: EngineOwnRunPath, Answer: EngineOwnRun{}},
 		{Method: get, Path: EngineKeepingPath, Answer: EngineKeeping{}},
+		{Method: get, Path: EngineToolWaitingPath, Answer: EngineToolWaiting{}},
 		{Method: get, Path: EngineJobsPath, Answer: EngineJobs{}},
 		{Method: post, Path: EngineOwnPath, Ask: EngineOwn{}, Answer: EngineFleets{}},
 		{Method: post, Path: EngineLetGoPath, Ask: EngineLetGo{}, Answer: EngineFleets{}},

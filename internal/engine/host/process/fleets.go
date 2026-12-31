@@ -29,6 +29,8 @@ type Fleets struct {
 
 	traces spec.EngineTraces // nil reads no log (log.go)
 
+	asking atomic.Int64 // the hooks' questions being answered (decide.go)
+
 	mu    sync.Mutex
 	owned map[string]spec.EngineFleet
 	env   map[string]map[string]string
