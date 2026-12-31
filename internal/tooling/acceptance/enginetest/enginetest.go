@@ -331,6 +331,35 @@ func AsServiceOf(t *testing.T, program, dir string, env map[string]string) (stop
 	return func() { p.Stop() }
 }
 
+// Database is the process and the build of the skein-database that answers on
+// env's state folder, program started for t where none runs.
+func Database(ctx context.Context, t *testing.T, program, dir string, env map[string]string) (pid int, build string) {
+	t.Helper()
+	state := stateOf(env)
+	_, held, err := databaseclient.Held(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !held {
+		clitest.StartOther(t, program, dir, env)
+	}
+	p := databaseclient.At(state)
+	defer p.Close()
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	for {
+		h, err := p.Health(ctx)
+		if err == nil {
+			return h.PID, h.Build
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("no skein-database answered: %v", err)
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+}
+
 // Running is the process id of the Engine that answers on env's state folder.
 func Running(t *testing.T, env map[string]string) int {
 	t.Helper()

@@ -22,7 +22,6 @@ import (
 	"github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-testkit"
 
-	"github.com/birdtable/skein/internal/adapters/databaseclient"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
@@ -201,10 +200,14 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 		refusedDown(t, when, call())
 	}
 
+	// databaseRuns is the process of the skein-database that answers, which is of's
 	databaseRuns := func(when string, of built) int {
 		t.Helper()
-		state := filepath.Join(env[clitest.VarState], "skein")
-		return databaseAnswers(ctx, t, when, state, of.version, func() { clitest.StartOther(t, installed.at("skein-database"), dir, env) })
+		pid, build := enginetest.Database(ctx, t, installed.at("skein-database"), dir, env)
+		if !strings.Contains(build, of.version) {
+			t.Errorf("%s, the skein-database that answers is %q, want %s", when, build, of.version)
+		}
+		return pid
 	}
 
 	replaced(ctx, t, env, func() { installed.put(t, halfDatabase(t, next.dir)) })
@@ -252,31 +255,6 @@ func fleetOf(t *testing.T, dir string, agents []string) {
 	}
 	if err := os.WriteFile(roster, []byte(more), 0o600); err != nil {
 		t.Fatal(err)
-	}
-}
-
-// databaseAnswers is the process of the skein-database that answers on state,
-// started by start where none holds the lock, once it says it is version's.
-func databaseAnswers(ctx context.Context, t *testing.T, when, state, version string, start func()) int {
-	t.Helper()
-	_, held, err := databaseclient.Held(state)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !held {
-		start()
-	}
-	p := databaseclient.At(state)
-	defer p.Close()
-	for {
-		h, err := p.Health(ctx)
-		if err == nil {
-			if !strings.Contains(h.Build, version) {
-				t.Errorf("%s, the skein-database that answers is %q, want %s", when, h.Build, version)
-			}
-			return h.PID
-		}
-		wait(ctx, t, when+", skein-database to answer: "+err.Error())
 	}
 }
 
@@ -474,8 +452,7 @@ func (p *programs) put(t *testing.T, from string) {
 	for _, name := range []string{"skein", "skein-engine", "skein-hook", "skein-database"} {
 		file, aside := p.at(name), p.aside(name)
 		runs := there(t, file)
-		src := filepath.Join(from, proc.LocalFileName(name))
-		b, err := os.ReadFile(src)
+		b, err := os.ReadFile(filepath.Join(from, proc.LocalFileName(name)))
 		switch {
 		case errors.Is(err, fs.ErrNotExist) && name == "skein-database":
 			if !runs {
@@ -484,10 +461,10 @@ func (p *programs) put(t *testing.T, from string) {
 			err = os.Rename(file, aside)
 		case err != nil:
 		case !runs:
-			writeProgram(t, src, file, b)
+			isolate.WriteProgram(t, file, b, 0o700)
 			continue
 		default:
-			writeProgram(t, src, file+".new", b)
+			isolate.WriteProgram(t, file+".new", b, 0o700)
 			err = filewrite.Swap(file, file+".new", aside)
 		}
 		if err != nil {
@@ -522,16 +499,6 @@ func there(t *testing.T, file string) bool {
 		t.Fatal(err)
 	}
 	return err == nil
-}
-
-// writeProgram writes b, src's bytes, to file, to run as src does.
-func writeProgram(t *testing.T, src, file string, b []byte) {
-	t.Helper()
-	fi, err := os.Stat(src)
-	if err != nil {
-		t.Fatal(err)
-	}
-	isolate.WriteProgram(t, file, b, fi.Mode().Perm())
 }
 
 // statesIn puts into states the state of every agent's object in v, by name.
