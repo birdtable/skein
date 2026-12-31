@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
@@ -44,5 +45,57 @@ func TestAPageReadsItsSlowLinesOnceOpened(t *testing.T) {
 			t.Errorf("it was read %d times, not %d", reads, want)
 		}
 		uitest.Run(uitest.ModelScreen(m), 80, 24, "esc")
+	}
+}
+
+// A page's delete row is chosen only after "Keep everything", which leaves the
+// page with nothing run; ↵ on the delete row runs its command, says how it
+// ended and reads the page again.
+//
+// What it costs when this fails: opening the page and pressing ↵ deletes
+// folders, or a delete can't be asked for.
+func TestAPagesDeleteRunsOnlyWhenChosen(t *testing.T) {
+	t.Parallel()
+	reads := 0
+	page := &MacPage{Edge: "212 GiB free", Slow: func(context.Context) []MacLine {
+		reads++
+		return []MacLine{{Text: "Keep everything", Keep: true}, {Text: "Delete 2 items in acme", Run: []string{"prune", "--yes"}}}
+	}}
+	h := &recordingHand{dids: []Did{{OK: true, Says: "pruned, 1 GiB freed"}}}
+	m := New(widgets.Look{Plain: true}).Reading(t.Context(), func(context.Context, bool) World { return fourFleets() }).
+		ReadingMac(func(context.Context) []MacRow { return []MacRow{{Name: "Disk", Page: page}} }).Showing(fourFleets()).Acting(h)
+	s := uitest.ModelScreen(m)
+	open := func() {
+		t.Helper()
+		uitest.Run(s, 80, 24, "m")
+		m.Update(macMsg{opening: m.macOpening, rows: []MacRow{{Name: "Disk", Page: page}}})
+		read := pressed(m)
+		if read == nil {
+			t.Fatalf("opening the page reads nothing:\n%s", m.View())
+		}
+		m.Update(read())
+	}
+	open()
+	has(t, m.View(), "▌› Keep everything", "↵  keep everything")
+	uitest.Run(s, 80, 24, "enter")
+	if len(h.ran) != 0 || m.macPage != "" {
+		t.Fatalf("keeping everything ran %q on %q", h.ran, m.macPage)
+	}
+	uitest.Run(s, 80, 24, "esc")
+	open()
+	has(t, uitest.Run(s, 80, 24, "down").Frame, "▌› Delete 2 items in acme", "↵  delete")
+	run := pressed(m)
+	if run == nil {
+		t.Fatalf("↵ on the delete runs nothing:\n%s", m.View())
+	}
+	has(t, m.View(), "Deleting…")
+	again := m.Update(run())
+	if again == nil {
+		t.Fatal("the page is not read again")
+	}
+	m.Update(again())
+	has(t, m.View(), "Pruned, 1 GiB freed", "Keep everything")
+	if !slices.Equal(h.ran, []string{"prune --yes"}) || reads != 3 {
+		t.Errorf("it ran %q and read %d times", h.ran, reads)
 	}
 }
