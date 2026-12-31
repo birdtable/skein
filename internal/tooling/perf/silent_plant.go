@@ -1,7 +1,7 @@
 package perf
 
 // The silent budget's plants: a regression built into a real Engine and its
-// worker, so the hosted run shows each limit goes red on one, and not only
+// skein-database, so the hosted run shows each limit goes red on one, and not only
 // that a judge would. The run is the acceptance case
 // TestTheSilentBudgetRedsAPlantedRegression.
 

@@ -121,7 +121,7 @@ checks.
 What a quiet fleet costs while nothing happens in it: CPU at rest, wake-ups, processes per tool
 call, rows an hour and memory. Each figure's limit and the design's target are in
 `internal/tooling/perf/silent.json`. The hosted budget run (`ci:budget` on a pull request, or
-`gh workflow run budget-run.yml`) measures them on a real Engine over ten minutes, prints the table
+`gh workflow run budget-run.yml`) measures them on a real Engine and its skein-database over ten minutes, a row for each process, prints the table
 in the job summary and fails on a figure over its limit. A figure with no limit is printed and not
 held; a table with no limit of its own is held to `*`, no row at all. `agent_shown`, what a screen
 shows of each agent, is written over in place and gains no row by it, so its figure is the values
@@ -137,7 +137,7 @@ held`, naming the CPU, and the run is not red for it: add the model once a run o
 CPU that could not be read is red. Wake-ups are a count, which moves less with the machine, and like
 every other figure they have one limit on any CPU.
 
-The same run then builds a regression into skein-engine
+The same run then builds a regression into skein-engine and skein-database
 (`internal/tooling/acceptance/testdata/silentplant.go.txt`, by `go build -overlay`) and fails where
 a limit lets it through. A limit raised past what the plant adds is red there. A change smaller than
 the room between a figure and its limit passes: one more wake-up a second does, on an Engine that

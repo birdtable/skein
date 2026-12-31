@@ -1,8 +1,8 @@
 // The silent budget's planted regression, a .txt so that nothing builds it but
 // TestTheSilentBudgetRedsAPlantedRegression, through an overlay that puts it
-// in cmd/skein-engine and in cmd/skein, whose commands it leaves alone. In the
-// Engine it works 5 ms each second, wakes 200 times a second, holds memory past
-// the design's target, and each 10 seconds writes a ledger line and what a
+// in cmd/skein-engine and in cmd/skein-database. In each it works 5 ms each
+// second, wakes 200 times a second and holds memory past the design's target.
+// In the Engine it also writes, each 10 seconds, a ledger line and what a
 // screen shows of one agent, which gains its table no row. What each adds
 // is silentPlants' (silentbudget_test.go), and the two say the same numbers.
 package main
@@ -10,6 +10,7 @@ package main
 import (
 	"context"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/birdtable/go-proc/proc"
@@ -24,7 +25,7 @@ import (
 var silentHeld []byte
 
 func init() {
-	if len(os.Args) > 1 { // --version, or any command of skein's
+	if slices.Contains(os.Args[1:], "--version") { // no more than its answer: skein-database's flags are its start's
 		return
 	}
 	silentHeld = make([]byte, 320<<20)
@@ -43,6 +44,9 @@ func init() {
 		for range time.Tick(5 * time.Millisecond) { // it wakes, and does nothing
 		}
 	}()
+	if name != spec.EngineProgram {
+		return
+	}
 	go func() {
 		for range time.Tick(10 * time.Second) {
 			d, err := dirs.ReadHere(os.Getenv)

@@ -57,11 +57,11 @@ func TestTheMemoryFiguresRedOnAHeldCopyOfTheRowsAndPassQuiet(t *testing.T) {
 	}
 
 	unread := func(int) (PidRead, error) { return PidRead{MemoryUnread: "the system gave no footprint"}, nil }
-	figs, err := SampleMemory(SilentMemoryIdle, watched, unread)
+	figs, err := SampleMemory(SilentMemory, watched, unread)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := CheckSilent(figs, SilentLimits{SilentMemoryIdle: {"engine": {Limit: &most}}}); len(got) != 1 || !strings.Contains(got[0], unreadCell) {
+	if got := CheckSilent(figs, SilentLimits{SilentMemory: {"engine": {Limit: &most}}}); len(got) != 1 || !strings.Contains(got[0], unreadCell) {
 		t.Errorf("an unread figure with a limit: %q", got)
 	}
 	if got := CheckSilent(figs, nil); len(got) != 0 {
