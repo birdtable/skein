@@ -35,52 +35,59 @@ const keptBefore = 2
 // fails the copy takes the database's place again, so the skein that wrote it
 // still opens it.
 func openLive(ctx context.Context, path string, share spec.DatabaseShare, sc scope, all []migrate.Step) (*sql.DB, *preparing, error) {
-	_, serr := os.Stat(path)
-	if serr != nil && !errors.Is(serr, fs.ErrNotExist) {
-		return nil, nil, serr
+	kept, err := keptFirst(ctx, path, share, len(all))
+	if err != nil {
+		return nil, nil, err
 	}
 	db, hot, err := connectHot(ctx, path, share)
 	if err != nil {
 		return nil, nil, err
 	}
-	var kept string
-	if serr == nil {
-		at, holds, err := versionOf(ctx, db)
-		if err != nil {
+	if err := makeLive(ctx, db, sc, all); err != nil {
+		if kept == "" {
 			return nil, nil, errors.Join(err, db.Close())
 		}
-		if holds && at < len(all) {
-			if err := closeBounded(path, hot.within(), db); err != nil {
-				return nil, nil, fmt.Errorf("close it for a copy before it is stepped: %w", err)
-			}
-			if kept, err = keepBefore(path, at); err != nil {
-				return nil, nil, fmt.Errorf("it is at record version %d and was not stepped to %d, as it could not be copied first: %w", at, len(all), err)
-			}
-			if db, hot, err = connectHot(ctx, path, share); err != nil {
-				return nil, nil, err
-			}
-		}
+		return nil, nil, undone(kept, path, err, closeBounded(path, hot.within(), db))
 	}
-	err = makeLive(ctx, db, sc, all)
-	if err == nil {
-		if kept != "" {
-			err = dropBefore(path)
-		}
-		if err == nil {
-			return db, hot, nil
-		}
-		return nil, nil, errors.Join(err, db.Close())
+	return db, hot, nil
+}
+
+// keptFirst is the copy it kept of the database at path, "" where none is
+// there or it has no step to take up to last. The database is closed again.
+func keptFirst(ctx context.Context, path string, share spec.DatabaseShare, last int) (string, error) {
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	} else if err != nil {
+		return "", err
 	}
-	if kept == "" {
-		return nil, nil, errors.Join(err, db.Close())
+	db, hot, err := connectHot(ctx, path, share)
+	if err != nil {
+		return "", err
 	}
-	if cerr := closeBounded(path, hot.within(), db); errors.Is(cerr, spec.ErrNotClosed) {
-		return nil, nil, errors.Join(err, cerr, fmt.Errorf("the database as it was is at %s", kept))
+	at, holds, err := versionOf(ctx, db)
+	if err := errors.Join(err, closeBounded(path, hot.within(), db)); err != nil {
+		return "", err
 	}
-	if perr := putBefore(kept, path); perr != nil {
-		return nil, nil, errors.Join(err, fmt.Errorf("the database as it was is at %s, and could not be put back: %w", kept, perr))
+	if !holds || at >= last {
+		return "", nil
 	}
-	return nil, nil, fmt.Errorf("the database was put back as it was before the step: %w", err)
+	kept, err := keepBefore(path, at)
+	if err != nil {
+		return "", fmt.Errorf("it is at record version %d and was not stepped to %d, as it could not be copied first: %w", at, last, err)
+	}
+	return kept, nil
+}
+
+// undone puts kept back in the place of the database at path, whose step
+// failed with why and whose close with closed, and is what to say of it.
+func undone(kept, path string, why, closed error) error {
+	if errors.Is(closed, spec.ErrNotClosed) {
+		return errors.Join(why, closed, fmt.Errorf("the database as it was is at %s", kept))
+	}
+	if err := putBefore(kept, path); err != nil {
+		return errors.Join(why, fmt.Errorf("the database as it was is at %s, and could not be put back: %w", kept, err))
+	}
+	return fmt.Errorf("the database was put back as it was before the step: %w", why)
 }
 
 // versionOf is the record version db is at, 0 for one from before versions,
@@ -101,8 +108,9 @@ func versionOf(ctx context.Context, db *sql.DB) (at int, holds bool, err error) 
 }
 
 // keepBefore copies the closed database at path, at version at, beside itself,
-// over an older copy of the same version. A log still there holds writes the
-// file does not, so then nothing is copied.
+// over an older copy of the same version, and removes the copies past
+// keptBefore. A log still there holds writes the file does not, so then
+// nothing is copied.
 func keepBefore(path string, at int) (kept string, err error) {
 	if _, err := os.Lstat(path + ".wal"); err == nil {
 		return "", fmt.Errorf("its log %s.wal is still there after its close", path)
@@ -115,7 +123,10 @@ func keepBefore(path string, at int) (kept string, err error) {
 	}
 	defer func() { err = errors.Join(err, f.Close()) }()
 	kept = path + beforeStep + strconv.Itoa(at)
-	return kept, atomicfile.FileFrom(kept, f, atomicfile.Mode(0o600))
+	if err := atomicfile.FileFrom(kept, f, atomicfile.Mode(0o600)); err != nil {
+		return "", err
+	}
+	return kept, dropBefore(path)
 }
 
 // putBefore gives the copy kept the place of the closed database at path. The
