@@ -17,6 +17,7 @@ import (
 	"github.com/birdtable/go-sql/migrate"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -201,9 +202,42 @@ func TestThisBuildHasTheRecordsStepsAlone(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := map[scope]int{fleetScope: 4, machineScope: 5}[sc]
+		want := map[scope]int{fleetScope: 5, machineScope: 5}[sc]
 		if stepsBuilt != "" || len(all) != want {
 			t.Errorf("this build linked stepsBuilt %q and has %d steps, want none linked and %d", stepsBuilt, len(all), want)
 		}
+	}
+}
+
+// A fleet's database stepped by a skein before the pane was stored gets the
+// pane's columns, keeps its rows, and holds a pane told after.
+//
+// What it costs when this fails: a fleet made before this release sends no
+// row again, since the columns are only in a database made new.
+func TestADatabaseWithNoPaneGetsItsColumns(t *testing.T) {
+	t.Parallel()
+	dirs := paths.Dirs{State: isolate.TempDir(t)}
+	f := openShown(t, dirs)
+	f.show(t, spec.AgentShown{Agent: "hub", Need: &spec.ShownNeed{Need: "permission"}})
+	if err := f.w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	p, err := dirs.FleetDatabase("acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	older := []string{"DELETE FROM " + migrate.Table + " WHERE version >= 5"}
+	for _, c := range []string{"pane", "pane_exit", "pane_why", "pane_started", "pane_at"} {
+		older = append(older, "ALTER TABLE "+agentShownTable+" DROP COLUMN "+c)
+	}
+	raw(t, p, older...)
+
+	again := openShown(t, dirs)
+	if hub := shownOf(t, again.w)["hub"]; hub.Need == nil || hub.Need.Need != "permission" || hub.Pane != nil {
+		t.Errorf("after the step hub is shown as %+v, want what it had and no pane", hub)
+	}
+	again.show(t, wholeShown("hub", at0(t)))
+	if hub := shownOf(t, again.w)["hub"]; hub.Pane == nil || hub.Pane.Pane != spec.PaneGone || hub.Pane.Exit == nil {
+		t.Errorf("a pane told after the step is held as %+v", hub.Pane)
 	}
 }

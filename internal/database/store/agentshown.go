@@ -19,18 +19,21 @@ var _ spec.ShownAgents = (*Writer)(nil)
 const agentShownTable = spec.MovedAgentShown
 
 const shownColumns = `agent, state, state_why, state_note, state_asks, state_source, state_since, state_at,
-	context_used, context_limit, context_why, context_at, dirty, unpushed, work_why, work_at, need, need_why, need_at`
+	context_used, context_limit, context_why, context_at, dirty, unpushed, work_why, work_at, need, need_why, need_at,
+	pane, pane_exit, pane_why, pane_started, pane_at`
 
 const shownRead = `SELECT ` + shownColumns + ` FROM agent_shown WHERE project = ? ORDER BY agent`
 
 const shownPut = `INSERT INTO agent_shown (project, ` + shownColumns + `)
-	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	ON CONFLICT (project, agent) DO UPDATE SET state = excluded.state, state_why = excluded.state_why,
 	state_note = excluded.state_note, state_asks = excluded.state_asks, state_source = excluded.state_source,
 	state_since = excluded.state_since, state_at = excluded.state_at, context_used = excluded.context_used,
 	context_limit = excluded.context_limit, context_why = excluded.context_why, context_at = excluded.context_at,
 	dirty = excluded.dirty, unpushed = excluded.unpushed, work_why = excluded.work_why, work_at = excluded.work_at,
-	need = excluded.need, need_why = excluded.need_why, need_at = excluded.need_at`
+	need = excluded.need, need_why = excluded.need_why, need_at = excluded.need_at,
+	pane = excluded.pane, pane_exit = excluded.pane_exit, pane_why = excluded.pane_why,
+	pane_started = excluded.pane_started, pane_at = excluded.pane_at`
 
 // ShowAgents is spec.ShownAgents's, one transaction for all of shown. Each
 // agent whose row it wrote is announced by name, and no other.
@@ -136,11 +139,12 @@ func agentsShown(ctx context.Context, q interface {
 // told yet.
 func scanShown(rows *sql.Rows) (spec.AgentShown, error) {
 	var agent string
-	var state, stateWhy, note, asks, source, contextWhy, workWhy, need, needWhy sql.NullString
-	var since, stateAt, contextAt, workAt, needAt sql.NullTime
-	var used, limit, dirty, unpushed sql.NullInt64
+	var state, stateWhy, note, asks, source, contextWhy, workWhy, need, needWhy, pane, paneWhy sql.NullString
+	var since, stateAt, contextAt, workAt, needAt, paneStarted, paneAt sql.NullTime
+	var used, limit, dirty, unpushed, exit sql.NullInt64
 	if err := rows.Scan(&agent, &state, &stateWhy, &note, &asks, &source, &since, &stateAt,
-		&used, &limit, &contextWhy, &contextAt, &dirty, &unpushed, &workWhy, &workAt, &need, &needWhy, &needAt); err != nil {
+		&used, &limit, &contextWhy, &contextAt, &dirty, &unpushed, &workWhy, &workAt, &need, &needWhy, &needAt,
+		&pane, &exit, &paneWhy, &paneStarted, &paneAt); err != nil {
 		return spec.AgentShown{}, err
 	}
 	s := spec.AgentShown{Agent: agent}
@@ -156,6 +160,9 @@ func scanShown(rows *sql.Rows) (spec.AgentShown, error) {
 	}
 	if needAt.Valid {
 		s.Need = &spec.ShownNeed{Need: need.String, Why: needWhy.String, At: timeOf(needAt)}
+	}
+	if paneAt.Valid {
+		s.Pane = &spec.ShownPane{Pane: pane.String, Exit: countOf(exit), Why: paneWhy.String, Started: timeOf(paneStarted), At: timeOf(paneAt)}
 	}
 	return s, nil
 }
@@ -178,9 +185,14 @@ func shownValues(s spec.AgentShown) []any {
 	if s.Need != nil {
 		n = *s.Need
 	}
+	var p spec.ShownPane
+	if s.Pane != nil {
+		p = *s.Pane
+	}
 	return []any{s.Agent, null(st.State), null(st.Why), null(st.Note), null(st.Asks), null(st.Source), nullTime(st.Since), nullTime(st.At),
 		nullCount(c.Used), sql.NullInt64{Int64: int64(c.Limit), Valid: c.Limit > 0}, null(c.Why), nullTime(c.At),
-		nullCount(wk.Dirty), nullCount(wk.Unpushed), null(wk.Why), nullTime(wk.At), null(n.Need), null(n.Why), nullTime(n.At)}
+		nullCount(wk.Dirty), nullCount(wk.Unpushed), null(wk.Why), nullTime(wk.At), null(n.Need), null(n.Why), nullTime(n.At),
+		null(p.Pane), nullCount(p.Exit), null(p.Why), nullTime(p.Started), nullTime(p.At)}
 }
 
 // nullCount is n as a column takes it, NULL for unread.

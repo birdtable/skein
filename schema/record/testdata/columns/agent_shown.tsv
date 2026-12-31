@@ -19,3 +19,8 @@ work_at	time	yes	0
 need	text	yes	0
 need_why	text	yes	0
 need_at	time	yes	0
+pane	text	yes	0
+pane_exit	integer	yes	0
+pane_why	text	yes	0
+pane_started	time	yes	0
+pane_at	time	yes	0

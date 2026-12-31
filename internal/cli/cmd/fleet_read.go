@@ -8,6 +8,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/app/standdowns"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state"
@@ -51,8 +52,13 @@ func (r reading) Listing(ctx context.Context, observed map[string]plan.Observed,
 			rep.Agents[i].State, rep.Agents[i].Why, rep.Agents[i].gone = string(contract.Unknown), "no config home could be read: "+strings.Join(l.Unread, "; "), false
 		}
 	}
+	for i := range rep.Agents {
+		// an old "held" must not outlive a session that ran since
+		rep.Agents[i].pane = &spec.ShownPane{Why: "its state was read without its pane"}
+	}
 	for _, a := range panesToRead(&rep) {
 		hold, err := loop.PaneOf(observed[a.Name], listErr)
+		a.pane = observe.ShownPane(hold, err, a.started)
 		markPane(a, hold, err)
 	}
 	blind(&rep, l.NoList)

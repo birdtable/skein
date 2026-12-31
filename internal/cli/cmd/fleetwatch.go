@@ -283,10 +283,15 @@ func reread(ctx context.Context, fl *crew) *crew {
 // [engine] safety_round where it is set, plan.NoFloor where it is off, and
 // else the roster's [sweep] every.
 func safetyEvery(fl *crew) time.Duration {
-	every, set := machineOf(fl.Tree.Machine).Engine.SafetyRounds()
+	return safetyOf(machineOf(fl.Tree.Machine).Engine, fl.Roster)
+}
+
+// safetyOf is safetyEvery of the roster f on the machine whose [engine] e is.
+func safetyOf(e roster.Engine, f *roster.Formation) time.Duration {
+	every, set := e.SafetyRounds()
 	switch {
 	case !set:
-		return fl.Roster.SweepEvery()
+		return f.SweepEvery()
 	case every == 0:
 		return plan.NoFloor
 	}

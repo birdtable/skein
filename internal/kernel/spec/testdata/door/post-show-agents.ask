@@ -25,3 +25,9 @@ shown[].need *spec.ShownNeed omitempty
 shown[].need.need string
 shown[].need.why string omitempty
 shown[].need.at time.Time omitzero
+shown[].pane *spec.ShownPane omitempty
+shown[].pane.pane string omitempty
+shown[].pane.exit *int omitempty
+shown[].pane.why string omitempty
+shown[].pane.started time.Time omitzero
+shown[].pane.at time.Time omitzero

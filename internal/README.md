@@ -35,7 +35,9 @@ If you're looking for something, start here.
                  through spec.EngineRows, keeping only what it last sent;
                  Shown sends what a screen shows of each agent (spec.AgentShown) the same
                  way: one message a round, of the agents that moved, and none where none did,
-                 with an agent's unsaved work as its last turn's end, or a stop, read it;
+                 with an agent's unsaved work as its last turn's end, or a stop, read it, and
+                 its pane as the round's launcher said it, which status reads in place of
+                 asking the launcher;
                  hookask/, a hook's question to skein-engine, shared by skein's own hook and
                  the small hook program (cmd/skein-hook): who the session is, each entry's
                  budget, the ask through a restart, and an unanswered ask handed to skein
