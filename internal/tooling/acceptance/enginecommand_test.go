@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // The Command call, through the built programs: a person's skein engine
@@ -26,7 +27,7 @@ import (
 func TestEngineStopIsACommandTheRunningEngineApplies(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
-	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine records its socket there
+	env[clitest.VarState] = testkit.ShortDir(t) // the Engine records its socket there
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	engine, _ := engineUp(ctx, t, installedEngine(t, nil), dir, env)
@@ -59,14 +60,14 @@ func TestAPersonsParkIsAppliedByTheEnginesWorker(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
+	pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1"))
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	keptByTheEngine(t, dir, env, run)
-	client := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
+	client := engineclient.AtSocket(filepath.Join(env[clitest.VarState], "skein"))
 	// the worker asks for its Commands from its start, and its round starts
 	// builder, which the Engine then holds a row for
 	for {

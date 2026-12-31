@@ -30,7 +30,7 @@ func TestToolCallsAndSendsOutwaitAPlannedRestart(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1")
+	folder := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1")
 	pushed(t, folder)
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
@@ -51,7 +51,7 @@ func TestToolCallsAndSendsOutwaitAPlannedRestart(t *testing.T) {
 	if bash, send := calls(); bash.Code != 0 || strings.Contains(bash.Out(), "deny") || !postedID.MatchString(send.Out()) {
 		t.Fatalf("with the Engine up: the Bash call exit %d, the send exit %d:\n%s\n%s", bash.Code, send.Code, bash.Out(), send.Out())
 	}
-	state := filepath.Join(env["XDG_STATE_HOME"], "skein")
+	state := filepath.Join(env[clitest.VarState], "skein")
 	stop()
 	for name, mark := range map[string]func() error{
 		"no mark": func() error { return engineclient.ClearRestart(state) },

@@ -70,7 +70,7 @@ func TestBadRosterErrors(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		env := map[string]string{"XDG_CONFIG_HOME": filepath.Join(root, "xdg"), "XDG_STATE_HOME": t.TempDir()}
+		env := map[string]string{clitest.VarConfig: filepath.Join(root, "xdg"), clitest.VarState: t.TempDir()}
 		r := clitest.Run(t, env, "fleet", "check", "--file", roster)
 		clean := func(s string) string { return strings.ReplaceAll(banner.ReplaceAllString(s, ""), root, "$ROOT") }
 		fmt.Fprintf(&table, "=== %d. %s (%s)\nexit %d\n--- stdout\n%s--- stderr\n%s", i+1, c.name, orNone(c.file), r.Code, clean(r.Stdout), clean(r.Stderr))

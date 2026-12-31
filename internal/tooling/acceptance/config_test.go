@@ -29,7 +29,7 @@ import (
 func TestTheAcmeTreeThroughTheBinary(t *testing.T) {
 	t.Parallel()
 	roster := acmeset.Roster("acme")
-	env := map[string]string{"XDG_CONFIG_HOME": acmeset.ConfigHome(), "XDG_STATE_HOME": t.TempDir()}
+	env := map[string]string{clitest.VarConfig: acmeset.ConfigHome(), clitest.VarState: t.TempDir()}
 	for _, c := range []struct {
 		golden string
 		args   []string

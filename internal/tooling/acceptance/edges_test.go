@@ -69,7 +69,7 @@ func TestEveryFakeCallIsAnEdge(t *testing.T) {
 	}
 	notifyAt(t, env, posts.url)
 	routeToOperator(t, filepath.Join(dir, "skein.toml"))
-	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
+	agents := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "builder-1"))
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
@@ -85,7 +85,7 @@ func TestEveryFakeCallIsAnEdge(t *testing.T) {
 	// the start, and an edge its worker still held would be lost with it (R9).
 	enginetest.Settled(t, env)
 	keptByTheEngine(t, dir, env, run)
-	engine := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
+	engine := engineclient.AtSocket(filepath.Join(env[clitest.VarState], "skein"))
 	notified := func() bool {
 		rows, err := engine.EventsOfKind(t.Context(), "tidy", spec.SpoolNotified, time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
 		return err == nil && len(rows) > 0
@@ -289,7 +289,7 @@ func ntfyFake(t *testing.T) *ntfyPosts {
 // notifyAt points machine.toml's operator channel at url.
 func notifyAt(t *testing.T, env map[string]string, url string) {
 	t.Helper()
-	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
+	mt := filepath.Join(env[clitest.VarConfig], "skein", "machine.toml")
 	if err := os.MkdirAll(filepath.Dir(mt), 0o700); err != nil {
 		t.Fatal(err)
 	}

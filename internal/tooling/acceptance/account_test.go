@@ -26,7 +26,7 @@ func twoHomes(t *testing.T) (root, office string, env map[string]string, run fun
 	}
 	env["SKEIN_CSWAP_DIR"] = cswap
 	office, spare := clitest.SignedIn(t, t.TempDir()), clitest.SignedIn(t, t.TempDir())
-	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
+	mt := filepath.Join(env[clitest.VarConfig], "skein", "machine.toml")
 	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
 	body := "[accounts]\nhomes = [{ label = \"office\", dir = \"" + office + "\", account = \"1\" }, { label = \"spare\", dir = \"" + spare + "\" }]\n\n[guards]\naccount = false\n"
 	if err := os.WriteFile(mt, enginetest.Machine(body), 0o600); err != nil {
@@ -35,7 +35,7 @@ func twoHomes(t *testing.T) (root, office string, env map[string]string, run fun
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
+	pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -101,7 +101,7 @@ func TestAnAutoAgentStartsInTheDefaultHome(t *testing.T) {
 	t.Parallel()
 	_, _, env, run := twoHomes(t)
 	env["CLAUDE_CONFIG_DIR"] = ""
-	env["HOME"] = clitest.SignedIn(t, t.TempDir())
+	env[clitest.VarHome] = clitest.SignedIn(t, t.TempDir())
 	r := run("fleet", "start", "-n")
 	if r.Code != 0 || !strings.Contains(r.Out(), "would start      builder-1  declared, not running; fresh: it has no session yet  · home default (work)") {
 		t.Fatalf("plan: exit %d:\n%s", r.Code, r.Out())
@@ -128,7 +128,7 @@ func TestStartAndRunNameTheHomeAsPlanDoes(t *testing.T) {
 	t.Parallel()
 	_, _, env, run := twoHomes(t)
 	env["CLAUDE_CONFIG_DIR"] = ""
-	env["HOME"] = clitest.SignedIn(t, t.TempDir())
+	env[clitest.VarHome] = clitest.SignedIn(t, t.TempDir())
 	want := "· home default (work)"
 	if r := run("agent", "start", "builder-1", "--dry-run"); !strings.Contains(r.Out(), "would start      builder-1  declared, not running; fresh: it has no session yet  "+want) {
 		t.Errorf("start: exit %d:\n%s", r.Code, r.Out())
@@ -205,8 +205,8 @@ func TestPastLimitStartsAHeldAgentAndTheLedgerSaysSo(t *testing.T) {
 	_, _, env, run := twoHomes(t)
 	fullAccounts(t, env)
 	env["CLAUDE_CONFIG_DIR"] = ""
-	env["HOME"] = clitest.SignedIn(t, t.TempDir())
-	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
+	env[clitest.VarHome] = clitest.SignedIn(t, t.TempDir())
+	mt := filepath.Join(env[clitest.VarConfig], "skein", "machine.toml")
 	if err := os.WriteFile(mt, enginetest.Machine("[guards]\naccount = true\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +247,7 @@ func TestAccountFlagPutsAStartOnThatHome(t *testing.T) {
 	t.Parallel()
 	_, office, env, run := twoHomes(t)
 	env["CLAUDE_CONFIG_DIR"] = ""
-	env["HOME"] = t.TempDir()
+	env[clitest.VarHome] = t.TempDir()
 	if r := run("agent", "start", "builder-1", "--account", "ghost"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "no config home is that account") {
 		t.Errorf("an unknown label: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -279,8 +279,8 @@ func TestAQueuedAccountStartKeepsItsHomeThroughTheRelease(t *testing.T) {
 	_, office, env, run := twoHomes(t)
 	fullAccounts(t, env)
 	env["CLAUDE_CONFIG_DIR"] = ""
-	env["HOME"] = t.TempDir()
-	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
+	env[clitest.VarHome] = t.TempDir()
+	mt := filepath.Join(env[clitest.VarConfig], "skein", "machine.toml")
 	body, err := os.ReadFile(mt)
 	if err != nil {
 		t.Fatal(err)

@@ -22,8 +22,8 @@ func readerFleet(t *testing.T, cswap string) (map[string]string, func(args ...st
 		env["SKEIN_CSWAP_DIR"] = filepath.Join(t.TempDir(), "no-cswap")
 	}
 	env["CLAUDE_CONFIG_DIR"] = ""
-	env["HOME"] = clitest.SignedIn(t, t.TempDir())
-	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
+	env[clitest.VarHome] = clitest.SignedIn(t, t.TempDir())
+	mt := filepath.Join(env[clitest.VarConfig], "skein", "machine.toml")
 	if err := os.WriteFile(mt, enginetest.Machine("[guards]\naccount = true\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
