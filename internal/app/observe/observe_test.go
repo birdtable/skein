@@ -46,13 +46,7 @@ func init() { //nolint:gochecknoinits // registry: wired once, as cmd/skein wire
 
 // statusDrift is status's side of observed.Drift, as internal/cli/cmd sets
 // it; that package's own same-answer test runs the command.
-var statusDrift = observed.Drift{BoundRuns: true, AdoptedDown: true, DeadUnlogged: true, //nolint:gochecknoglobals // a fixed value the tests read
-	Count: func(n int) string {
-		if n == 1 {
-			return "1 session record"
-		}
-		return fmt.Sprintf("%d session records", n)
-	}}
+var statusDrift = observed.Drift{BoundRuns: true, AdoptedDown: true, DeadUnlogged: true} //nolint:gochecknoglobals // a fixed value the tests read
 
 type answer struct {
 	state contract.State
@@ -120,9 +114,9 @@ func TestStatusAndTheViewAgree(t *testing.T) { //nolint:paralleltest // serial: 
 			files:  map[string]string{"4400.json": record(livePID, "busy"), "4401.json": record(otherPID, "idle")},
 			status: answer{contract.Unknown, "2 sessions match this agent"}, view: answer{contract.Unknown, "2 sessions match this agent"}},
 		{name: "unreadable record",
-			files: map[string]string{"4400.json": "not a record"}, pin: "Count",
+			files:  map[string]string{"4400.json": "not a record"},
 			status: answer{contract.Unknown, "1 session record here could not be read, and may be this agent's"},
-			view:   answer{contract.Unknown, "1 session records here could not be read, and may be this agent's"}},
+			view:   answer{contract.Unknown, "1 session record here could not be read, and may be this agent's"}},
 	} {
 		t.Run(s.name, func(t *testing.T) {
 			cfg := readtest.Config(t)

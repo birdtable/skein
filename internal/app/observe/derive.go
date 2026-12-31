@@ -6,6 +6,7 @@ import (
 	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/domain/words"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -30,11 +31,7 @@ func Derive(a observed.Agent, p observed.Project, alive spec.Liveness, d observe
 		ans.BoundRuns = true
 	case n == 0 && p.Unreadable > 0:
 		// A record that could not be read could be this agent's.
-		count := fmt.Sprintf("%d session records", p.Unreadable)
-		if d.Count != nil {
-			count = d.Count(p.Unreadable)
-		}
-		ans.Derived = contract.Derived{State: contract.Unknown, Why: count + " here could not be read, and may be this agent's"}
+		ans.Derived = contract.Derived{State: contract.Unknown, Why: words.RecordsUnread(p.Unreadable)}
 	case n == 1:
 		rd := a.Records[0]
 		f := state.Facts{Record: &rd, Alive: a.Alive, HasTurn: a.HasTurn, EverRan: spec.Yes, Held: a.Held, Queued: a.Queued, Hook: a.Hook}
