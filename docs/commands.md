@@ -168,7 +168,9 @@ naming the backup's time, and check the history's chain. An agent kept from star
 databases, by a person's stop or by skein, is so in the restored one, and the `gap` line names
 those of the replaced one; where that one can't be read the line says so, and an agent stopped
 since the backup may start again. The backup's copies of approvals are left out, since one may be
-spent by now, and the next line of the history says so. `skein data restore --machine-db` does the same
+spent by now, and the next line of the history says so. What the backup still had queued is set aside,
+so it is no longer shown or counted as waiting: the `gap` line names each, `skein data restore` prints that line, and
+a round queues again each start the fleet still needs. `skein data restore --machine-db` does the same
 for the machine's own database, which holds no history and no holds, so there is no `gap` line and no
 chain to check. Only a person applies a restore.
 

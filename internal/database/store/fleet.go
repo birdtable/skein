@@ -241,3 +241,9 @@ func doneQueued(ctx context.Context, tx *sql.Tx, project, agent string) error {
 		WHERE project = ? AND agent = ? AND state = 'held'`, project, agent)
 	return err
 }
+
+// doneOpen marks every row of project's queue done, whatever state it is in.
+func doneOpen(ctx context.Context, tx *sql.Tx, project string) error {
+	_, err := tx.ExecContext(ctx, `UPDATE queue SET state = 'done' WHERE project = ? AND state <> 'done'`, project)
+	return err
+}

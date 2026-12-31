@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: after `skein data restore`, what was queued when the backup was made is no longer shown or counted as waiting. The `gap` line in the fleet's history names each piece with its agent and when it was queued, and the command prints that line. A round queues again each start the fleet still needs.
+time: 2026-12-31T13:50:00Z

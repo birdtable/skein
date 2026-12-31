@@ -14,7 +14,6 @@ import (
 
 	"github.com/birdtable/skein/internal/database/store"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // Restore puts backup, which must be one of the fleet name's own, in the
@@ -37,25 +36,33 @@ func (d Databases) Restore(ctx context.Context, name, backup string) (string, er
 	if err != nil {
 		return "", err
 	}
-	return store.RestoreFleet(ctx, store.FleetRestore{Project: name, Machine: d.Host, Backup: backup, Path: path, At: time.Now()}, func(held []spec.StopHold, unread error) ([]byte, error) {
-		return d.gapLine(name, found[i].At, held, unread)
+	return store.RestoreFleet(ctx, store.FleetRestore{Project: name, Machine: d.Host, Backup: backup, Path: path, At: time.Now()}, func(done store.Restored) ([]byte, error) {
+		return d.gapLine(name, found[i].At, done)
 	})
 }
 
 // gapLine is the line of this machine's chain that says project was restored
-// from a backup taken at taken, and which agents the replaced database held
-// down, held here too, or why that is unread.
-func (d Databases) gapLine(project string, taken time.Time, held []spec.StopHold, unread error) ([]byte, error) {
+// from a backup taken at taken: which agents the replaced database kept from
+// starting, kept so here too, or why that is unread, and what the backup
+// still had to do, set aside.
+func (d Databases) gapLine(project string, taken time.Time, done store.Restored) ([]byte, error) {
 	reason := "restored from the backup of " + taken.UTC().Format(time.RFC3339) + ": what was written since is not in this record"
 	switch {
-	case unread != nil:
-		reason += fmt.Sprintf("; the agents stopped since are unread, so one of them may start again: %v", unread)
-	case len(held) > 0:
-		agents := make([]string, len(held))
-		for i, h := range held {
+	case done.Unread != nil:
+		reason += fmt.Sprintf("; the agents stopped since are unread, so one of them may start again: %v", done.Unread)
+	case len(done.Held) > 0:
+		agents := make([]string, len(done.Held))
+		for i, h := range done.Held {
 			agents[i] = h.Agent
 		}
 		reason += "; still kept from starting, as in the replaced database: " + strings.Join(agents, ", ")
+	}
+	if len(done.Aside) > 0 {
+		work := make([]string, len(done.Aside))
+		for i, q := range done.Aside {
+			work[i] = fmt.Sprintf("%s %s (queued %s)", q.Action, q.Agent, q.CreatedAt.UTC().Format(time.RFC3339))
+		}
+		reason += "; queued in the backup and set aside, not done: " + strings.Join(work, ", ")
 	}
 	return json.Marshal(ledger.Line{Machine: d.Host, At: time.Now().UTC(), Project: project, Action: ledger.Gap, By: cmp.Or(d.By, "engine"), Reason: reason})
 }

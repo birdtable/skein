@@ -96,6 +96,27 @@ func Since(ctx context.Context, door spec.EngineLedger, project string, at time.
 	return n, nil
 }
 
+// Gap is the reason of the last gap line of project's ledger, every
+// machine's, written at or after at, as the Engine reads it through door: ""
+// where there is none.
+func Gap(ctx context.Context, door spec.EngineLedger, project string, at time.Time) (string, error) {
+	var all bytes.Buffer
+	if err := door.Ledger(ctx, project, "", &all); err != nil {
+		return "", err
+	}
+	var last ledger.Line
+	for line := range bytes.Lines(all.Bytes()) {
+		var l ledger.Line
+		if err := json.Unmarshal(line, &l); err != nil {
+			return "", fmt.Errorf("a line of %s's history can't be read: %w", project, err)
+		}
+		if l.Action == ledger.Gap && !l.At.Before(at) && !l.At.Before(last.At) {
+			last = l
+		}
+	}
+	return last.Reason, nil
+}
+
 // A Report is a fleet's chains as skein verify --json gives them: each
 // machine's, and where it breaks, nil when it holds.
 type Report struct {
