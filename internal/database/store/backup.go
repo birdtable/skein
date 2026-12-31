@@ -19,15 +19,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"sync"
 	"time"
 
 	atomicfile "github.com/birdtable/go-files/write"
 )
-
-// backingUp lets one backup run at a time in this process, so a part file
-// found under its name is one a stopped process left.
-var backingUp sync.Mutex //nolint:gochecknoglobals // one copy of one database at a time, whichever database
 
 // partSuffix is the part file's name after the database's.
 const partSuffix = ".backup-part"
@@ -35,8 +30,14 @@ const partSuffix = ".backup-part"
 // Backup writes the whole database to dest, a name not taken in a folder
 // that is there, while writes go on: the copy holds every write committed
 // before it began and no part of any other. A stop at any moment leaves
-// dest whole or not there. Close waits for a backup under way.
+// dest whole or not there. It waits for any other backup or compaction to
+// end, and Close waits for a backup under way, not for one that waits.
 func (w *Writer) Backup(ctx context.Context, dest string) error {
+	done, err := copyTurn(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
 	w.mu.RLock()
 	defer w.mu.RUnlock()
 	if w.closed {
@@ -47,10 +48,15 @@ func (w *Writer) Backup(ctx context.Context, dest string) error {
 
 // Backup writes the machine's whole database to dest, as a Writer's does.
 func (m *Machine) Backup(ctx context.Context, dest string) error {
+	done, err := copyTurn(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
 	return backup(ctx, m.db, dest, nil)
 }
 
-// backup is Backup of db. reading, where set, is what dest is written from,
+// backup is Backup of db, in the copy's turn. reading, where set, is what dest is written from,
 // given the part file: the tests stop the process inside it.
 func backup(ctx context.Context, db *sql.DB, dest string, reading func(io.Reader) io.Reader) (err error) {
 	switch _, serr := os.Lstat(dest); {
@@ -59,8 +65,6 @@ func backup(ctx context.Context, db *sql.DB, dest string, reading func(io.Reader
 	case !errors.Is(serr, fs.ErrNotExist):
 		return fmt.Errorf("back up to %s: %w", dest, serr)
 	}
-	backingUp.Lock()
-	defer backingUp.Unlock()
 	c, err := db.Conn(ctx)
 	if err != nil {
 		return fmt.Errorf("back up to %s: %w", dest, err)

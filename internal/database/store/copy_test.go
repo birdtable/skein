@@ -3,8 +3,15 @@
 package store
 
 import (
+	"context"
+	"errors"
+	"io"
+	"io/fs"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -95,5 +102,51 @@ func TestACompactionOfAKeyPastTheBoundCompletes(t *testing.T) {
 	}
 	if got := boundOf(t, w); got != want {
 		t.Errorf("the database's bound reads %s after the backup, want %s", got, want)
+	}
+}
+
+// One copy is made at a time: while one database is compacted another's
+// backup waits, as a compaction does while a backup is made, and either
+// gives up with its caller, having written nothing.
+//
+// What it costs when this fails: a machine of ten fleets makes ten copies at
+// once, each with 1 GiB, and its agents are stopped for want of memory.
+func TestOneCopyIsMadeAtATime(t *testing.T) {
+	t.Parallel()
+	compacted, path := sweptDB(t)
+	other, _ := sweptDB(t)
+	waits := func(what string, do func(context.Context) error) {
+		t.Helper()
+		ctx, stop := context.WithTimeout(t.Context(), 50*time.Millisecond)
+		defer stop()
+		if err := do(ctx); !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "wait for another") {
+			t.Errorf("%s came to %v, want it to wait for the copy under way", what, err)
+		}
+	}
+	dest := path + ".bak"
+	asked := 0
+	compacted.copied = func() {
+		asked++
+		waits("a backup during a compaction", func(ctx context.Context) error { return other.Backup(ctx, dest) })
+	}
+	if out, err := compacted.Compact(t.Context(), compactRule()); err != nil || out.Skipped != "" {
+		t.Fatalf("the compaction came to %+v, %v", out, err)
+	}
+	if _, err := os.Stat(dest); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the backup that gave up left %s (%v)", dest, err)
+	}
+	compacted.reading = func(r io.Reader) io.Reader {
+		asked++
+		waits("a compaction during a backup", func(ctx context.Context) error {
+			_, err := other.Compact(ctx, compactRule())
+			return err
+		})
+		return r
+	}
+	if err := compacted.Backup(t.Context(), dest); err != nil {
+		t.Fatal(err)
+	}
+	if asked != 2 {
+		t.Errorf("%d copies were asked for beside another, want 2", asked)
 	}
 }

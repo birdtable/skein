@@ -10,7 +10,9 @@ package store
 // reads them in and builds the copy's tables and keys. A primary key's
 // index is built in memory and can't be spilled: copied into a database
 // attached to the one it copies, it took that database's bound, and a
-// machine's database of 3.2 million events ran out of its 128 MiB.
+// machine's database of 3.2 million events ran out of its 128 MiB. One copy
+// is made at a time, whichever database and whoever asked (copyTurn), so
+// copyShare is the most that upkeep takes beside the databases.
 
 import (
 	"context"
@@ -34,6 +36,22 @@ import (
 // and 512 MiB. Its two threads are the copy's alone, and gone with it.
 func copyShare() spec.DatabaseShare {
 	return spec.DatabaseShare{Threads: 2, Memory: 1 << 30}
+}
+
+// copying holds the one copy under way in this process, of whichever
+// database. A part file found under its name is so one a stopped process left.
+var copying = make(chan struct{}, 1) //nolint:gochecknoglobals // one copy of one database at a time, whichever database
+
+// copyTurn waits until no other copy is made, or ctx ends, and answers what
+// gives the turn back. The caller holds nothing another copy or a close
+// waits for.
+func copyTurn(ctx context.Context) (func(), error) {
+	select {
+	case copying <- struct{}{}:
+		return func() { <-copying }, nil
+	case <-ctx.Done():
+		return nil, fmt.Errorf("wait for another backup or compaction to end: %w", ctx.Err())
+	}
 }
 
 // exportSuffix names the folder, after the copy's file, that the database

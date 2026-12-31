@@ -38,6 +38,7 @@ const compactSuffix = ".compact-part"
 // what it holds. It holds the writer, and every read that asks for a
 // connection, for one job at the end, never longer than rule.Hold: past it,
 // or past rule.MaxReplay statements committed during the copy, it gives up.
+// It waits first for any other backup or compaction to end.
 // A compaction that does not run says why in Skipped; one that fails
 // before the swap leaves the file as it was. Close stops one under way.
 func (w *Writer) Compact(ctx context.Context, rule spec.CompactRule) (out spec.Compacted, err error) {
@@ -67,6 +68,11 @@ func (w *Writer) Compact(ctx context.Context, rule spec.CompactRule) (out spec.C
 		out.Skipped = fmt.Sprintf("%d of its %d blocks are free, under %.0f%%", out.Free, out.Blocks, rule.MinFree*100)
 		return out, nil
 	}
+	done, err := copyTurn(ctx)
+	if err != nil {
+		return out, err
+	}
+	defer done()
 	if why := noRoom(rule, out); why != "" {
 		out.Skipped = why
 		return out, nil
