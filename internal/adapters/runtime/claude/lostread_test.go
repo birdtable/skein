@@ -41,3 +41,37 @@ func TestAHomeLostToAPanicIsUnread(t *testing.T) {
 		t.Errorf("the step ended with %v, want the panic", err)
 	}
 }
+
+// A list cut off says by what: its caller's end or its own limit, and a list
+// claude failed is neither. The words for a person stay beside the cause.
+//
+// What it costs when this fails: the record of a list the Engine's stop cut
+// off says its answer could not be read, which sends a person to look at claude.
+func TestAListCutOffKeepsItsCause(t *testing.T) {
+	fake(t)
+	ended, end := context.WithCancel(t.Context())
+	end()
+	short := func(ctx context.Context, c Call) ([]byte, error) { return run(ctx, c, 300*time.Millisecond, MaxOutput) }
+	for _, c := range []struct {
+		name, mode    string
+		ctx           context.Context //nolint:containedctx // the case's own caller
+		run           Runner
+		canceled, out bool
+	}{
+		{"its caller ended", "", ended, Exec, true, false},
+		{"its limit ran out", "slow", t.Context(), short, false, true},
+		{"claude failed", "fail", t.Context(), Exec, false, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			l := List(c.ctx, c.run, nil, []Home{{Label: "default", Dir: home(t, "", nil, c.mode)}})
+			if len(l.NoList) != 1 || len(l.NoListErrs) != 1 || l.NoListErrs[0].Error() != l.NoList[0] {
+				t.Fatalf("no list %q, causes %v: want one of each, in the same words", l.NoList, l.NoListErrs)
+			}
+			var late interface{ Timeout() bool }
+			err := l.NoListErrs[0]
+			if errors.Is(err, context.Canceled) != c.canceled || errors.As(err, &late) != c.out || errors.Is(err, ErrTimeout) != c.out {
+				t.Errorf("the cause is %v, want canceled %v, a timeout %v", err, c.canceled, c.out)
+			}
+		})
+	}
+}

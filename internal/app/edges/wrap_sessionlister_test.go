@@ -3,6 +3,8 @@ package edges
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -120,5 +122,49 @@ func checkListEdge(t *testing.T, ev event.Event, failed bool) {
 		t.Errorf("a list that was read is %s, %q", e.Outcome, e.Reason)
 	case failed && (e.Outcome != spec.OutcomeFailed || e.Reason != ReasonUnread):
 		t.Errorf("a list a home could not read is %s, %q, want failed, unread", e.Outcome, e.Reason)
+	}
+}
+
+// A list cut off by its limit or by its caller's end is recorded as that, for
+// its program may never have run; one a home could not read is unread, also
+// where another home's was cut off, and where the lister gave no cause.
+//
+// What it costs when this fails: an Engine stopped in the middle of a list
+// leaves an edge that reads as an answer nobody could read, and the edge test
+// counts it as a call its fake never saw.
+func TestAListCutOffIsRecordedAsTheCut(t *testing.T) {
+	canceled, late, exit := fmt.Errorf("default: %w", context.Canceled), fmt.Errorf("work: %w", context.DeadlineExceeded), errors.New("work: exit status 1")
+	for _, c := range []struct {
+		name string
+		errs []error
+		want string
+	}{
+		{"its caller ended", []error{canceled}, ReasonCanceled},
+		{"its limit ran out", []error{late}, ReasonTimeout},
+		{"both homes were cut off", []error{canceled, late}, ReasonTimeout},
+		{"one was cut off and one not read", []error{canceled, exit}, ReasonUnread},
+		{"one not read and one was cut off", []error{exit, canceled}, ReasonUnread},
+		{"no cause given", nil, ReasonUnread},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			freshLinks(t)
+			var got []spec.Edge
+			r := &Recorder{Append: func(e event.Event) error {
+				b, err := json.Marshal(e.Data)
+				if err != nil {
+					return err
+				}
+				got = append(got, spec.Edge{})
+				return json.Unmarshal(b, &got[len(got)-1])
+			}}
+			w, err := WrapSessionLister(r, "cli", &fakeLister{listing: spec.SessionListing{NoList: []string{"a home: its list"}, NoListErrs: c.errs}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			w.List(t.Context(), nil, []spec.Home{{Label: "default"}})
+			if len(got) != 1 || got[0].Outcome != spec.OutcomeFailed || got[0].Reason != c.want {
+				t.Errorf("recorded %+v, want one failed, %s", got, c.want)
+			}
+		})
 	}
 }

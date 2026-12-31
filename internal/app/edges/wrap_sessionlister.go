@@ -1,6 +1,7 @@
 package edges
 
 import (
+	"cmp"
 	"context"
 	"strings"
 
@@ -11,8 +12,10 @@ import (
 // with its List recorded through r: each list appends one
 // skein.edge.runtime.<runtime>.session_list event. A list
 // whose own list could not be read in some home (SessionListing.NoList),
-// which holds every start, is recorded as failed with the
-// reason unread, and still returns the listing as it was. l is registered
+// which holds every start, is recorded as failed and still returns the
+// listing as it was. Its reason is unread, but for a list that was cut off,
+// whose program may never have run: that one is a timeout or canceled, as any
+// other call's is. l is registered
 // among the adapters linked, as runtime/<runtime>/sessions, beside the
 // runtime's own runtime/<runtime>. The wrapper holds no state of its own
 // and changes no argument and no result.
@@ -42,12 +45,24 @@ var (
 
 // noListError is a list the runtime could not read in a home, for the
 // record only: the caller gets the listing itself.
-type noListError struct{ why string }
+type noListError struct {
+	why  string
+	errs []error
+}
 
 func (e noListError) Error() string { return "the session list is unread: " + e.why }
 
-// Reason is unread, the code the Recorder writes for it.
-func (noListError) Reason() string { return ReasonUnread }
+// Reason is the code the Recorder writes for it: unread, or how the list was
+// cut off where every home not read was.
+func (e noListError) Reason() string {
+	cut := ""
+	for _, err := range e.errs {
+		if cut = reasonOf(err); cut != ReasonTimeout && cut != ReasonCanceled {
+			return ReasonUnread
+		}
+	}
+	return cmp.Or(cut, ReasonUnread)
+}
 
 // List records the runtime's session list of homes, its target the
 // runtime's name.
@@ -56,7 +71,7 @@ func (w *SessionListerEdge) List(ctx context.Context, alive spec.Liveness, homes
 	_ = w.r.Call("runtime", w.runtime+".session_list", w.runtime, func() (Sent, error) {
 		out = w.l.List(ctx, alive, homes)
 		if len(out.NoList) > 0 {
-			return Sent{}, noListError{why: strings.Join(out.NoList, "; ")}
+			return Sent{}, noListError{why: strings.Join(out.NoList, "; "), errs: out.NoListErrs}
 		}
 		return Sent{}, nil
 	})
