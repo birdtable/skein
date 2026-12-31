@@ -16,7 +16,7 @@ import (
 func titlesLink() edges.Link {
 	return edges.Link{
 		Adapter:   "superset/titles",
-		Direction: "local exec and files",
+		Direction: localExec,
 		Protocol:  "process: superset snapshot --json",
 		R9:        "open: titles unread add no description to the sessions skein did not start",
 	}

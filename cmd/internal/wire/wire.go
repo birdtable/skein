@@ -51,6 +51,7 @@ func Commands(p Program) {
 		wireClaudebg,
 		wireClirun,
 		wireCswap,
+		wireDatabase,
 		wireDerived,
 		wireDirs,
 		wireDisk,

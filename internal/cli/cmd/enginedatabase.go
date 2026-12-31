@@ -1,0 +1,131 @@
+package cmd
+
+// skein-database beside the Engine: a person's engine stop ends it once the
+// Engine has ended, and doctor says of both programs which is missing, which
+// is of another release, and which runs outside its lock.
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/kernel/buildname"
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+)
+
+// DatabaseProgram is what a command asks of the one skein-database of a state
+// folder, which cmd/skein wires.
+type DatabaseProgram struct {
+	// Held is whether one holds the lock, and its process, 0 where the lock's
+	// note names none yet.
+	Held func(state string) (pid int, held bool, err error)
+	// Stop ends the one that holds it, and is its process, 0 where none ran.
+	Stop func(ctx context.Context, state string) (int, error)
+	// Health is what one that runs says of itself.
+	Health func(ctx context.Context, state string) (spec.DatabaseHealth, error)
+}
+
+// Database is the binary's DatabaseProgram; unwired, nothing is said of
+// skein-database and nothing ends it.
+var Database DatabaseProgram //nolint:gochecknoglobals // wired by cmd/skein
+
+// sayDatabaseStop is what a stop says it does to skein-database, before it
+// acts and in a dry run.
+func sayDatabaseStop(state string) {
+	if Database.Held == nil {
+		return
+	}
+	switch pid, held, err := Database.Held(state); {
+	case err != nil:
+		con.Info("%s", con.Note(fmt.Sprintf("whether %s runs is not read: %v", spec.DatabaseProgram, err)))
+	case held && pid == 0: // it starts: its lock's note names no process yet
+		con.Change("stop %s", spec.DatabaseProgram)
+	case held:
+		con.Change("stop %s, process %d", spec.DatabaseProgram, pid)
+	}
+}
+
+// engineAlreadyDown is a stop that finds no Engine: skein-database can run
+// without one, and is ended all the same.
+func engineAlreadyDown(ctx context.Context, d paths.Dirs, o EngineStopOptions) int {
+	sayDatabaseStop(d.State)
+	said := "the Engine is not running" + noneParked(o.Park)
+	if con.DryRun() {
+		return ui.End(ui.Done(said))
+	}
+	return endsWithDatabase(ctx, d.State, said)
+}
+
+// endsWithDatabase ends skein-database, after the Engine, which writes
+// through it until its own end, and then the command, on said.
+func endsWithDatabase(ctx context.Context, state, said string) int {
+	if Database.Stop == nil {
+		return ui.End(ui.Done(said))
+	}
+	pid, err := Database.Stop(ctx, state)
+	if err != nil {
+		return ending.As(ending.Failed, ui.Die("%s, but %s was not stopped: %v; %s %s tries again", said, spec.DatabaseProgram, err, names.Tool, names.EngineStop))
+	}
+	if pid != 0 {
+		said += "; " + spec.DatabaseProgram + " is stopped too"
+	}
+	return ui.End(ui.Done(said))
+}
+
+// programWarnings is doctor's lines for the two programs beside skein.
+func programWarnings(ctx context.Context, d paths.Dirs) []string {
+	return append(append(missingPrograms(), oldPrograms(ctx, d.State)...), foreignPrograms(ctx, d)...)
+}
+
+// missingPrograms is a line for each program that is not beside this skein,
+// where a release puts it and a start looks for it.
+func missingPrograms() []string {
+	if Runnable == nil {
+		return nil
+	}
+	own := EngineBeside(skeinPath())
+	var out []string
+	for _, p := range []string{own, engine.DatabaseBeside(own)} {
+		if !Runnable(p) {
+			out = append(out, fmt.Sprintf("%s is missing: a release carries it beside skein, and go install gives skein alone", p))
+		}
+	}
+	return out
+}
+
+// oldPrograms is a line for each program that runs and is of another build
+// than this skein's, and for a skein-database that can't be asked.
+func oldPrograms(ctx context.Context, state string) []string {
+	if state == "" || thisBuild == (buildname.Build{}) {
+		return nil
+	}
+	var out []string
+	other := func(program, runs, mend string) {
+		if want := program + " " + thisBuild.String(); runs != "" && runs != want {
+			out = append(out, fmt.Sprintf("%s runs, and this skein is %s: %s", runs, thisBuild, mend))
+		}
+	}
+	if EngineDoor != nil && EngineDoor(state).Up(ctx) == nil {
+		other(engine.Program, lastBuild(state), names.Tool+" "+names.EngineRestart+" starts this release's")
+	}
+	if Database.Held == nil || Database.Health == nil {
+		return out
+	}
+	pid, held, err := Database.Held(state)
+	if err == nil && held {
+		var h spec.DatabaseHealth
+		h, err = Database.Health(ctx, state)
+		other(spec.DatabaseProgram, h.Build, names.Tool+" "+names.EngineStop+" ends it")
+	}
+	switch {
+	case err != nil && held:
+		out = append(out, fmt.Sprintf("%s, process %d, holds its lock and its build is not read: %v", spec.DatabaseProgram, pid, err))
+	case err != nil:
+		out = append(out, fmt.Sprintf("whether %s runs is not read: %v", spec.DatabaseProgram, err))
+	}
+	return out
+}

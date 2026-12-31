@@ -35,6 +35,10 @@ const DatabaseRest = 5 * time.Minute
 // note no step, counted in time awake, before it is ended.
 const DatabaseHungAfter = 30 * time.Second
 
+// DatabaseStopWait is how long one a person stops gets to answer what it was
+// asked and close its databases, before it is killed.
+const DatabaseStopWait = 30 * time.Second
+
 // What it answers: DatabaseHealthPath a DatabaseHealth, from memory, and
 // DatabaseOpenPath, a DatabaseOpen put to it, once that database is open.
 // DatabaseAskPath, followed by a database's name as DatabaseOpen names it,
