@@ -419,6 +419,7 @@ func TestALoopInTheEngineStartsAnAgentWithSkeinsHooks(t *testing.T) {
 		log, _ := os.ReadFile(filepath.Join(state, "acme", watchLog))
 		t.Errorf("hub was not started; %s; acme's ledger:\n%s\nits log:\n%s", queuedWhy(lines.String(), "hub"), lines.String(), log)
 	}
+	askedNothingOfItself(ctx, t, state, "acme")
 }
 
 // queuedWhy says, for a failure's first line, why the Engine last queued
