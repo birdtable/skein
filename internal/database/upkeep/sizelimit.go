@@ -20,13 +20,13 @@ import (
 type sizeStep func(ctx context.Context, cutoff time.Time) ([]spec.Swept, error)
 
 // overSize is whether the database a backup names file is past limit:
-// false where limit is 0, k has no Sizer, or the size can't be read, which
+// false where limit is 0, k has no Disk, or the size can't be read, which
 // is said.
 func (k *Keeper) overSize(file string, limit int64) bool {
-	if limit <= 0 || k.Sizes == nil {
+	if limit <= 0 || k.Disk == nil {
 		return false
 	}
-	n, err := k.Sizes.Size(file)
+	n, err := k.Disk.Size(file)
 	if err != nil {
 		k.say("%s's size is not read, so its size limit is not held: %v", file, err)
 		return false

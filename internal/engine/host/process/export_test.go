@@ -15,9 +15,10 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// exports exports by saying so, naming the database it was handed; where
+// exports is an Upkeep that exports by saying so, naming the database it was handed; where
 // gate is set it says it has begun and waits to be let go on.
 type exports struct {
+	Upkeep
 	o           *opened
 	begun, gate chan struct{}
 }
@@ -34,10 +35,10 @@ func (e exports) Export(_ context.Context, db io.Closer, name string) (spec.Engi
 
 // exporting is a keeper owning each fleet named, its databases opened by o
 // and exported by e.
-func exporting(t *testing.T, o *opened, e Exports, names ...string) *Fleets {
+func exporting(t *testing.T, o *opened, e Upkeep, names ...string) *Fleets {
 	t.Helper()
 	f := NewFleets(time.Now)
-	f.exports = e
+	f.upkeep = e
 	f.open = func(name string) (FleetDatabase, error) { return o.Fleet(t.Context(), name) }
 	roster := filepath.Join(isolate.TempDir(t), "skein.toml")
 	if err := os.WriteFile(roster, []byte("fleet = \"acme\"\n"), 0o600); err != nil {

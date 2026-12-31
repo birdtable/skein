@@ -24,22 +24,9 @@ const hasDatabase = true
 // the machine file says as it opens (shares).
 type databases struct{ dirs paths.Dirs }
 
-// upkeeper is the care of those databases' files: the process's Copier,
-// Restorer, Exports and Filer, and the upkeep's Sizer.
-type upkeeper = upkeep.Databases
-
-// upkeepOf is the upkeep of the databases under d, on the machine host.
-func upkeepOf(d paths.Dirs, host string) upkeeper { return upkeeper{Dirs: d, Host: host} }
-
-// The process asks its Databases for each of these as it starts, and one
-// missing is read as none: a program that makes no backup.
-var _ interface {
-	process.Copier
-	process.Restorer
-	process.Exports
-	process.Filer
-	upkeep.Sizer
-} = inProcess{}
+// upkeepOf is what the upkeep reaches those databases' files through, on the
+// machine host.
+func upkeepOf(d paths.Dirs, host string) upkeep.Disk { return upkeep.Databases{Dirs: d, Host: host} }
 
 func (b databases) Machine(ctx context.Context) (process.MachineDatabase, error) {
 	_, share := shares(b.dirs, "")

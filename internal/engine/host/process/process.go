@@ -60,12 +60,11 @@ type Config struct {
 	// log and pauses. Its Fleets is the engine's own, the fleets it owns. No
 	// Loop runs no worker.
 	Workers spec.Workers
-	// Schedule, when not nil, is the machine's standing backup, read again
-	// every Tick (a minute when 0), so a change takes no restart.
-	Schedule func() (spec.BackupSchedule, error)
-	Tick     time.Duration
-	// Upkeep, when not nil, sweeps, compacts and measures the databases the
-	// engine holds open; nil leaves them as they are.
+	// Tick is how often the engine reads again what it reads by the clock: a
+	// minute when 0.
+	Tick time.Duration
+	// Upkeep, when not nil, keeps the databases the engine holds open in
+	// shape and copies them; nil leaves them as they are.
 	Upkeep Upkeep
 	// Sweep, when not nil, is a fleet's rule for its detail, read again each
 	// Tick, by which the long notes' files of Notes no note needs any more
@@ -303,8 +302,8 @@ func Run(ctx context.Context, c Config) (err error) {
 	ended := make(chan error, 1)
 	loops := runWorkers(wctx, c, fl, d) // here, before the door and the jobs below read what it sets in fl
 	left.beside("the fleets' loops", func() { ended <- <-loops })
-	left.beside("the scheduled backup", func() { fl.scheduled(wctx, c, now) })
 	if c.Upkeep != nil {
+		left.beside("the scheduled backup", func() { c.Upkeep.Scheduled(wctx, fl) })
 		left.beside("the sweep of old rows", func() { c.Upkeep.Sweep(wctx, fl) })
 		left.beside("the reading of the databases' sizes", func() { c.Upkeep.Measure(wctx, fl) })
 	}
@@ -371,11 +370,9 @@ func openDatabases(ctx context.Context, c Config, fl *Fleets) (func() error, err
 		return nil, fmt.Errorf("the machine's database can't be opened, so the engine does not start: %w", err)
 	}
 	fl.sends = m
-	fl.exports, _ = c.Databases.(Exports) //nolint:errcheck // not one is none: its exports say so
 	fl.machine = m
 	fl.openMachine = func() (MachineDatabase, error) { return c.Databases.Machine(ctx) }
-	fl.copier, _ = c.Databases.(Copier) //nolint:errcheck // not one is none: its backups say so
-	fl.files, _ = c.Databases.(Filer)   //nolint:errcheck // not one is none: each database's files say unread
+	fl.upkeep = c.Upkeep
 	fl.Opens(ctx, c.Databases)
 	fl.copyWait = cmp.Or(c.CloseLimit, closeLimit) / 4
 	return sync.OnceValue(fl.closeAll), nil
