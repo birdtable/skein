@@ -1,4 +1,0 @@
-kind: Fixed
-body: |-
-  - Fixed: a busy fleet costs less. What a tool call leaves behind is stored once: before, two parts of skein-engine often read the same event at the same moment and both stored it, which could also have the fleet planned a second time after a turn. And `skein-database` no longer works out anew, at each write, the statements it runs most.
-time: 2026-12-31T23:55:00Z
