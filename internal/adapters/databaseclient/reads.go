@@ -14,6 +14,11 @@ func (c *Client) AgentStates(ctx context.Context, project string) ([]spec.AgentS
 	return one[[]spec.AgentState](ctx, c, "AgentStates", project)
 }
 
+// AgentsShown is the message of its name.
+func (c *Client) AgentsShown(ctx context.Context, project string) ([]spec.AgentShown, error) {
+	return one[[]spec.AgentShown](ctx, c, "AgentsShown", project)
+}
+
 // AnchorState is the message of its name.
 func (c *Client) AnchorState(ctx context.Context, machine string) (spec.AnchorState, error) {
 	return one[spec.AnchorState](ctx, c, "AnchorState", machine)
