@@ -25,6 +25,7 @@ import (
 	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/roster"
+	"github.com/birdtable/skein/internal/facts/refused"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/forgelimit"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -215,6 +216,11 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 		r.Warnings = append(r.Warnings, line)
 	}
 	if line := forgelimit.Line(dirs.State, now()); line != "" {
+		r.Warnings = append(r.Warnings, line)
+	}
+	if line, err := refused.Said(dirs.State, now()); err != nil {
+		r.Unread = append(r.Unread, "the writes refused: "+err.Error())
+	} else if line != "" {
 		r.Warnings = append(r.Warnings, line)
 	}
 	r.Forge = readForgeHour(dirs, now())

@@ -49,6 +49,7 @@ type Queue struct {
 	most    int
 	added   chan struct{}
 	stopped chan struct{}
+	refused func(SetAside)
 
 	mu      sync.Mutex
 	waiting []*queued
@@ -59,6 +60,10 @@ type Queue struct {
 func NewQueue(send Send, most int) *Queue {
 	return &Queue{send: send, most: most, added: make(chan struct{}, 1), stopped: make(chan struct{})}
 }
+
+// OnRefused has refused told of each write as it is set aside, so that it can
+// be shown outside this process. It is set before Run.
+func (q *Queue) OnRefused(refused func(SetAside)) { q.refused = refused }
 
 // Send is the Send of a Client. A write is answered once the database has
 // answered it; one whose caller stops waiting stays in the queue and is still
@@ -158,13 +163,22 @@ func (q *Queue) first() *queued {
 }
 
 func (q *Queue) answered(w *queued, a spec.DatabaseAnswer) {
+	if s, is := q.settle(w, a); is && q.refused != nil {
+		q.refused(s)
+	}
+}
+
+// settle takes w off the queue with its answer, and is what it set aside.
+func (q *Queue) settle(w *queued, a spec.DatabaseAnswer) (s SetAside, is bool) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	q.waiting = slices.Delete(q.waiting, 0, 1)
 	if a.Refused != nil && (a.Refused.Bound == nil || w.left) {
-		q.aside = append(q.aside, SetAside{Message: w.m, Why: a.Refused.Text})
+		s, is = SetAside{Message: w.m, Why: a.Refused.Text}, true
+		q.aside = append(q.aside, s)
 		q.aside = q.aside[max(0, len(q.aside)-setAsideKept):]
 	}
 	w.a = a
 	close(w.done)
+	return s, is
 }
