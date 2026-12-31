@@ -143,3 +143,37 @@ func TestTheLedgerAfterASeqIsWhatFollowsIt(t *testing.T) {
 		}
 	}
 }
+
+// SealLine answers with the bytes LedgerAfter writes for the line, whatever
+// the line holds, and with none for a line it refuses.
+//
+// What it costs when this fails: who adds the answer to the ledger it holds
+// has another ledger than the one stored, and its chain does not check.
+func TestASealedLinesAnswerIsTheLineAsTheLedgerHoldsIt(t *testing.T) {
+	t.Parallel()
+	w := openChained(t)
+	whole, err := json.Marshal(wholeLine(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, line := range []string{
+		string(whole),
+		`{"project":"acme","machine":"box","action":"sent","at":"2026-01-02T03:04:05.123456789+01:00","agent":"","reason":"a <b> & é"}`,
+		`{"project":"acme","machine":"box","agent":"builder-1","action":"parked","at":"2026-01-02T03:04:05Z","class":"redacted","new":[1,null]}`,
+	} {
+		got, err := w.SealLine(t.Context(), "acme", []byte(line))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var want bytes.Buffer
+		if err := w.LedgerAfter(t.Context(), "box", uint64(i), &want); err != nil {
+			t.Fatal(err)
+		}
+		if len(got) == 0 || string(got) != want.String() {
+			t.Errorf("line %d answered %q\nthe ledger holds %q", i+1, got, want.String())
+		}
+	}
+	if got, err := w.SealLine(t.Context(), "acme", []byte(`{"project":"tidy","machine":"box","action":"sent","at":"2026-01-02T03:04:05Z"}`)); !errors.Is(err, spec.ErrRefusedRow) || got != nil {
+		t.Errorf("a refused line answered %q, %v", got, err)
+	}
+}

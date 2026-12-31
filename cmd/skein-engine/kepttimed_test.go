@@ -73,7 +73,7 @@ func (a *asked) moves(write func() error) []struct {
 }
 
 // The end of the ledger is asked for once however far into it a round reads,
-// and again after a line is recorded, a restore and a reconnect.
+// and again after a restore and a reconnect. A line recorded is added to it.
 //
 // What it costs when this fails: every round asks skein-database for the
 // lines it has just read, or a line recorded is not acted on.
@@ -88,7 +88,12 @@ func TestTheLedgersEndIsAskedForOnceAMove(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	ledgerPast(t, a.db, 2)
 	for _, m := range a.moves(record) {
+		want := []string{"LedgerAfter"}
+		if m.what == "a write" {
+			want = nil
+		}
 		if err := m.do(); err != nil {
 			t.Fatal(err)
 		}
@@ -98,8 +103,8 @@ func TestTheLedgersEndIsAskedForOnceAMove(t *testing.T) {
 				t.Errorf("after %s, past %d: held %q\nstored %q", m.what, after, got, want)
 			}
 		}
-		if sent := a.sent(); !slices.Equal(sent, []string{"LedgerAfter"}) {
-			t.Errorf("after %s it asked %v, want the ledger once", m.what, sent)
+		if sent := a.sent(); !slices.Equal(sent, want) {
+			t.Errorf("after %s it asked %v, want %v", m.what, sent, want)
 		}
 	}
 	if got := strings.Count(ledgerPast(t, a.db, 1), "\n"); got != 4 {

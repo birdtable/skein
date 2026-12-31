@@ -134,10 +134,10 @@ func ranBeside(r spec.EngineRound, asked []time.Time) bool {
 	return false
 }
 
-// A round of a fleet where nothing changed asks its databases nothing but
-// where the ledger ends, and writes nothing but its own line: what it knows is
-// held from the round before, round after round, and with six agents it asks
-// what it asks with two.
+// A round of a fleet where nothing changed asks its databases nothing, and
+// writes nothing but its own line: what it knows is held from the round
+// before, the line that round wrote with it, round after round, and with six
+// agents as with two.
 //
 // What it costs when this fails: a fleet at rest keeps two programs awake for
 // answers they have, and the more agents it has the more, so skein takes the
@@ -145,7 +145,7 @@ func ranBeside(r spec.EngineRound, asked []time.Time) bool {
 func TestAQuietRoundAsksWhatItKnowsOfNoDatabase(t *testing.T) {
 	t.Parallel()
 	const quiet = "the safety round" // a round nothing but the time brought about
-	still := map[string]int64{"LedgerAfter": 1, "RecordLine": 1}
+	still := map[string]int64{"SealLine": 1}
 	for _, n := range []int{2, 6} {
 		t.Run(strconv.Itoa(n), func(t *testing.T) {
 			t.Parallel()
@@ -177,7 +177,7 @@ func TestAQuietRoundAsksWhatItKnowsOfNoDatabase(t *testing.T) {
 					continue
 				}
 				for _, r := range rounds {
-					if r.Failed != "" || r.Database["RecordLine"] == 0 {
+					if r.Failed != "" || r.Database["SealLine"] == 0 {
 						t.Errorf("a quiet round that failed or counted nothing proves nothing: %q, %v", r.Failed, r.Database)
 					}
 					for message, times := range r.Database {

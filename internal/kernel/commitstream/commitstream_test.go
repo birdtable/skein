@@ -1,6 +1,7 @@
 package commitstream
 
 import (
+	"maps"
 	"slices"
 	"testing"
 	"time"
@@ -182,5 +183,32 @@ func TestTheStreamKeepsTheAgentAndWhatEachMoveNames(t *testing.T) {
 	s.Moved("acme", []spec.Moved{begun, late})
 	if m := next(t, slow); !m.At.Equal(at) || m.Source != "resume" {
 		t.Errorf("folded with one taken in late: %+v, want the newer's time and source", m)
+	}
+}
+
+// Ledger lines of two machines are two moves in a slow reader's fold, and one
+// machine's are one, at the last line's place.
+//
+// What it costs when this fails: a reader that holds the end of each machine's
+// chain is never told that one of them moved, and gives out the end it has.
+func TestTheStreamKeepsTheLastLineOfEachMachine(t *testing.T) {
+	t.Parallel()
+	s, now := followed(t)
+	line := func(machine string, seq uint64) spec.Moved {
+		return spec.Moved{Table: spec.MovedLedger, What: "watch", Machine: machine, Line: seq}
+	}
+	s.Moved("acme", tables("events"))
+	slow, err := s.Follow(t.Context(), next(t, now).Cursor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Moved("acme", []spec.Moved{line("box", 1), line("other", 7), line("box", 2)})
+	got := map[string]uint64{}
+	for range 2 {
+		m := next(t, slow)
+		got[m.Machine] = max(got[m.Machine], m.Line)
+	}
+	if want := map[string]uint64{"box": 2, "other": 7}; !maps.Equal(got, want) {
+		t.Errorf("told %v, want %v", got, want)
 	}
 }

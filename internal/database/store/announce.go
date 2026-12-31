@@ -21,11 +21,13 @@ const (
 // committed moved, each once, in the order first written; a commit that
 // moved none tells nothing. A write names a table where it was queued to
 // one, and a ledger line or an event names its agent and what it was (a
-// line's action, an event's kind with its time and a start's source)
-// wherever in a transaction it is written. The stream fills in each
-// spec.Moved's Project and Cursor. It is told on the writer's goroutine before the writes' callers are
-// answered, so it must not wait: a caller told its write committed knows
-// its table was announced. A later Announce replaces tell; nil stops it.
+// line's action and its place on its machine's chain, an event's kind with
+// its time and a start's source) wherever in a transaction it is written.
+// Lines alike but for their place are told once, with the last one's. The
+// stream fills in each spec.Moved's Project and Cursor. It is told on the
+// writer's goroutine before the writes' callers are answered, so it must not
+// wait: a caller told its write committed knows its table was announced. A
+// later Announce replaces tell; nil stops it.
 func (w *Writer) Announce(tell func(moved []spec.Moved)) {
 	if tell == nil {
 		w.announce.Store(nil)
@@ -73,9 +75,12 @@ func (w *Writer) moved(batch []job, errs []error, marks [][]spec.Moved) {
 	}
 	var out []spec.Moved
 	add := func(m spec.Moved) {
-		if !slices.Contains(out, m) {
+		i := slices.IndexFunc(out, func(o spec.Moved) bool { o.Line = m.Line; return o == m })
+		if i < 0 {
 			out = append(out, m)
+			return
 		}
+		out[i].Line = max(out[i].Line, m.Line)
 	}
 	for i, j := range batch {
 		if errs[i] != nil {

@@ -31,7 +31,9 @@ type StreamCursor struct {
 // Both are "" where the write names neither, and Agent is "" for a fleet's
 // own line or event. At is an event's own time, which one taken in late is
 // well behind, and Source a session's start's, as the runtime says it
-// (SourceCompact); both are absent from any other move.
+// (SourceCompact); both are absent from any other move. Machine and Line are
+// a ledger line's: whose chain it is on and its seq there, the last where
+// several lines are told as one.
 type Moved struct {
 	Project string       `json:"project"`
 	Table   string       `json:"table"`
@@ -39,6 +41,8 @@ type Moved struct {
 	What    string       `json:"what,omitempty"`
 	At      time.Time    `json:"at,omitzero"`
 	Source  string       `json:"source,omitempty"`
+	Machine string       `json:"machine,omitempty"`
+	Line    uint64       `json:"line,omitempty"`
 	Cursor  StreamCursor `json:"cursor"`
 }
 

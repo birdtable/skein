@@ -44,7 +44,7 @@ func TestAWriteIsToldBeforeItsCallerIsAnswered(t *testing.T) {
 			return spec.DatabaseAnswer{}, nil
 		})
 		var told atomic.Value
-		db.OnWrite(func(write string) { told.Store(write) })
+		db.OnWrite(func(write string, _ spec.DatabaseAnswer) { told.Store(write) })
 		if a, err := db.q.Send(t.Context(), aWrite()); err != nil || a.Refused != nil {
 			t.Fatalf("a write: %+v, %v", a, err)
 		}

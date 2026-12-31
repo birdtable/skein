@@ -128,7 +128,10 @@ func newDatabase(ctx context.Context, w wiring) *database {
 			return w.read(ctx, m)
 		}
 		a, err := w.write(ctx, m)
-		db.tried(m.Name) // before the write's caller hears of it
+		if err != nil {
+			a = spec.DatabaseAnswer{}
+		}
+		db.tried(m.Name, a) // before the write's caller hears of it
 		return a, err
 	}, writesHeld)
 	db.q.Say = func(format string, args ...any) { w.say("%s: %s", w.name, fmt.Sprintf(format, args...)) }
@@ -169,7 +172,7 @@ type database struct {
 	letGo func()
 
 	mu       sync.Mutex
-	onWrite  func(write string)
+	onWrite  func(write string, a spec.DatabaseAnswer)
 	replaced func()
 	fleet    *fleetDatabase // asFleet's, nil until asked for
 	held     heldTables     // what is held of it, nil until it is a fleet's or the machine's
@@ -180,7 +183,7 @@ func (d *database) holds(held heldTables, movedBy map[string][]string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.held = held
-	d.onWrite = func(write string) { held.tried(movedBy, write) }
+	d.onWrite = func(write string, a spec.DatabaseAnswer) { held.tried(movedBy, write, a) }
 }
 
 // dropHeld lets go of all that is held of d.
@@ -191,22 +194,22 @@ func (d *database) dropHeld() {
 	held.dropAll()
 }
 
-// OnWrite has tell told the name of each write after every try of it, before
-// the write's caller is answered: also of one refused or not answered, which
-// may be stored all the same. Its answer was lost, and sent again it is
-// refused as there already.
-func (d *database) OnWrite(tell func(write string)) {
+// OnWrite has tell told the name of each write and its answer a after every try
+// of it, before the write's caller is answered: also of one refused, and of one
+// not answered, whose a is empty. That one may be stored all the same: its
+// answer was lost, and sent again it is refused as there already.
+func (d *database) OnWrite(tell func(write string, a spec.DatabaseAnswer)) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.onWrite = tell
 }
 
-func (d *database) tried(write string) {
+func (d *database) tried(write string, a spec.DatabaseAnswer) {
 	d.mu.Lock()
 	tell := d.onWrite
 	d.mu.Unlock()
 	if tell != nil {
-		tell(write)
+		tell(write, a)
 	}
 }
 

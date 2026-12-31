@@ -32,6 +32,7 @@ type asked struct {
 	mu     sync.Mutex
 	names  []string
 	before func(name string) error // run before a message is answered, where set
+	lose   func(name string) error // run once it is, where set: an error loses the answer
 }
 
 func askedFleet(t *testing.T) *asked {
@@ -54,14 +55,20 @@ func askedOf(t *testing.T, w *store.Writer) (*asked, *database) {
 	db := wired(t, isolate.TempDir(t), t.Logf, func(m spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
 		a.mu.Lock()
 		a.names = append(a.names, m.Name)
-		before := a.before
+		before, lose := a.before, a.lose
 		a.mu.Unlock()
 		if before != nil {
 			if err := before(m.Name); err != nil {
 				return spec.DatabaseAnswer{}, err
 			}
 		}
-		return answer.Message(context.WithoutCancel(t.Context()), w, m), nil
+		out := answer.Message(context.WithoutCancel(t.Context()), w, m)
+		if lose != nil {
+			if err := lose(m.Name); err != nil {
+				return spec.DatabaseAnswer{}, err
+			}
+		}
+		return out, nil
 	})
 	t.Cleanup(db.stop)
 	return a, db
@@ -80,6 +87,12 @@ func (a *asked) do(before func(string) error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.before = before
+}
+
+func (a *asked) after(lose func(string) error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.lose = lose
 }
 
 // fleetOf writes n agents, each with a row of every kind held, and is their
@@ -296,13 +309,14 @@ func TestAWriteDropsWhatItsCommitMovedBeforeItsCallerIsAnswered(t *testing.T) {
 		k.bindings.rows, k.agents.rows, k.shown.rows = map[string][]spec.Binding{}, map[string][]spec.AgentState{}, map[string][]spec.AgentShown{}
 		k.notes.rows, k.launches.rows = map[string][]spec.HeldNote{}, map[string][]spec.Launch{}
 		k.configs.rows, k.holds.rows = map[string][]spec.ConfigRow{}, map[string][]spec.StopHold{}
-		k.ledger.rows, k.hooks.rows, k.ends.rows = map[string][]tailRead{}, map[string][]hooksRead{}, map[string][]spec.EventCursor{}
+		k.ledger.tails = map[string]tail{}
+		k.hooks.rows, k.ends.rows = map[string][]hooksRead{}, map[string][]spec.EventCursor{}
 		k.counts.rows, k.kinds.rows = map[string][]int{}, map[string][]eventsRead{}
-		k.tables().tried(movedBy, write)
+		k.tables().tried(movedBy, write, spec.DatabaseAnswer{})
 		for table, held := range map[string]bool{
 			spec.MovedBindings: k.bindings.rows != nil, spec.MovedAgentStates: k.agents.rows != nil, spec.MovedAgentShown: k.shown.rows != nil,
 			spec.MovedInbox: k.notes.rows != nil, spec.MovedLaunches: k.launches.rows != nil, spec.MovedConfigs: k.configs.rows != nil,
-			spec.MovedHolds: k.holds.rows != nil, spec.MovedLedger: k.ledger.rows != nil,
+			spec.MovedHolds: k.holds.rows != nil, spec.MovedLedger: k.ledger.tails != nil,
 			spec.MovedEvents: k.hooks.rows != nil || k.ends.rows != nil || k.counts.rows != nil || k.kinds.rows != nil,
 		} {
 			if tables[table] && held {
@@ -322,7 +336,7 @@ func TestNothingIsHeldAcrossARestore(t *testing.T) {
 	a := askedFleet(t)
 	names := a.fleetOf(t, 2)
 	for what, drop := range map[string]func(){
-		"a restore": a.db.Reopen, "a write it does not know": func() { a.db.tried("PutSomethingNew") },
+		"a restore": a.db.Reopen, "a write it does not know": func() { a.db.tried("PutSomethingNew", spec.DatabaseAnswer{}) },
 	} {
 		heldAnswers(t, a.db, names)
 		a.sent()
