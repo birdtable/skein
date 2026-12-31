@@ -8,7 +8,6 @@ import (
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/kernel/fingerprint"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/step"
@@ -72,10 +71,6 @@ type Closing interface {
 	// Found keeps what a stop's Unsaved just read of agent's folder with
 	// what a screen shows of it.
 	Found(ctx context.Context, agent, why string, s spec.Settled)
-	// Stamp is how the git files a clean reading of dir rests on stat now,
-	// with no program started: a print that has moved where they can't be
-	// read.
-	Stamp(dir string) fingerprint.Print
 	// Retire takes away what the launcher made for a closed session, and
 	// Prune its old scratch, s being the session as it was closed.
 	Retire(ctx context.Context, h spec.Handle, s spec.Settled) error

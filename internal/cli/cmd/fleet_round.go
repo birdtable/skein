@@ -19,7 +19,6 @@ func (fl *crew) read(ctx context.Context) {
 	defer inbox.ReadOnce(fl.Dirs, fl.Roster.Project)()
 	_, end := fl.ledgerOnce()
 	defer end()
-	fl.shareLived(ctx)
 	fl.Read(ctx, fl.reading())
 }
 
@@ -39,7 +38,6 @@ func (fl *crew) readKept(ctx context.Context) {
 	defer inbox.ReadOnce(fl.Dirs, fl.Roster.Project)()
 	past, end := fl.ledgerOnce()
 	defer end()
-	fl.shareLived(ctx)
 	fl.AgentRows = fl.sendsRows(ctx)
 	if fl.AgentRows != nil {
 		fl.Given = takeCounted(fl.Dirs, fl.Roster.Project)

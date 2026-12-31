@@ -1,0 +1,3 @@
+body: |-
+  - Changed: skein-engine no longer reads the folders of agents that are down every few minutes. It reads each one after the agent's last turn, and `[sweep] restart` goes by that. If you push an agent's work by hand while it is down, skein may start it once more for that work.
+time: 2026-12-31T09:57:26Z
