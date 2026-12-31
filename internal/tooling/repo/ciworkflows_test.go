@@ -1,6 +1,7 @@
 package repo
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path"
@@ -1076,37 +1077,44 @@ func ciList(wf, key string) string {
 	return ""
 }
 
-// test.yml's no-test-packages are the tree's packages with no test files: go-lib's test-counts holds
-// any other package red when none of its tests passed, and refuses a listed one that is gone. Each
-// entry is a folder of the tree with Go files and no _test.go, so a package that gains its tests
-// leaves the list in the same change.
+// test.yml's no-test-packages are the tree's packages with no test files, all of them and no other:
+// go-lib's test-counts holds any other package red when none of its tests passed, and refuses a
+// listed one that is gone. So a package that gains its tests leaves the list in the same change, and
+// a new one without any joins it.
 //
 // What it costs when this fails: a package keeps its exemption after it has tests, and the day
-// they all skip the leg is green.
+// they all skip the leg is green; or a new package with none passes every check on its builder's
+// machine and turns the drain's hosted run red.
 func TestTheNoTestPackagesHaveNoTests(t *testing.T) {
 	t.Parallel()
 	list := ciList(readRepoFile(t, ".github/workflows/test.yml"), "no-test-packages")
-	pkgs := regexp.MustCompile(`"github\.com/birdtable/skein/([^"]+)"`).FindAllStringSubmatch(list, -1)
-	if len(pkgs) == 0 {
+	listed := map[string]bool{}
+	for _, p := range regexp.MustCompile(`"github\.com/birdtable/skein/([^"]+)"`).FindAllStringSubmatch(list, -1) {
+		listed[p[1]] = true
+	}
+	if len(listed) == 0 {
 		t.Fatal("test.yml's go-lib call names no no-test-packages")
 	}
-	for _, p := range pkgs {
-		files, err := os.ReadDir(path.Join(root(t), p[1]))
-		if err != nil {
-			t.Errorf("test.yml's no-test-packages names %s, which is not a folder of the tree", p[1])
-			continue
+	goFiles, tests := map[string]int{}, map[string]int{}
+	for rel, f := range repoTree(t) {
+		dir := path.Dir(rel)
+		switch {
+		case !strings.HasSuffix(rel, ".go"), strings.Contains("/"+rel, "/testdata/"), strings.Contains("/"+rel, "/node_modules/"):
+		case bytes.HasPrefix(f.Data, []byte("//go:build ignore\n")): // a program run by its file name, of no package
+		case strings.HasSuffix(rel, "_test.go"):
+			tests[dir]++
+		default:
+			goFiles[dir]++
 		}
-		goFiles, tests := 0, 0
-		for _, f := range files {
-			switch {
-			case strings.HasSuffix(f.Name(), "_test.go"):
-				tests++
-			case strings.HasSuffix(f.Name(), ".go"):
-				goFiles++
-			}
+	}
+	for p := range listed {
+		if goFiles[p] == 0 || tests[p] > 0 {
+			t.Errorf("test.yml's no-test-packages names %s, which has %d Go files and %d test files: want a package with none", p, goFiles[p], tests[p])
 		}
-		if goFiles == 0 || tests > 0 {
-			t.Errorf("test.yml's no-test-packages names %s, which has %d Go files and %d test files: want a package with none", p[1], goFiles, tests)
+	}
+	for p := range goFiles {
+		if tests[p] == 0 && !listed[p] {
+			t.Errorf("%s has no _test.go and test.yml's no-test-packages does not name it, so the hosted run is red: give it a test, or add it to the list there and in long-runs.yml", p)
 		}
 	}
 }
