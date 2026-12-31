@@ -317,7 +317,7 @@ func bothReleases(ctx context.Context, t *testing.T) (release, old, next string)
 	skeinProgram.X("main.version", stamp).Install(t, next, "skein")
 	enginetest.Program.X("main.version", stamp).Install(t, next, "skein-engine")
 	testkit.Build("cmd/skein-hook").Install(t, next, "skein-hook")
-	testkit.Build("cmd/skein-database").X("main.version", stamp).Install(t, next, "skein-database")
+	enginetest.Database.X("main.version", stamp).Install(t, next, "skein-database")
 	return release, old, next
 }
 
