@@ -105,16 +105,17 @@ func sweeps() []ageOut {
 }
 
 // sweepChunk is the most rows one job of the sweep deletes, and contentChunk
-// the most pieces of large content: the writer is held for one chunk, never a
-// whole table, and a request that comes meanwhile waits for it within the
-// hook's 300 ms. The time goes to the commit, which takes each row out of the
-// table's keys: of 90,000 rows a table, on a busy Mac, 10,000 took 500 to 690
-// ms and 1,000 took 76 to 106, so smaller chunks make the whole sweep hardly
-// longer. Pieces of content are fewer and dear to find: 10,000 of 25,000
-// went in 86 ms.
+// the most pieces of large content: a request that comes meanwhile waits for
+// that one job, and has to answer within the hook's 300 ms on a slow machine
+// too. A row costs the same in a small job, since the time goes to the commit,
+// which takes each row out of the table's keys; finding the rows costs each
+// job a little more. Of 90,000 rows a table, on a busy Mac, 1,000 took 32 to
+// 69 ms and 250 took 9 to 25; 10,000 pieces of content took 77 to 86 and 2,500
+// took 24 to 42. On a slow hosted runner a request waited 328 to 363 ms behind
+// 1,000 rows.
 const (
-	sweepChunk   = 1_000
-	contentChunk = 10_000
+	sweepChunk   = 250
+	contentChunk = 2_500
 )
 
 // Sweep deletes each detail table's rows dated before cutoff whose
