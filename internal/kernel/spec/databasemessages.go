@@ -1,0 +1,50 @@
+package spec
+
+import (
+	"fmt"
+	"slices"
+)
+
+// DatabaseMessagesVersion is the version of the messages between the Engine
+// and skein-database. It is their own, not the release's or the door's: it
+// rises when a message's meaning or shape changes.
+const DatabaseMessagesVersion = 1
+
+// DatabaseReads are the reads the Engine asks of its database, each by the
+// name its message goes by, which is its port's method. None of them writes,
+// so asking twice is asking once.
+func DatabaseReads() []string {
+	return []string{
+		// a fleet's database
+		"AgentStates", "AnchorState", "Anchors", "AppLooked", "Binding", "Bindings", "Config", "EventPage",
+		"EventsHeld", "EventsOfKind", "FactsHeld", "FleetHeldNotes", "Head", "HeldNotes", "HeldStarts",
+		"Holds", "HostTimers", "Instance", "Instances", "Jobs", "LastGiven", "LastHooks", "Launch",
+		"LedgerAfter", "LedgerLines", "LedgerPicked", "OpenNotices", "Probes", "Query", "Queued", "Report",
+		"StartedConfig", "Usage", "Waits",
+		// the machine's
+		"DatabaseSizes", "FleetList", "JobRuns", "MachineEventSums", "Projects", "RoomHeld", "RunsOfEngine",
+	}
+}
+
+// DatabaseWrites are the Engine's writes that carry no condition: each
+// stores what it is given over whatever is there. A write whose answer
+// depends on what the database holds is named where its condition is.
+func DatabaseWrites() []string {
+	return []string{
+		// a fleet's database
+		"DropHostTimer", "DropStart", "PutBinding", "PutConfig", "PutHostTimer", "PutInstance", "PutLaunch",
+		"PutProbe", "PutTimer", "PutWait", "RemoveWait",
+		// the machine's
+		"KeepJobRun", "PutEngineRun", "PutProject", "ReleaseRoom",
+	}
+}
+
+// KnownDatabaseMessage is nil where this side speaks name, and otherwise the
+// refusal, with both versions: theirs is the asker's.
+func KnownDatabaseMessage(name string, theirs int) error {
+	if slices.Contains(DatabaseReads(), name) || slices.Contains(DatabaseWrites(), name) {
+		return nil
+	}
+	return fmt.Errorf("the database message %q is not known: asked at version %d of the messages, this side speaks version %d",
+		name, theirs, DatabaseMessagesVersion)
+}
