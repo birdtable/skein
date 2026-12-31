@@ -40,6 +40,7 @@ type Config struct {
 	Sockets   string // the folder its socket goes in
 	Start     string // when this process started, as the process table says it
 	Build     string // its build, for its health
+	Program   string // the file it runs from, for its health
 	Databases Opener
 	Machine   string // the machine's name, as a ledger line says it
 	// Installed is whether process pid runs the installed skein-engine; with
@@ -148,7 +149,7 @@ func (c Config) answers(all *databases, stream spec.EngineStream, eng *engine, k
 	since := time.Now().UTC()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+spec.DatabaseHealthPath, func(w http.ResponseWriter, _ *http.Request) {
-		out := spec.DatabaseHealth{PID: os.Getpid(), Build: c.Build, Since: since, Broken: all.broken()}
+		out := spec.DatabaseHealth{PID: os.Getpid(), Build: c.Build, Program: c.Program, Since: since, Broken: all.broken()}
 		if away := eng.awaySince(); !away.IsZero() {
 			out.EngineAwaySince = &away
 		}

@@ -34,18 +34,21 @@ type clients struct {
 	ctx           context.Context //nolint:containedctx // the Engine's run: a queue outlives the call that opened its database
 	dirs          paths.Dirs
 	say           func(string, ...any)
+	up            func(context.Context) error
 	writes, reads *databaseclient.Program
 
 	mu   sync.Mutex
 	open map[string]*database // by the database's name; one that closed with writes waiting stays
 }
 
-// newClients are the databases under d, up having skein-database run whenever
-// it does not answer. end lets them go.
+// newClients are the databases under d, up having the skein-database that
+// takes this Engine's writes run: asked before a database is opened, and
+// whenever a call has no answer or the one that answers takes no write of this
+// Engine. end lets them go.
 func newClients(ctx context.Context, d paths.Dirs, say func(string, ...any), up func(context.Context) error) (c *clients, end func()) {
 	ctx, cancel := context.WithCancel(ctx)
 	s := &supervisor{ctx: ctx, run: up}
-	c = &clients{ctx: ctx, dirs: d, say: say, writes: databaseclient.At(d.State), reads: databaseclient.At(d.State), open: map[string]*database{}}
+	c = &clients{ctx: ctx, dirs: d, say: say, up: s.Up, writes: databaseclient.At(d.State), reads: databaseclient.At(d.State), open: map[string]*database{}}
 	c.writes.Up, c.reads.Up = s.Up, s.Up
 	return c, func() {
 		spec.LetGoProjectRows(d.State) // the build's way again
@@ -81,6 +84,9 @@ func (c *clients) Has(name string) (bool, error) { return databaseclient.Has(c.d
 // is the client of it.
 func (c *clients) opened(ctx context.Context, fleet string) (*database, error) {
 	name := spec.DatabaseNameOf(fleet)
+	if err := c.up(ctx); err != nil {
+		return nil, err
+	}
 	if err := c.writes.Make(ctx, name); err != nil {
 		return nil, err
 	}

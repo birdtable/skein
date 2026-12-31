@@ -95,8 +95,13 @@ var (
 // versionLine is what --version says: the program and its build, the stamp
 // first, else what Go recorded of the module.
 func versionLine(stamped, commit string) string {
+	return name + " " + build(stamped, commit)
+}
+
+// build is this build's name, as each program of one release says it.
+func build(stamped, commit string) string {
 	r := goversion.Read()
-	return name + " " + buildname.From(buildname.Recorded{Version: r.Version, Commit: r.Commit, Modified: r.Modified}, stamped, commit).String()
+	return buildname.From(buildname.Recorded{Version: r.Version, Commit: r.Commit, Modified: r.Modified}, stamped, commit).String()
 }
 
 func main() {
@@ -140,7 +145,7 @@ type held struct {
 // throughDatabase are the databases under d through the skein-database beside
 // exe, this program.
 func throughDatabase(ctx context.Context, d paths.Dirs, exe string, say func(string, ...any)) held {
-	c, end := newClients(ctx, d, say, startsDatabase(d, exe))
+	c, end := newClients(ctx, d, say, startsDatabase(d, exe, say))
 	return held{databases: c, upkeep: clientUpkeep{c}, moves: c.reads.EachMove, end: end}
 }
 

@@ -71,6 +71,9 @@ too: it holds the databases, takes writes from the Engine alone, changes their l
 upgrade asks for it, and `skein engine stop` ends it. The Engine starts it, and starts it again where it
 ends. What it had not confirmed is sent again, each write kept once. After three starts in a row the Engine
 waits ten seconds before each further one, and its log says why.
+An upgrade into another folder, or going back, leaves the `skein-database` before it running. The Engine
+ends one of another release or from another folder than its own, and starts the one beside itself before it
+writes. What it had to write waits for that. Where the old one can't be ended, the Engine's log says which process to end.
 The hook Claude Code calls is `skein` itself, installed by the `.deb` and `.rpm` as `skein-hook` too.
 
 **When the Engine isn't running.** A person's `skein fleet start`, `skein agent start`, `skein agent run`, `skein agent pause` or `skein agent send` hands its round

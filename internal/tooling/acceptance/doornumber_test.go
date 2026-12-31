@@ -84,6 +84,7 @@ func TestTwoBuildsOfAnotherDoorNumberRefuseEachOther(t *testing.T) {
 			}
 			release := isolate.TempDir(t) // the Engine's release, with its worker beside it
 			engine := engineBuild.Install(t, release, "skein-engine")
+			enginetest.Database.Install(t, release, spec.DatabaseProgram)
 			workerBuild.Install(t, release, "skein")
 			skein := skeinBuild.Install(t, isolate.TempDir(t), "skein")
 

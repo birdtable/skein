@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: after an upgrade into another folder, as Homebrew makes, or after going back a release, the new Engine ends the `skein-database` the release before left running and starts its own. What it had to write waits for that. Where the old one can't be ended, the Engine's log says which process to end.
+time: 2026-12-31T18:20:00Z

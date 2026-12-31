@@ -16,16 +16,22 @@ import (
 
 // A write to a program that ended is made again once Up has one run,
 // upkeep is made once, after Up, and a look at the program's health has none
-// started. A program Up can't have is no answer, and says why.
+// started. A program Up can't have is no answer, and says why. One that takes
+// this process for no writer is another release's: Up has this one's run, and
+// one that says so again is believed.
 //
 // What it costs when this fails: a write ends with the program that ended, a
 // restore is made twice, doctor starts what it was asked to look at, or a
-// queue takes a program that will not start for a refusal and drops the write.
+// queue takes a program that will not start for a refusal and drops the write,
+// or an upgrade leaves an Engine whose every write is refused for good.
 func TestUpHasTheProgramRunAgainForACall(t *testing.T) {
 	t.Parallel()
-	const ended, done = "", "200 {}"
+	const ended, done, foreign = "", "200 {}", `200 {"Refused":{"Kind":"not_writer","Text":"not the installed one"}}`
 	write := func(p *databaseclient.Program) error {
-		_, err := p.To(spec.MachineDatabaseName)(t.Context(), spec.DatabaseMessage{Name: "PutProject"})
+		a, err := p.To(spec.MachineDatabaseName)(t.Context(), spec.DatabaseMessage{Name: "PutProject"})
+		if err == nil && a.Refused != nil {
+			return a.Refused
+		}
 		return err
 	}
 	restore := func(p *databaseclient.Program) error {
@@ -43,14 +49,18 @@ func TestUpHasTheProgramRunAgainForACall(t *testing.T) {
 		up       error
 		ups, ask int
 		down     bool
+		refused  bool
 	}{
-		"a write":                        {call: write, answers: []string{ended, done}, ups: 1, ask: 2},
-		"a write to one that answers":    {call: write, answers: []string{done}, ask: 1},
-		"a write twice unanswered":       {call: write, answers: []string{ended}, ups: 1, ask: 2, down: true},
-		"a write, and none can be had":   {call: write, answers: []string{ended}, up: wont, ups: 1, ask: 1, down: true},
-		"upkeep":                         {call: restore, answers: []string{ended}, ups: 1, ask: 1, down: true},
-		"upkeep, and none can be had":    {call: restore, answers: []string{done}, up: wont, ups: 1, down: true},
-		"a look at the program's health": {call: health, answers: []string{ended}, ask: 1, down: true},
+		"a write":                                       {call: write, answers: []string{ended, done}, ups: 1, ask: 2},
+		"a write to one that answers":                   {call: write, answers: []string{done}, ask: 1},
+		"a write twice unanswered":                      {call: write, answers: []string{ended}, ups: 1, ask: 2, down: true},
+		"a write, and none can be had":                  {call: write, answers: []string{ended}, up: wont, ups: 1, ask: 1, down: true},
+		"upkeep":                                        {call: restore, answers: []string{ended}, ups: 1, ask: 1, down: true},
+		"upkeep, and none can be had":                   {call: restore, answers: []string{done}, up: wont, ups: 1, down: true},
+		"a write to another release's":                  {call: write, answers: []string{foreign, done}, ups: 1, ask: 2},
+		"a write refused twice":                         {call: write, answers: []string{foreign}, ups: 1, ask: 2, refused: true},
+		"another release's, and none of its own is had": {call: write, answers: []string{foreign}, up: wont, ups: 1, ask: 1, down: true},
+		"a look at the program's health":                {call: health, answers: []string{ended}, ask: 1, down: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -58,8 +68,11 @@ func TestUpHasTheProgramRunAgainForACall(t *testing.T) {
 			ups := 0
 			p.Up = func(context.Context) error { ups++; return c.up }
 			err := c.call(p)
-			if errors.Is(err, databaseclient.ErrNoAnswer) != c.down || (err != nil) != c.down {
-				t.Errorf("it ended on %v, want no answer: %v", err, c.down)
+			if errors.Is(err, databaseclient.ErrNoAnswer) != c.down || (err != nil) != (c.down || c.refused) {
+				t.Errorf("it ended on %v, want no answer: %v, a refusal: %v", err, c.down, c.refused)
+			}
+			if c.refused && !errors.Is(err, spec.ErrNotWriter) {
+				t.Errorf("it ended on %v, want %v", err, spec.ErrNotWriter)
 			}
 			if c.up != nil && (err == nil || !strings.Contains(err.Error(), c.up.Error())) {
 				t.Errorf("it ended on %v, which does not say why: %v", err, c.up)

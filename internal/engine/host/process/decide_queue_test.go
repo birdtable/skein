@@ -40,12 +40,12 @@ func TestAGuardedCallIsRefusedWhereItsDecisionIsNotConfirmed(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
 		away func(ctx context.Context) error // what a message meets while the database is away
-		most time.Duration                   // until the refusal
+		took time.Duration                   // until the refusal, by the bubble's clock
 		late bool
 	}{
-		"it hangs":         {away: func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() }, most: 5 * time.Second, late: true},
-		"it can't be met":  {away: func(context.Context) error { return errors.New("nothing listens") }, most: 3 * time.Second},
-		"the call is slow": {away: func(context.Context) error { <-time.After(5500 * time.Millisecond); return nil }, most: 5 * time.Second, late: true},
+		"it hangs":         {away: func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() }, took: 5 * time.Second, late: true},
+		"it can't be met":  {away: func(context.Context) error { return errors.New("nothing listens") }, took: 1500 * time.Millisecond},
+		"the call is slow": {away: func(context.Context) error { <-time.After(5500 * time.Millisecond); return nil }, took: 5 * time.Second, late: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -79,8 +79,8 @@ func TestAGuardedCallIsRefusedWhereItsDecisionIsNotConfirmed(t *testing.T) {
 				if err == nil || a.Decision != "" || errors.Is(err, errTooLate) != c.late {
 					t.Errorf("the guarded call: %+v, %v, want no answer, too late %t", a, err, c.late)
 				}
-				if took := time.Since(start); took > c.most || c.late && took != c.most {
-					t.Errorf("refused after %s, want %s", took, c.most)
+				if took := time.Since(start); took != c.took {
+					t.Errorf("refused after %s, want %s", took, c.took)
 				}
 
 				start = time.Now()

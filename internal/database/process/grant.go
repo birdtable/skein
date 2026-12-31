@@ -17,7 +17,6 @@ import (
 
 	"github.com/birdtable/go-files/lock"
 
-	"github.com/birdtable/skein/internal/database/socket"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -61,9 +60,9 @@ func (g *grants) writer(ctx context.Context, pid int) (string, error) {
 	case err != nil:
 		return "", fmt.Errorf("the Engine's lock %s can't be read: %w", path, err)
 	case !held:
-		return "", fmt.Errorf("%w: no skein-engine holds its lock, so process %d is not it", socket.ErrNotWriter, pid)
+		return "", fmt.Errorf("%w: no skein-engine holds its lock, so process %d is not it", spec.ErrNotWriter, pid)
 	case h.By != pid:
-		return "", fmt.Errorf("%w: process %d does not hold the Engine's lock, process %d does", socket.ErrNotWriter, pid, h.By)
+		return "", fmt.Errorf("%w: process %d does not hold the Engine's lock, process %d does", spec.ErrNotWriter, pid, h.By)
 	}
 	writer := fmt.Sprintf("%d since %s", pid, h.Since.UTC().Format(time.RFC3339Nano))
 	g.mu.Lock()
@@ -76,7 +75,7 @@ func (g *grants) writer(ctx context.Context, pid int) (string, error) {
 	case err != nil:
 		return "", fmt.Errorf("which program process %d runs can't be read: %w", pid, err)
 	case !ok:
-		return "", fmt.Errorf("%w: process %d holds the Engine's lock and is not the installed %s", socket.ErrNotWriter, pid, spec.EngineProgram)
+		return "", fmt.Errorf("%w: process %d holds the Engine's lock and is not the installed %s", spec.ErrNotWriter, pid, spec.EngineProgram)
 	}
 	g.known = writer
 	return writer, nil

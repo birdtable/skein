@@ -34,14 +34,14 @@ func TestTheWriterIsTheProcessTheSystemNames(t *testing.T) {
 			func(http.ResponseWriter, *http.Request, string) (any, bool) { return nil, true },
 			func(_ context.Context, _ string, _ any, pid int) error {
 				asked = pid
-				return socket.ErrNotWriter
+				return spec.ErrNotWriter
 			})
 		body := `{"name":"` + spec.DatabaseWrites()[0] + `","run":"a run","number":1}`
 		r := httptest.NewRequestWithContext(c.ctx, http.MethodPost, spec.DatabaseWritePath+"machine", strings.NewReader(body))
 		r.Header.Set(spec.DatabaseWriterHeader, "123")
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
-		if asked != c.want || !strings.Contains(w.Body.String(), socket.ErrNotWriter.Error()) {
+		if asked != c.want || !strings.Contains(w.Body.String(), spec.ErrNotWriter.Error()) {
 			t.Errorf("%s: the grant was asked of %d, want %d, and the answer is %s", name, asked, c.want, w.Body)
 		}
 	}

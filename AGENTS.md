@@ -432,7 +432,8 @@ funny. The CLI can't.
                            asks skein-engine and writes its answer out; anything else, and an ask
                            the Engine did not answer, it hands to skein beside it (app/hookask)
     cmd/skein-engine/      a second program, one per user by its lock (engine.lock in skein's
-                           state folder): has skein-database run, starting it
+                           state folder): has skein-database run, the one beside it,
+                           ending one of another release or folder, starting it
                            where none answers and again where one ended, and opens
                            no database itself, listens on a
                            socket in skein's sockets folder (the run folder, else its own
