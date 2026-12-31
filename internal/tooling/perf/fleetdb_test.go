@@ -5,6 +5,7 @@ package perf
 import (
 	"bytes"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -18,19 +19,30 @@ func smallFleetDB(seed uint64) FleetDB {
 	return FleetDB{Agents: 4, Days: 3, Events: 12, Ledger: 3, PayloadEvery: 4, PayloadBytes: 2 << 10, Seed: seed}
 }
 
-// fileSum is DBDigest of the file at path.
-func fileSum(t *testing.T, path string) string {
+// rowsSum is what an export pins of the database at path: every row of every
+// table in order, but for the name the copy has for itself.
+func rowsSum(t *testing.T, path string) string {
 	t.Helper()
-	s, err := DBDigest(path)
+	w, err := store.OpenWriter(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return s
+	defer w.Close()
+	dir, _, err := w.Export(t.Context(), "rows")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "sum.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }
 
 // One seed writes the same fleet database twice, through the store's own
-// writer: the same bytes past DuckDB's main header, which holds an
-// identifier DuckDB draws for each new file. Another seed writes another. What it wrote
+// writer: the same rows in the same order, and as many bytes. The files differ
+// in what is drawn for each new one, DuckDB's identifier and the copy's name.
+// Another seed writes another. What it wrote
 // is what it counted: the database holds its events, and its ledger reads
 // back as one whole chain, line for line.
 //
@@ -53,8 +65,9 @@ func TestOneSeedWritesTheSameFleetDatabaseTwice(t *testing.T) {
 	}
 	p1, c1 := write(s)
 	p2, c2 := write(s)
-	if a, b := fileSum(t, p1), fileSum(t, p2); a != b {
-		t.Errorf("one seed wrote two databases: %s and %s", a, b)
+	first := rowsSum(t, p1)
+	if b := rowsSum(t, p2); first != b {
+		t.Errorf("one seed wrote two databases: %s and %s", first, b)
 	}
 	want := DBCounts{Events: 4 * 3 * 12, Payloads: 4 * 3 * 12 / 4, Ledger: 4 * 3 * 3}
 	if c1.Events != want.Events || c1.Payloads != want.Payloads || c1.Ledger != want.Ledger {
@@ -63,7 +76,7 @@ func TestOneSeedWritesTheSameFleetDatabaseTwice(t *testing.T) {
 	if c1.Bytes <= 0 || c1.Bytes != c2.Bytes || c1.Took <= 0 {
 		t.Errorf("the size and the build time: %+v and %+v", c1, c2)
 	}
-	if p3, _ := write(smallFleetDB(8)); fileSum(t, p3) == fileSum(t, p1) {
+	if p3, _ := write(smallFleetDB(8)); rowsSum(t, p3) == first {
 		t.Error("two seeds wrote one database")
 	}
 

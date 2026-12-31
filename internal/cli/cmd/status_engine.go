@@ -49,7 +49,7 @@ func (sr statusRead) markEngine(ctx context.Context, f *roster.Formation, channe
 	}
 	r.ForgeLimit, _ = nowline.LimitSaid(sr.dirs.State, project, fleetNow())
 	var rerr error
-	if r.Refused, rerr = observe.RefusedWrites(sr.dirs.State, fleetNow(), project, spec.MachineDatabaseName); rerr != nil {
+	if r.Refused, rerr = observe.RefusedWrites(sr.dirs.State, fleetNow(), spec.DatabaseNameOf(project), spec.MachineDatabaseName); rerr != nil {
 		r.Unread = append(r.Unread, "the writes refused: "+rerr.Error())
 	}
 	handed, err := statusread.OnList(ctx, Engine.List, sr.dirs.State, project)

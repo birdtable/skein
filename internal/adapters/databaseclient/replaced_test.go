@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"testing/synctest"
 
@@ -95,6 +96,40 @@ func TestAWriteOfBeforeARestoreIsSetAsideAndNothingIsAnsweredUntilReopen(t *test
 		}
 		if want := []string{"first 1", "first 2", "first 3", "second 5"}; !slices.Equal(base.stored, want) || told != 1 {
 			t.Errorf("stored %q, want %q; told %d times", base.stored, want, told)
+		}
+	})
+}
+
+// Letting go of what was read of a restored database fails in a panic: it is
+// said, the queue stays closed, and the process goes on.
+//
+// What it costs when this fails: one fleet's restore ends the Engine, and
+// every tool call of every fleet on the machine is refused.
+func TestAPanicOverOneReplacedDatabaseEndsNoProcess(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		base := &copies{open: "first"}
+		q := databaseclient.NewQueue(base.send, 5)
+		var said []string
+		q.Say = func(format string, a ...any) { said = append(said, fmt.Sprintf(format, a...)) }
+		q.OnReplaced = func() { panic("no such fleet") }
+		ctx, stop := context.WithCancel(t.Context())
+		defer stop()
+		go q.Run(ctx)
+		read := spec.DatabaseMessage{Name: "Jobs"}
+		if _, err := q.Send(t.Context(), read); err != nil {
+			t.Fatal(err)
+		}
+		base.open = "second"
+		if a, err := q.Send(t.Context(), read); err != nil || !errors.Is(a.Refused, spec.ErrDatabaseReplaced) {
+			t.Errorf("a read of the restored database: %+v, %v", a, err)
+		}
+		synctest.Wait()
+		if len(said) != 1 || !strings.Contains(said[0], "no such fleet") {
+			t.Errorf("it said %q, want the panic once", said)
+		}
+		if a, err := q.Send(ctx, read); err != nil || !errors.Is(a.Refused, spec.ErrDatabaseReplaced) {
+			t.Errorf("a read once it panicked: %+v, %v", a, err)
 		}
 	})
 }

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // ErrQueueFull is a write not taken: as many wait as the queue holds.
@@ -59,17 +60,18 @@ type Queue struct {
 	// Say, where set before Run, is told once why the tries stopped, and once
 	// that the database answers again.
 	Say func(format string, args ...any)
-	// OnReplaced, where set before the first Send, is called on a goroutine of
-	// its own when an answer first names another copy of the database. It has
-	// what was read of the database let go, and then calls Reopen. With none
-	// the queue stays closed.
+	// OnReplaced, where set before Run, is called on a goroutine of Run's when
+	// an answer first names another copy of the database. It has what was read
+	// of the database let go, and then calls Reopen. With none, or where it
+	// panics, which is said, the queue stays closed.
 	OnReplaced func()
 
-	send    Send
-	most    int
-	added   chan struct{}
-	stopped chan struct{}
-	refused func(SetAside)
+	send     Send
+	most     int
+	added    chan struct{}
+	restored chan struct{} // an answer first named another copy
+	stopped  chan struct{}
+	refused  func(SetAside)
 
 	mu      sync.Mutex
 	waiting []*queued
@@ -82,7 +84,7 @@ type Queue struct {
 
 // NewQueue is a queue over send that holds at most most writes. Run sends them.
 func NewQueue(send Send, most int) *Queue {
-	return &Queue{send: send, most: most, added: make(chan struct{}, 1), stopped: make(chan struct{}), down: make(chan struct{})}
+	return &Queue{send: send, most: most, added: make(chan struct{}, 1), restored: make(chan struct{}, 1), stopped: make(chan struct{}), down: make(chan struct{})}
 }
 
 // OnRefused has refused told of each write as it is set aside, so that it can
@@ -164,12 +166,32 @@ func (q *Queue) heard(sent, named string) bool {
 	case named == sent: // answered before the restore, and read after Reopen
 		return false
 	}
-	first := q.other == ""
-	q.other = named
-	if first && q.OnReplaced != nil {
-		go q.OnReplaced()
+	if q.other == "" {
+		select {
+		case q.restored <- struct{}{}:
+		default: // the word of the restore before it is not taken yet
+		}
 	}
+	q.other = named
 	return false
+}
+
+// letGo calls OnReplaced after each restore, until ctx ends. Each call is a
+// step, so a panic in it ends no process.
+func (q *Queue) letGo(ctx context.Context) {
+	for {
+		select {
+		case <-q.restored:
+		case <-ctx.Done():
+			return
+		}
+		if q.OnReplaced == nil {
+			continue
+		}
+		if err := step.Run(ctx, step.Limits{}, func(context.Context) error { q.OnReplaced(); return nil }); err != nil && ctx.Err() == nil {
+			q.say("the database was restored, and nothing is read of it or written to it: what was read before could not be let go: %v", err)
+		}
+	}
 }
 
 // Reopen is called once nothing read of a replaced copy is held any more: the
@@ -251,6 +273,7 @@ func (q *Queue) leave(w *queued) (answered bool) {
 // once.
 func (q *Queue) Run(ctx context.Context) {
 	defer close(q.stopped)
+	step.Go(ctx, func() { q.letGo(ctx) })
 	wait, failed := retryFirst, 0
 	for ctx.Err() == nil {
 		w, m := q.first()

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/refused"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // A write skein-database refused is named by status and by doctor.
@@ -19,7 +20,7 @@ func TestStatusAndDoctorNameARefusedWrite(t *testing.T) { //nolint:paralleltest 
 	if fl == nil {
 		t.Fatal(code)
 	}
-	w := refused.Write{Database: fl.Roster.Project, Name: "BindSession", Why: "not this one", At: time.Now()}
+	w := refused.Write{Database: spec.DatabaseNameOf(fl.Roster.Project), Name: "BindSession", Why: "not this one", At: time.Now()}
 	if err := refused.Keep(t.Context(), envDirs(t).State, w); err != nil {
 		t.Fatal(err)
 	}

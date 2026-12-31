@@ -60,12 +60,13 @@ type exportSum struct {
 	Listing string `json:"listing"`
 }
 
-// Export writes every table of the database to a Parquet file of its own, in
-// a new folder name under exports beside the database, and answers that
-// folder. The tables are read in one transaction. A name already taken is
-// refused and left as it is; an export that fails takes its folder with it.
-// Parquet keeps a duration to the millisecond. A name that is a full path is
-// the new folder itself, wherever it is (exportAway).
+// Export writes every table of the database, but for the one that names this
+// copy of it (copyname.go), to a Parquet file of its own, in a new folder name
+// under exports beside the database, and answers that folder. The tables are
+// read in one transaction. A name already taken is refused and left as it is;
+// an export that fails takes its folder with it. Parquet keeps a duration to
+// the millisecond. A name that is a full path is the new folder itself,
+// wherever it is (exportAway).
 func (s *Store) Export(ctx context.Context, name string) (dir string, m Manifest, err error) {
 	if filepath.IsAbs(name) && filepath.Clean(name) == name {
 		return s.exportAway(ctx, name)
@@ -185,6 +186,9 @@ func (s *Store) copyTables(ctx context.Context, data string) (m Manifest, err er
 		return m, err
 	}
 	for _, t := range names {
+		if t == copyTable { // what is made from an export is another copy
+			continue
+		}
 		f := t + ".parquet"
 		// In small groups, as a copy is (exportRows): a table is one file here,
 		// so one of rows past wideValue may still ask more than the bound.
