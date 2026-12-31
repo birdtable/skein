@@ -36,20 +36,18 @@ type proofBench struct {
 func newProofBench(t *testing.T) *proofBench {
 	t.Helper()
 	tmp := isolate.TempDir(t)
-	machine := map[string]string{
-		"XDG_CONFIG_HOME": isolate.TempDir(t), "XDG_STATE_HOME": isolate.TempDir(t), "XDG_DATA_HOME": isolate.TempDir(t),
-		"CLAUDE_CONFIG_DIR": isolate.TempDir(t),
+	// one variable may name several folders, and then they are one folder
+	vars, machine := isolate.FolderVars(), map[string]string{"CLAUDE_CONFIG_DIR": isolate.TempDir(t)}
+	for _, name := range []string{vars.Config, vars.State, vars.Data} {
+		machine[name] = isolate.TempDir(t)
 	}
-	// on Windows skein reads no XDG_ variable: its home is USERPROFILE, and its folders are
-	// under LOCALAPPDATA, the data folder's here, where the run logs' clone is
-	machine["USERPROFILE"], machine["LOCALAPPDATA"] = isolate.TempDir(t), machine["XDG_DATA_HOME"]
 	signedIn := filepath.Join(machine["CLAUDE_CONFIG_DIR"], ".claude.json")
 	if err := os.WriteFile(signedIn, []byte(`{"oauthAccount": {"emailAddress": "ops@example.com"}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	bin := filepath.Join(tmp, "bin")
 	b := &proofBench{t: t, repo: filepath.Join(tmp, "repo"), seed: filepath.Join(tmp, "seed"), root: root(t), task: taskBin(t),
-		fleet: filepath.Join(machine["XDG_DATA_HOME"], "skein", "tidy", "repos", "me", "fleet"), today: time.Now().UTC().Format("2006-01-02")}
+		fleet: filepath.Join(machine[vars.Data], "skein", "tidy", "repos", "me", "fleet"), today: time.Now().UTC().Format("2006-01-02")}
 	if err := os.MkdirAll(bin, 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -62,15 +60,15 @@ func newProofBench(t *testing.T) *proofBench {
 		env = append(env, k+"="+v)
 	}
 	b.env = append(testkit.Clean(os.Environ()), env...)
-	b.env = append(b.env, "SKEIN_BIN="+skeinBin, "PATH="+strings.Join([]string{bin, filepath.Dir(mustLook(t, "git")), filepath.Dir(mustLook(t, "go")), "/usr/bin", "/bin"}, string(os.PathListSeparator)),
-		"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_NAME=a", "GIT_AUTHOR_EMAIL=a@example.com",
+	b.env = append(b.env, "SKEIN_BIN="+skeinBin, "PATH="+strings.Join([]string{bin, filepath.Dir(mustLook(t, "git")), filepath.Dir(mustLook(t, "go")), filepath.Dir(mustLook(t, "sh"))}, string(os.PathListSeparator)),
+		"GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_NAME=a", "GIT_AUTHOR_EMAIL=a@example.com",
 		"GIT_COMMITTER_NAME=a", "GIT_COMMITTER_EMAIL=a@example.com")
 
 	// the run logs: a bare origin, a seed that writes to it, the machine's clone of it
 	origin := filepath.Join(tmp, "fleet.git")
 	b.git(tmp, "init", "-q", "--bare", "-b", "main", origin)
 	b.git(tmp, "clone", "-q", origin, b.seed)
-	b.write(filepath.Join(b.seed, "docs", "runs", b.today+".md"), "NOW (e2e): nothing yet\n", 0o600)
+	b.write(filepath.Join(b.seed, "docs", "runs", b.today+".md"), "NOW (e2e): nothing yet\n")
 	b.git(b.seed, "add", "-A")
 	b.git(b.seed, "commit", "-q", "-m", "a run log")
 	b.git(b.seed, "push", "-q", "origin", "main")
@@ -81,13 +79,13 @@ func newProofBench(t *testing.T) *proofBench {
 
 	// the project: a roster that names the run logs and an e2e, and the real Taskfile
 	b.git(tmp, "init", "-q", "-b", "main", b.repo)
-	b.write(filepath.Join(b.repo, "skein.toml"), "fleet = \"tidy\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[runs]\nrepo = \"me/fleet\"\n\n[agents]\ne2e = { kind = \"e2e\", repo = \"me/tidy\" }\n", 0o600)
+	b.write(filepath.Join(b.repo, "skein.toml"), "fleet = \"tidy\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[runs]\nrepo = \"me/fleet\"\n\n[agents]\ne2e = { kind = \"e2e\", repo = \"me/tidy\" }\n")
 	for _, f := range []string{"Taskfile.yml"} {
 		body, err := os.ReadFile(filepath.Join(b.root, f))
 		if err != nil {
 			t.Fatal(err)
 		}
-		b.write(filepath.Join(b.repo, f), string(body), 0o755)
+		b.write(filepath.Join(b.repo, f), string(body))
 	}
 	return b
 }
@@ -101,12 +99,12 @@ func mustLook(t *testing.T, name string) string {
 	return p
 }
 
-func (b *proofBench) write(path, body string, mode os.FileMode) {
+func (b *proofBench) write(path, body string) {
 	b.t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		b.t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte(body), mode); err != nil {
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		b.t.Fatal(err)
 	}
 }
@@ -125,7 +123,7 @@ func (b *proofBench) git(dir string, args ...string) string {
 // commit adds a file named for the tree it makes and returns the commit's tree.
 func (b *proofBench) commit(name string) (tree string) {
 	b.t.Helper()
-	b.write(filepath.Join(b.repo, name), name+"\n", 0o600)
+	b.write(filepath.Join(b.repo, name), name+"\n")
 	b.git(b.repo, "add", "-A")
 	b.git(b.repo, "commit", "-q", "-m", name)
 	return b.git(b.repo, "rev-parse", "HEAD^{tree}")
@@ -136,7 +134,7 @@ func (b *proofBench) log(lines ...string) {
 	b.t.Helper()
 	path := filepath.Join(b.seed, "docs", "runs", b.today+".md")
 	old, _ := os.ReadFile(path) // the seed wrote it
-	b.write(path, string(old)+strings.Join(lines, "\n")+"\n", 0o600)
+	b.write(path, string(old)+strings.Join(lines, "\n")+"\n")
 	b.git(b.seed, "commit", "-q", "-am", "a verdict")
 	b.git(b.seed, "push", "-q", "origin", "main")
 	b.git(b.fleet, "fetch", "-q", "origin")
@@ -250,7 +248,7 @@ func (b *proofBench) hostedGH(tree, arts string) (calls string) {
 		b.t.Fatal(err)
 	}
 	table := filepath.Join(dir, "routes.json")
-	b.write(table, string(body), 0o600)
+	b.write(table, string(body))
 	b.env = append(b.env, "SKEIN_GH="+standin.Place(b.t, dir, "gh"), "SKEIN_FAKE_GH_ROUTES="+table, "SKEIN_FAKE_GH_CALLS="+calls)
 	return calls
 }

@@ -820,6 +820,18 @@ linters:
             - github.com/birdtable/skein/internal/database/store$
             - github.com/birdtable/skein/internal/kernel
             - github.com/birdtable/skein/schema
+        database-upkeep:
+          list-mode: lax
+          files: ["**/internal/database/upkeep/*.go", "!$test"]
+          deny:
+            - pkg: github.com/birdtable/skein
+              desc: "the databases' upkeep imports the store, the ledger's lines, the kernel and the record schema; what else it needs is handed in by cmd/skein-engine"
+          allow:
+            - github.com/birdtable/skein/internal/database/store$
+            - github.com/birdtable/skein/internal/database/upkeep$
+            - github.com/birdtable/skein/internal/facts/ledger$
+            - github.com/birdtable/skein/internal/kernel
+            - github.com/birdtable/skein/schema
         # The database is to be a program of its own: it takes nothing of the
         # Engine's, tests included, and until that program runs it only
         # skein-engine opens it.

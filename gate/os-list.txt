@@ -36,11 +36,9 @@ internal/app/nowline/nowline.go code-drive 1 - stays: a regular expression's tex
 internal/cli/cmd/send_several.go code-mode 1 - stays: asks whether it is a terminal
 internal/jobs/shell.go env-SHELL 2 - stays: $SHELL is how a person says which shell is theirs, and go-shell leaves that to the caller to read
 internal/kernel/retired/deny.go end-exe 1 - stays: the gate reads a program as the line names it, on every system since a Linux under WSL runs a Windows file, and npm.cmd is another file than npm.exe; a rule that refuses asks go-proc's CommandNames already (gate.CommandWords)
-internal/kernel/spec/service.go name-launchd 1 - goes with internal/cli/cmd's tests that print which manager is here: the kernel then keeps a value of its own, no name
-internal/kernel/spec/service.go name-systemd 1 - goes with internal/cli/cmd's tests that print which manager is here: the kernel then keeps a value of its own, no name
 internal/surfaces/cli/root/commands.go env-SHELL 2 - stays: words for a person about one system, or another program's own script
-internal/tooling/clitest/clitest.go env-HOME 1 - the keys the cases name a run's folders by, spelled as Linux does: ChildEnv sets the folders; goes once the cases in acceptance, cli and cmd use the constants
-internal/tooling/clitest/clitest.go env-XDG 5 - the keys the cases name a run's folders by, spelled as Linux does: ChildEnv sets the folders; goes once the cases in acceptance, cli and cmd use the constants
+internal/tooling/clitest/clitest.go env-HOME 1 - stays: the one place that spells the keys a case names a run's folders by; one variable moves several folders on Windows, so no system's own names tell the keys apart, and ChildEnv sets the folders
+internal/tooling/clitest/clitest.go env-XDG 5 - stays: the one place that spells the keys a case names a run's folders by; one variable moves several folders on Windows, so no system's own names tell the keys apart, and ChildEnv sets the folders
 internal/tooling/clitest/clitest.go prog-launchctl 2 - stays: the stand-ins' own names; go-proc's Tool() gives each only by its manager's name
 internal/tooling/clitest/clitest.go prog-systemctl 2 - stays: the stand-ins' own names; go-proc's Tool() gives each only by its manager's name
 internal/tooling/gate/carries.go path-usr 2 - stays: where a Linux package puts the program

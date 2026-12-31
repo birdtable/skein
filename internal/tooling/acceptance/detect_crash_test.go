@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // Through the binary against the fake tmux: an on-demand builder whose pane
@@ -43,7 +44,7 @@ builder-1 = { kind = "builder", repo = "me/tidy", start = "on-demand" }
 [sweep]
 restart = false
 `)
-	wt := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1")
+	wt := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1")
 	pushed(t, wt)
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())

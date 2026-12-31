@@ -105,11 +105,12 @@ func (a ArmReads) PointsArmed(ctx context.Context, dir string) (ok bool, where s
 	}
 	key, more := a.Home+"\x00"+dir, append(global, worktreeConfig(dir))
 	p, err := pointed.Get(key, onDisk("points", key, func(pointsRead) bool { return !includes(dir, global) }, func(began time.Time) (pointsRead, fingerprint.Print, error) {
+		before := fingerprint.Begin(os.Stat, began, append(gitFiles(dir), more...))
 		ok, where, err := a.pointsArmed(ctx, dir)
 		if err != nil {
 			return pointsRead{}, fingerprint.Print{}, err
 		}
-		return pointsRead{ok, where}, fingerprint.Take(os.Stat, began, append(gitFiles(dir), more...)), nil
+		return pointsRead{ok, where}, before.Take(nil), nil
 	}))
 	return p.OK, p.Where, err
 }

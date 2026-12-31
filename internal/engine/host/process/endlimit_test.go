@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"path/filepath"
@@ -111,7 +110,7 @@ func (unclosing) Close() error { return spec.ErrNotClosed }
 
 // restorer counts the restores asked of it.
 type restorer struct {
-	Copier
+	Upkeep
 	n *int
 }
 
@@ -125,7 +124,7 @@ func TestARestoreLeavesADatabaseWhoseCloseHasNotReturned(t *testing.T) {
 	f := NewFleets(time.Now)
 	f.owned["acme"] = spec.EngineFleet{Name: "acme"}
 	f.dbs["acme"] = unclosing{}
-	f.copier = restorer{n: &restores}
+	f.upkeep = restorer{n: &restores}
 	f.open = func(string) (FleetDatabase, error) {
 		t.Error("it opened the database again")
 		return nil, spec.ErrNotClosed
@@ -138,15 +137,14 @@ func TestARestoreLeavesADatabaseWhoseCloseHasNotReturned(t *testing.T) {
 	}
 }
 
-// restoring is stuck, which also restores: a restore closes the fleet's
+// restoring is an Upkeep that restores: a restore closes the fleet's
 // database under the fleets' lock.
-type restoring struct{ stuck }
+type restoring struct{ Upkeep }
 
-func (restoring) Copy(context.Context, io.Closer, string, string, int) (string, error) {
-	return "", nil
-}
-
-func (restoring) Last(string, string) (string, time.Time, error) { return "", time.Time{}, nil }
+func (restoring) Sweep(context.Context, spec.HeldDatabases)     {}
+func (restoring) Measure(context.Context, spec.HeldDatabases)   {}
+func (restoring) Scheduled(context.Context, spec.HeldDatabases) {}
+func (restoring) Tidying() bool                                 { return false }
 
 func (restoring) Restore(context.Context, string, string) (string, error) { return "", nil }
 
@@ -159,13 +157,13 @@ func TestAnEngineStoppedWhileACloseHoldsItsFleetsStillEnds(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	dbs := restoring{stuck{opened: &opened{}, let: make(chan struct{}), closing: make(chan struct{}, 1)}}
+	dbs := stuck{opened: &opened{}, let: make(chan struct{}), closing: make(chan struct{}, 1)}
 	heard := make(chan string, 1)
 	done := make(chan error, 1)
 	abandoned := make(chan []string, 2) // what the databases had done by then: the process ends there
 	folder := filepath.Join(testkit.ShortDir(t), door.Folder)
 	go func() {
-		done <- Run(ctx, Config{Folder: folder, Databases: dbs, CloseLimit: 2 * time.Second, // half of it is the other databases', which a loaded machine needs
+		done <- Run(ctx, Config{Folder: folder, Databases: dbs, Upkeep: restoring{}, CloseLimit: 2 * time.Second, // half of it is the other databases', which a loaded machine needs
 			Abandon:   func(bool) { abandoned <- dbs.said() },
 			Listening: func(addr string) { heard <- addr }})
 	}()
@@ -267,7 +265,7 @@ func TestOneStuckCloseKeepsNoOtherDatabaseOpen(t *testing.T) {
 			case "held":
 				f.copying.RLock()
 			case "restore":
-				f.owned["acme"], f.copier = spec.EngineFleet{Name: "acme"}, restoring{}
+				f.owned["acme"], f.upkeep = spec.EngineFleet{Name: "acme"}, restoring{}
 				done := make(chan struct{})
 				go func() {
 					defer close(done)

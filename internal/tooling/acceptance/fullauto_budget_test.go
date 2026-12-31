@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // itemAt is the agent that works a pull request and where it works.
@@ -66,7 +67,7 @@ func fullAutoBudget(t *testing.T) {
 	keptByTheEngine(t, dir, env, run)
 	e := event.Event{TS: time.Now(), Project: "tidy", Agent: "builder-1", Session: launchedSession(t, env, "tidy", "builder-1"), Kind: spec.SpoolToolBefore, Src: "hook", V: event.Version}
 	e.ID = event.NewID(e.TS)
-	if err := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein")).PutEvent(t.Context(), e, nil); err != nil {
+	if err := engineclient.AtSocket(filepath.Join(env[clitest.VarState], "skein")).PutEvent(t.Context(), e, nil); err != nil {
 		t.Fatal(err)
 	}
 	const words = "near its item budget"

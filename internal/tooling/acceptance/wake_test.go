@@ -36,7 +36,7 @@ func TestANoteSentToASleepingAgentWakesIt(t *testing.T) {
 	if err := os.WriteFile(roster, []byte(onDemand), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
+	agents := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "builder-1"))
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
@@ -138,7 +138,7 @@ func TestALeadsSendMessageToAnAsleepBuilderStartsItWithTheMessage(t *testing.T) 
 	if err := os.WriteFile(roster, []byte(onDemand), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
+	pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}

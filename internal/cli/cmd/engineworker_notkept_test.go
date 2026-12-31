@@ -227,7 +227,7 @@ func swapRun(t *testing.T, command string, run func(context.Context, string, map
 // What it costs when this fails: a start puts a person's agent
 // in the login service's environment, on another tmux or with no claude.
 func TestTheCommandCarriesItsCallersEnvironment(t *testing.T) {
-	t.Setenv("SKEIN_TMUX", "/opt/acme/tmux")
+	t.Setenv("SKEIN_TMUX", "/box/acme/tmux")
 	bin := isolate.TempDir(t)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	door := &fakeDoor{applied: func(spec.EngineCommand) (spec.EngineApplied, bool) { return spec.EngineApplied{}, true }}
@@ -235,7 +235,7 @@ func TestTheCommandCarriesItsCallersEnvironment(t *testing.T) {
 		t.Fatalf("ended %d, %d sent:\n%s", code, len(door.sent), out)
 	}
 	env := door.sent[0].Env
-	if env["SKEIN_TMUX"] != "/opt/acme/tmux" || !slices.Contains(filepath.SplitList(env["PATH"]), bin) {
+	if env["SKEIN_TMUX"] != "/box/acme/tmux" || !slices.Contains(filepath.SplitList(env["PATH"]), bin) {
 		t.Errorf("the Command's environment: %v, want the caller's SKEIN_TMUX and its PATH", env)
 	}
 }

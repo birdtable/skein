@@ -37,7 +37,7 @@ func TestATypedCommandStartsTheEngineOnlyWhereItNeedsIt(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	socket := filepath.Join(env["XDG_STATE_HOME"], "skein", "engine", "socket") // an Engine that started records it
+	socket := filepath.Join(env[clitest.VarState], "skein", "engine", "socket") // an Engine that started records it
 	for _, c := range []struct {
 		line  []string
 		opens string // the count line, before anything else

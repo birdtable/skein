@@ -28,9 +28,8 @@ import (
 // and can't even quit.
 func TestTheAppOpensBeforeTheFleetsAreRead(t *testing.T) { // serial: it changes the folder, the environment and the session's console
 	ownRun(t)
-	state, dir := isolate.TempDir(t), isolate.TempDir(t)
-	t.Setenv("XDG_STATE_HOME", state)
-	t.Setenv("LOCALAPPDATA", state) // where Windows keeps it
+	isolate.Folders(t)
+	dir := isolate.TempDir(t)
 	t.Setenv("SKEIN_AGENT", "")
 	t.Chdir(dir)
 	rows := &silentRows{asking: make(chan struct{}, 1), release: make(chan struct{})}
@@ -119,9 +118,7 @@ func TestBareSkeinInAFleetsFolderOpensItsOverview(t *testing.T) { //nolint:paral
 func opensAcme(t *testing.T, sub string) {
 	t.Helper()
 	ownRun(t)
-	state, dir := isolate.TempDir(t), isolate.TempDir(t)
-	t.Setenv("XDG_STATE_HOME", state)
-	t.Setenv("LOCALAPPDATA", state) // where Windows keeps it
+	state, dir := isolate.Folders(t).State, isolate.TempDir(t)
 	t.Setenv("SKEIN_AGENT", "")
 	if err := os.MkdirAll(filepath.Join(dir, sub), 0o750); err != nil {
 		t.Fatal(err)

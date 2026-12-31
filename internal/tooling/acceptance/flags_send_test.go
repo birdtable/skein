@@ -145,7 +145,7 @@ func sendWakes(t *testing.T, _ string, env map[string]string, run func(args ...s
 // as id is a pointer to it, not the body.
 func bodyKept(t *testing.T, env map[string]string, id, body string) {
 	t.Helper()
-	notes := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", "builder-1", "notes")
+	notes := filepath.Join(env[clitest.VarState], "skein", "tidy", "agents", "builder-1", "notes")
 	ents, err := os.ReadDir(notes)
 	if err != nil || len(ents) != 1 {
 		t.Fatalf("the notes beside the inbox: %v %v", ents, err)

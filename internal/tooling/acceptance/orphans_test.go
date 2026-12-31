@@ -178,7 +178,7 @@ func TestSetupWhoseArchiveFailsIsNotReady(t *testing.T) {
 func TestDoctorNamesAnUnseenRecord(t *testing.T) {
 	t.Parallel()
 	roster, env, run, _, _ := twoInSuperset(t)
-	rec := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "superset", "spare.json")
+	rec := filepath.Join(env[clitest.VarState], "skein", "tidy", "superset", "spare.json")
 	b, err := os.ReadFile(rec) //nolint:gosec // the test's own state
 	if err != nil {
 		t.Fatal(err)

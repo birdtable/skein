@@ -20,11 +20,11 @@ const notUpSession = "0f1e2d3c-4b5a-4968-8776-655443322110"
 func notUp(t *testing.T) (env, agent map[string]string, state string, hook func(env map[string]string, event, stdin string) clitest.Result) {
 	t.Helper()
 	dir, env, _ := unkeptFleetMachine(t)
-	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the socket's path is held to its length
+	env[clitest.VarState] = testkit.ShortDir(t) // the socket's path is held to its length
 	writtenFleet(t, dir, "tidy", "me/tidy")
-	folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1")
+	folder := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1")
 	pushed(t, folder)
-	state = filepath.Join(env["XDG_STATE_HOME"], "skein")
+	state = filepath.Join(env[clitest.VarState], "skein")
 	if err := os.MkdirAll(state, 0o700); err != nil {
 		t.Fatal(err)
 	}

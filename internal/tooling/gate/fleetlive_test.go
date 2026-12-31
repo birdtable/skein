@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/appdirs"
 	"github.com/birdtable/go-files/lock"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
@@ -82,7 +83,7 @@ func TestNewTestsLeavesTheEnginesPackagesOutBesideALiveFleet(t *testing.T) {
 func TestAFleetIsLiveWhileTheEnginesLockIsHeld(t *testing.T) {
 	t.Parallel()
 	home := isolate.TempDir(t)
-	getenv := env(map[string]string{"HOME": home, "USERPROFILE": home, "XDG_STATE_HOME": filepath.Join(home, "state")})
+	getenv := env(map[string]string{appdirs.HomeVar: home, isolate.FolderVars().State: filepath.Join(home, "state")})
 	if got := fleetLive(getenv); got != "" {
 		t.Errorf("with no lock: %q, want none", got)
 	}

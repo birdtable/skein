@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/appdirs"
+
 	"github.com/birdtable/skein/internal/tooling/gate/gatefile"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -164,7 +166,7 @@ func TestALightPushSkipsItsCompilersUnderTheHookAlone(t *testing.T) {
 	cfg := isolate.TempDir(t)
 	writeMachine(t, cfg, "[push]\ngate = \"light\"\n")
 	none := filepath.Join(isolate.TempDir(t), "no-skein")
-	light := []string{"XDG_CONFIG_HOME=" + cfg, "LOCALAPPDATA=" + cfg}
+	light := []string{isolate.FolderVars().Config + "=" + cfg}
 	branch := []string{"HATCH_HOOK_FULL=0", pushed("refs/heads/x")}
 	cases := []struct {
 		name string
@@ -232,7 +234,7 @@ func TestAnUnreadGateOrAFailedSkipLeavesTheTestMembersOut(t *testing.T) {
 			writeMachine(t, cfg, c.toml)
 		}
 		none := filepath.Join(isolate.TempDir(t), "no-skein")
-		out, code := p.run(t, pushEnv(none, append([]string{"XDG_CONFIG_HOME=" + cfg, "LOCALAPPDATA=" + cfg}, c.env...)...), "both")
+		out, code := p.run(t, pushEnv(none, append([]string{isolate.FolderVars().Config + "=" + cfg}, c.env...)...), "both")
 		if code != 0 || p.result("pn.rc") == "" || (p.result("pc.rc") != "") != c.ran {
 			t.Errorf("%s: exit %d, pn ran %v, pc ran %v, want pc ran %v\n%s", c.name, code, p.result("pn.rc") != "", p.result("pc.rc") != "", c.ran, out)
 			continue
@@ -266,12 +268,11 @@ func TestABrokenMembersFileLeavesOutOnlyTheTestMembers(t *testing.T) {
 }
 
 // configAt is an environment whose config folder is under cfg, with the push gate's
-// variable as given and a home of the case's own. Windows reads LOCALAPPDATA and
-// USERPROFILE where the rest read XDG_CONFIG_HOME and HOME.
+// variable as given and a home of the case's own.
 func configAt(t *testing.T, cfg, gate string) map[string]string {
 	t.Helper()
 	home := isolate.TempDir(t)
-	return map[string]string{"HOME": home, "USERPROFILE": home, "XDG_CONFIG_HOME": cfg, "LOCALAPPDATA": cfg, pushGateVar: gate}
+	return map[string]string{appdirs.HomeVar: home, isolate.FolderVars().Config: cfg, pushGateVar: gate}
 }
 
 // writeMachine writes text as machine.toml in skein's folder under the config folder cfg.

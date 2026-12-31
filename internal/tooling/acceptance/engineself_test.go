@@ -39,10 +39,10 @@ func engineless(t *testing.T, beside bool) (map[string]string, func(args ...stri
 			return clitest.RunAt(t, bin, dir, env, args...)
 		}
 	}
-	env["XDG_STATE_HOME"], env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t), testkit.ShortDir(t)
+	env[clitest.VarState], env[clitest.VarRun] = testkit.ShortDir(t), testkit.ShortDir(t)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"], env["SKEIN_FAKE_SYSTEMCTL_DIR"] = isolate.TempDir(t), isolate.TempDir(t)
 	writtenFleet(t, dir, "tidy", "me/tidy")
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
+	pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1"))
 	if beside {
 		engineBesideSkein(t, env)
 	}
@@ -133,7 +133,7 @@ func TestWithNoSkeinEngineEachCommandRefusesAndSaysHowToGetIt(t *testing.T) {
 	env, run := engineless(t, false)
 	env["SKEIN_SEND_WAIT"] = "0"
 	var roots []string
-	for _, k := range []string{"HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"} {
+	for _, k := range []string{clitest.VarHome, clitest.VarConfig, clitest.VarData, clitest.VarState} {
 		if env[k] != "" {
 			roots = append(roots, env[k])
 		}
@@ -196,7 +196,7 @@ func TestAFirstUpStartsTheEngineThenTheAgents(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	l, ok, err := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein")).Launch(ctx, "tidy", "builder-1")
+	l, ok, err := engineclient.AtSocket(filepath.Join(env[clitest.VarState], "skein")).Launch(ctx, "tidy", "builder-1")
 	if err != nil || !ok || l.Session == "" {
 		t.Errorf("builder-1's launch row: %+v, kept %v, %v", l, ok, err)
 	}

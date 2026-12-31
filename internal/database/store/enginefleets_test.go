@@ -34,7 +34,7 @@ func TestTheEnginesFleetsAreRowsOfTheMachine(t *testing.T) {
 	if _, err := list.Hand(ctx, spec.Fleet{Name: "acme", File: "skein.toml"}); err == nil {
 		t.Error("a roster by a relative path was listed")
 	}
-	acme, tidy := spec.Fleet{Name: "acme", File: "/srv/acme/skein.toml"}, spec.Fleet{Name: "tidy", File: "/srv/tidy/skein.toml"}
+	acme, tidy := spec.Fleet{Name: "acme", File: "/box/acme/skein.toml"}, spec.Fleet{Name: "tidy", File: "/box/tidy/skein.toml"}
 	for _, f := range []spec.Fleet{tidy, acme} {
 		if changed, err := list.Hand(ctx, f); err != nil || !changed {
 			t.Fatalf("Hand(%v) = %v, %v", f, changed, err)
@@ -46,7 +46,7 @@ func TestTheEnginesFleetsAreRowsOfTheMachine(t *testing.T) {
 	if got, err := list.Read(ctx); err != nil || !slices.EqualFunc(got, []spec.Fleet{acme, tidy}, spec.Fleet.Same) {
 		t.Errorf("Read = %v, %v", got, err)
 	}
-	moved := spec.Fleet{Name: "tidy", File: tidy.File, Env: map[string]string{"CLAUDE_CONFIG_DIR": "/srv/tidy/.claude-b"}}
+	moved := spec.Fleet{Name: "tidy", File: tidy.File, Env: map[string]string{"CLAUDE_CONFIG_DIR": "/box/tidy/.claude-b"}}
 	if changed, err := list.Hand(ctx, moved); err != nil || !changed {
 		t.Errorf("handing tidy with another environment did not change the list: %v, %v", changed, err)
 	}

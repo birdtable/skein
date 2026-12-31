@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	gp "github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-shell/shell"
 
 	"github.com/birdtable/skein/internal/adapters/launcher/launchertest"
@@ -65,7 +66,7 @@ func (h held) ReadTable() (spec.ProcTable, error) {
 			t[pid+2<<24] = spec.Proc{PID: pid + 2<<24, PPID: parent, Start: at, Name: "orca-terminal-host"}
 			parent = pid + 2<<24
 		}
-		t[pid] = spec.Proc{PID: pid, PPID: parent, Start: at, Name: cmp.Or(h.shell, "pwsh.exe"), Born: i.ModTime()}
+		t[pid] = spec.Proc{PID: pid, PPID: parent, Start: at, Name: cmp.Or(h.shell, gp.LocalFileName("sh")), Born: i.ModTime()}
 		if h.child != "" {
 			t[pid+1<<24] = spec.Proc{PID: pid + 1<<24, PPID: pid, Start: at, Name: h.child}
 		}

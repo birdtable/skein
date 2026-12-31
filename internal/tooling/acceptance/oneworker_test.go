@@ -38,7 +38,7 @@ func TestSendsToASleepingFleetAreDeliveredWithNoChangeOfWorker(t *testing.T) {
 		t.Fatalf("the roster init wrote, %v:\n%s", err, b)
 	}
 	for _, a := range []string{"builder-1", "builder-2"} {
-		pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", a))
+		pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", a))
 	}
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // tmux stands in for tmux. It starts no server and runs no program: each
@@ -208,7 +209,20 @@ func (t tmuxCall) newSession() (int, bool) {
 			return failed(t.sys, err)
 		}
 	}
+	t.linger()
 	return 0, true
+}
+
+// lingerBound is the longest new-session lingers, so a stop that waits for
+// the call to end is not held for good.
+const lingerBound = 8 * time.Second
+
+// linger keeps a new-session running, its session up, while $SKEIN_FAKE_TMUX_DIR
+// holds the file linger, for a case that stops the Engine in the middle of a start.
+func (t tmuxCall) linger() {
+	for end := time.Now().Add(lingerBound); exists(filepath.Join(t.d, "linger")) && time.Now().Before(end); {
+		time.Sleep(20 * time.Millisecond)
+	}
 }
 
 func (t tmuxCall) setOption() (int, bool) {

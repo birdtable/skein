@@ -1,4 +1,4 @@
-package process
+package upkeep
 
 // The size limit: a database whose file is past its rule's MaxBytes has its
 // oldest rows deleted, step by step, until what it holds is under the
@@ -20,16 +20,15 @@ import (
 type sizeStep func(ctx context.Context, cutoff time.Time) ([]spec.Swept, error)
 
 // overSize is whether the database a backup names file is past limit:
-// false where limit is 0, the Engine has no Sizer, or the size can't be
-// read, which is said.
-func overSize(c Config, file string, limit int64) bool {
-	sizer, ok := c.Databases.(Sizer)
-	if limit <= 0 || !ok {
+// false where limit is 0, k has no Disk, or the size can't be read, which
+// is said.
+func (k *Keeper) overSize(file string, limit int64) bool {
+	if limit <= 0 || k.Disk == nil {
 		return false
 	}
-	n, err := sizer.Size(file)
+	n, err := k.Disk.Size(file)
 	if err != nil {
-		said(c.Say)("%s's size is not read, so its size limit is not held: %v", file, err)
+		k.say("%s's size is not read, so its size limit is not held: %v", file, err)
 		return false
 	}
 	return n > limit
@@ -52,8 +51,7 @@ type sizeLimit struct {
 // toSize deletes l's oldest rows until it holds l.limit bytes or fewer,
 // says where the rows the steps may delete were not enough, and is how many
 // rows went.
-func toSize(ctx context.Context, c Config, l sizeLimit) (deleted int64) {
-	say := said(c.Say)
+func (k *Keeper) toSize(ctx context.Context, l sizeLimit) (deleted int64) {
 	n, err := l.used.UsedBytes(ctx)
 	for _, step := range l.steps {
 		for window := l.keep / 2; err == nil && n > l.limit && window >= l.least; window /= 2 {
@@ -70,9 +68,9 @@ func toSize(ctx context.Context, c Config, l sizeLimit) (deleted int64) {
 	}
 	switch {
 	case err != nil:
-		say("%s's database was not brought under its size limit, %s: %v", l.name, mib(l.limit), err)
+		k.say("%s's database was not brought under its size limit, %s: %v", l.name, mib(l.limit), err)
 	case n > l.limit:
-		say("%s's database holds %s, past its size limit of %s, with only the rows of the last %s left that a sweep may delete", l.name, mib(n), mib(l.limit), l.least)
+		k.say("%s's database holds %s, past its size limit of %s, with only the rows of the last %s left that a sweep may delete", l.name, mib(n), mib(l.limit), l.least)
 	}
 	return deleted
 }

@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // #136: a project whose defaults say mcp = [] starts every agent with the
@@ -35,7 +37,7 @@ func TestAStrictFleetKeepsAKindsClaudeInChrome(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "kinds", "builder.toml"), []byte("[runtime.claude]\nchrome = true\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
+	pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}

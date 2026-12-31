@@ -127,3 +127,38 @@ func TestAWriteTakesTheOldFilesPlaceWhole(t *testing.T) {
 		t.Errorf("the file a reader held is now %q, %v; want it as it was, %q", b, err, was)
 	}
 }
+
+// A cache file removed while it is read is not kept: the next read finds it
+// gone.
+//
+// What it costs when this fails: a phase nobody keeps any more is judged for
+// as long as its file stays away.
+func TestAPhaseFileRemovedAsItIsReadIsNotKept(t *testing.T) { //nolint:paralleltest // serial: it swaps readFile
+	path, err := Path(paths.Dirs{State: isolate.TempDir(t)}, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Write(path, Kept{At: readAt(), Body: []byte(`{}`)}); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(path, old, old); err != nil {
+		t.Fatal(err)
+	}
+	was := readFile
+	t.Cleanup(func() { readFile = was })
+	readFile = func(p string) ([]byte, error) {
+		b, err := was(p)
+		if err := os.Remove(p); err != nil {
+			t.Fatal(err)
+		}
+		return b, err
+	}
+	if _, ok := Read(path); !ok {
+		t.Fatal("the file that was there for the read did not read")
+	}
+	readFile = was
+	if _, ok := Read(path); ok {
+		t.Error("the removed file's phase is still handed out")
+	}
+}

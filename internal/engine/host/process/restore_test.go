@@ -9,9 +9,10 @@ import (
 	"github.com/birdtable/skein/internal/engine/host/door"
 )
 
-// restores is copies that restores by saying so, failing with err.
+// restores is an Upkeep that restores by saying so, failing with err.
 type restores struct {
-	copies
+	Upkeep
+	o   *opened
 	err error
 }
 

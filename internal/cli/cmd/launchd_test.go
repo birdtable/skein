@@ -9,6 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/appdirs"
+	goproc "github.com/birdtable/go-proc/proc"
+	gp "github.com/birdtable/go-proc/service"
 	"github.com/birdtable/go-testkit/fake"
 
 	"github.com/birdtable/skein/internal/app/engine"
@@ -26,7 +29,7 @@ func onlyTheFake(t *testing.T) {
 	t.Helper()
 	onlyLaunchd(t)
 	if got := os.Getenv("SKEIN_LAUNCHCTL"); got == "" || got != placedLaunchctl {
-		t.Fatalf("launchctl is %q, not the fake %q: a test never runs the machine's", got, placedLaunchctl)
+		t.Fatalf("the login service's tool is %q, not the fake %q: a test never runs the machine's", got, placedLaunchctl)
 	}
 	// the plist goes to ~/Library/LaunchAgents, the one folder
 	// go-proc/service writes it to: a home of the test's own
@@ -38,8 +41,8 @@ func onlyTheFake(t *testing.T) {
 // calls it first, so the test skips and not each case.
 func onlyLaunchd(t *testing.T) {
 	t.Helper()
-	if m := Service.Manager(); m != spec.ManagerLaunchd {
-		t.Skipf("go-proc/service drives %q here, and launchctl is launchd's", m) //nolint:forbidigo // tests.admission.5: go-proc/service drives the manager it runs under alone
+	if Service.Manager() != spec.ManagerLaunchd {
+		t.Skipf("go-proc/service drives %s here, and launchctl is launchd's", gp.HostManager()) //nolint:forbidigo // tests.admission.5: go-proc/service drives the manager it runs under alone
 	}
 }
 
@@ -48,9 +51,18 @@ func onlyLaunchd(t *testing.T) {
 func runsAs(t *testing.T, bin string) {
 	t.Helper()
 	swap(t, &skeinPath, func() string { return bin })
-	if err := os.WriteFile(engine.Beside(bin), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
-		t.Fatal(err)
+	isolate.Script(t, engine.Beside(bin), "exit 0\n")
+}
+
+// hostPATH is the PATH the login service gives a unit that names none, which
+// is the system's own: a shell with nothing of the person's on it.
+func hostPATH(t *testing.T) string {
+	t.Helper()
+	own, ok := gp.HostManager().DefaultPATH()
+	if !ok {
+		t.Fatalf("%s has no PATH of its own", gp.HostManager())
 	}
+	return own
 }
 
 // skeinIn is where skein is in dir, by the name this system runs it by, as
@@ -64,9 +76,7 @@ func skeinIn(t *testing.T, dir string) string {
 func aBinary(t *testing.T) string {
 	t.Helper()
 	p := filepath.Join(isolate.TempDir(t), "skein")
-	if err := os.WriteFile(p, []byte("#!/bin/sh\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	isolate.Script(t, p, "")
 	r, err := filepath.EvalSymlinks(p)
 	if err != nil {
 		t.Fatal(err)
@@ -172,17 +182,20 @@ func TestDoctorReadsTheEnginesLaunchdAgent(t *testing.T) {
 	}
 	runsAs(t, bin)
 	// a tmux, a claude and a git of the test's own, found before the host's, so
-	// the PATH is the same on every machine (/usr/bin holds tmux on Linux)
+	// the PATH is the same on every machine
 	tools := t.TempDir()
 	for _, name := range []string{"tmux", "claude", "git"} {
-		if err := os.WriteFile(filepath.Join(tools, name), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
-			t.Fatal(err)
-		}
+		isolate.Script(t, filepath.Join(tools, name), "exit 0\n")
 	}
-	t.Setenv("PATH", "/opt/node/bin:"+tools+":/usr/bin:/bin")
+	t.Setenv("PATH", "/box/node/bin:"+tools+":"+hostPATH(t))
 	t.Setenv("AWS_PROFILE", "a-profile")
-	if os.Getenv("TMPDIR") == "" { // the test's own, as testkit.Main gives it
-		t.Fatal("the test has no TMPDIR, which this shell's unit must not carry")
+	temp, err := goproc.TempEnv(isolate.TempDir(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tempVar, _, _ := strings.Cut(temp[0], "=")
+	if os.Getenv(tempVar) == "" { // the test's own, as testkit.Main gives it
+		t.Fatalf("the test has no %s, which this shell's unit must not carry", tempVar)
 	}
 	dryRun(t, false)
 
@@ -196,11 +209,11 @@ func TestDoctorReadsTheEnginesLaunchdAgent(t *testing.T) {
 	plistHas(t, plist, "<string>dev.skein.engine</string>", "<string>"+engine.Beside(bin)+"</string></array>",
 		"<key>SuccessfulExit</key>", "<key>ThrottleInterval</key>",
 		"<key>StandardErrorPath</key><string>"+filepath.Join(st, "engine", "engine-panic.log")+"</string>",
-		"<key>HOME</key><string>"+home+"</string>", "<key>PATH</key><string>"+filepath.Dir(bin)+":"+tools+":/usr/bin:")
+		"<key>HOME</key><string>"+home+"</string>", "<key>PATH</key><string>"+filepath.Dir(bin)+":"+tools+":"+hostPATH(t)+"</string>")
 	// no TMPDIR of the shell that wrote it, an agent's own among them, which
 	// prune may empty: launchd's own is the Engine's
-	if b, err := os.ReadFile(plist); err != nil || strings.Contains(string(b), "<key>TMPDIR</key>") {
-		t.Errorf("the Engine's unit carries the caller's TMPDIR (%v):\n%s", err, b)
+	if b, err := os.ReadFile(plist); err != nil || strings.Contains(string(b), "<key>"+tempVar+"</key>") {
+		t.Errorf("the Engine's unit carries the caller's %s (%v):\n%s", tempVar, err, b)
 	}
 	if w := watchWarnings(context.Background(), envDirs(t), p.file); !onlyLoginItem(w) {
 		t.Errorf("doctor, looked after and running: %v", w)
@@ -231,7 +244,7 @@ func TestSetupMovesTheEnginesUnitToItsProgram(t *testing.T) { //nolint:parallelt
 	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" })
 	st := envDirs(t).State
 	old := spec.ServiceUnit{Label: "dev.skein.engine", Skein: bin, Dir: filepath.Join(st, "engine"), Log: filepath.Join(st, "engine", "engine.log"),
-		Args: []string{"engine", "run"}, Env: map[string]string{"HOME": os.Getenv("HOME")}}
+		Args: []string{"engine", "run"}, Env: map[string]string{appdirs.HomeVar: os.Getenv(appdirs.HomeVar)}}
 	if err := launchd().Install(t.Context(), old); err != nil {
 		t.Fatal(err)
 	}
@@ -357,12 +370,10 @@ func TestDoctorNamesAUnitThatRunsACandidate(t *testing.T) {
 	dryRun(t, false)
 	dirs := map[string]string{"installed": realOf(t, t.TempDir()), "candidate": realOf(t, t.TempDir())} // /var is /private/var on a Mac
 	for _, d := range dirs {
-		if err := os.WriteFile(filepath.Join(d, "skein"), []byte("#!/bin/sh\n"), 0o700); err != nil { //nolint:gosec // an executable stand-in
-			t.Fatal(err)
-		}
+		isolate.Script(t, filepath.Join(d, "skein"), "")
 	}
 	installed, candidate := filepath.Join(dirs["installed"], "skein"), filepath.Join(dirs["candidate"], "skein")
-	t.Setenv("PATH", dirs["installed"]+":/usr/bin:/bin")
+	t.Setenv("PATH", dirs["installed"]+":"+hostPATH(t))
 	runsAs(t, candidate)
 	plistHas(t, loadedEngine(t), "<string>"+engine.Beside(candidate)+"</string>")
 	ownsAcme(t, p.file)
@@ -385,11 +396,9 @@ func TestAWatchRefusedByCodeSigningIsKickstartedOnceMore(t *testing.T) {
 	onlyTheFake(t)
 	dryRun(t, false)
 	bin := filepath.Join(isolate.TempDir(t), "skein")
-	if err := os.WriteFile(bin, []byte("#!/bin/sh\n"), 0o700); err != nil { //nolint:gosec // an executable stand-in
-		t.Fatal(err)
-	}
+	isolate.Script(t, bin, "")
 	runsAs(t, bin)
-	t.Setenv("PATH", "/usr/bin:/bin")
+	t.Setenv("PATH", hostPATH(t))
 	loadedEngine(t)
 	ownsAcme(t, p.file)
 	job := filepath.Join(os.Getenv("SKEIN_FAKE_LAUNCHCTL_DIR"), "jobs", "dev.skein.engine")
@@ -435,11 +444,9 @@ func TestARunningWatchWithAnOldRefusalIsLeftAlone(t *testing.T) {
 	onlyTheFake(t)
 	dryRun(t, false)
 	bin := filepath.Join(isolate.TempDir(t), "skein")
-	if err := os.WriteFile(bin, []byte("#!/bin/sh\n"), 0o700); err != nil { //nolint:gosec // an executable stand-in
-		t.Fatal(err)
-	}
+	isolate.Script(t, bin, "")
 	runsAs(t, bin)
-	t.Setenv("PATH", "/usr/bin:/bin")
+	t.Setenv("PATH", hostPATH(t))
 	loadedEngine(t)
 	ownsAcme(t, p.file)
 	job := filepath.Join(os.Getenv("SKEIN_FAKE_LAUNCHCTL_DIR"), "jobs", "dev.skein.engine")
@@ -485,11 +492,11 @@ func TestAFleetStartNeverTouchesTheEnginesUnit(t *testing.T) {
 				t.Fatal(err)
 			}
 			runsAs(t, bin)
-			t.Setenv("PATH", "/usr/bin:/bin")
+			t.Setenv("PATH", hostPATH(t))
 			if c.loaded {
 				loadedEngine(t)
 			}
-			t.Setenv("PATH", isolate.TempDir(t)+":/usr/bin:/bin") // another shell, whose unit differs
+			t.Setenv("PATH", isolate.TempDir(t)+":"+hostPATH(t)) // another shell, whose unit differs
 			door := doneDoor()
 			swap(t, &EngineDoor, func(string) spec.EngineDoor { return door })
 			dryRun(t, false)

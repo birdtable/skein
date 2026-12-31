@@ -78,7 +78,7 @@ func TestPtyLeavesTheTerminalAsFound(t *testing.T) {
 			t.Cleanup(cancel)
 			// the shell runs the app, then reads the terminal the app left
 			cmd := exec.CommandContext(ctx, sh, "-c", `"$0" -test.run='^$'; echo "exit $?"; stty -a; echo SKEIN-END`, os.Args[0]) //nolint:gosec // the test binary, run again as the child
-			cmd.Env = []string{helperEnv + "=1", "TERM=xterm", "PATH=/usr/bin:/bin"}
+			cmd.Env = []string{helperEnv + "=1", "TERM=xterm", "PATH=" + os.Getenv("PATH")}
 			if c.signal {
 				cmd.Env = append(cmd.Env, signalEnv+"=1")
 			}

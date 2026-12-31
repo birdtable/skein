@@ -1,6 +1,6 @@
 //go:build cgo
 
-package main
+package upkeep
 
 import (
 	"os"
@@ -24,14 +24,13 @@ import (
 func TestTheEngineExportsAFleetsDatabaseAndChecksIt(t *testing.T) {
 	t.Parallel()
 	root := isolate.TempDir(t)
-	b := databases{dirs: paths.Dirs{Home: root, State: root, Config: root}}
-	db, err := b.Fleet(t.Context(), "acme")
+	b := Databases{Dirs: paths.Dirs{Home: root, State: root, Config: root}}
+	db, err := store.OpenFleetWriter(t.Context(), b.Dirs, "acme")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	w := db.(*store.Writer) //nolint:forcetypeassert // the cgo build opens a fleet through its writer
-	if err := w.Put(t.Context(), []spec.Fact{{Entity: "hub", Field: "state", Value: "idle", Source: "hooks",
+	if err := db.Put(t.Context(), []spec.Fact{{Entity: "hub", Field: "state", Value: "idle", Source: "hooks",
 		At: time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)}}, "hooks", "1"); err != nil {
 		t.Fatal(err)
 	}

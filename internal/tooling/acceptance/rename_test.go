@@ -94,7 +94,7 @@ func seedRename(t *testing.T, dir string, env map[string]string) (roster string,
 			t.Fatal(err)
 		}
 	}
-	oldState = filepath.Join(env["XDG_STATE_HOME"], "skein", "acme", "agents", "builder-2")
+	oldState = filepath.Join(env[clitest.VarState], "skein", "acme", "agents", "builder-2")
 	if err := os.MkdirAll(oldState, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ var oldName = regexp.MustCompile(`(?m)(^|\s)builder-2(\s|$)`)
 // folder, and a check and a plan that read the new name.
 func renamed(t *testing.T, run func(args ...string) clitest.Result, roster string, files []string, env map[string]string) {
 	t.Helper()
-	oldState := filepath.Join(env["XDG_STATE_HOME"], "skein", "acme", "agents", "builder-2")
+	oldState := filepath.Join(env[clitest.VarState], "skein", "acme", "agents", "builder-2")
 	after, _ := os.ReadFile(roster)
 	if strings.Contains(string(after), "builder-2") || !strings.Contains(string(after), "fixer-1") || !strings.Contains(string(after), `reports_to = "fixer-1"`) {
 		t.Errorf("the roster after:\n%s", after)
@@ -149,7 +149,7 @@ func renamed(t *testing.T, run func(args ...string) clitest.Result, roster strin
 			t.Errorf("%s did not move", f)
 		}
 	}
-	newState := filepath.Join(env["XDG_STATE_HOME"], "skein", "acme", "agents", "fixer-1")
+	newState := filepath.Join(env[clitest.VarState], "skein", "acme", "agents", "fixer-1")
 	if b, ok := enginetest.Bound(t, env, "acme", "fixer-1"); !ok || b.Agent != "fixer-1" || !strings.HasPrefix(b.SessionID, "0c3e1d52") {
 		t.Errorf("the binding after: %+v %v", b, ok)
 	}
@@ -186,7 +186,7 @@ func TestRenameRefusesAWorktreeWithUnsavedWork(t *testing.T) {
 	dir, env, run := grown(t)
 	run("fleet", "init", "--name", "acme", "--repo", "me/acme")
 	run("agent", "add", "builder-2", "--kind", "builder")
-	wt := filepath.Join(env["XDG_DATA_HOME"], "skein", "acme", "agents", "builder-2")
+	wt := filepath.Join(env[clitest.VarData], "skein", "acme", "agents", "builder-2")
 	gitDir(t, wt)
 	if err := os.WriteFile(filepath.Join(wt, "notes.txt"), []byte("not saved"), 0o600); err != nil {
 		t.Fatal(err)

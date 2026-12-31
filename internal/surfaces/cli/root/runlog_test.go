@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/clirun"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A run that changes something is recorded: argv with its secrets taken out,
@@ -23,7 +24,7 @@ import (
 // nothing, misses the ones that did, or keeps a token typed on a command
 // line.
 func TestTheRunLogKeepsTheRunsThatChangeSomething(t *testing.T) {
-	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	isolate.Folders(t)
 	dry, ended, died := cmd.Console().DryRun(), ui.Ended.Load(), ui.Died.Load()
 	t.Cleanup(func() {
 		cmd.Console().SetDryRun(dry)

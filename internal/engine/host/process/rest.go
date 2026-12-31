@@ -164,7 +164,7 @@ func (f *Fleets) jobsNeed(c Config) reasonToStay {
 			return "a backup or an export runs", nil
 		}
 		f.copying.Unlock()
-		if f.tidying.Load() {
+		if f.tidies(c) {
 			return "it tidies its data", nil
 		}
 		if c.Waiting != nil {

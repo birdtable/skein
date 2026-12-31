@@ -194,18 +194,29 @@ func stopEngine(t *testing.T, env map[string]string, pid int, born gp.Born) {
 		_, _ = noted.End(stopWithin) //nolint:errcheck // the test has failed already, naming the stop
 		return
 	}
-	var left []int
+	// A session the Engine started is left running: it is the host's, not the
+	// Engine's. Its stand-in is under the Engine only while the call that
+	// started it still runs.
+	argv := map[int][]string{}
+	all, _ := gp.Cmdlines() //nolint:errcheck // one not read is told by its pid, and counts
+	for _, c := range all {
+		argv[c.Pid] = c.Argv
+	}
+	var left []string
 	for _, n := range below {
+		if standin.SessionHold(argv[n.PID]) {
+			continue
+		}
 		end, err := n.End(5 * time.Second)
 		switch {
 		case errors.Is(err, standin.ErrStartUnread):
 			t.Errorf("skein-engine's %v", err)
 		case err == nil && len(end.Signalled) > 0:
-			left = append(left, n.PID)
+			left = append(left, fmt.Sprintf("%d %q", n.PID, argv[n.PID]))
 		}
 	}
 	if len(left) > 0 {
-		t.Errorf("skein-engine left %d process(es) running after it stopped (pids %v); they were ended, but the Engine must stop what it starts", len(left), left)
+		t.Errorf("skein-engine left %d process(es) running after it stopped: %s; they were ended, but the Engine must stop what it starts", len(left), strings.Join(left, ", "))
 	}
 }
 

@@ -1,4 +1,4 @@
-package process
+package upkeep
 
 import (
 	"context"
@@ -40,19 +40,14 @@ func sizeCase(t *testing.T, keepDays int, maxBytes int64) (cutoffs []time.Time, 
 	for h := range 30 * 24 {
 		rows = append(rows, at.Add(-time.Duration(h)*time.Hour))
 	}
-	dbs := &chains{opened: &opened{}, lines: map[string][]ledger.Line{}}
-	db := sizedDB{all: dbs, name: "acme", rows: &rows, per: 1 << 20, cutoffs: &cutoffs}
-	f := NewFleets(func() time.Time { return at })
-	f.dbs["acme"] = db
-	c := Config{Machine: "box", Swept: ledger.SweptLine, Databases: sizedDatabases{sizer: sizer{"fleet-acme": 720 << 20}},
-		Sweep: func(string) (spec.SweepRule, error) {
+	db := sizedDB{lines: &lines, rows: &rows, per: 1 << 20, cutoffs: &cutoffs}
+	k := &Keeper{Host: "box", Now: func() time.Time { return at }, Disk: disk{sizer: sizer{"fleet-acme": 720 << 20}},
+		Rule: func(string) (spec.SweepRule, error) {
 			return spec.SweepRule{KeepDays: keepDays, From: "the default", Every: 24 * time.Hour, MaxBytes: maxBytes}, nil
 		}}
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	f.sweeping(ctx, c, func() time.Time { return at })
+	sweepOnce(t, k, fleetOf(db))
 	used, _ = db.UsedBytes(t.Context())
-	return cutoffs, used, dbs.lines["acme"], at
+	return cutoffs, used, lines, at
 }
 
 // A database whose file is past its size limit has its oldest rows deleted
@@ -153,13 +148,11 @@ func TestTheMachinesDatabasePastItsSizeLimitIsTrimmedToTheHourAndCompacted(t *te
 	}
 	compacted := 0
 	db := sizedMachine{rows: &rows, per: 1360 << 10, compacted: &compacted}
-	f := NewFleets(func() time.Time { return at })
-	f.machine = db
-	c := Config{Machine: "box", Databases: sizedDatabases{sizer: sizer{"machine": int64(len(rows)) * db.per}}, Compact: spec.CompactRule{MinFree: 0.25},
-		Sweep: func(string) (spec.SweepRule, error) {
+	k := &Keeper{Host: "box", Now: func() time.Time { return at }, Disk: disk{sizer: sizer{"machine": int64(len(rows)) * db.per}}, Compact: spec.CompactRule{MinFree: 0.25},
+		Rule: func(string) (spec.SweepRule, error) {
 			return spec.SweepRule{EdgeOKDays: 2, EdgeFailedDays: 30, Every: time.Minute, MaxBytes: 512 << 20}, nil
 		}}
-	f.sweepMachine(t.Context(), c, map[string]time.Time{}, func() time.Time { return at })
+	sweepOnce(t, k, machineOf(db))
 	used, _ := db.UsedBytes(t.Context())
 	if used > 512<<20 || used == 0 {
 		t.Fatalf("after one sweep the machine's database holds %d MiB, want under 512 MiB and its newest rows kept", used>>20)
@@ -191,13 +184,11 @@ func TestTheMachinesFilePastItsSizeLimitWithItsUsedBlocksUnderItIsCompacted(t *t
 	}
 	compacted := 0
 	db := sizedMachine{rows: &rows, per: 941 << 10, compacted: &compacted}
-	f := NewFleets(func() time.Time { return at })
-	f.machine = db
-	c := Config{Machine: "box", Databases: sizedDatabases{sizer: sizer{"machine": 601 << 20}}, Compact: spec.CompactRule{MinFree: 0.25},
-		Sweep: func(string) (spec.SweepRule, error) {
+	k := &Keeper{Host: "box", Now: func() time.Time { return at }, Disk: disk{sizer: sizer{"machine": 601 << 20}}, Compact: spec.CompactRule{MinFree: 0.25},
+		Rule: func(string) (spec.SweepRule, error) {
 			return spec.SweepRule{EdgeOKDays: 2, EdgeFailedDays: 30, Every: time.Minute, MaxBytes: 512 << 20}, nil
 		}}
-	f.sweepMachine(t.Context(), c, map[string]time.Time{}, func() time.Time { return at })
+	sweepOnce(t, k, machineOf(db))
 	if len(rows) != 8*60 {
 		t.Fatalf("%d rows left of %d: the sweep deleted rows under the limit", len(rows), 8*60)
 	}

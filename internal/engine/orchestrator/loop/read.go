@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/observe"
 	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -133,7 +134,7 @@ func (c *Crew) Read(ctx context.Context, h Host) {
 	w, team := c.begin(ctx, h)
 	held, all, listErr := c.listOnce(ctx)
 	if listErr != nil {
-		w.Unread = fmt.Sprintf("the %s launcher could not list what it holds: %v", c.Launcher.Name(), listErr)
+		w.Unread = c.unlisted(listErr)
 	}
 	c.countHeld(ctx, &w, h, held, team)
 	if all != nil {
@@ -148,6 +149,11 @@ func (c *Crew) Read(ctx context.Context, h Host) {
 	c.observeLive(context.WithoutCancel(ctx), &c.World, h) // its reads, git's status of a folder, are bounded
 	c.ReadAt = c.now()
 	c.KeepRead()
+}
+
+// unlisted is why a world is unread where the launcher's list failed.
+func (c *Crew) unlisted(err error) string {
+	return fmt.Sprintf("the %s launcher could not list what it holds: %v", c.Launcher.Name(), err)
 }
 
 // now is c's clock, the machine's where c has none.
@@ -267,7 +273,7 @@ func (c *Crew) countHeld(ctx context.Context, w *plan.World, host Host, held []s
 
 // observedAs is the session at h as its launcher's word s on it says: held,
 // held with its state unknown where it could not say, or dead.
-func (c *Crew) observedAs(h spec.Handle, s HeldState) plan.Observed {
+func (c *Crew) observedAs(h spec.Handle, s observe.Pane) plan.Observed {
 	o := plan.Observed{Handle: h}
 	switch {
 	case s.Err != nil || s.Hold.Is == spec.HoldUnread:
@@ -333,8 +339,8 @@ func (c *Crew) observeStates(ctx context.Context, w *plan.World, h Host, listErr
 // that it did not hold when it was listed, and puts on w those it holds now:
 // one that came up between that list and the runtime's is in the second
 // alone, and is no session of somebody else's. An adopted session is one, so
-// it is not asked for. A list that fails leaves them as they were read, which
-// starts nothing.
+// it is not asked for. A list that fails leaves w unread: none of them is
+// said to be anyone else's (R5).
 func (c *Crew) heldSince(ctx context.Context, w *plan.World, h Host, seen []Seen) {
 	late := map[string]bool{}
 	for _, a := range seen {
@@ -348,6 +354,7 @@ func (c *Crew) heldSince(ctx context.Context, w *plan.World, h Host, seen []Seen
 	}
 	held, err := c.Held(ctx)
 	if err != nil {
+		w.Unread = c.unlisted(err)
 		return
 	}
 	held = slices.DeleteFunc(held, func(s spec.Handle) bool { return !late[s.Agent] })

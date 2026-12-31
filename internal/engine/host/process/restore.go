@@ -9,13 +9,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// A Restorer puts the backup file in the place of the closed database of the
-// fleet name, "" for the machine's, and answers where the replaced one is
-// kept. A Databases that is no Restorer restores none.
-type Restorer interface {
-	Restore(ctx context.Context, name, backup string) (string, error)
-}
-
 // Restore puts backup in the place of the owned fleet name's database: it is
 // closed, restored and opened again, the fleet owned throughout, and no
 // backup or export reads it meanwhile. A restore that fails opens the
@@ -34,8 +27,7 @@ func (f *Fleets) Restore(ctx context.Context, name, backup string) (string, erro
 	if _, ok := f.owned[name]; !ok {
 		return "", fmt.Errorf("%q is %w by this engine", name, door.ErrNotOwned)
 	}
-	r, ok := f.copier.(Restorer)
-	if !ok || f.open == nil {
+	if f.upkeep == nil || f.open == nil {
 		return "", errors.New("this engine restores no database")
 	}
 	var kept string
@@ -46,7 +38,7 @@ func (f *Fleets) Restore(ctx context.Context, name, backup string) (string, erro
 	if err != nil {
 		err = fmt.Errorf("%s's database did not close, so nothing is restored: %w", name, err)
 	} else {
-		kept, err = r.Restore(ctx, name, backup)
+		kept, err = f.upkeep.Restore(ctx, name, backup)
 	}
 	_, oerr := f.openOne(name)
 	if oerr != nil {
@@ -61,8 +53,7 @@ func (f *Fleets) Restore(ctx context.Context, name, backup string) (string, erro
 // that does not open afterwards leaves the engine with none, so it counts no
 // send until it starts again.
 func (f *Fleets) restoreMachine(ctx context.Context, backup string) (string, error) {
-	r, ok := f.copier.(Restorer)
-	if !ok || f.openMachine == nil {
+	if f.upkeep == nil || f.openMachine == nil {
 		return "", errors.New("this engine restores no database")
 	}
 	var kept string
@@ -73,7 +64,7 @@ func (f *Fleets) restoreMachine(ctx context.Context, backup string) (string, err
 	if err != nil {
 		err = fmt.Errorf("the machine's database did not close, so nothing is restored: %w", err)
 	} else {
-		kept, err = r.Restore(ctx, "", backup)
+		kept, err = f.upkeep.Restore(ctx, "", backup)
 	}
 	m, oerr := f.openMachine()
 	if oerr != nil {

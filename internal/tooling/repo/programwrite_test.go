@@ -15,7 +15,6 @@ var execWrite = regexp.MustCompile(`os\.(WriteFile|OpenFile)\(.*[^0-9a-z]0o?[135
 // only shrinks.
 func programWritesToMove() map[string]int {
 	return map[string]int{
-		"acceptance/gitconfigenv_test.go":  1,
 		"acceptance/install_smoke_test.go": 1,
 	}
 }

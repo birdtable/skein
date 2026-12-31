@@ -56,7 +56,7 @@ func TestCheckAndDoctorListWhatEachJobsGlobsCatchAmongItsExamples(t *testing.T) 
 		}
 	}
 	write(filepath.Join(dir, "skein.toml"), jobCatchRoster)
-	write(filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml"), string(enginetest.Machine(jobCatchMachine)))
+	write(filepath.Join(env[clitest.VarConfig], "skein", "machine.toml"), string(enginetest.Machine(jobCatchMachine)))
 
 	listed := []string{
 		"jobs  check catches make verify, npm run gates:e2e",

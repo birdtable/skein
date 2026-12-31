@@ -138,7 +138,7 @@ func TestTheChangesScriptRunsOnlyWhatTheChangeNeeds(t *testing.T) {
 			map[string]string{"skip": "false", "full": "true"}},
 		{"a file with OS code", []string{"internal/b/b_linux.go"}, nil,
 			map[string]string{"full": "false", "systems": "true"}},
-		{"a file no domain holds", []string{"packaging/a.service"}, nil,
+		{"a file no domain holds", []string{"packaging/a.unit"}, nil,
 			map[string]string{"full": "true", "test": "true", "systems": "true", "linked": "true"}},
 		{"a package no domain holds", []string{"internal/b/b.go"},
 			[]string{"SELECT=printf '[select] %s\\n' github.com/birdtable/skein/internal/new"},
