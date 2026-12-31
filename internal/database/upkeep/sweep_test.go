@@ -70,3 +70,66 @@ func TestASweepWithNoRuleDeletesNothing(t *testing.T) {
 		t.Errorf("swept %v, told %v", cutoffs, told)
 	}
 }
+
+// openWhile is a program that notes in open whether its databases are kept
+// open: Held keeps none so.
+type openWhile struct {
+	held
+	open *bool
+}
+
+func (o openWhile) WhileOpen(do func([]spec.HeldDatabase)) {
+	*o.open = true
+	defer func() { *o.open = false }()
+	do(o.held)
+}
+
+// closable is a fleet's database that a restore could close wherever open is
+// false, and that stop is called in the middle of a sweep of.
+type closable struct {
+	sweptDB
+	open *bool
+	stop func()
+	t    *testing.T
+}
+
+func (c closable) Sweep(ctx context.Context, cutoff time.Time) ([]spec.Swept, error) {
+	if !*c.open {
+		c.t.Error("rows were deleted from a database a restore could close")
+	}
+	c.stop()
+	return c.sweptDB.Sweep(ctx, cutoff)
+}
+
+func (c closable) RecordLine(ctx context.Context, name string, b []byte) error {
+	if !*c.open {
+		c.t.Error("the ledger line was written to a database a restore could close")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return c.sweptDB.RecordLine(ctx, name, b)
+}
+
+// A scheduled sweep keeps the database open from its delete to its ledger
+// line, so a restore waits for the line, and a program that stops in the
+// middle still writes it.
+//
+// What it costs when this fails: a database lost rows and nothing in its
+// history says so, nor under which rule.
+func TestASweepKeepsItsDatabaseOpenUntilItsLineIsIn(t *testing.T) {
+	t.Parallel()
+	var lines []ledger.Line
+	var cutoffs []time.Time
+	open := false
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	db := closable{lines: &lines, cutoffs: &cutoffs, swept: []spec.Swept{{Table: "events", Deleted: 5}}, open: &open, stop: cancel, t: t}
+	k := &Keeper{Host: "box", Say: t.Logf, Rule: func(context.Context, []spec.HeldDatabase, string) (spec.SweepRule, error) {
+		return spec.SweepRule{KeepDays: 30, Every: time.Hour}, nil
+	}}
+	k.Sweep(ctx, openWhile{held: fleetOf(db), open: &open})
+	if len(cutoffs) != 1 || len(lines) != 1 {
+		t.Errorf("%d sweeps left %d ledger lines, want one of each", len(cutoffs), len(lines))
+	}
+}

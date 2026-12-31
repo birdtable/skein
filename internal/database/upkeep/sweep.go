@@ -15,8 +15,9 @@ import (
 
 // Sweep sweeps each fleet's database in held whose last sweep is Every old,
 // each Tick, until ctx ends. The first sweep of each is at the start: a
-// sweep again before Every deletes nothing it would not. Without k.Rule it
-// returns at once.
+// sweep again before Every deletes nothing it would not. No database closes
+// during a round, so none is restored between a delete and its ledger line.
+// Without k.Rule it returns at once.
 func (k *Keeper) Sweep(ctx context.Context, held spec.HeldDatabases) {
 	if k.Rule == nil {
 		return
@@ -29,7 +30,7 @@ func (k *Keeper) Sweep(ctx context.Context, held spec.HeldDatabases) {
 	defer tick.Stop()
 	last := map[string]time.Time{}
 	for {
-		k.sweepAll(ctx, held.Held(), last)
+		held.WhileOpen(func(all []spec.HeldDatabase) { k.sweepAll(ctx, all, last) })
 		select {
 		case <-ctx.Done():
 			return
@@ -129,7 +130,8 @@ func (k *Keeper) ledgerSwept(ctx context.Context, name string, db io.Closer, swe
 		deleted += s.Deleted
 		line, err := ledger.SweptLine(k.Host, name, k.By, at, s, rule)
 		if err == nil {
-			err = k.tell(ctx, name, db, line)
+			// The program may be ending, and the rows are gone all the same.
+			err = k.tell(context.WithoutCancel(ctx), name, db, line)
 		}
 		if err != nil {
 			k.say("%s's history does not say what the sweep of %s did: %v", name, s.Table, err)
