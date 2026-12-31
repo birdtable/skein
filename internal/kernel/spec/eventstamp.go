@@ -7,7 +7,8 @@ const SrcHook = "hook"
 // step, as the hook's own process sends it. The database stamps it from the
 // agent's binding in the transaction that keeps it, on the condition that the
 // binding is the event's session: under another's, or none, the event is
-// kept as it came.
+// kept as it came. It moves no agent's state: a session's start or end that
+// does is an AgentChange, and one sent as this leaves the agent's row behind.
 type EventToStamp struct {
 	Event   SpoolEvent
 	Payload []byte

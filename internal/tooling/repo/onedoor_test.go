@@ -66,9 +66,10 @@ func TestOnlyTheEngineServes(t *testing.T) {
 // package's own folder alone is no caller outside it.
 func serving() map[string][]string {
 	return map[string][]string{
-		goSocketListen + ".Listen":                                       {"internal/engine/host/door", "internal/surfaces/api/socket"},
-		goSocketListen + ".Serve":                                        {"internal/engine/host/door", "internal/surfaces/api/socket"},
+		goSocketListen + ".Listen":                                       {"internal/database/process", "internal/engine/host/door", "internal/surfaces/api/socket"},
+		goSocketListen + ".Serve":                                        {"internal/database/process", "internal/engine/host/door", "internal/surfaces/api/socket"},
 		goSocketListen + ".Activated":                                    {},
+		"github.com/birdtable/skein/internal/database/process.Run":       {"cmd/skein-database"},
 		"github.com/birdtable/skein/internal/engine/host/door.Open":      {"internal/engine/host/process"},
 		"github.com/birdtable/skein/internal/surfaces/api/socket.Listen": {"internal/surfaces/api/socket"},
 	}

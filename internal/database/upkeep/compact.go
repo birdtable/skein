@@ -24,9 +24,10 @@ func (k *Keeper) compact(ctx context.Context, rule spec.CompactRule, name string
 	if err != nil {
 		k.say("%s's database was not compacted, its file left as it was: %v", name, err)
 	}
-	herr := k.tell(ctx, db, func(head spec.Head) ([]byte, error) {
-		return ledger.CompactedLine(head, k.Host, name, k.now(), got, err)
-	})
+	line, herr := ledger.CompactedLine(k.Host, name, k.now(), got, err)
+	if herr == nil {
+		herr = k.tell(ctx, name, db, line)
+	}
 	if herr != nil {
 		k.say("%s's history does not say what its compaction did: %v", name, herr)
 	}

@@ -152,7 +152,8 @@ one day only.
 
 **Exporting.** `skein data export --fleet <fleet>` has `skein-engine` write each table to a Parquet
 file of its own, in a new folder under `exports` beside the database, with a manifest of the
-rows and a sum of the files. The Engine checks the folder against its sum before it answers.
+rows and a sum of the files. The Engine checks the folder against its sum before it answers. The
+fleet's history then gets one `exported` line with the tables, the rows and the folder, or what failed.
 `--to <folder>` puts it in that folder instead, named for the fleet and the time: the Engine writes
 it beside the database, copies it there, checks the copy and removes the first.
 

@@ -16,9 +16,9 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// ProbeLine is the ledger line after head on machine's chain that says
+// ProbeLine is machine's ledger line, with no place on its chain yet, that says
 // action of a probe of project's at at, and why.
-type ProbeLine func(head spec.Head, machine, project, action string, at time.Time, reason string) ([]byte, error)
+type ProbeLine func(machine, project, action string, at time.Time, reason string) ([]byte, error)
 
 // probeLook is the longest the probes' loop sleeps, so a probe added to
 // machine.toml, or a fleet newly owned, is run within it.
@@ -264,16 +264,13 @@ func (p *prober) wrote(ctx context.Context, project, action string, at time.Time
 	}
 	rows, err := p.f.Rows(ctx, project)
 	if err == nil {
-		db, ok := rows.(spec.Store)
+		db, ok := rows.(spec.LedgerRecorder)
 		if !ok {
 			return
 		}
-		var head spec.Head
 		var line []byte
-		if head, err = db.Head(ctx, p.c.Machine); err == nil {
-			if line, err = p.c.ProbeLine(head, p.c.Machine, project, action, at, reason); err == nil {
-				_, err = db.Append(ctx, line)
-			}
+		if line, err = p.c.ProbeLine(p.c.Machine, project, action, at, reason); err == nil {
+			err = db.RecordLine(ctx, project, line)
 		}
 	}
 	if err != nil {

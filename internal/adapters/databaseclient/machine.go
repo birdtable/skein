@@ -1,0 +1,69 @@
+package databaseclient
+
+import (
+	"context"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// DatabaseSizes is the message of its name.
+func (c *Client) DatabaseSizes(ctx context.Context, machine string, since time.Time) ([]spec.DatabaseSize, error) {
+	return one[[]spec.DatabaseSize](ctx, c, "DatabaseSizes", machine, since)
+}
+
+// JobRuns is the message of its name.
+func (c *Client) JobRuns(ctx context.Context, ask spec.JobRunsAsk) ([]spec.JobRun, error) {
+	return one[[]spec.JobRun](ctx, c, "JobRuns", ask)
+}
+
+// MachineEventSums is the message of its name.
+func (c *Client) MachineEventSums(ctx context.Context, kind string, from time.Time, to time.Time) ([]spec.EventSum, error) {
+	return one[[]spec.EventSum](ctx, c, "MachineEventSums", kind, from, to)
+}
+
+// Projects is the message of its name.
+func (c *Client) Projects(ctx context.Context) ([]spec.ProjectEntry, error) {
+	return one[[]spec.ProjectEntry](ctx, c, "Projects")
+}
+
+// RoomHeld is the message of its name.
+func (c *Client) RoomHeld(ctx context.Context, machine string) ([]spec.RoomHolding, error) {
+	return one[[]spec.RoomHolding](ctx, c, "RoomHeld", machine)
+}
+
+// RunsOfEngine is the message of its name.
+func (c *Client) RunsOfEngine(ctx context.Context, machine string) ([]spec.EngineRun, error) {
+	return one[[]spec.EngineRun](ctx, c, "RunsOfEngine", machine)
+}
+
+// KeepJobRun is the message of its name.
+func (c *Client) KeepJobRun(ctx context.Context, r spec.JobRun, before time.Time) error {
+	return c.write(ctx, "KeepJobRun", r, before)
+}
+
+// PutEngineRun is the message of its name.
+func (c *Client) PutEngineRun(ctx context.Context, r spec.EngineRun) error {
+	return c.write(ctx, "PutEngineRun", r)
+}
+
+// PutProject is the message of its name.
+func (c *Client) PutProject(ctx context.Context, e spec.ProjectEntry) error {
+	return c.write(ctx, "PutProject", e)
+}
+
+// ReleaseRoom is the message of its name.
+func (c *Client) ReleaseRoom(ctx context.Context, machine string, resource string, holder string) error {
+	return c.write(ctx, "ReleaseRoom", machine, resource, holder)
+}
+
+// Jobs is the database's jobs. It takes a context and may fail, which the
+// store's own does not: a database not reached has no jobs to say.
+func (c *Client) Jobs(ctx context.Context) ([]spec.JobState, error) {
+	return one[[]spec.JobState](ctx, c, "Jobs")
+}
+
+// FleetList is the machine's list of fleets, read by name.
+func (c *Client) FleetList(ctx context.Context) ([]spec.Fleet, error) {
+	return one[[]spec.Fleet](ctx, c, "FleetList")
+}

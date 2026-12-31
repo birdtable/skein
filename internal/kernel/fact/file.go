@@ -100,3 +100,17 @@ func (id FileID) Validate() error {
 	}
 	return nil
 }
+
+// FirstBytes are the file's first bytes as this FileID read them, nil where
+// it holds only their digest. JSON leaves them out, so a sender that needs
+// them to arrive sends them beside the FileID.
+func (id FileID) FirstBytes() []byte { return id.head }
+
+// WithFirstBytes is id holding b as its first bytes, where b is what its
+// digest names, and id as it is otherwise.
+func (id FileID) WithFirstBytes(b []byte) FileID {
+	if b != nil && len(b) == id.HeadLen && sha256.Sum256(b) == id.HeadSum {
+		id.head = b
+	}
+	return id
+}

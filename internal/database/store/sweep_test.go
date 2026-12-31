@@ -5,6 +5,7 @@ package store
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
@@ -149,15 +150,11 @@ func TestSweepDeletesContentNoRowNames(t *testing.T) {
 		sqlExec(t, w, `INSERT INTO events (id, "at", kind, src, session_id, data_digest, data_bytes) VALUES (?, ?, 'hook', 'claude', ?, ?, 1)`,
 			e.id, e.at, e.session, e.digest)
 	}
-	head, err := w.Head(ctx, "box")
+	line, err := json.Marshal(ledger.Line{Machine: "box", At: old(), Project: "acme", Action: ledger.Started, Agent: "hub", Reason: "the roster"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	line, err := ledger.Next(head, ledger.Line{Machine: "box", At: old(), Project: "acme", Action: ledger.Started, Agent: "hub", Reason: "the roster"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := w.Append(ctx, line); err != nil {
+	if err := w.RecordLine(ctx, "acme", line); err != nil {
 		t.Fatal(err)
 	}
 
@@ -234,23 +231,16 @@ func TestVerifyPassesAfterSweep(t *testing.T) {
 	t.Parallel()
 	w := openChained(t)
 	ctx := t.Context()
-	appendLine := func(build func(spec.Head) ([]byte, error)) {
+	record := func(line []byte, err error) {
 		t.Helper()
-		head, err := w.Head(ctx, "box")
 		if err != nil {
 			t.Fatal(err)
 		}
-		line, err := build(head)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := w.Append(ctx, line); err != nil {
+		if err := w.RecordLine(ctx, "acme", line); err != nil {
 			t.Fatal(err)
 		}
 	}
-	appendLine(func(h spec.Head) ([]byte, error) {
-		return ledger.Next(h, ledger.Line{Machine: "box", At: old(), Project: "acme", Action: ledger.Started, Agent: "hub", Reason: "the roster"})
-	})
+	record(json.Marshal(ledger.Line{Machine: "box", At: old(), Project: "acme", Action: ledger.Started, Agent: "hub", Reason: "the roster"}))
 	aSession(t, w, "s-old", "old", old(), true)
 	got, err := w.Sweep(ctx, cutoff())
 	if err != nil {
@@ -258,7 +248,7 @@ func TestVerifyPassesAfterSweep(t *testing.T) {
 	}
 	rule := spec.SweepRule{KeepDays: 30, From: "skein.toml [record] keep_days", Config: "abc123"}
 	for _, s := range got {
-		appendLine(func(h spec.Head) ([]byte, error) { return ledger.SweptLine(h, "box", "acme", sweepDay(), s, rule) })
+		record(ledger.SweptLine("box", "acme", sweepDay(), s, rule))
 	}
 	lines := chainOf(t, w)
 	if len(lines) != 1+len(got) || lines[len(lines)-1].Action != ledger.Swept || lines[len(lines)-1].Config != "abc123" {

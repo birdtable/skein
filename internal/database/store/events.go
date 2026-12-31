@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/birdtable/skein/internal/kernel/agentmarks"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -42,21 +43,30 @@ func (w *Writer) PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte
 
 // PutEventLater is PutEvent below every request: the event is a job of the
 // intake (queueIntake), so a request never waits behind it, and it waits for
-// as long as requests do. It is for an event no answer depends on.
+// as long as requests do. It is for an event no answer depends on. One that
+// moves its agent's state goes in as a request all the same: the agent's
+// next move waits for it, and a request may bring that one.
 func (w *Writer) PutEventLater(ctx context.Context, e spec.SpoolEvent, payload []byte) error {
 	return w.putEvent(ctx, w.low, w.below, e, payload)
 }
 
-// putEvent is PutEvent, queued on q.
+// putEvent is PutEvent, queued on q where e moves no agent's state.
 func (w *Writer) putEvent(ctx context.Context, q chan job, l *lane, e spec.SpoolEvent, payload []byte) error {
 	if binder := w.startsBy(e); binder != nil {
-		return w.putStart(ctx, q, l, binder, e, payload)
+		return w.putStart(ctx, binder, e, payload)
 	}
 	wr, err := eventWrite(e, payload)
 	if err != nil {
 		return err
 	}
-	return w.queueOn(ctx, q, l, eventsTable, w.keepingHooks(wr, e))
+	wr = w.keepingHooks(wr, e)
+	m, ok := agentmarks.OfEvent(e)
+	if !ok {
+		return w.queueOn(ctx, q, l, eventsTable, wr)
+	}
+	return w.changing(ctx, []agentMove{{e.Project, e.Agent, m}}, func(states []spec.AgentStateChange, told func(error)) error {
+		return w.queueTold(ctx, eventsTable, changingStates(states, wr), told)
+	})
 }
 
 // checkEvent is e's data fields, or why PutEvent refuses e and its payload

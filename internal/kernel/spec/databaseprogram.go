@@ -1,0 +1,82 @@
+package spec
+
+import "time"
+
+// DatabaseProgram is the program that holds skein's databases: one a user on
+// a machine, started by a person's command or by the Engine, and never by an
+// agent's command.
+const DatabaseProgram = "skein-database"
+
+// Where skein-database is found. DatabaseLockName is its lock in skein's
+// state folder, with a note beside it (DatabaseHold) naming who holds it;
+// DatabaseSocketRecord, in the state folder's DatabaseSocketFolder, holds its
+// socket's path; DatabaseSocketName is that socket in skein's sockets folder.
+const (
+	DatabaseLockName     = "database.lock"
+	DatabaseSocketFolder = "database"
+	DatabaseSocketRecord = "socket"
+	DatabaseSocketName   = "db.sock"
+)
+
+// DatabaseLogFile is its day log and DatabasePanicFile what it printed
+// outside that log, a panic's trace, both in the Engine's folder, where the
+// Engine's own lie. DatabaseDayLogEnv is set, to "1", by whoever starts it
+// detached, and sends its streams to the day log, as EngineDayLogEnv does.
+const (
+	DatabaseLogFile   = "database.log"
+	DatabasePanicFile = "database-panic.log"
+	DatabaseDayLogEnv = "SKEIN_DATABASE_DAY_LOG"
+)
+
+// DatabaseRest is how long it stays after its last connection closed.
+const DatabaseRest = 5 * time.Minute
+
+// DatabaseHungAfter is how long the holder of its lock may answer nothing and
+// note no step, counted in time awake, before it is ended.
+const DatabaseHungAfter = 30 * time.Second
+
+// What it answers: DatabaseHealthPath a DatabaseHealth, from memory, and
+// DatabaseOpenPath, a DatabaseOpen put to it, once that database is open.
+const (
+	DatabaseHealthPath = "/health"
+	DatabaseOpenPath   = "/open"
+)
+
+// DatabaseHold is what its lock's note says of the process that holds it:
+// Start, when that process started, as the process table says it ("" where
+// the system does not), and Step, what it is at. A step that changes is
+// progress.
+type DatabaseHold struct {
+	Start string `json:"start,omitempty"`
+	Step  string `json:"step"`
+}
+
+// DatabaseHealth is what it says of itself. Waiting is how many files of
+// events the hooks left wait to be taken in, and WaitingUnread why that could
+// not be counted.
+type DatabaseHealth struct {
+	PID           int              `json:"pid"`
+	Build         string           `json:"build"`
+	Since         time.Time        `json:"since"`
+	Broken        []BrokenDatabase `json:"broken,omitempty"`
+	Waiting       int              `json:"waiting"`
+	WaitingUnread string           `json:"waiting_unread,omitempty"`
+}
+
+// BrokenDatabase is a database that did not open, the last time it was asked
+// for, and why. The others are served all the same.
+type BrokenDatabase struct {
+	Name   string `json:"name"`
+	Reason string `json:"reason"`
+}
+
+// DatabaseOpen names a database to open: "machine", or "fleet-<name>".
+type DatabaseOpen struct {
+	Database string `json:"database"`
+}
+
+// DatabaseProgramRefusal is the program's answer that is not a 200, in
+// words. A database's own refusal of a message is a DatabaseRefusal.
+type DatabaseProgramRefusal struct {
+	Error string `json:"error"`
+}

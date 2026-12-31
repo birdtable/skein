@@ -2,294 +2,279 @@
 
 package store
 
-// Each agent's agent_state row as the fold of what the Engine is told: the
-// round's sight of it, a ledger line of its start, park or close, its
-// session's start and end, and its session's process ending. Each is a mark at its time, found by its id; the
-// row is what an agent's marks say in their order, so the same marks, come
-// in any order and any number of times, write the same row.
+// An agent's agent_state row moved by what the Engine is told of it. The row
+// is worked out before the write is queued, from the marks the Engine holds
+// (kernel/agentmarks), and goes in with the row it was worked out over
+// (spec.AgentStateChange), so no rule of the Engine's runs in the
+// transaction.
 
 import (
 	"cmp"
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
-	"encoding/json"
-	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"slices"
 	"sync"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/agentmarks"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// What a mark says of its agent.
-const (
-	// markSight is the round's sight, or the row held when the writer
-	// opened: the state, session, launcher, machine and wake as read.
-	markSight = iota
-	// markRunning is a start, a resume or an adoption, or a session's
-	// start: the agent runs, in the mark's session where it names one.
-	markRunning
-	// markParked is a park: the agent's session is kept for its next start.
-	markParked
-	// markClosed is a close: the agent stopped, with no session.
-	markClosed
-	// markEnded is a session's end, or its process's: an agent that ran stopped; a parked one
-	// stays parked, its end the park's.
-	markEnded
-)
-
-// maxMarks is the most marks one agent keeps: past it, the older half are
-// folded into one mark, and a mark from before them comes too late to move
-// the row.
-const maxMarks = 128
-
-// An agentMark is one thing the Engine was told of an agent, at its time and
-// found by its id. seen is the sign of life it gives, zero for none.
-type agentMark struct {
-	at                         time.Time
-	id                         string
-	kind                       int
-	state                      string // a sight's
-	since                      time.Time
-	seen                       time.Time
-	wake                       time.Time
-	machine, session, launcher string
-}
-
-// before is whether m comes before o: by time, then by id.
-func (m agentMark) before(o agentMark) bool {
-	return m.at.Before(o.at) || (m.at.Equal(o.at) && m.id < o.id)
-}
-
-// agentMarks are one agent's marks, in their order, each id once.
-type agentMarks struct {
-	marks []agentMark
-	// seen is the latest sign of life given apart from a mark.
-	seen time.Time
-	// based is whether the row held when the writer opened was read in.
-	based bool
-}
-
-// holds is whether a mark of id is among the marks.
-func (a *agentMarks) holds(id string) bool {
-	return slices.ContainsFunc(a.marks, func(h agentMark) bool { return h.id == id })
-}
-
-// add puts m among the marks in its order, and is false when its id is held:
-// a mark given again changes nothing.
-func (a *agentMarks) add(m agentMark) bool {
-	if a.holds(m.id) {
-		return false
-	}
-	i, _ := slices.BinarySearchFunc(a.marks, m, func(h, m agentMark) int {
-		if h.before(m) {
-			return -1
-		}
-		return 1
-	})
-	a.marks = slices.Insert(a.marks, i, m)
-	if len(a.marks) > maxMarks {
-		half := a.marks[:maxMarks/2]
-		row, _ := foldMarks(half, time.Time{})
-		last := half[len(half)-1]
-		base := sightOf(row, "\x00folded:"+last.id)
-		base.at = last.at
-		a.marks = append([]agentMark{base}, a.marks[maxMarks/2:]...)
-	}
-	return true
-}
-
-// foldMarks is the row marks say, in their order, with seen the latest sign
-// of life given apart from them, and whether it is a row: one with no state,
-// machine or launcher yet is none.
-func foldMarks(marks []agentMark, seen time.Time) (spec.AgentState, bool) {
-	var a spec.AgentState
-	for _, m := range marks {
-		was := a.State
-		switch m.kind {
-		case markSight:
-			a.State, a.Session, a.Wake = m.state, m.session, m.wake
-			a.Launcher, a.Machine = cmp.Or(m.launcher, a.Launcher), cmp.Or(m.machine, a.Machine)
-		case markRunning:
-			a.State, a.Session, a.Wake = spec.AgentRunning, cmp.Or(m.session, a.Session), time.Time{}
-			a.Machine = cmp.Or(m.machine, a.Machine)
-		case markParked:
-			a.State = spec.AgentParked
-		case markClosed:
-			a.State, a.Session, a.Wake = spec.AgentStopped, "", time.Time{}
-		case markEnded:
-			if a.State == spec.AgentRunning && (m.session == "" || m.session == a.Session) {
-				a.State, a.Session = spec.AgentStopped, ""
-			}
-		}
-		switch {
-		case a.State != was && m.kind == markSight:
-			a.Since = m.since
-		case a.State != was:
-			a.Since = m.at
-		}
-		if m.seen.After(seen) {
-			seen = m.seen
-		}
-	}
-	a.Seen = seen
-	return a, a.State != "" && a.Machine != "" && a.Launcher != "" && !a.Since.IsZero() && !a.Seen.IsZero()
-}
-
-// sightOf is the mark row is, as a sight found by id at the later of its
-// since and seen.
-func sightOf(row spec.AgentState, id string) agentMark {
-	at := row.Since
-	if row.Seen.After(at) {
-		at = row.Seen
-	}
-	return agentMark{at: rowTime(at), id: id, kind: markSight, state: row.State, since: rowTime(row.Since),
-		seen: rowTime(row.Seen), wake: row.Wake, machine: row.Machine, session: row.Session, launcher: row.Launcher}
-}
-
-// agentMoves are the marks of each agent of each fleet the writer has been
-// told of since it opened.
+// agentMoves are the agents of each fleet the writer has been told of since
+// it opened, by project and agent.
 type agentMoves struct {
 	mu     sync.Mutex
-	fleets map[string]map[string]*agentMarks
+	agents map[[2]string]*agentHeld
 }
 
-// of is agent of project's marks, made empty when there are none. a.mu is
-// held.
-func (a *agentMoves) of(project, agent string) *agentMarks {
-	if a.fleets == nil {
-		a.fleets = map[string]map[string]*agentMarks{}
-	}
-	f := a.fleets[project]
-	if f == nil {
-		f = map[string]*agentMarks{}
-		a.fleets[project] = f
-	}
-	m := f[agent]
-	if m == nil {
-		m = &agentMarks{}
-		f[agent] = m
-	}
-	return m
+// An agentHeld is what the Engine holds of one agent: its marks, and its row
+// as the database last took it. turn holds one while a write of the agent's
+// row is worked out and until it has ended, so each is worked out over the
+// one before it; the rest is its holder's.
+type agentHeld struct {
+	turn  chan struct{}
+	based bool // whether the database's row was read in
+	marks agentmarks.Marks
+	row   *spec.AgentState // nil for none
 }
 
-// move takes m in for agent of project and writes the row its marks then
-// say in tx, which a mark already held, or marks that make no row yet, leave
-// as it is. An agent's first mark since the writer opened reads its row in
-// first, as the mark it was then. A mark is held only while its row is: one
-// whose transaction does not commit is let go with it.
-func (w *Writer) move(ctx context.Context, tx *sql.Tx, project, agent string, m agentMark) error {
-	w.moves.mu.Lock()
-	defer w.moves.mu.Unlock()
-	marks := w.moves.of(project, agent)
-	if marks.based && marks.holds(m.id) {
+// base takes row, the one the database holds, as all that is known.
+func (h *agentHeld) base(row *spec.AgentState) {
+	h.marks, h.row, h.based = agentmarks.From(row), row, true
+}
+
+// of is what is held of agent of project, made empty when there is none.
+func (a *agentMoves) of(project, agent string) *agentHeld {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.agents == nil {
+		a.agents = map[[2]string]*agentHeld{}
+	}
+	h := a.agents[[2]string{project, agent}]
+	if h == nil {
+		h = &agentHeld{turn: make(chan struct{}, 1)}
+		a.agents[[2]string{project, agent}] = h
+	}
+	return h
+}
+
+// take waits for the agent's turn, or for ctx to end; give hands it on.
+func (h *agentHeld) take(ctx context.Context) error {
+	select {
+	case h.turn <- struct{}{}:
 		return nil
+	case <-ctx.Done():
+		return ctx.Err()
 	}
-	was := agentMarks{marks: slices.Clone(marks.marks), seen: marks.seen, based: marks.based}
-	onRollback(ctx, func() {
-		w.moves.mu.Lock()
-		defer w.moves.mu.Unlock()
-		*marks = was
-	})
-	if !marks.based {
-		row, ok, err := heldRow(ctx, tx, project, agent)
+}
+
+func (h *agentHeld) give() { <-h.turn }
+
+// An agentMove is a mark given to an agent of a fleet.
+type agentMove struct {
+	project, agent string
+	mark           agentmarks.Mark
+}
+
+// An agentTurn is one write's hold on the agents it moves, from before their
+// rows are worked out until the write has ended.
+type agentTurn struct {
+	changes []spec.AgentStateChange
+	agents  []agentDraft
+}
+
+// An agentDraft is an agent as it is once the write commits: its marks, and
+// its row where they make one.
+type agentDraft struct {
+	project, agent string
+	held           *agentHeld
+	marks          agentmarks.Marks
+	row            *spec.AgentState
+}
+
+// changing has send queue the write that moves makes, given the agents' rows
+// as they then are and the func to call once as the write ends: a mark is
+// held only once its row is. A mark held already, or marks that make no row
+// yet, change no row. Where another row came in between, they are worked out
+// again over that one, until they are kept or ctx ends.
+func (w *Writer) changing(ctx context.Context, moves []agentMove, send func(changes []spec.AgentStateChange, told func(error)) error) error {
+	for {
+		t, err := w.workOut(ctx, moves)
 		if err != nil {
 			return err
 		}
-		if ok {
-			marks.add(sightOf(row, "\x00held"))
+		err = send(t.changes, t.end)
+		if way, _ := errors.AsType[*spec.AgentStateInTheWay](err); way == nil {
+			return err
 		}
-		marks.based = true
-	}
-	if !marks.add(m) {
-		return nil
-	}
-	row, ok := foldMarks(marks.marks, marks.seen)
-	if !ok {
-		return nil
-	}
-	row.Project, row.Agent = project, agent
-	return putStateRow(ctx, tx, row)
-}
-
-// saw moves the sign of life the marks of agent of project hold apart from
-// any mark forward to at, where it holds them.
-func (w *Writer) saw(project, agent string, at time.Time) {
-	w.moves.mu.Lock()
-	defer w.moves.mu.Unlock()
-	if f := w.moves.fleets[project]; f != nil && f[agent] != nil && at.After(f[agent].seen) {
-		f[agent].seen = rowTime(at)
 	}
 }
 
-// heldRow is agent of project's agent_state row as tx reads it, and whether
-// it has one.
-func heldRow(ctx context.Context, tx *sql.Tx, project, agent string) (spec.AgentState, bool, error) {
+// workOut takes the turns of the agents of moves, in one order for every
+// write, and works out the row each then has.
+func (w *Writer) workOut(ctx context.Context, moves []agentMove) (t *agentTurn, err error) {
+	moves = slices.Clone(moves)
+	slices.SortStableFunc(moves, func(a, b agentMove) int {
+		return cmp.Or(cmp.Compare(a.project, b.project), cmp.Compare(a.agent, b.agent))
+	})
+	t = &agentTurn{}
+	defer func() {
+		if err != nil {
+			t.end(err)
+		}
+	}()
+	for len(moves) > 0 {
+		m, n := moves[0], 1
+		for n < len(moves) && moves[n].project == m.project && moves[n].agent == m.agent {
+			n++
+		}
+		h := w.moves.of(m.project, m.agent)
+		if err := h.take(ctx); err != nil {
+			return t, err
+		}
+		t.agents = append(t.agents, agentDraft{project: m.project, agent: m.agent, held: h})
+		if !h.based {
+			row, err := heldRow(ctx, w.s.db, m.project, m.agent)
+			if err != nil {
+				return t, err
+			}
+			h.base(row)
+		}
+		d := &t.agents[len(t.agents)-1]
+		d.marks, d.row = h.marks.Clone(), h.row
+		added := false
+		for _, m := range moves[:n] {
+			added = d.marks.Add(m.mark) || added
+		}
+		if row, ok := d.marks.Row(); ok && added {
+			row.Project, row.Agent = m.project, m.agent
+			d.row = &row
+			t.changes = append(t.changes, spec.AgentStateChange{To: row, Over: h.row})
+		}
+		moves = moves[n:]
+	}
+	return t, nil
+}
+
+// end is the write's end, err where it did not commit: the agents' marks are
+// held with their rows, or are as they were. The row in the way of one is
+// taken as all that is known of it.
+func (t *agentTurn) end(err error) {
+	way, _ := errors.AsType[*spec.AgentStateInTheWay](err)
+	for _, d := range t.agents {
+		switch {
+		case err == nil:
+			d.held.marks, d.held.row = d.marks, d.row
+		case way != nil && way.Project == d.project && way.Agent == d.agent:
+			d.held.base(way.Held)
+		}
+		d.held.give()
+	}
+}
+
+// ChangeAgent writes c's row, and the event or the line that made it, in one
+// transaction, if the agent's row is still the one c was worked out over:
+// else it is a *spec.AgentStateInTheWay with the row there, and nothing is
+// written. An event or a line PutEvent or RecordLine would refuse, or both
+// at once, is spec.ErrRefusedRow.
+func (w *Writer) ChangeAgent(ctx context.Context, c spec.AgentChange) error {
+	wr, table, err := w.changeWrite(c)
+	if err != nil {
+		return err
+	}
+	return w.queueTo(ctx, table, wr)
+}
+
+// changeWrite is ChangeAgent's write and the table it moves, or why it is
+// refused before the transaction.
+func (w *Writer) changeWrite(c spec.AgentChange) (write, string, error) {
+	if err := checkAgentState(c.State.To); err != nil {
+		return nil, "", err
+	}
+	states := []spec.AgentStateChange{c.State}
+	switch {
+	case c.Event != nil && c.Line != nil:
+		return nil, "", fmt.Errorf("%w: a change of %s's state brings an event and a ledger line", spec.ErrRefusedRow, c.State.To.Agent)
+	case c.Event != nil:
+		wr, err := eventWrite(*c.Event, c.Payload)
+		if err != nil {
+			return nil, "", err
+		}
+		return w.keepingHooks(changingStates(states, wr), *c.Event), eventsTable, nil
+	case c.Line != nil:
+		return changingStates(states, recordWrite(c.State.To.Project, c.Line)), "", nil
+	}
+	return changingStates(states, nil), agentStateTable, nil
+}
+
+// changingStates is wr, nil for none, with the rows of states, each on its
+// condition: all of it is written, or none.
+func changingStates(states []spec.AgentStateChange, wr write) write {
+	return func(ctx context.Context, tx *sql.Tx) error {
+		for _, s := range states {
+			held, err := heldRow(ctx, tx, s.To.Project, s.To.Agent)
+			if err != nil {
+				return err
+			}
+			if !spec.SameAgentState(held, s.Over) {
+				return &spec.AgentStateInTheWay{Project: s.To.Project, Agent: s.To.Agent, Held: held}
+			}
+			if err := putStateRow(ctx, tx, s.To); err != nil {
+				return err
+			}
+		}
+		if wr == nil {
+			return nil
+		}
+		return wr(ctx, tx)
+	}
+}
+
+// changeState gives agent of project the mark m, which nothing kept brings.
+func (w *Writer) changeState(ctx context.Context, project, agent string, m agentmarks.Mark) error {
+	return w.changing(ctx, []agentMove{{project, agent, m}}, func(states []spec.AgentStateChange, told func(error)) error {
+		if len(states) == 0 {
+			told(nil)
+			return nil
+		}
+		return w.queueTold(ctx, agentStateTable, changingStates(states, nil), told)
+	})
+}
+
+// heldRow is agent of project's agent_state row as q reads it, nil when it
+// has none.
+func heldRow(ctx context.Context, q interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}, project, agent string,
+) (*spec.AgentState, error) {
 	a := spec.AgentState{Project: project, Agent: agent}
 	var session sql.NullString
 	var wake sql.NullTime
-	err := tx.QueryRowContext(ctx, `SELECT machine, state, session_id, launcher, since, seen_at, wake_at
+	err := q.QueryRowContext(ctx, `SELECT machine, state, session_id, launcher, since, seen_at, wake_at
 		FROM agent_state WHERE project = ? AND agent = ?`, project, agent).
 		Scan(&a.Machine, &a.State, &session, &a.Launcher, &a.Since, &a.Seen, &wake)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		return a, false, nil
+		return nil, nil //nolint:nilnil // no row is an answer, as a condition's Over is
 	case err != nil:
-		return a, false, fmt.Errorf("read the state of %s: %w", agent, err)
+		return nil, fmt.Errorf("read the state of %s: %w", agent, err)
 	}
 	a.Session, a.Wake = session.String, wake.Time
-	return a, true, nil
+	return &a, nil
 }
 
-// sessionMark is the mark a hook's event e gives its agent, and whether it gives
-// one: a session's start or end.
-func sessionMark(e spec.SpoolEvent) (agentMark, bool) {
-	m := agentMark{at: rowTime(e.TS), id: "event:" + e.ID, machine: e.Machine, session: e.Session}
-	switch e.Kind {
-	case spec.SpoolSessionStart:
-		m.kind, m.seen = markRunning, m.at
-	case spec.SpoolSessionEnd:
-		m.kind = markEnded
-	default:
-		return m, false
+// seen takes at as the agent's sign of life, once its row holds it.
+func (h *agentHeld) seen(at time.Time) {
+	if !h.based || h.row == nil {
+		h.based = false // its row is read as it is next moved
+		return
 	}
-	return m, e.OfAgent()
-}
-
-// lineMark is the mark a ledger line's members give its agent, and whether
-// they give one: a start, a resume, an adoption, a park or a close. The
-// line is found by the sha256 of its members as given.
-func lineMark(members map[string]jsontext.Value) (agentMark, string, bool) {
-	var line struct {
-		At      time.Time `json:"at"`
-		Agent   string    `json:"agent"`
-		Action  string    `json:"action"`
-		Machine string    `json:"machine"`
-		Session string    `json:"session"`
+	h.marks.Saw(at)
+	if at.After(h.row.Seen) {
+		row := *h.row
+		row.Seen = rowTime(at)
+		h.row = &row
 	}
-	b, err := json.Marshal(members)
-	if err != nil || json.Unmarshal(b, &line) != nil || line.Agent == "" || line.At.IsZero() {
-		return agentMark{}, "", false
-	}
-	v := jsontext.Value(b)
-	if v.Canonicalize() != nil {
-		return agentMark{}, "", false
-	}
-	sum := sha256.Sum256(v)
-	m := agentMark{at: rowTime(line.At), id: "line:" + hex.EncodeToString(sum[:]), machine: line.Machine, session: line.Session}
-	switch line.Action {
-	case spec.LedgerStarted, spec.LedgerResumed, spec.LedgerAdopted:
-		m.kind, m.seen = markRunning, m.at
-	case spec.LedgerParked:
-		m.kind = markParked
-	case spec.LedgerClosed:
-		m.kind = markClosed
-	default:
-		return m, "", false
-	}
-	return m, line.Agent, true
 }

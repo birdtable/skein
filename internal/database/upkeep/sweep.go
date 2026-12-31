@@ -84,7 +84,7 @@ func (k *Keeper) sweep(ctx context.Context, name string, db io.Closer, rule spec
 		if err != nil {
 			k.say("%s's calls were not swept whole: %v", name, err)
 		}
-		deleted += k.ledgerSwept(ctx, name, db, swept, k.sweptLine(name, at, rule))
+		deleted += k.ledgerSwept(ctx, name, db, swept, at, rule)
 	}
 	if deleted > 0 || over {
 		k.compact(ctx, k.compactRule(over), name, db)
@@ -103,23 +103,19 @@ func (k *Keeper) sweepDetail(ctx context.Context, name string, db io.Closer, rul
 	if err != nil {
 		k.say("%s's database was not swept whole: %v", name, err)
 	}
-	return k.ledgerSwept(ctx, name, db, swept, k.sweptLine(name, at, rule))
+	return k.ledgerSwept(ctx, name, db, swept, at, rule)
 }
 
-// sweptLine is name's ledger line of what a sweep under rule at at did to a
-// table.
-func (k *Keeper) sweptLine(name string, at time.Time, rule spec.SweepRule) func(spec.Head, spec.Swept) ([]byte, error) {
-	return func(head spec.Head, s spec.Swept) ([]byte, error) {
-		return ledger.SweptLine(head, k.Host, name, at, s, rule)
-	}
-}
-
-// ledgerSwept says in name's ledger, each line as line makes it, what went
-// from each table swept, and answers how many rows went in all.
-func (k *Keeper) ledgerSwept(ctx context.Context, name string, db io.Closer, swept []spec.Swept, line func(spec.Head, spec.Swept) ([]byte, error)) (deleted int64) {
+// ledgerSwept says in name's ledger what a sweep under rule at at took from
+// each table swept, and answers how many rows went in all.
+func (k *Keeper) ledgerSwept(ctx context.Context, name string, db io.Closer, swept []spec.Swept, at time.Time, rule spec.SweepRule) (deleted int64) {
 	for _, s := range swept {
 		deleted += s.Deleted
-		if err := k.tell(ctx, db, func(head spec.Head) ([]byte, error) { return line(head, s) }); err != nil {
+		line, err := ledger.SweptLine(k.Host, name, at, s, rule)
+		if err == nil {
+			err = k.tell(ctx, name, db, line)
+		}
+		if err != nil {
 			k.say("%s's history does not say what the sweep of %s did: %v", name, s.Table, err)
 		}
 	}
@@ -183,20 +179,17 @@ func (k *Keeper) sweepToSize(ctx context.Context, name string, db io.Closer, rul
 	if !ok || !sized || !k.overSize("fleet-"+name, rule.MaxBytes) {
 		return 0, false
 	}
-	line := func(cutoff time.Time) func(spec.Head, spec.Swept) ([]byte, error) {
-		return k.sweptLine(name, at, sizeRule(rule, cutoff, at))
-	}
 	steps := []sizeStep{}
 	for _, trim := range trimStep(db) {
 		steps = append(steps, func(ctx context.Context, cutoff time.Time) ([]spec.Swept, error) {
 			swept, err := trim(ctx, cutoff)
-			k.ledgerSwept(ctx, name, db, swept, line(cutoff))
+			k.ledgerSwept(ctx, name, db, swept, at, sizeRule(rule, cutoff, at))
 			return swept, err
 		})
 	}
 	steps = append(steps, func(ctx context.Context, cutoff time.Time) ([]spec.Swept, error) {
 		swept, err := sw.Sweep(ctx, cutoff)
-		k.ledgerSwept(ctx, name, db, swept, line(cutoff))
+		k.ledgerSwept(ctx, name, db, swept, at, sizeRule(rule, cutoff, at))
 		return swept, err
 	})
 	return k.toSize(ctx, sizeLimit{name: name, used: used, limit: rule.MaxBytes, keep: sizeFrom(rule.KeepDays, retain.DefaultKeepDays), least: time.Hour, at: at, steps: steps}), true
