@@ -1,0 +1,3 @@
+body: |-
+  - Fixed: `skein agent` said `not started` of an agent that had run before the fleet's history began, while the app said `unknown`. Both now go by the session it was bound to, its transcripts and the history, and say in the same words that how its last session ended is not known.
+time: 2026-12-31T05:51:36Z
