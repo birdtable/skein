@@ -69,6 +69,7 @@ type Queue struct {
 	most    int
 	added   chan struct{}
 	stopped chan struct{}
+	refused func(SetAside)
 
 	mu      sync.Mutex
 	waiting []*queued
@@ -83,6 +84,10 @@ type Queue struct {
 func NewQueue(send Send, most int) *Queue {
 	return &Queue{send: send, most: most, added: make(chan struct{}, 1), stopped: make(chan struct{}), down: make(chan struct{})}
 }
+
+// OnRefused has refused told of each write as it is set aside, so that it can
+// be shown outside this process. It is set before Run.
+func (q *Queue) OnRefused(refused func(SetAside)) { q.refused = refused }
 
 // Send is the Send of a Client. A write is answered once the database has
 // answered it; one whose caller stops waiting stays in the queue and is still
@@ -180,12 +185,19 @@ func (q *Queue) Reopen() {
 	q.known, q.other = q.other, ""
 	waited := q.waiting
 	q.waiting = nil
+	aside := make([]SetAside, 0, len(waited))
 	for _, w := range waited {
 		w.a = replaced()
-		q.keep(SetAside{Message: w.m, Why: w.a.Refused.Text})
+		aside = append(aside, SetAside{Message: w.m, Why: w.a.Refused.Text})
+		q.keep(aside[len(aside)-1])
 		close(w.done)
 	}
 	q.mu.Unlock()
+	if q.refused != nil {
+		for _, s := range aside {
+			q.refused(s)
+		}
+	}
 	if len(waited) > 0 {
 		q.say("the database was restored: %d writes made before it was read again are set aside, not stored in it", len(waited))
 	}
@@ -321,6 +333,13 @@ func (q *Queue) first() (*queued, spec.DatabaseMessage) {
 // made before any copy was known is sent again for the one that refused it,
 // which stored nothing.
 func (q *Queue) answered(w *queued, sent string, a spec.DatabaseAnswer) {
+	if s, is := q.settle(w, sent, a); is && q.refused != nil {
+		q.refused(s)
+	}
+}
+
+// settle is answered's change to the queue, and what it set aside.
+func (q *Queue) settle(w *queued, sent string, a spec.DatabaseAnswer) (s SetAside, is bool) {
 	if a.Refused != nil && errors.Is(a.Refused, spec.ErrDatabaseReplaced) && a.Copy != "" && a.Copy != sent {
 		q.heard(sent, a.Copy)
 		q.mu.Lock()
@@ -328,17 +347,19 @@ func (q *Queue) answered(w *queued, sent string, a spec.DatabaseAnswer) {
 		if sent == "" {
 			w.m.Copy = q.known
 		}
-		return
+		return s, false
 	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	if len(q.waiting) == 0 || q.waiting[0] != w { // Reopen has set it aside
-		return
+		return s, false
 	}
 	q.waiting = slices.Delete(q.waiting, 0, 1)
 	if a.Refused != nil && (a.Refused.Bound == nil || w.left) {
-		q.keep(SetAside{Message: w.m, Why: a.Refused.Text})
+		s, is = SetAside{Message: w.m, Why: a.Refused.Text}, true
+		q.keep(s)
 	}
 	w.a = a
 	close(w.done)
+	return s, is
 }

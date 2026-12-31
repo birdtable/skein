@@ -166,6 +166,7 @@ same session.
     event/    an event's shape, its kinds and its sending to skein-engine, which keeps it
     inbox/    notes skein delivers to an agent without typing, kept by skein-engine in the
               fleet's inbox table; on disk only the agent's wake file, which its hook watches
+    refused/  the writes skein-database refused, the newest, so that doctor and status name them
     runlog/   the run logs on the default branch: NOW lines and E2E verdicts, read through
               a spec.Git, so it parses and never runs git; Append writes a NOW line through
               spec.Forge's RunLog and PutRunLog, read again and retried on a moved file
