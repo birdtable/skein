@@ -41,6 +41,12 @@ const (
 // connection open between its calls, which keeps the program running, until
 // Close.
 type Program struct {
+	// Up, where set before the first call, has a program that gave no answer
+	// run again. The call is then made once more, but for Health, which says
+	// only what answers, and upkeep, which is never made twice: Up comes before
+	// it.
+	Up func(context.Context) error
+
 	record string
 
 	mu   sync.Mutex
@@ -65,7 +71,7 @@ func (p *Program) Close() {
 // Health is what the program says of itself.
 func (p *Program) Health(ctx context.Context) (spec.DatabaseHealth, error) {
 	var out spec.DatabaseHealth
-	err := p.call(ctx, healthWait, http.MethodGet, spec.DatabaseHealthPath, nil, &out)
+	err := p.once(ctx, healthWait, http.MethodGet, spec.DatabaseHealthPath, nil, &out)
 	return out, err
 }
 
@@ -85,14 +91,17 @@ func (p *Program) Make(ctx context.Context, name string) error {
 func (p *Program) To(name string) Send {
 	return func(ctx context.Context, m spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
 		var a spec.DatabaseAnswer
-		path, limit := spec.DatabaseAskPath, openWait
+		path, limit, call := spec.DatabaseAskPath, openWait, p.call
 		switch {
 		case slices.Contains(spec.DatabaseWrites(), m.Name):
 			path = spec.DatabaseWritePath
 		case slices.Contains(spec.DatabaseUpkeep(), m.Name):
-			path, limit = spec.DatabaseUpkeepPath, 0
+			path, limit, call = spec.DatabaseUpkeepPath, 0, p.once
+			if err := p.up(ctx, nil); err != nil {
+				return a, err
+			}
 		}
-		err := p.call(ctx, limit, http.MethodPost, path+url.PathEscape(name), m, &a)
+		err := call(ctx, limit, http.MethodPost, path+url.PathEscape(name), m, &a)
 		// A message the program can't read is refused, however often it is sent.
 		if no := (*spec.DatabaseRefusal)(nil); errors.As(err, &no) {
 			return spec.DatabaseAnswer{Refused: no}, nil
@@ -137,7 +146,36 @@ func (p *Program) Footprints(ctx context.Context) ([]spec.EngineDatabase, error)
 	return out.Databases, err
 }
 
+// call is once, and once more where Up had a program that gave no answer run
+// again: a write's number tells the database the two apart from two writes.
 func (p *Program) call(ctx context.Context, limit time.Duration, method, path string, ask, into any) error {
+	err := p.once(ctx, limit, method, path, ask, into)
+	if p.Up == nil || !errors.Is(err, ErrNoAnswer) {
+		return err
+	}
+	if err := p.up(ctx, err); err != nil {
+		return err
+	}
+	return p.once(ctx, limit, method, path, ask, into)
+}
+
+// up has the program run, where Up is set. A program that can't be had is no
+// answer, down being what the call before it gave.
+func (p *Program) up(ctx context.Context, down error) error {
+	if p.Up == nil {
+		return nil
+	}
+	err := p.Up(ctx)
+	switch {
+	case err == nil || ctx.Err() != nil || errors.Is(err, ErrNoAnswer):
+		return err
+	case down != nil:
+		return fmt.Errorf("%w; %w", down, err)
+	}
+	return fmt.Errorf("%w: %w", ErrNoAnswer, err)
+}
+
+func (p *Program) once(ctx context.Context, limit time.Duration, method, path string, ask, into any) error {
 	next, err := p.transport()
 	if err != nil {
 		return err

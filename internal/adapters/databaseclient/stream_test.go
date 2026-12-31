@@ -24,7 +24,8 @@ import (
 )
 
 // answering is a program whose stream answers each ask with the next of
-// answers, a status and a body, and then hangs up; asked is their queries so far.
+// answers, a status and a body, and then hangs up, or hangs up with no answer
+// for ""; asked is their queries so far.
 func answering(t *testing.T, answers ...string) (p *databaseclient.Program, asked func() []string) {
 	t.Helper()
 	state := isolate.TempDir(t)
@@ -47,6 +48,9 @@ func answering(t *testing.T, answers ...string) (p *databaseclient.Program, aske
 		defer mu.Unlock()
 		queries = append(queries, r.URL.RawQuery)
 		status, body, _ := strings.Cut(answers[min(len(queries), len(answers))-1], " ")
+		if status == "" {
+			panic(http.ErrAbortHandler)
+		}
 		w.WriteHeader(map[string]int{"200": 200, "400": 400, "503": 503}[status])
 		_, _ = io.WriteString(w, body) // a reader that hung up is not this test's
 	}))

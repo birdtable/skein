@@ -27,7 +27,7 @@ import (
 // since: spec.MovedReplaced comes only from the one that restored.
 //
 // A program that gives no answer is asked again for as long as ctx lasts, and
-// is not started. Any other error ends it, and is answered. The program does
+// is started only by Up. Any other error ends it, and is answered. The program does
 // not rest while its stream is read.
 func (p *Program) EachMove(ctx context.Context, projects func() []string, do func(spec.Moved)) error {
 	var at spec.StreamCursor
@@ -46,6 +46,9 @@ func (p *Program) EachMove(ctx context.Context, projects func() []string, do fun
 				at, wait = m.Cursor, retryFirst
 			}
 			moves.close()
+		}
+		if ctx.Err() == nil {
+			_ = p.up(ctx, nil) //nolint:errcheck // who sets Up says why it could not be had, and it is asked again below
 		}
 		select {
 		case <-ctx.Done():

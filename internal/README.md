@@ -88,6 +88,8 @@ If you're looking for something, start here.
                  caller, read through go-files' fileid
     kernel/agentmarks/ an agent's agent_state row as the fold of what the Engine is told of it,
                  worked out before the row is sent to the database
+    kernel/commitstream/ the commits of each project's database as one stream: skein-database's own,
+                 and the Engine's to its clients (spec.CommitStream)
     kernel/lines/ whole lines from an offset: a torn last line waits, one past the cap is
                  passed over and counted, for the ledger, the spool and the rounds
     view/read/   what fills app/query/shape for status, capacity and the TUI

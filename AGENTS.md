@@ -522,7 +522,8 @@ funny. The CLI can't.
                            roster needs; forgelimit, until when the forge's shared limit is
                            used up; layout, the words for how a Superset
                            workspace is laid out, shared by skein.toml's check and the
-                           launcher
+                           launcher; commitstream, a program's commits as one stream,
+                           skein-database's and the Engine's to its clients
     internal/adapters/     L1: runtime/claude/,
                            runtime #1 (R8): exec.go is the one place claude runs, and only
                            to read; runtime/claude/read/, Claude's session records,

@@ -47,7 +47,6 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/nowline"
 	"github.com/birdtable/skein/internal/app/prune"
-	"github.com/birdtable/skein/internal/database/socket"
 	"github.com/birdtable/skein/internal/database/upkeep"
 	dredact "github.com/birdtable/skein/internal/domain/redact"
 	"github.com/birdtable/skein/internal/engine/host/door"
@@ -60,6 +59,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/selfprofile"
 	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/buildname"
+	"github.com/birdtable/skein/internal/kernel/commitstream"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -394,8 +394,8 @@ func withoutUnit(environ []string) []string {
 	})
 }
 
-// commitStream is the stream of the owned fleets' commits: skein-database's
-// own, fed here while the Engine holds the databases.
+// commitStream is the stream of the owned fleets' commits, as the Engine
+// heard them of skein-database, which its own clients follow.
 func commitStream(projects func() []string) spec.CommitStream {
-	return socket.NewStream(spec.EngineProgram, projects)
+	return commitstream.New(spec.EngineProgram, projects)
 }
