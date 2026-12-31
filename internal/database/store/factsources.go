@@ -118,6 +118,10 @@ func (w *Writer) PutFacts(ctx context.Context, project string, notes []spec.Fact
 			return spec.FactRound{}, fmt.Errorf("%w: %s: %w", spec.ErrRefusedRow, n.Path, err)
 		}
 	}
+	// A round is several transactions, so one message's row can't stand for
+	// it. Sent again it is made again: a note held as far writes nothing and
+	// answers as written, and a sweep finds its sources gone.
+	ctx = spec.WithSentWrite(ctx, spec.SentWrite{})
 	select {
 	case w.intake <- struct{}{}:
 	case <-ctx.Done():

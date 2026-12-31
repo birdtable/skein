@@ -149,7 +149,7 @@ func (w *Writer) ReleaseHolds(ctx context.Context, project string, agents []stri
 		return nil, fmt.Errorf("%w: a release has the scope named, persons or waking, not %q", spec.ErrRefusedRow, scope)
 	}
 	var out []string
-	err := w.queueTo(ctx, "holds", func(ctx context.Context, tx *sql.Tx) error {
+	err := w.queueAnswered(ctx, "holds", &out, func(ctx context.Context, tx *sql.Tx) error {
 		out = nil
 		rows, err := tx.QueryContext(ctx, `DELETE FROM holds WHERE project = ?`+where+` RETURNING agent`, args...) //nolint:gosec // where is built above from fixed clauses, every value an argument
 		if err != nil {
