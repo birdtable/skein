@@ -32,7 +32,7 @@ func (r lateRows) OfKind(_, kind string, _, _ time.Time) (spec.SpoolRead, error)
 	return out, nil
 }
 
-// doctor reads the last hour's tool calls the Engine did not answer in time
+// doctor reads the last hour's tool calls the Engine gave no answer to
 // from its rows, and says what could not be read when they can't be, never
 // a count of none.
 //

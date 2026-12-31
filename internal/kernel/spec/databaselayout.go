@@ -17,6 +17,7 @@ type DatabaseLayout struct{ Machine, Fleet int }
 // tables as they are, and only the version stands in its way.
 var databaseLayouts = map[string]DatabaseLayout{ //nolint:gochecknoglobals // what shipped, read only
 	"v0.7.0": {Machine: 4, Fleet: 3},
+	"v0.7.1": {Machine: 4, Fleet: 3},
 }
 
 // DatabaseReleases are the releases DatabaseLayoutOf knows, in order.

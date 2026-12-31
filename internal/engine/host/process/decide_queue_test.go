@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -149,4 +150,35 @@ func TestAnAllowAFullQueueTookIsStillDenied(t *testing.T) {
 			t.Errorf("sent %q, want %q", stored, want)
 		}
 	})
+}
+
+// A deciding the hook's limit cuts short is the Engine slow, in the words the
+// hook's client knows it by, whatever the call it stopped ended on. One that
+// fails with time left is its own error.
+//
+// What it costs when this fails: a tool call refused for want of time names a
+// database's error instead, and its agent looks for a fault there is not.
+func TestADecidingCutShortIsTheEngineSlow(t *testing.T) {
+	t.Parallel()
+	for name, slow := range map[string]bool{"cut short": true, "failed at once": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				fl := plainFleet(t, &bound{decided: acmeDB(), easy: true}, func(context.Context, spec.BindingRows) {})
+				fl.decide = func(ctx context.Context, _ spec.HookAsk, _ spec.Fleet, _ PutEvent, _ spec.BindingRows) (spec.HookAnswer, error) {
+					if slow {
+						<-ctx.Done()
+					}
+					return spec.HookAnswer{}, errors.New("INTERRUPT Error: Interrupted!")
+				}
+				_, err := fl.Decide(t.Context(), spec.HookAsk{ID: "q1", Event: "PreToolUse", Guard: "gate", Caller: spec.HookCaller{Project: "acme"}, By: time.Now().Add(10 * time.Second)})
+				if err == nil || errors.Is(err, spec.ErrEngineSlow) != slow || strings.HasPrefix(err.Error(), spec.ErrEngineSlow.Error()) != slow || !strings.Contains(err.Error(), "INTERRUPT") {
+					t.Errorf("%v, want slow %t and the error it ended on", err, slow)
+				}
+			})
+		})
+	}
+	if !errors.Is(errTooLate, spec.ErrEngineSlow) || !strings.HasPrefix(errTooLate.Error(), spec.ErrEngineSlow.Error()) {
+		t.Errorf("%v, want it to open as the Engine slow", errTooLate)
+	}
 }

@@ -1,6 +1,6 @@
 package engine
 
-// doctor's count of the tool calls the Engine did not answer in time.
+// doctor's count of the tool calls the Engine gave no answer to.
 
 import (
 	"cmp"
@@ -40,8 +40,8 @@ func LateOf(steps, decisions []spec.SpoolEvent) Late {
 	return l
 }
 
-// LateAnswers is doctor's line on project's tool calls the Engine did not
-// answer in time over the hour to now, from src, skein-engine's rows: none
+// LateAnswers is doctor's line on project's tool calls the Engine gave no
+// answer to over the hour to now, from src, skein-engine's rows: none
 // when there were none or the Engine keeps none for project, and what could
 // not be read when they can't be, never a 0 (R5).
 func LateAnswers(src spec.EventSource, project string, now time.Time) []string {
@@ -55,7 +55,7 @@ func LateAnswers(src spec.EventSource, project string, now time.Time) []string {
 			err = fmt.Errorf("%s", r.Unread[0])
 		}
 		if err != nil {
-			return []string{project + ", the last hour: whether the Engine answered its tool calls in time is unread: " + err.Error()}
+			return []string{project + ", the last hour: whether the Engine answered every tool call is unread: " + err.Error()}
 		}
 		read[i] = r
 	}
@@ -80,7 +80,7 @@ func (l Late) Line(project string) string {
 	if refused > 0 {
 		parts = append(parts, fmt.Sprintf("%s %s refused for want of it (%s)", english.Plural(refused, "tool call", ""), map[bool]string{true: "was", false: "were"}[refused == 1], byToken(l.Refused)))
 	}
-	return fmt.Sprintf("%s, the last hour: the Engine didn't answer in time: %s", project, strings.Join(parts, ", and "))
+	return fmt.Sprintf("%s, the last hour: the Engine didn't answer every tool call: %s", project, strings.Join(parts, ", and "))
 }
 
 func total(m map[string]int) int {

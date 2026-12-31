@@ -37,14 +37,17 @@ type decisions interface {
 // guard's budget, and far over what writing a row and a local socket take.
 const inTime = 5 * time.Second
 
-// errTooLate is an answer the hook may no longer take.
-var errTooLate = errors.New("the answer was ready too late for the hook, which refuses the call")
+// errTooLate is an answer the hook may no longer take: to the hook, an Engine
+// that gave none in time.
+var errTooLate = fmt.Errorf("%w: the answer was ready too late for the hook, which refuses the call", spec.ErrEngineSlow)
 
 // Decide answers ask of the fleet its caller names (hookRows), the events recorded in
 // answering it written into the fleet's database; which events are the hook's
 // own is decide's to say. A guard's question also gets a row under its id
 // (stored): an answer whose row is not confirmed inTime before the hook gives up
 // is not given. A question to be answered alone reads no row and writes none.
+// A deciding the hook's limit cut short is spec.ErrEngineSlow, whatever the
+// call it stopped ended on.
 func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer, error) {
 	var none spec.HookAnswer
 	if f.decide == nil {
@@ -79,6 +82,9 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 		// Its events were kept unsent, not written: they go in below every
 		// request now, and no answer waits on them.
 		f.takeSoon(ctx, ask.Caller.Project)
+	}
+	if err != nil && errors.Is(until.Err(), context.DeadlineExceeded) {
+		return a, fmt.Errorf("%w: %w", spec.ErrEngineSlow, err)
 	}
 	if err != nil || ask.Guard == "" {
 		return a, err

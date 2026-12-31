@@ -140,6 +140,8 @@ func TestAGuardedCallRefusedForNoAnswerNamesItsCause(t *testing.T) { //nolint:pa
 			says: "skein isn't set up for this fleet on this machine. Retrying won't help: tell your lead.\nreason: not_set_up · retry: no"},
 		"the call failed": {engine: &asked{err: errors.New("skein-engine refused /hook/ask: context canceled\nINTERRUPT Error: Interrupted!")}, code: "engine_failed", not: "in time",
 			says: "The call to skein's Engine failed, so this tool call is refused and nothing ran. Try again; if it keeps failing, tell your lead. The error: skein-engine refused /hook/ask: context canceled INTERRUPT Error: Interrupted!\nreason: engine_failed · retry: safe"},
+		"the call failed with a long error": {engine: &asked{err: errors.New(strings.Repeat("x", failedLen) + "the rest")}, code: "engine_failed", not: "the rest",
+			says: "The error: " + strings.Repeat("x", failedLen) + "…\nreason: engine_failed · retry: safe"},
 	} {
 		x := newFixture(t, "builder-2", "building")
 		x.d.Engine = c.engine

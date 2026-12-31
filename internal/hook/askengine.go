@@ -90,8 +90,8 @@ const (
 	lockUnread = "skein couldn't tell whether the Engine is running: its lock couldn't be read. Try again; if it keeps failing, tell your lead."
 	// noAnswer: the hook's own limit came first.
 	noAnswer = "The Engine didn't answer in time. Try again."
-	// callFailed, with the error on one line: the call to it failed, and not
-	// for time.
+	// callFailed, with the error on one line, cut at failedLen: the call to
+	// it failed, and not for time.
 	callFailed = "The call to skein's Engine failed, so this tool call is refused and nothing ran. Try again; if it keeps failing, tell your lead. The error: %s"
 	// eventUnread: the runtime's event could not be read, so nothing was asked.
 	eventUnread = "skein couldn't read this tool call, so it can't let it through. Retrying won't help: tell your lead."
@@ -104,6 +104,10 @@ const (
 	// a release older than the hook's.
 	hooksNotAnswered = "skein's Engine doesn't answer this hook's questions, so this tool call is refused and nothing ran. It's from an older skein. Retrying won't help: tell your lead. A person restarts it with: %s"
 )
+
+// failedLen is how much of a failed call's error a refusal says, in bytes: a
+// database's can carry a whole statement.
+const failedLen = 300
 
 // restartWait, restartPoll and downAgain are hookask's Waits for an Engine
 // that is restarting (hookask.Waits says each), and aloneReserve what the
@@ -192,7 +196,7 @@ func askEngine(runtime, event, guard string, d Deps) int {
 	case errors.Is(err, spec.ErrEngineNotAsked):
 		return unanswered(event, guard, reasons.CauseDoorMismatch, fmt.Sprintf(hooksNotAnswered, reasons.RestartEngine()), payload, d)
 	case err != nil:
-		return unanswered(event, guard, reasons.CauseEngineFailed, fmt.Sprintf(callFailed, strings.Join(strings.Fields(err.Error()), " ")), payload, d)
+		return unanswered(event, guard, reasons.CauseEngineFailed, fmt.Sprintf(callFailed, clip(strings.Join(strings.Fields(err.Error()), " "), failedLen)), payload, d)
 	}
 	_, _ = d.Out.Write(a.Stdout) //nolint:errcheck // a stream the runtime closed has no one left to tell
 	_, _ = d.Err.Write(a.Stderr) //nolint:errcheck // the same
