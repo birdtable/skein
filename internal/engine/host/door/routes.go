@@ -95,7 +95,7 @@ type MachineKeeper interface {
 // A DatabaseKeeper is what the Engine says of the databases themselves: their
 // sizes a day, and the layout of each as it is open.
 type DatabaseKeeper interface {
-	Sizes() (spec.DatabaseSizes, error)
+	Sizes() (spec.DatabaseSizeReader, error)
 	spec.DatabaseSchemasReader
 }
 

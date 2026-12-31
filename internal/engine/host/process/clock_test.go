@@ -20,24 +20,15 @@ type timedDB struct {
 	mu     sync.Mutex
 	timers []spec.HostTimer
 	agents []spec.AgentState
-	reads  int                // how many times the timers were read
-	tell   func([]spec.Moved) // the engine's, told each commit
+	reads  int    // how many times the timers were read
+	tell   func() // told each commit, as the stream is
 }
 
-func (d *timedDB) Announce(tell func([]spec.Moved)) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	d.tell = tell
-}
-
-// committed tells the engine a write to host_timers committed, as the
-// store's writer does, before the write's caller is answered.
+// committed tells the engine a write to host_timers committed, as
+// skein-database's stream does.
 func (d *timedDB) committed() {
-	d.mu.Lock()
-	tell := d.tell
-	d.mu.Unlock()
-	if tell != nil {
-		tell([]spec.Moved{{Table: spec.MovedHostTimers}})
+	if d.tell != nil {
+		d.tell()
 	}
 }
 
@@ -165,6 +156,9 @@ func TestTheClockSleepsUntilATimerIsDue(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		dbs := map[string]*timedDB{"acme": {}, "tidy": {}}
 		f := NewFleets(time.Now)
+		for name, db := range dbs {
+			db.tell = func() { f.heard(spec.Moved{Project: name, Table: spec.MovedHostTimers}) }
+		}
 		f.open = func(name string) (FleetDatabase, error) { return dbs[name], nil }
 		open := func(name string) {
 			f.mu.Lock()

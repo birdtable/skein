@@ -63,9 +63,7 @@ type Fleets struct {
 	ends         closings // the closes running now (endlimit.go)
 	// copyWait is how long the stop's closes wait for copying (closeAll).
 	copyWait time.Duration
-	sends    spec.SendLog // the machine's database, under mu: a restore changes it
-	// openMachine opens the machine's database again after a restore.
-	openMachine func() (MachineDatabase, error)
+	sends    spec.SendLog // the machine's database, under mu: the stop takes it away
 	// decide answers a hook's question and host is the machine its record
 	// names; both set before the door opens.
 	decide Decide
@@ -95,11 +93,8 @@ type Fleets struct {
 	// fresh is told, without waiting, each time a fleet's database is
 	// opened, so its unsent events' folder is watched (unsent.go).
 	fresh chan struct{}
-	// say, where set, is told what the engine logs of a fleet's database,
-	// such as a transaction that held its writer long.
-	say  func(format string, a ...any)
-	keep func(spec.Fleet) error
-	drop func(name string) error
+	keep  func(spec.Fleet) error
+	drop  func(name string) error
 	// unread is whether the list could not be read when last followed, so it
 	// is said once, and refused each listed fleet that is not owned, and why.
 	unread  bool
@@ -119,9 +114,8 @@ type Fleets struct {
 	ownCPU  func() (time.Duration, error) // nil reads no CPU time (cost.go)
 	upkeep  Upkeep                        // nil keeps none of them: no backup, restore or export
 	copying sync.RWMutex
-	// settled is each database whose upkeep settings row the last round left
-	// as the files say, by its name among the held ones (settings.go).
-	settled map[string]bool
+	// resettle asks for a round of the upkeep settings now (settings.go).
+	resettle chan struct{}
 	// tidying is whether old notes' files are being removed now, and need
 	// what the last ask of the rest found (rest.go).
 	tidying atomic.Bool
@@ -130,8 +124,8 @@ type Fleets struct {
 	// engine runs no loop.
 	lastRound func(fleet string) (spec.EngineRound, bool)
 
-	// stream is the owned fleets' commits, as each one's writer announces
-	// them (stream.go).
+	// stream is the owned fleets' commits, as skein-database's stream says
+	// them (heard.go).
 	stream spec.CommitStream
 }
 
@@ -140,7 +134,7 @@ type Fleets struct {
 func NewFleets(now func() time.Time) *Fleets {
 	f := &Fleets{owned: map[string]spec.EngineFleet{}, env: map[string]map[string]string{}, now: now, dbs: map[string]FleetDatabase{}, memories: map[string]*memory{},
 		used: map[string]time.Time{}, lastUse: map[string]time.Time{}, usedBy: map[string]string{}, closing: map[string]chan struct{}{}, refused: map[string]unkept{}, reached: map[string]spec.Fleet{}, handed: map[string]int{}}
-	f.stream = noStream{}
+	f.stream, f.resettle = noStream{}, make(chan struct{}, 1)
 	f.taken, f.timed, f.fresh, f.listed = make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1), make(chan struct{}, 1)
 	return f
 }
@@ -410,7 +404,6 @@ func (f *Fleets) closeOne(name string) error {
 	}
 	delete(f.dbs, name)
 	delete(f.used, name)
-	unwire(db)
 	return f.ends.close(name, db)
 }
 

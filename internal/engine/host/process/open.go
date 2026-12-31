@@ -4,8 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"slices"
-	"time"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -60,36 +58,14 @@ func (f *Fleets) openOne(name string) (FleetDatabase, error) {
 	return db, nil
 }
 
-// wire has db's writer tell the stream the tables each commit moves, and the
-// clock where they are its timers', and say the transactions that held it
-// long, as the fleet name's.
+// wire gives the fleet name's database db a memory, which each write db
+// confirms drops what it may have moved from. One that says no write of its
+// own is read every time.
 func (f *Fleets) wire(name string, db FleetDatabase) {
-	if a, ok := db.(announcer); ok {
+	if c, ok := db.(confirmer); ok {
 		m := &memory{}
 		f.memories[name] = m
-		a.Announce(func(moved []spec.Moved) {
-			m.moved(moved)
-			f.stream.Moved(name, moved)
-			if slices.ContainsFunc(moved, func(m spec.Moved) bool { return m.Table == spec.MovedHostTimers }) {
-				f.timersMoved()
-			}
-		})
-	}
-	if t, ok := db.(slowTeller); ok && f.say != nil {
-		say := f.say
-		t.TellSlow(func(what string, took time.Duration) {
-			say("%s's writer was held %s by %s", name, took.Round(time.Millisecond), what)
-		})
-	}
-}
-
-// unwire stops what wire started, before db closes.
-func unwire(db FleetDatabase) {
-	if a, ok := db.(announcer); ok {
-		a.Announce(nil)
-	}
-	if t, ok := db.(slowTeller); ok {
-		t.TellSlow(nil)
+		c.Confirmed(m.confirmed)
 	}
 }
 
@@ -106,7 +82,7 @@ func (f *Fleets) handOut(ctx context.Context, name string, db FleetDatabase) Fle
 }
 
 // shut closes the fleet name's database, if one is open, and is what its
-// Close said: taken off the map and unwired under f.mu, closed with f.mu let
+// Close said: taken off the map under f.mu, its memory with it, closed with f.mu let
 // go, and a reopen of it waiting until the close ends; f.mu is held, and
 // held again when shut returns.
 func (f *Fleets) shut(name string) error {
@@ -117,7 +93,6 @@ func (f *Fleets) shut(name string) error {
 	delete(f.dbs, name)
 	delete(f.used, name)
 	delete(f.memories, name)
-	unwire(db)
 	ch := make(chan struct{})
 	f.closing[name] = ch
 	f.mu.Unlock()

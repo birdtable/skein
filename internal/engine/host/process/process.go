@@ -66,13 +66,17 @@ type Config struct {
 	// Tick is how often the engine reads again what it reads by the clock: a
 	// minute when 0.
 	Tick time.Duration
-	// Upkeep, when not nil, keeps the databases the engine holds open in
-	// shape and copies them; nil leaves them as they are.
+	// Upkeep, when not nil, asks skein-database for a copy, a restore or an
+	// export of a database, and tells it whose upkeep settings are right.
 	Upkeep Upkeep
+	// Moves, when not nil, hands do each move of skein-database's stream until
+	// ctx ends, one at a time, and one of Table "" for each of projects and the
+	// machine's "" as the stream opens; an error is a stream that can't be read.
+	Moves func(ctx context.Context, projects func() []string, do func(spec.Moved)) error
 	// Sweep, when not nil, is a fleet's rule for its detail, or the machine's
 	// for "", and Schedule the standing backup, as the settings files say
 	// them, read again each Tick and written into the machine's database,
-	// where Upkeep reads them (settings.go). By Sweep the long notes' files
+	// where skein-database's upkeep reads them (settings.go). By Sweep the long notes' files
 	// of Notes no note needs any more are removed too (sweep.go). A nil Sweep
 	// writes no settings and removes none.
 	Sweep    func(fleet string) (spec.SweepRule, error)
@@ -277,7 +281,6 @@ func Run(ctx context.Context, c Config) (err error) {
 	fl.procs, fl.ownCPU = c.Processes, c.OwnCPU
 	fl.decide, fl.host, fl.registered, fl.jobKeep = c.Decide, c.Machine, c.Registered, c.JobHistoryKeep
 	fl.takeFleet = c.TakeInFleet
-	fl.say = c.Say
 	closeDatabases, err := openDatabases(ctx, c, fl)
 	if err != nil {
 		return err
@@ -335,12 +338,11 @@ func Run(ctx context.Context, c Config) (err error) {
 	ended := make(chan error, 1)
 	loops := runWorkers(wctx, c, fl, d) // here, before the door and the jobs below read what it sets in fl
 	left.beside("the fleets' loops", func() { ended <- <-loops })
+	if c.Moves != nil {
+		left.beside("the reading of the databases' stream", func() { fl.hearing(wctx, c) }) // heard.go
+	}
 	if c.Upkeep != nil {
-		swept, copied, first := fl.settledFirst(wctx, c)
-		left.beside("the upkeep settings", func() { fl.settling(wctx, c, now, first) }) // settings.go
-		left.beside("the scheduled backup", func() { copied(c.Upkeep.Scheduled) })
-		left.beside("the sweep of old rows", func() { swept(c.Upkeep.Sweep) })
-		left.beside("the reading of the databases' sizes", func() { c.Upkeep.Measure(wctx, fl) })
+		left.beside("the upkeep settings", func() { fl.settling(wctx, c, now) }) // settings.go
 	}
 	left.beside("the removal of old notes' files", func() { fl.sweepingNotes(wctx, c, now) }) // sweep.go
 	left.beside("the probes", func() { fl.probing(wctx, c, now) })                            // probe.go
@@ -408,7 +410,6 @@ func openDatabases(ctx context.Context, c Config, fl *Fleets) (func() error, err
 	}
 	fl.sends = m
 	fl.machine = m
-	fl.openMachine = func() (MachineDatabase, error) { return c.Databases.Machine(ctx) }
 	fl.upkeep = c.Upkeep
 	fl.Opens(ctx, c.Databases)
 	fl.copyWait = cmp.Or(c.CloseLimit, closeLimit) / 4
