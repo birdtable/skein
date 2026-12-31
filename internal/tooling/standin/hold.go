@@ -11,6 +11,17 @@ import (
 // detached, so nothing else ends it.
 var holdBound = 10 * time.Minute //nolint:gochecknoglobals // test seam: the bound's test shortens it
 
+// SessionHold is whether argv is the process of a stand-in's session (begin):
+// a hold on a folder. It runs on when the program that started it ends, as a
+// session on a real host does.
+func SessionHold(argv []string) bool {
+	if len(argv) != 3 || argv[1] != holdArg {
+		return false
+	}
+	_, err := strconv.Atoi(argv[2])
+	return err != nil // a number is the seconds of a child left behind
+}
+
 // hold is a stand-in started to be left running. Its second argument is
 // the seconds it sleeps before it ends, or a session's folder, while which
 // is there it runs, holdBound at most.
