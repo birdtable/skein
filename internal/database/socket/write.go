@@ -51,7 +51,7 @@ func WriterOf(r *http.Request) (int, error) {
 func Writes(open Open, grant Grant) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var m spec.DatabaseMessage
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxMessage)).Decode(&m); err != nil {
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxWrite)).Decode(&m); err != nil {
 			say(w, http.StatusBadRequest, spec.DatabaseProgramRefusal{Error: fmt.Sprintf("this message can't be read: %v", err)})
 			return
 		}

@@ -16,6 +16,10 @@ import (
 
 const (
 	maxMessage = 1 << 20
+	// maxWrite is the most bytes of a message that writes. An event carries up
+	// to 64 MiB of content, a third more as JSON, and the Engine's own door
+	// takes the same of one.
+	maxWrite = 96 << 20
 	// questionWait is how long one question may run.
 	questionWait = time.Minute
 )
