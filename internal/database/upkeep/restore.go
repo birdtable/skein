@@ -37,7 +37,7 @@ func (d Databases) Restore(ctx context.Context, name, backup string) (string, er
 	if err != nil {
 		return "", err
 	}
-	return store.RestoreFleet(ctx, name, backup, path, time.Now(), func(held []spec.StopHold, unread error) ([]byte, error) {
+	return store.RestoreFleet(ctx, store.FleetRestore{Project: name, Machine: d.Host, Backup: backup, Path: path, At: time.Now()}, func(held []spec.StopHold, unread error) ([]byte, error) {
 		return d.gapLine(name, found[i].At, held, unread)
 	})
 }

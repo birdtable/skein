@@ -150,6 +150,11 @@ report says them in one line: all of them together, their growth a day and the f
 that could not be read is said unread, never 0, and so is the growth of a database measured on
 one day only.
 
+**Which layout each database has.** `skein doctor` says each database's record version, the last
+step that brought its tables to their layout, and how many tables and views it holds, all read
+from the database while the Engine holds it open. The Engine closes a quiet fleet's database, and
+doctor doesn't open it to look: it says that one is not open.
+
 **Exporting.** `skein data export --fleet <fleet>` has `skein-engine` write each table to a Parquet
 file of its own, in a new folder under `exports` beside the database, with a manifest of the
 rows and a sum of the files. The Engine checks the folder against its sum before it answers. The
@@ -167,7 +172,8 @@ database's place, keep the replaced one beside it, write one `gap` line in the r
 naming the backup's time, and check the history's chain. An agent kept from starting in either of the two
 databases, by a person's stop or by skein, is so in the restored one, and the `gap` line names
 those of the replaced one; where that one can't be read the line says so, and an agent stopped
-since the backup may start again. `skein data restore --machine-db` does the same
+since the backup may start again. The backup's copies of approvals are left out, since one may be
+spent by now, and the next line of the history says so. `skein data restore --machine-db` does the same
 for the machine's own database, which holds no history and no holds, so there is no `gap` line and no
 chain to check. Only a person applies a restore.
 

@@ -13,10 +13,21 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// ownDoor is a door's keeper of fleets with no database.
+// ownDoor is a door's keeper of fleets with no database, owning acme, unable
+// to own tidy, and with one commit to follow.
 type ownDoor struct{ door.Keeper }
 
 func (ownDoor) Ledger(context.Context, string, bool) (door.Rows, error) { return nil, nil }
+
+func (ownDoor) Owned() []spec.EngineFleet { return []spec.EngineFleet{{Name: "acme"}} }
+
+func (ownDoor) Refused() map[string]string { return map[string]string{"tidy": "its file is gone"} }
+
+func (ownDoor) Follow(_ context.Context, after spec.StreamCursor) (<-chan spec.Moved, error) { //nolint:unparam // spec.EngineStream's signature
+	moved := make(chan spec.Moved, 1)
+	moved <- spec.Moved{Project: "acme", Cursor: after}
+	return moved, nil
+}
 
 // The Engine keeps and reads its fleets' readings, and holds and nudges a read
 // for a note, in its own process: its door is open and never served, so a
@@ -62,5 +73,47 @@ func TestTheEnginesOwnReadingsAndWaitsNeedNoSocket(t *testing.T) { //nolint:para
 	}
 	if err := notes.NudgeNotes(t.Context(), "acme", "box", "builder-2", at); err != nil {
 		t.Errorf("the nudge: %v", err)
+	}
+}
+
+// The Engine answers its own loops that it is up, what fleets it owns and what
+// they commit, in its own process: its door is open and never served. Before
+// the door is handed over, each is unread and never empty (R5).
+//
+// What it costs when this fails: a loop asks its own Engine over its socket,
+// which loses these once its read routes are gone.
+func TestTheEnginesOwnFleetsAndStreamNeedNoSocket(t *testing.T) { //nolint:paralleltest // serial: it sets the process's wiring
+	state := testkit.ShortDir(t)
+	rows := &ownRows{}
+	t.Cleanup(wireDoor(rows, state))
+	if err := cmd.EngineDoor(state).Up(t.Context()); !errors.Is(err, spec.ErrEngineDown) {
+		t.Errorf("up before the door is open: %v, want the engine not up", err)
+	}
+	if _, err := cmd.EngineDoor(state).Fleets(t.Context()); !errors.Is(err, spec.ErrEngineDown) {
+		t.Errorf("the fleets before the door is open: %v, want the engine not up", err)
+	}
+	if _, err := cmd.EngineStream(state).Follow(t.Context(), spec.StreamCursor{}); !errors.Is(err, spec.ErrEngineDown) {
+		t.Errorf("the stream before the door is open: %v, want the engine not up", err)
+	}
+
+	d, err := door.Open(t.Context(), state, ownDoor{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.Close() })
+	rows.handInside(d.Inside())
+	if err := cmd.EngineDoor(state).Up(t.Context()); err != nil {
+		t.Errorf("up: %v", err)
+	}
+	got, err := cmd.EngineDoor(state).Fleets(t.Context())
+	if err != nil || got.Contract != spec.DoorVersion || len(got.Fleets) != 1 || got.Fleets[0].Name != "acme" || got.Refused["tidy"] == "" {
+		t.Errorf("the fleets: %+v, %v; want acme owned and tidy refused", got, err)
+	}
+	moved, err := cmd.EngineStream(state).Follow(t.Context(), spec.StreamCursor{Run: "r", Seq: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := <-moved; m.Project != "acme" || m.Cursor.Seq != 3 {
+		t.Errorf("the commit followed: %+v", m)
 	}
 }

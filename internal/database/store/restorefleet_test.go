@@ -35,8 +35,9 @@ func TestAFleetsRestoreMovesNothingUntilItsLineIsIn(t *testing.T) {
 	}
 	was, files := shape(t, path), names(t, dir)
 
+	of := FleetRestore{Project: "acme", Machine: "box", Backup: backup, Path: path, At: time.Unix(0, 0)}
 	noLine := errors.New("no line")
-	kept, err := RestoreFleet(t.Context(), "acme", backup, path, time.Unix(0, 0), func([]spec.StopHold, error) ([]byte, error) { return nil, noLine })
+	kept, err := RestoreFleet(t.Context(), of, func([]spec.StopHold, error) ([]byte, error) { return nil, noLine })
 	if !errors.Is(err, noLine) || kept != "" {
 		t.Fatalf("a restore with no line: kept %q, %v", kept, err)
 	}
@@ -48,7 +49,7 @@ func TestAFleetsRestoreMovesNothingUntilItsLineIsIn(t *testing.T) {
 	}
 
 	line := []byte(`{"machine":"box","at":"2026-01-01T00:00:00Z","project":"acme","action":"gap"}`)
-	if _, err := RestoreFleet(t.Context(), "acme", backup, path, time.Unix(0, 0), func([]spec.StopHold, error) ([]byte, error) { return line, nil }); err != nil {
+	if _, err := RestoreFleet(t.Context(), of, func([]spec.StopHold, error) ([]byte, error) { return line, nil }); err != nil {
 		t.Fatal(err)
 	}
 	again, err := OpenWriter(t.Context(), path)

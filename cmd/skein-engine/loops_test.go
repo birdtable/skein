@@ -46,10 +46,12 @@ func keepWiring(t *testing.T) {
 	t.Helper()
 	up, runs, asks, traces := registry.Up, cmd.RunEngine, hook.Engine, hook.Traces
 	con, lines, ended := cmd.Console(), cmd.Lines, cmd.LoopRounds
+	door, stream := cmd.EngineDoor, cmd.EngineStream
 	t.Cleanup(func() {
 		registry.Up, cmd.RunEngine, hook.Engine, hook.Traces = up, runs, asks, traces
 		cmd.SetConsole(con)
 		cmd.Lines, cmd.LoopRounds = lines, ended
+		cmd.EngineDoor, cmd.EngineStream = door, stream
 		spec.RegisterProjectRows(projectfake.At) // as TestMain wires it
 		ledger.Use(&ledger.Memory{})
 	})
@@ -417,6 +419,7 @@ func TestALoopInTheEngineStartsAnAgentWithSkeinsHooks(t *testing.T) {
 		log, _ := os.ReadFile(filepath.Join(state, "acme", watchLog))
 		t.Errorf("hub was not started; %s; acme's ledger:\n%s\nits log:\n%s", queuedWhy(lines.String(), "hub"), lines.String(), log)
 	}
+	askedNothingOfItself(ctx, t, state, "acme")
 }
 
 // queuedWhy says, for a failure's first line, why the Engine last queued

@@ -1,11 +1,13 @@
 package door
 
-// What the door holds in memory and no table does, each fleet's reading and
-// the reads held for a note, as the Engine's own code reaches them: by a call,
-// never over the socket. Each answers as its route does.
+// What the door holds in memory and no table does (each fleet's reading and
+// the reads held for a note), and what its keeper says of itself (the fleets
+// it owns and their commits), as the Engine's own code reaches them: by a
+// call, never over the socket. Each answers as its route does.
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -16,6 +18,7 @@ var (
 	_ spec.EngineReadings  = (*Inside)(nil)
 	_ spec.InboxWaiter     = (*Inside)(nil)
 	_ spec.InboxNoteWaiter = (*Inside)(nil)
+	_ spec.EngineStream    = (*Inside)(nil)
 )
 
 // Inside is what one door holds in memory, shared with its routes.
@@ -31,6 +34,24 @@ func newInside(k Keeper) *Inside {
 
 // Inside is what d holds in memory.
 func (d *Door) Inside() *Inside { return d.in }
+
+// Fleets is the fleets the engine owns, and those it can't and why.
+func (in *Inside) Fleets() spec.EngineFleets {
+	m := fleets(in.k.Owned())
+	if r, ok := in.k.(refuser); ok {
+		m.Refused = r.Refused()
+	}
+	return m
+}
+
+// Follow is spec.EngineStream's, over the keeper's commits.
+func (in *Inside) Follow(ctx context.Context, after spec.StreamCursor) (<-chan spec.Moved, error) {
+	s, ok := in.k.(spec.EngineStream)
+	if !ok {
+		return nil, errors.New("this engine follows no commits")
+	}
+	return s.Follow(ctx, after)
+}
 
 // PutReading is spec.EngineReadings'.
 func (in *Inside) PutReading(_ context.Context, m spec.EngineReadingPut) error {

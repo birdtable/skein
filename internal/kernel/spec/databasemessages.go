@@ -24,6 +24,8 @@ func DatabaseReads() []string {
 		// the machine's
 		"DatabaseSizes", "FleetList", "JobRuns", "MachineEventSums", "Projects", "RoomHeld", "RunsOfEngine",
 		"UpkeepSettings",
+		// either's
+		"DatabaseSchema",
 	}
 }
 
