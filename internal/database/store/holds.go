@@ -9,6 +9,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -41,36 +42,83 @@ func (w *Writer) Holds(ctx context.Context, project string) ([]spec.StopHold, er
 	return out, nil
 }
 
-// PutHolds is spec.HoldRows': each of holds in place of its agent's row, an
-// agent a person's stop holds left as it is unless overStops. A hold with no
-// fleet, agent, holder or time is refused before the transaction.
+// PutHolds is spec.HoldRows', as KeepHolds.
 func (w *Writer) PutHolds(ctx context.Context, holds []spec.StopHold, overStops bool) error {
+	_, err := w.KeepHolds(ctx, holds, overStops)
+	return err
+}
+
+// KeepHolds writes each of holds in place of its agent's row. Unless
+// overStops, an agent a person's stop holds is left as it is, and those stops
+// are returned. A hold with no fleet, agent, holder or time is refused before
+// the transaction.
+func (w *Writer) KeepHolds(ctx context.Context, holds []spec.StopHold, overStops bool) (stops []spec.StopHold, err error) {
+	if err := wholeHolds(holds); err != nil {
+		return nil, err
+	}
+	err = w.queueTo(ctx, "holds", func(ctx context.Context, tx *sql.Tx) error {
+		stops = nil // a write is run again where its batch failed
+		for _, h := range holds {
+			if !overStops {
+				stop, held, err := personsStop(ctx, tx, h.Project, h.Agent)
+				if err != nil {
+					return err
+				}
+				if held {
+					stops = append(stops, stop)
+					continue
+				}
+			}
+			if err := putHold(ctx, tx, h); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return stops, nil
+}
+
+// wholeHolds is nil where each of holds names its fleet, agent, holder and
+// time, and otherwise the refusal of the first that does not.
+func wholeHolds(holds []spec.StopHold) error {
 	for _, h := range holds {
 		if h.Project == "" || h.Agent == "" || h.By == "" || h.At.IsZero() {
 			return fmt.Errorf("%w: a hold names its fleet, agent, holder and when it was held: %+v", spec.ErrRefusedRow, h)
 		}
 	}
-	return w.queueTo(ctx, "holds", func(ctx context.Context, tx *sql.Tx) error {
-		for _, h := range holds {
-			if !overStops {
-				var persons int
-				if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM holds WHERE project = ? AND agent = ? AND reason IS NULL`, h.Project, h.Agent).Scan(&persons); err != nil {
-					return fmt.Errorf("read %s's hold: %w", h.Agent, err)
-				}
-				if persons > 0 {
-					continue
-				}
-			}
-			_, err := tx.ExecContext(ctx, `INSERT INTO holds (project, agent, held_by, "at", reason, made_for) VALUES (?, ?, ?, ?, ?, ?)
-				ON CONFLICT (project, agent) DO UPDATE SET held_by = excluded.held_by, "at" = excluded."at",
-				reason = excluded.reason, made_for = excluded.made_for`,
-				h.Project, h.Agent, h.By, h.At.UTC(), null(h.Reason), null(h.For))
-			if err != nil {
-				return fmt.Errorf("hold %s: %w", h.Agent, refusedRow(err))
-			}
-		}
-		return nil
-	})
+	return nil
+}
+
+// putHold writes h in place of its agent's row.
+func putHold(ctx context.Context, tx *sql.Tx, h spec.StopHold) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO holds (project, agent, held_by, "at", reason, made_for) VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT (project, agent) DO UPDATE SET held_by = excluded.held_by, "at" = excluded."at",
+		reason = excluded.reason, made_for = excluded.made_for`,
+		h.Project, h.Agent, h.By, h.At.UTC(), null(h.Reason), null(h.For))
+	if err != nil {
+		return fmt.Errorf("hold %s: %w", h.Agent, refusedRow(err))
+	}
+	return nil
+}
+
+// personsStop is the person's stop that holds project's agent, and whether
+// one does.
+func personsStop(ctx context.Context, tx *sql.Tx, project, agent string) (spec.StopHold, bool, error) {
+	h := spec.StopHold{Project: project, Agent: agent}
+	var forWhom sql.NullString
+	err := tx.QueryRowContext(ctx, `SELECT held_by, "at", made_for FROM holds WHERE project = ? AND agent = ? AND reason IS NULL`,
+		project, agent).Scan(&h.By, &h.At, &forWhom)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return spec.StopHold{}, false, nil
+	case err != nil:
+		return spec.StopHold{}, false, fmt.Errorf("read %s's hold: %w", agent, err)
+	}
+	h.At, h.For = h.At.UTC(), forWhom.String
+	return h, true, nil
 }
 
 // ReleaseHolds is spec.HoldRows': the rows scope picks, out, and the agents
