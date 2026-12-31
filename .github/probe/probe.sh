@@ -26,6 +26,11 @@ done
 for w in "$@"; do n=${w%:*}
   sudo timeout 65 strace -f -tt -T -s 220 -p "${w#*:}" -o "$out/$n.strace" >/dev/null 2>&1 &
 done; wait
+for w in "$@"; do n=${w%:*} # each sample's stack on a line, the leaf first, and how often
+  sudo perf script -i "$out/$n.perf" -F comm,tid,ip,sym 2>/dev/null | awk 'function put(){if(st!="")c[st]++;st=""}
+    /^$/{put();next} /^[^ \t]/||/^ *[^ ]+ +[0-9]+ *$/{put();st=$1;next} {$1="";sub(/^ /,"");st=st ";" $0} END{put();for(k in c)print c[k],k}' | sort -nr >"$out/$n.folded"
+  sudo rm -f "$out/$n.perf"
+done
 sudo chown -R "$(id -u)" "$out"
 for w in "$@"; do n=${w%:*}
   echo "== $n: system calls in 65 s"; sed -E 's/^[0-9]+ +[0-9:.]+ //; s/<\.\.\. ([a-z0-9_]+) resumed.*/\1 resumed/; s/\(.*//' "$out/$n.strace" | sort | uniq -c | sort -nr | head -25
