@@ -59,6 +59,9 @@ type Keeper interface {
 	Owned() []spec.EngineFleet
 	Rows(ctx context.Context, fleet string) (Rows, error)
 	Ledger(ctx context.Context, fleet string, write bool) (Rows, error)
+	// ShownOf is what a screen shows of project's agents, from memory where
+	// the engine holds it, else from r, the fleet's Rows.
+	ShownOf(ctx context.Context, r Rows, project string) ([]spec.AgentShown, error)
 	// TakeIn takes in what fleet's hooks kept unsent, its sessions' starts
 	// among them, so a call answered after it reads them; what can't be
 	// taken in is said by the take-in's own loop.

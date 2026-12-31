@@ -11,6 +11,7 @@ import (
 
 type fakeShown struct {
 	told []spec.AgentShown
+	gone []string
 	err  error
 }
 
@@ -21,6 +22,11 @@ func (f *fakeShown) ShowAgents(_ context.Context, _ string, shown []spec.AgentSh
 
 func (f *fakeShown) AgentsShown(context.Context, string) ([]spec.AgentShown, error) {
 	return f.told, f.err
+}
+
+func (f *fakeShown) DropShown(_ context.Context, _ string, agents []string) error {
+	f.gone = agents
+	return f.err
 }
 
 // The wrapped rows hand on what is told and what is read as they were, an
@@ -49,7 +55,10 @@ func TestWrapShownAgents(t *testing.T) { //nolint:paralleltest // serial: freshL
 	if err := w.ShowAgents(t.Context(), "acme", nil); !errors.Is(err, spec.ErrRefusedRow) {
 		t.Errorf("a refused row gave %v, want the refusal", err)
 	}
-	if len(got) != 3 {
+	if err := w.DropShown(t.Context(), "acme", []string{"hub"}); !errors.Is(err, spec.ErrRefusedRow) || len(bare.gone) != 1 || bare.gone[0] != "hub" {
+		t.Errorf("a drop of hub gave %v and dropped %v, want the refusal of hub's", err, bare.gone)
+	}
+	if len(got) != 4 {
 		t.Errorf("%d edge events, want one per call", len(got))
 	}
 }

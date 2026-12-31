@@ -1,16 +1,18 @@
 package process
 
 // A fleet's bindings and agents' rows, which decisions read again and again,
-// held by the engine from their first read: a commit that moves either drops
-// it, before the write's caller hears of the commit, so the next read is made
-// after it. A database that tells no commits is read every time. The memory
-// is the open database's: a close, so a restore too, drops it.
+// and what a screen shows of its agents, which each screen asks for, held by
+// the engine from their first read: a commit that moves one drops it, before
+// the write's caller hears of the commit, so the next read is made after it.
+// A database that tells no commits is read every time. The memory is the open
+// database's: a close, so a restore too, drops it.
 
 import (
 	"context"
 	"slices"
 	"sync"
 
+	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -19,6 +21,7 @@ import (
 type memory struct {
 	bindings held[spec.Binding]
 	agents   held[spec.AgentState]
+	shown    held[spec.AgentShown]
 }
 
 // moved drops what a commit moved.
@@ -29,6 +32,8 @@ func (m *memory) moved(moved []spec.Moved) {
 			m.bindings.drop()
 		case spec.MovedAgentStates:
 			m.agents.drop()
+		case spec.MovedAgentShown:
+			m.shown.drop()
 		}
 	}
 }
@@ -75,6 +80,16 @@ func (m *memory) AgentStates(ctx context.Context, from agentLister, project stri
 		return from.AgentStates(ctx, project)
 	}
 	return m.agents.read(project, func() ([]spec.AgentState, error) { return from.AgentStates(ctx, project) })
+}
+
+// ShownOf is door.Keeper's: rows' AgentsShown of project, held from its first
+// read. What its values point to is held too, so it is read and never changed.
+func (f *Fleets) ShownOf(ctx context.Context, rows door.Rows, project string) ([]spec.AgentShown, error) {
+	m := f.memory(project)
+	if m == nil {
+		return rows.AgentsShown(ctx, project)
+	}
+	return m.shown.read(project, func() ([]spec.AgentShown, error) { return rows.AgentsShown(ctx, project) })
 }
 
 // held is one table's rows, by project.

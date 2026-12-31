@@ -28,6 +28,14 @@ func (k *keptKeeper) Rows(_ context.Context, fleet string) (door.Rows, error) {
 	return k, nil
 }
 
+// ShownOf is from memory for "bare", whose database is never asked.
+func (k *keptKeeper) ShownOf(ctx context.Context, r door.Rows, project string) ([]spec.AgentShown, error) {
+	if project == "bare" {
+		return []spec.AgentShown{{Agent: "hub"}}, nil
+	}
+	return k.rowsKeeper.ShownOf(ctx, r, project)
+}
+
 // keptClient is a client of a door of its own over a new keptKeeper.
 func keptClient(t *testing.T) Client {
 	t.Helper()
@@ -81,6 +89,18 @@ func TestTheClientKeepsTheSendAndWaitContracts(t *testing.T) {
 			return keptClient(t)
 		})
 	})
+}
+
+// What a screen shows is what the engine remembers of the fleet.
+//
+// What it costs when this fails: each open screen is a read of the fleet's
+// database.
+func TestWhatIsShownIsAskedOfTheEnginesMemory(t *testing.T) {
+	t.Parallel()
+	got, err := keptClient(t).AgentsShown(t.Context(), "bare")
+	if err != nil || len(got) != 1 || got[0].Agent != "hub" {
+		t.Errorf("a fleet the engine remembers shows %+v (%v), want hub, from its memory", got, err)
+	}
 }
 
 // A fleet the engine does not own is ErrEngineNotOwned on each wait call
