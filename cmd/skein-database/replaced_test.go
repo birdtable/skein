@@ -24,6 +24,12 @@ import (
 // process, which it takes for the installed skein-engine.
 func inProcess(t *testing.T) (home, *databaseclient.Program) {
 	t.Helper()
+	return served(t, func(d databases) process.Opener { return d })
+}
+
+// served is inProcess with the databases opened by opener.
+func served(t *testing.T, opener func(databases) process.Opener) (home, *databaseclient.Program) {
+	t.Helper()
 	h, sockets := newHome(t), testkit.ShortDir(t)
 	all := databases{dirs: h.dirs, say: t.Logf}
 	keeper := &upkeep.Keeper{Disk: all.disk("box"), Host: "box", By: spec.DatabaseProgram, Say: t.Logf, Rule: upkeep.RuleIn, Schedule: upkeep.ScheduleIn}
@@ -32,7 +38,7 @@ func inProcess(t *testing.T) (home, *databaseclient.Program) {
 	p := databaseclient.At(h.dirs.State)
 	go func() {
 		ended <- process.Run(ctx, process.Config{State: h.dirs.State, Sockets: sockets, Start: "then", Build: "a build",
-			Databases: all, Machine: "box", Upkeep: keeper.Order, Keep: keeper.Keep,
+			Databases: opener(all), Machine: "box", Upkeep: keeper.Order, Keep: keeper.Keep,
 			Installed: func(context.Context, int) (bool, error) { return true, nil },
 			Waiting:   func() (int, error) { return 0, nil },
 			Step: func(s string) {

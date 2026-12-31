@@ -4,8 +4,10 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/database/socket"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -42,5 +44,34 @@ func TestTheWriterIsTheProcessTheSystemNames(t *testing.T) {
 		if asked != c.want || !strings.Contains(w.Body.String(), socket.ErrNotWriter.Error()) {
 			t.Errorf("%s: the grant was asked of %d, want %d, and the answer is %s", name, asked, c.want, w.Body)
 		}
+	}
+}
+
+// slow is a database whose write is not over when its time is.
+type slow struct{}
+
+func (slow) DoneQueued(ctx context.Context, _, _ string) error {
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+// A write not over when its time is up is one to send again, not one refused:
+// it waits its turn still, and may be stored after the answer.
+//
+// What it costs when this fails: the Engine drops the write as refused, so a
+// row is lost where it was not stored, and a call is refused whose decision
+// says it was let through where it was.
+func TestAWriteOutOfTimeIsSentAgain(t *testing.T) {
+	t.Parallel()
+	h := socket.Writes(
+		func(http.ResponseWriter, *http.Request, string) (any, bool) { return slow{}, true },
+		func(context.Context, string, any, int) error { return nil })
+	ctx, cancel := context.WithTimeout(socket.WithPeer(t.Context(), 77), 10*time.Millisecond)
+	defer cancel()
+	body := `{"name":"DoneQueued","version":` + strconv.Itoa(spec.DatabaseMessagesVersion) + `,"args":["acme","builder-2"],"run":"a run","number":1}`
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequestWithContext(ctx, http.MethodPost, spec.DatabaseWritePath+"fleet-acme", strings.NewReader(body)))
+	if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "send it again") {
+		t.Errorf("it is answered %d, %s, want that it is sent again", w.Code, w.Body)
 	}
 }
