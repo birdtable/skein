@@ -108,6 +108,18 @@ type SentWrite struct {
 	Number uint64
 }
 
+type keptElsewhereKey struct{}
+
+// WithKeptElsewhere is ctx for a write that something else keeps until it is
+// answered, as an unsent event's file does, and that is asked for again: once
+// its caller leaves, no queue holds it.
+func WithKeptElsewhere(ctx context.Context) context.Context {
+	return context.WithValue(ctx, keptElsewhereKey{}, true)
+}
+
+// KeptElsewhere is whether ctx's write is kept so.
+func KeptElsewhere(ctx context.Context) bool { return ctx.Value(keptElsewhereKey{}) != nil }
+
 type sentWriteKey struct{}
 
 // WithSentWrite is ctx for the write w's message asks for.

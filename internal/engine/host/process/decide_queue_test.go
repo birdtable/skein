@@ -99,3 +99,47 @@ func TestAGuardedCallIsRefusedWhereItsDecisionIsNotConfirmed(t *testing.T) {
 		})
 	}
 }
+
+// With the queue of writes full, an allow it took is still followed by its
+// deny, past the most it holds. An allow it did not take is refused at once,
+// with no deny: nothing of it can be stored, so the queue grows by no more
+// than the allows it took.
+//
+// What it costs when this fails: the record says allow of a call that was
+// refused, or a database away for long has the queue grow without an end.
+func TestAnAllowAFullQueueTookIsStillDenied(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		back := make(chan struct{})
+		var stored []string
+		q := databaseclient.NewQueue(func(_ context.Context, m spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
+			select {
+			case <-back:
+				stored = append(stored, m.Name)
+				return spec.DatabaseAnswer{}, nil
+			default:
+				return spec.DatabaseAnswer{}, errors.New("nothing listens")
+			}
+		}, 1)
+		ctx, end := context.WithCancel(t.Context())
+		defer end()
+		go q.Run(ctx)
+		fl := plainFleet(t, &bound{decided: acmeDB(), easy: true}, func(context.Context, spec.BindingRows) {})
+		fl.dbs["acme"] = &asked{decided: acmeDB(), c: databaseclient.New(q.Send, "run")}
+		for i, id := range []string{"q1", "q2", "q3"} {
+			ask := spec.HookAsk{ID: id, Event: "PreToolUse", Guard: "gate", Caller: spec.HookCaller{Project: "acme"}, By: time.Now().Add(10 * time.Second)}
+			if a, err := fl.Decide(t.Context(), ask); a.Decision != "" || errors.Is(err, spec.ErrQueueFull) != (i > 0) {
+				t.Errorf("%s: %+v, %v, want it refused, for a full queue after the first", id, a, err)
+			}
+			if q.Waiting() != 2 {
+				t.Errorf("%s: %d writes wait, want the first call's allow and its deny", id, q.Waiting())
+			}
+		}
+		close(back)
+		_, _ = q.Send(t.Context(), spec.DatabaseMessage{Name: "Bindings"}) // an event: it tries again
+		<-time.After(time.Minute)
+		if want := []string{"Bindings", "PutDecision", "DenyDecision"}; !slices.Equal(slices.Sorted(slices.Values(stored)), slices.Sorted(slices.Values(want))) {
+			t.Errorf("sent %q, want %q", stored, want)
+		}
+	})
+}

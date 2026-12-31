@@ -14,6 +14,10 @@ var ErrDatabaseDown = errors.New("skein-database gave no answer")
 // is to be read again.
 var ErrDatabaseReplaced = errors.New("the database was replaced by a restore, and is not read again yet")
 
+// ErrQueueFull is a write not taken, so it is never stored: as many wait for
+// skein-database as the asker's queue holds.
+var ErrQueueFull = errors.New("too many writes wait for skein-database")
+
 // DatabaseProgram is the program that holds skein's databases: one a user on
 // a machine, started by a person's command or by the Engine, and never by an
 // agent's command.

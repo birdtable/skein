@@ -122,7 +122,7 @@ func (f *Fleets) putUnsent(ctx context.Context, e spec.SpoolEvent, payload []byt
 	if !ok {
 		return fmt.Errorf("%s's database keeps no events", e.Project)
 	}
-	ctx, cancel := context.WithTimeout(ctx, unsentAgain)
+	ctx, cancel := context.WithTimeout(spec.WithKeptElsewhere(ctx), unsentAgain) // its file keeps it until this answers
 	defer cancel()
 	if below, ok := rows.(eventsLater); ok && later {
 		return below.PutEventLater(ctx, e, payload)
