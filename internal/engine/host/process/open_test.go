@@ -11,27 +11,27 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// wiredDB is a fleet's database that says each write it confirmed, and whose
+// wiredDB is a fleet's database that is told of a restore, and whose
 // Close says it began, and sends on began where began is set, then waits for
 // hold to close, where hold is set.
 type wiredDB struct {
 	fleetDB
-	mu        sync.Mutex
-	confirmed func(string)
-	hold      chan struct{}
-	began     chan struct{}
+	mu       sync.Mutex
+	replaced func()
+	hold     chan struct{}
+	began    chan struct{}
 }
 
-func (w *wiredDB) Confirmed(tell func(string)) {
+func (w *wiredDB) OnReplaced(tell func()) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	w.confirmed = tell
+	w.replaced = tell
 }
 
 func (w *wiredDB) wired() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return w.confirmed != nil
+	return w.replaced != nil
 }
 
 func (w *wiredDB) Close() error {

@@ -39,6 +39,9 @@ func (f *Fleets) streamed() []string {
 	return names
 }
 
+// A keeping is a database that holds what it read until a commit moves it.
+type keeping interface{ Moved(moved []spec.Moved) }
+
 // heard is what the engine does with one move of skein-database's stream, of
 // any of its databases: the one place that hears them. Where all of a database
 // is to be read again, replaced does it all. Otherwise what was kept of it goes
@@ -53,8 +56,11 @@ func (f *Fleets) heard(m spec.Moved) {
 		return // the machine's: its readers ask each time
 	}
 	moved := []spec.Moved{m}
-	if held := f.memory(m.Project); held != nil {
-		held.moved(moved)
+	f.mu.Lock()
+	db := any(f.dbs[m.Project])
+	f.mu.Unlock()
+	if k, ok := db.(keeping); ok {
+		k.Moved(moved)
 	}
 	f.stream.Moved(m.Project, moved)
 	if m.Table == spec.MovedHostTimers {

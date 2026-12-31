@@ -66,6 +66,9 @@ const (
 	MovedBindings    = "bindings"
 	MovedAgentStates = "agent_state"
 	MovedAgentShown  = "agent_shown"
+	MovedLaunches    = "launches"
+	MovedConfigs     = "agent_configs" // a start's config, and which one an agent was last started with
+	MovedHolds       = "holds"
 )
 
 // The tables a Moved names that the engine's own waits sleep on.

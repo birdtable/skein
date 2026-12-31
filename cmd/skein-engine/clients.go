@@ -74,7 +74,7 @@ func (c *clients) Fleet(ctx context.Context, name string) (process.FleetDatabase
 	if err != nil {
 		return nil, err
 	}
-	return &fleetDatabase{database: db}, nil
+	return db.asFleet(), nil
 }
 
 // Has is whether the fleet name's database was made.
@@ -163,6 +163,24 @@ type database struct {
 	mu        sync.Mutex
 	confirmed func(write string)
 	replaced  func()
+	fleet     *fleetDatabase // asFleet's, nil until asked for
+	held      heldTables     // what is held of it, nil until it is a fleet's or the machine's
+}
+
+// holds has d drop held, what is held of it, as its writes and its life say.
+func (d *database) holds(held heldTables, movedBy map[string][]string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.held = held
+	d.confirmed = func(write string) { held.stored(movedBy, write) }
+}
+
+// dropHeld lets go of all that is held of d.
+func (d *database) dropHeld() {
+	d.mu.Lock()
+	held := d.held
+	d.mu.Unlock()
+	held.dropAll()
 }
 
 // Confirmed has tell told the name of each write skein-database stored, before
@@ -202,8 +220,12 @@ func (d *database) wasReplaced() {
 	d.Reopen()
 }
 
-// Reopen goes on with the restored database, once nothing read before is held.
-func (d *database) Reopen() { d.q.Reopen() }
+// Reopen goes on with the restored database, everything held of the one before
+// dropped first, so nothing read before a restore decides anything after it.
+func (d *database) Reopen() {
+	d.dropHeld()
+	d.q.Reopen()
+}
 
 // shownWait is how long skein-database has to answer what is only shown.
 const shownWait = 3 * time.Second
@@ -221,8 +243,10 @@ func (d *database) Jobs() []spec.JobState {
 
 // Close waits for the writes skein-database has not answered. Where some are
 // left the error counts them, and they are still sent for as long as the
-// Engine runs.
+// Engine runs. What is held of it goes first: a closed database is told of no
+// move.
 func (d *database) Close() error {
+	d.dropHeld()
 	for end := time.Now().Add(drainWait); d.q.Waiting() > 0; time.Sleep(drainLook) {
 		if time.Now().After(end) {
 			return fmt.Errorf("%d writes are not confirmed by skein-database", d.q.Waiting())

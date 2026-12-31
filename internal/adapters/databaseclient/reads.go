@@ -124,6 +124,11 @@ func (c *Client) Launch(ctx context.Context, project string, agent string) (spec
 	return found[spec.Launch](ctx, c, "Launch", project, agent)
 }
 
+// Launches is the message of its name.
+func (c *Client) Launches(ctx context.Context, project string) ([]spec.Launch, error) {
+	return one[[]spec.Launch](ctx, c, "Launches", project)
+}
+
 // LedgerAfter is the message of its name.
 func (c *Client) LedgerAfter(ctx context.Context, machine string, after uint64, out io.Writer) error {
 	b, err := one[[]byte](ctx, c, "LedgerAfter", machine, after)
@@ -187,6 +192,11 @@ func (c *Client) Report(ctx context.Context, q spec.ReportAsk) ([]spec.ReportAge
 // StartedConfig is the message of its name.
 func (c *Client) StartedConfig(ctx context.Context, project string, agent string) (spec.ConfigRow, error) {
 	return one[spec.ConfigRow](ctx, c, "StartedConfig", project, agent)
+}
+
+// StartedConfigs is the message of its name.
+func (c *Client) StartedConfigs(ctx context.Context, project string) ([]spec.ConfigRow, error) {
+	return one[[]spec.ConfigRow](ctx, c, "StartedConfigs", project)
 }
 
 // Usage is the message of its name.

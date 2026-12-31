@@ -112,7 +112,7 @@ func (c *clock) fire(ctx context.Context, f *Fleets) (next time.Duration, waits 
 		held, _ := db.(spec.InboxRows) //nolint:errcheck // a database with no inbox: its notes are refused by the inbox, by name
 		d := deliver.Deliverer{Project: name, Machine: c.machine, State: c.state, Inbox: c.inbox(held), Timers: rows, Now: c.now,
 			Agents: func(ctx context.Context) ([]spec.AgentState, error) {
-				return f.memory(name).AgentStates(ctx, rows, name)
+				return rows.AgentStates(ctx, name)
 			}}
 		now := c.now()
 		for _, t := range timers {

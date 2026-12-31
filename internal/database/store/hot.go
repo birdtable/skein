@@ -19,8 +19,9 @@ import (
 
 // The hot statements are the few run again and again, with the same text
 // and new values each time: the writer's a work piece's two statements, a
-// session's row, an event's row; and the reads made for each agent every
-// time the fleet is read, its binding, its held notes and its last launch. DuckDB parses, binds and plans a statement
+// session's row, an event's row; and the reads the Engine makes again each
+// time a commit moved them, a fleet's or an agent's bindings, held notes,
+// launches and started configs. DuckDB parses, binds and plans a statement
 // each time it is run by its text, and for these that was most of what
 // they cost. A connection prepares each hot statement once, the first time
 // it runs, and runs it again from there; every other statement is planned

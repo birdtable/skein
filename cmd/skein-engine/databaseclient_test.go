@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"path/filepath"
@@ -26,12 +27,20 @@ import (
 type asks interface {
 	bindingAsks
 	fleetAsks
-	spec.LaunchRows
+	launchAsks
 	spec.InstanceLister
 	spec.WaitRecord
 	spec.ProbeRecord
 	spec.HostTimers
 	spec.EngineRuns
+}
+
+// launchAsks are what a fleet's starts launched and with which config.
+type launchAsks interface {
+	spec.LaunchRows
+	spec.LaunchLister
+	spec.ConfigRows
+	spec.StartedConfigLister
 }
 
 // fleetRows are the writes of a fleet's rows, and what reads them back.
@@ -236,6 +245,10 @@ func everyAsk(t *testing.T, db asks) (out []any) {
 	say(db.PutLaunch(ctx, spec.Launch{Project: "acme", Agent: "hub", Session: "s-1", At: at}))
 	say(db.Launch(ctx, "acme", "hub"))
 	say(db.Launch(ctx, "acme", "none"))
+	say(db.Launches(ctx, "acme"))
+	say(db.PutConfig(ctx, spec.ConfigRow{Project: "acme", Agent: "hub", Kind: spec.ConfigEffective, Key: "aaaaaaaaaaa1",
+		Body: json.RawMessage(`{"schema":1}`), At: at, Started: true, Flags: []string{"--model"}}))
+	say(db.StartedConfigs(ctx, "acme"))
 	say(db.PutInstance(ctx, spec.Instance{Project: "acme", Name: "builder-2", Kind: "builder", At: at}))
 	say(db.Instance(ctx, "acme", "builder-2"))
 	say(db.Instances(ctx, "acme"))

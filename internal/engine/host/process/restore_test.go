@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
-	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // restores is an Upkeep that restores by saying so, failing with err and
@@ -25,8 +24,9 @@ func (r restores) Restore(_ context.Context, name, _ string) (string, error) {
 }
 
 // A restore is skein-database's to make: the engine closes nothing, keeps the
-// fleet, and has dropped what it held of the one before by the time its caller
-// is answered. One that replaced nothing leaves what it held.
+// fleet, and has reopened its database, which drops what was held of the one
+// before, by the time its caller is answered. One that replaced nothing leaves
+// what it held.
 //
 // What it costs when this fails: a person who restored a fleet is told it is
 // done, and the next tool call is judged by a row of the database before.
@@ -35,28 +35,21 @@ func TestARestoreDropsWhatWasHeldBeforeItsCallerIsAnswered(t *testing.T) {
 	failed := errors.New("no room")
 	for name, tc := range map[string]struct {
 		restores
-		reads int
+		reopened int
 	}{
-		"done":                         {restores{kept: "/kept/acme"}, 2},
-		"done, with none before":       {restores{}, 2},
-		"replaced, and it won't open":  {restores{kept: "/kept/acme", err: failed}, 2},
-		"failed with nothing replaced": {restores{err: failed}, 1},
+		"done":                         {restores{kept: "/kept/acme"}, 1},
+		"done, with none before":       {restores{}, 1},
+		"replaced, and it won't open":  {restores{kept: "/kept/acme", err: failed}, 1},
+		"failed with nothing replaced": {restores{err: failed}, 0},
 	} {
 		o := &opened{}
 		tc.o = o
-		db := &countedDB{asked: map[string]int{}}
+		var said []string
+		db := &keepingDB{said: &said}
 		db.closer = closer{o: o, name: "acme"}
-		db.bindings = []spec.Binding{{Project: "acme", Agent: "hub", SessionID: "s-1"}}
 		f := backed(t, o, tc.restores, "acme")
-		f.Opens(t.Context(), counted{opened: o, db: db})
-		f.dbs["acme"], f.memories["acme"] = db, &memory{}
-		read := func() {
-			t.Helper()
-			if _, err := f.bindingsFor("acme", db).Binding(t.Context(), "acme", "hub"); err != nil {
-				t.Fatal(err)
-			}
-		}
-		read()
+		f.Opens(t.Context(), keepingFleet{opened: o, db: db})
+		f.dbs["acme"] = db
 		before := len(o.said())
 		if kept, err := f.Restore(t.Context(), "acme", "/b/fleet-acme"); kept != tc.kept || !errors.Is(err, tc.err) {
 			t.Errorf("%s: %q, %v", name, kept, err)
@@ -64,9 +57,8 @@ func TestARestoreDropsWhatWasHeldBeforeItsCallerIsAnswered(t *testing.T) {
 		if got := o.said()[before:]; !slices.Equal(got, []string{"restore acme"}) {
 			t.Errorf("%s: it did %v, want the restore alone", name, got)
 		}
-		read()
-		if got := db.times("bindings"); got != tc.reads {
-			t.Errorf("%s: the bindings were read %d times, want %d", name, got, tc.reads)
+		if len(said) != tc.reopened {
+			t.Errorf("%s: %v, want it reopened %d times", name, said, tc.reopened)
 		}
 		if got, err := f.Workers(); err != nil || len(got) != 1 {
 			t.Errorf("%s: the fleets that have a worker: %v, %v", name, got, err)

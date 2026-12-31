@@ -24,7 +24,7 @@ func (w *Writer) PutLaunch(ctx context.Context, l spec.Launch) error {
 	if l.Project == "" || l.Agent == "" || l.Session == "" || l.At.IsZero() {
 		return fmt.Errorf("%w: a launch names its fleet, agent, session and when it launched: %+v", spec.ErrRefusedRow, l)
 	}
-	return w.queueTo(ctx, "launches", func(ctx context.Context, tx *sql.Tx) error {
+	return w.queueTo(ctx, spec.MovedLaunches, func(ctx context.Context, tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `INSERT INTO launches (project, agent, session_id, "at") VALUES (?, ?, ?, ?)
 			ON CONFLICT (project, agent) DO UPDATE SET session_id = excluded.session_id, "at" = excluded."at"`,
 			l.Project, l.Agent, l.Session, l.At.UTC())
@@ -35,10 +35,14 @@ func (w *Writer) PutLaunch(ctx context.Context, l spec.Launch) error {
 	})
 }
 
-// launchRead is an agent's last launch, read for it every time the fleet is read.
+// launchRead is an agent's last launch, and launchesRead every agent's, read
+// each time one of them moved.
 //
-//nolint:gochecknoglobals // a statement's text, hot (hot.go)
-var launchRead = hot(`SELECT session_id, "at" FROM launches WHERE project = ? AND agent = ?`)
+//nolint:gochecknoglobals // statements' texts, hot (hot.go)
+var (
+	launchRead   = hot(`SELECT session_id, "at" FROM launches WHERE project = ? AND agent = ?`)
+	launchesRead = hot(`SELECT agent, session_id, "at" FROM launches WHERE project = ? ORDER BY agent`)
+)
 
 // Launch is spec.LaunchRows', read from the database directly.
 func (w *Writer) Launch(ctx context.Context, project, agent string) (spec.Launch, bool, error) {
@@ -52,6 +56,31 @@ func (w *Writer) Launch(ctx context.Context, project, agent string) (spec.Launch
 	}
 	l.At = l.At.UTC()
 	return l, true, nil
+}
+
+var _ spec.LaunchLister = (*Writer)(nil)
+
+// Launches is spec.LaunchLister's: the last launch of every agent of project,
+// in one query, ordered by agent.
+func (w *Writer) Launches(ctx context.Context, project string) ([]spec.Launch, error) {
+	rows, err := w.s.db.QueryContext(ctx, launchesRead, project)
+	if err != nil {
+		return nil, fmt.Errorf("list %s's launches: %w", project, err)
+	}
+	defer rows.Close() //nolint:errcheck // a read
+	var out []spec.Launch
+	for rows.Next() {
+		l := spec.Launch{Project: project}
+		if err := rows.Scan(&l.Agent, &l.Session, &l.At); err != nil {
+			return nil, fmt.Errorf("list %s's launches: %w", project, err)
+		}
+		l.At = l.At.UTC()
+		out = append(out, l)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list %s's launches: %w", project, err)
+	}
+	return out, nil
 }
 
 // PutInstance is spec.LaunchRows': in's row in place of its name's. An
