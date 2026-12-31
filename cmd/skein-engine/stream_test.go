@@ -13,8 +13,9 @@ import (
 )
 
 // moved is the next commit on the stream, or fails t after a while. The line
-// skein-database keeps of whom it lets write is passed over: it is of the
-// first write, whichever that is.
+// skein-database keeps of whom it lets write is passed over, as it is of the
+// first write, whichever that is, and so is the machine's database read again,
+// as the Engine first hears skein-database's stream.
 func moved(t *testing.T, s <-chan spec.Moved) spec.Moved {
 	t.Helper()
 	late := time.After(30 * time.Second)
@@ -24,12 +25,23 @@ func moved(t *testing.T, s <-chan spec.Moved) spec.Moved {
 			if !ok {
 				t.Fatal("the stream ended")
 			}
-			if m.What == spec.LedgerWriteGranted {
+			if m.What == spec.LedgerWriteGranted || m.Project == "" && m.Table == "" {
 				continue
 			}
 			return m
 		case <-late:
 			t.Fatal("no commit came on the stream")
+		}
+	}
+}
+
+// movedRow is the next commit of a row: a fleet owned before the Engine first
+// hears skein-database's stream is read again as it does.
+func movedRow(t *testing.T, s <-chan spec.Moved) spec.Moved {
+	t.Helper()
+	for {
+		if m := moved(t, s); m.Table != "" {
+			return m
 		}
 	}
 }
@@ -64,19 +76,19 @@ func TestTheEngineStreamsItsCommitsThroughTheSocket(t *testing.T) {
 		Launcher: "tmux", Since: at, Seen: at}); err != nil {
 		t.Fatal(err)
 	}
-	first := moved(t, now)
+	first := movedRow(t, now)
 	if first.Project != "acme" || first.Table != "agent_state" || first.Cursor.Run == "" {
 		t.Fatalf("a row put: %+v", first)
 	}
 	if err := c.SeeAgent(t.Context(), "acme", "box", "builder-2", at.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	second := moved(t, now)
+	second := movedRow(t, now)
 	resumed, err := c.Follow(t.Context(), first.Cursor)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := moved(t, resumed); got != second {
+	if got := movedRow(t, resumed); got != second {
 		t.Errorf("resumed after %+v: %+v, want only %+v", first.Cursor, got, second)
 	}
 

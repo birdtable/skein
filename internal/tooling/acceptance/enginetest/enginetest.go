@@ -241,6 +241,9 @@ func stopEngine(t *testing.T, env map[string]string, pid int, born gp.Born) {
 		_, _ = noted.End(stopWithin) //nolint:errcheck // the test has failed already, naming the stop
 		return
 	}
+	// skein engine stop ends skein-database after the Engine, which started it
+	// and leaves it to run; End alone does not.
+	EndDatabase(t, stateOf(env))
 	// A session the Engine started is left running: it is the host's, not the
 	// Engine's. Its stand-in is under the Engine only while the call that
 	// started it still runs.
@@ -267,8 +270,8 @@ func stopEngine(t *testing.T, env map[string]string, pid int, born gp.Born) {
 	}
 }
 
-// EndDatabase ends the skein-database that runs on state, which starts
-// outside the Engine's process tree, and fails t where it does not end. One a
+// EndDatabase ends the skein-database that runs on state, which outlives the
+// Engine that started it, and fails t where it does not end. One a
 // killed run leaves is the reaper's.
 func EndDatabase(t *testing.T, state string) {
 	t.Helper()

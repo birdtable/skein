@@ -23,7 +23,7 @@ func (u clientUpkeep) of(name string) *databaseclient.Client {
 }
 
 func (u clientUpkeep) databases() databaseclient.Databases {
-	return databaseclient.Databases{Dirs: u.c.dirs, Program: u.c.reads}
+	return databaseclient.Databases{Dirs: u.c.dirs}
 }
 
 // Settled goes over the granted connection.
