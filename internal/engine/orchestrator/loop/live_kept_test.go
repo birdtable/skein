@@ -154,6 +154,8 @@ type stopStand struct{ countStand }
 func (stopStand) Log(context.Context, string, Event, string, *int) {}
 func (stopStand) Refuse(context.Context, string, Request)          {}
 
+func (stopStand) Found(context.Context, string, string, spec.Settled) {}
+
 // What a round keeps of a folder is for the revive alone. A stop, and the
 // stand-down that closes through it, reads the folder again, so one kept as
 // unread, or as clean, never closes a session on that. A command in a

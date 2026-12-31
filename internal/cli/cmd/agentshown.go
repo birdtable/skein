@@ -9,11 +9,14 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"slices"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
 )
 
 // EngineShown is the client of what a screen shows of the agents, in a state
@@ -27,13 +30,18 @@ func (fl *crew) showRound(ctx context.Context, from time.Time) {
 	if fl.turns == nil || fl.turns.rows == nil {
 		return
 	}
-	if err := fl.turns.show(ctx, fl.shownNow(), from); !errors.Is(err, spec.ErrEngineDown) {
+	if err := fl.turns.show(ctx, fl.shownNow(ctx), from); !errors.Is(err, spec.ErrEngineDown) {
 		fl.turns.said.Tell(fl.out(), err, "the Engine was not sent what a screen shows of some agents, which the next round sends again: %s", "the Engine is sent what a screen shows of every agent again")
 	}
 }
 
-// shownNow is what is shown of each agent this round read.
-func (fl *crew) shownNow() []spec.AgentShown {
+// workAnew is how many agents' folders one round reads at most, each about
+// seven git programs; the rest are the next rounds'.
+const workAnew = 8
+
+// shownNow is what is shown of each agent this round read, with its unsaved
+// work where that is due (workDue).
+func (fl *crew) shownNow(ctx context.Context) []spec.AgentShown {
 	var read []AgentStatus
 	for _, a := range fl.report.Agents {
 		if fl.readNow(a.Name) {
@@ -51,16 +59,42 @@ func (fl *crew) shownNow() []spec.AgentShown {
 		holding, err = holdsRead(fl.Dirs, fl.Roster.Project)
 	}
 	seen, unread := seenHeld(fl.Dirs, fl.Roster.Project, read, holding, err)
-	out := make([]spec.AgentShown, 0, len(read))
+	out, left := make([]spec.AgentShown, 0, len(read)), workAnew
 	for i, a := range read {
 		s := spec.AgentShown{Agent: a.Name, State: a.shownState(), Context: a.shownContext()}
 		need, needs := contract.NeedFor(seen[i])
 		if needs || len(unread) == 0 { // else whether it needs a person was not read, and the row keeps what it said
 			s.Need = &spec.ShownNeed{Need: string(need), Why: a.needWhy(need, s.State, holding)}
 		}
+		if i := slices.IndexFunc(fl.Agents, func(p plan.Agent) bool { return p.Name == a.Name }); i >= 0 && left > 0 && fl.turns.workDue(a.Name, a.State) {
+			left--
+			why, st := lifecycle.Unsaved(ctx, workDir(fl, fl.Agents[i]), fl.Agents[i].Instance, gitRead)
+			s.Work = shownWork(why, spec.Settled{Dirty: st.Dirty, Unpushed: st.Unpushed})
+		}
 		out = append(out, s)
 	}
 	return out
+}
+
+// shownWork is what was counted of an agent's unsaved work, for its row, why
+// being what a stop would refuse it over.
+func shownWork(why string, s spec.Settled) *spec.ShownWork {
+	if s.Dirty == nil || s.Unpushed == nil {
+		why = cmp.Or(why, "its folder is no git repository")
+	}
+	return &spec.ShownWork{Dirty: s.Dirty, Unpushed: s.Unpushed, Why: why}
+}
+
+// Found is loop.Closing's: what a stop just read goes to agent's row. A row
+// not taken keeps what its last turn's end left, and the stop goes by its
+// own reading.
+func (m standing) Found(ctx context.Context, agent, why string, s spec.Settled) {
+	if EngineShown == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), readingPutWithin)
+	defer cancel()
+	_ = EngineShown(m.fl.Dirs.State).ShowAgents(ctx, m.fl.Roster.Project, []spec.AgentShown{{Agent: agent, Work: shownWork(why, s)}}) //nolint:errcheck // as above
 }
 
 // shownState is a's state for its row. A state decided after its session was

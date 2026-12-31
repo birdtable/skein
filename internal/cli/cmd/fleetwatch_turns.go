@@ -38,16 +38,19 @@ type begunTurns struct {
 	// rows sends what a screen shows of the agents (agentshown.go), nil for
 	// none; it is held under putting. open are the turns begun since a round
 	// last read their agents, whether or not it read a whole world, which
-	// began waits for; said is what was told of the rows' failures.
-	rows *agentrows.Shown
-	open map[string]time.Time
-	said ui.Told
+	// began waits for; said is what was told of the rows' failures. saved is
+	// whether each agent's unsaved work was read since its last turn's end,
+	// with none for an agent not seen at rest yet (workDue).
+	rows  *agentrows.Shown
+	open  map[string]time.Time
+	saved map[string]bool
+	said  ui.Told
 }
 
 // newBegunTurns are project's, with no reading yet. They outlive the crew
 // that opened with them (reread), so they hold none.
 func newBegunTurns(state, project string) *begunTurns {
-	b := &begunTurns{told: make(chan struct{}, 1), began: map[string]time.Time{}, open: map[string]time.Time{},
+	b := &begunTurns{told: make(chan struct{}, 1), began: map[string]time.Time{}, open: map[string]time.Time{}, saved: map[string]bool{},
 		put: func(ctx context.Context, m spec.EngineReadingPut) { putReading(ctx, state, project, m) }}
 	if EngineShown != nil {
 		b.rows = &agentrows.Shown{Rows: EngineShown(state), Project: project}
@@ -76,7 +79,25 @@ func (b *begunTurns) heard(m spec.Moved, at time.Time) {
 	case spec.SpoolTurnEnd, spec.SpoolTurnError, spec.SpoolSessionEnd:
 		delete(b.began, m.Agent)
 		delete(b.open, m.Agent)
+		if b.rows != nil {
+			b.saved[m.Agent] = false
+		}
 	}
+}
+
+// workDue is whether agent's unsaved work is to be read now, by a round that
+// read it in state, and takes it as read: once after each turn's end, and
+// once for one this worker first sees at rest. A turn that ends while its
+// folder is read makes it due again.
+func (b *begunTurns) workDue(agent, state string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	saved, seen := b.saved[agent]
+	if saved || !seen && state == string(contract.Working) || state == string(contract.NotStarted) {
+		return false
+	}
+	b.saved[agent] = true
+	return true
 }
 
 // Trigger puts the last reading again for each turn begun, until ctx ends.

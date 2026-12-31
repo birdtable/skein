@@ -19,21 +19,39 @@ type Shown struct {
 	Project string
 	// held is each agent as the Engine last took it.
 	held map[string]spec.AgentShown
+	// owed is each agent's unsaved work read and not yet taken. It goes
+	// whatever was sent before it: a stop tells the Engine of that work too,
+	// so what this last sent of it may not be what the row holds.
+	owed map[string]*spec.ShownWork
 }
 
 // Send sends each of told that differs from what was last sent. One that
 // can't be kept is left out and named in the error, and the rest go. A send
 // that fails keeps nothing, so the next sends it again.
 func (s *Shown) Send(ctx context.Context, now time.Time, told []spec.AgentShown) error {
+	if s.owed == nil {
+		s.owed = map[string]*spec.ShownWork{}
+	}
 	var refused []error
 	var moved, next []spec.AgentShown
+	sends := map[string]bool{}
 	for _, t := range told {
 		if err := t.Check(); err != nil {
 			refused = append(refused, err)
 			continue
 		}
-		if n, differs := s.held[t.Agent].With(t, now); differs {
-			moved, next = append(moved, t), append(next, n)
+		if t.Work != nil {
+			s.owed[t.Agent] = t.Work
+		}
+		t.Work = nil
+		n, differs := s.held[t.Agent].With(t, now)
+		if t.Work = s.owed[t.Agent]; differs || t.Work != nil {
+			moved, next, sends[t.Agent] = append(moved, t), append(next, n), true
+		}
+	}
+	for agent, w := range s.owed {
+		if !sends[agent] {
+			moved = append(moved, spec.AgentShown{Agent: agent, Work: w})
 		}
 	}
 	if len(moved) > 0 {
@@ -41,6 +59,7 @@ func (s *Shown) Send(ctx context.Context, now time.Time, told []spec.AgentShown)
 			return errors.Join(append(refused, err)...)
 		}
 	}
+	clear(s.owed)
 	if s.held == nil {
 		s.held = map[string]spec.AgentShown{}
 	}

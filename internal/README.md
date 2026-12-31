@@ -34,7 +34,8 @@ If you're looking for something, start here.
                  sent whole and a running agent's sign of life once a minute, to the socket
                  through spec.EngineRows, keeping only what it last sent;
                  Shown sends what a screen shows of each agent (spec.AgentShown) the same
-                 way: one message a round, of the agents that moved, and none where none did;
+                 way: one message a round, of the agents that moved, and none where none did,
+                 with an agent's unsaved work as its last turn's end, or a stop, read it;
                  hookask/, a hook's question to skein-engine, shared by skein's own hook and
                  the small hook program (cmd/skein-hook): who the session is, each entry's
                  budget, the ask through a restart, and an unanswered ask handed to skein

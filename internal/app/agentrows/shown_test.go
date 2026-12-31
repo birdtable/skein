@@ -125,3 +125,41 @@ func TestABegunTurnIsShownWorking(t *testing.T) {
 	begin()
 	r.took(t, "a turn begun before the prompt its agent now waits at")
 }
+
+// Unsaved work goes each time it is read, though it is what was last sent,
+// and one the Engine did not take goes with the next send, whoever that is
+// of.
+//
+// What it costs when this fails: a stop's reading stays on the row after a
+// turn put the work back as it was, or one lost send hides unsaved work
+// until the agent's next turn.
+func TestUnsavedWorkGoesEachTimeItIsRead(t *testing.T) {
+	t.Parallel()
+	r, now, dirty, none := &shownRows{}, time.Date(2026, 12, 6, 3, 0, 0, 0, time.UTC), 2, 0
+	s := &Shown{Rows: r, Project: "acme"}
+	hub := spec.AgentShown{Agent: "hub", Work: &spec.ShownWork{Dirty: &dirty, Unpushed: &none, Why: "2 files are changed"}}
+	for _, what := range []string{"a first reading", "the same read again"} {
+		if err := s.Send(t.Context(), now, []spec.AgentShown{hub}); err != nil {
+			t.Fatal(err)
+		}
+		r.took(t, what, []string{"hub"})
+	}
+	r.err = spec.ErrEngineDown
+	if err := s.Send(t.Context(), now, []spec.AgentShown{hub}); err == nil {
+		t.Error("a send the Engine did not take gave no error")
+	}
+	r.took(t, "the Engine down", []string{"hub"})
+	r.err, r.last = nil, nil
+	builder := []spec.AgentShown{stateOf("builder-2", "idle", now)}
+	if err := s.Send(t.Context(), now, builder); err != nil {
+		t.Fatal(err)
+	}
+	r.took(t, "another agent's round", []string{"builder-2", "hub"})
+	if w := r.last["hub"].Work; w == nil || w.Dirty == nil || *w.Dirty != 2 {
+		t.Errorf("hub's work is sent as %+v, want what was read", w)
+	}
+	if err := s.Send(t.Context(), now, builder); err != nil {
+		t.Fatal(err)
+	}
+	r.took(t, "a round after it was taken")
+}

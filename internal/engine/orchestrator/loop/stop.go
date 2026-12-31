@@ -69,6 +69,9 @@ type Closing interface {
 	// Unsaved is why the worktree at dir may not be closed over, "" where
 	// it is clean and pushed, with what was counted.
 	Unsaved(ctx context.Context, dir string, made bool) (string, spec.Settled)
+	// Found keeps what a stop's Unsaved just read of agent's folder with
+	// what a screen shows of it.
+	Found(ctx context.Context, agent, why string, s spec.Settled)
 	// Stamp is how the git files a clean reading of dir rests on stat now,
 	// with no program started: a print that has moved where they can't be
 	// read.
@@ -147,6 +150,7 @@ func (o StopOutcome) Said() string {
 // pushed, the close. A refusal leaves it running.
 func (c *Crew) CloseStopped(ctx context.Context, s Stopping) StopOutcome {
 	why, settled := c.Stand.Unsaved(ctx, s.Dir, s.Made)
+	c.Stand.Found(ctx, s.Name, why, settled)
 	if why != "" {
 		c.Stand.Log(ctx, s.Name, RefusedStop, "refused stop: "+why, nil)
 		c.Stand.Refuse(ctx, s.Name, s.Request)

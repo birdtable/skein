@@ -3,6 +3,8 @@ package cmd
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"sync"
 	"testing"
@@ -38,6 +40,31 @@ func (k *keptShown) taken() [][]spec.AgentShown {
 	return was
 }
 
+// firstRound fails unless sent is one message of ten idle agents, with the
+// folders one round reads at most.
+func firstRound(t *testing.T, sent [][]spec.AgentShown) {
+	t.Helper()
+	if len(sent) != 1 || len(sent[0]) != 10 {
+		t.Errorf("the first round sent %d messages, want one of ten agents: %+v", len(sent), sent)
+		return
+	}
+	folders := 0
+	for _, a := range sent[0] {
+		if a.Work != nil {
+			folders++
+			if a.Work.Dirty == nil || *a.Work.Dirty != 0 || a.Work.Unpushed == nil || *a.Work.Unpushed != 0 {
+				t.Errorf("%s's clean, pushed folder is sent as %+v", a.Agent, a.Work)
+			}
+		}
+		if a.State == nil || a.State.State != string(contract.Idle) || a.Context == nil || a.Context.Used != nil || a.Context.Why == "" || a.Need == nil || a.Need.Need != "" {
+			t.Errorf("%s is sent as %+v, want it idle, its context unread with a why, and needing nothing", a.Agent, a)
+		}
+	}
+	if folders != workAnew {
+		t.Errorf("the first round read %d folders, want %d", folders, workAnew)
+	}
+}
+
 // A worker's first round sends every agent's row in one message. A turn's
 // start sends its agent's alone, with no round, and the round an agent's
 // event wakes sends that agent's alone.
@@ -49,15 +76,9 @@ func TestARoundSendsTheRowsOfTheAgentsThatMoved(t *testing.T) { //nolint:paralle
 	kept := &keptShown{}
 	swap(t, &EngineShown, func(string) spec.ShownAgents { return kept })
 	why, _, _ := eventRound(t, p, func(moves chan<- spec.Moved) {
-		first := kept.taken()
-		if len(first) != 1 || len(first[0]) != 10 {
-			t.Errorf("the first round sent %d messages, want one of ten agents: %+v", len(first), first)
-			return
-		}
-		for _, a := range first[0] {
-			if a.State == nil || a.State.State != string(contract.Idle) || a.Context == nil || a.Context.Used != nil || a.Context.Why == "" || a.Need == nil || a.Need.Need != "" {
-				t.Errorf("%s is sent as %+v, want it idle, its context unread with a why, and needing nothing", a.Agent, a)
-			}
+		firstRound(t, kept.taken())
+		if err := os.WriteFile(filepath.Join(p.home, "agents", "a9", "new.txt"), []byte("new"), 0o600); err != nil {
+			t.Fatal(err)
 		}
 		moves <- turn("a3", spec.SpoolTurnStart)
 		var begun [][]spec.AgentShown
@@ -82,7 +103,10 @@ func TestARoundSendsTheRowsOfTheAgentsThatMoved(t *testing.T) { //nolint:paralle
 	}
 	last := kept.taken()
 	if len(last) != 1 || len(last[0]) != 1 || last[0][0].Agent != "a9" || last[0][0].State.State != string(contract.Working) {
-		t.Errorf("the round of a9 sent %+v, want a9 alone, working", last)
+		t.Fatalf("the round of a9 sent %+v, want a9 alone, working", last)
+	}
+	if w := last[0][0].Work; w == nil || w.Dirty == nil || *w.Dirty != 1 || w.Why == "" {
+		t.Errorf("a9's turn ended with a file not committed, and its work is sent as %+v", w)
 	}
 }
 
@@ -113,7 +137,7 @@ func TestTheRowHasTheStateTheReportEndsWith(t *testing.T) {
 func TestATurnBegunAsItsAgentIsReadIsShownWorking(t *testing.T) {
 	t.Parallel()
 	kept := &keptShown{}
-	b := &begunTurns{told: make(chan struct{}, 1), began: map[string]time.Time{}, open: map[string]time.Time{},
+	b := &begunTurns{told: make(chan struct{}, 1), began: map[string]time.Time{}, open: map[string]time.Time{}, saved: map[string]bool{},
 		put: func(context.Context, spec.EngineReadingPut) {}, rows: &agentrows.Shown{Rows: kept, Project: "acme"}}
 	at := time.Date(2026, 12, 6, 3, 0, 0, 0, time.UTC)
 	round := func(from time.Time, want contract.State) {
@@ -165,5 +189,47 @@ func TestANeedSaysWhy(t *testing.T) {
 	}
 	if got := (&AgentStatus{}).needWhy(contract.NeedStalled, &spec.ShownState{State: string(contract.Idle)}, holding); got == "" {
 		t.Error("a stalled job's need says no why")
+	}
+}
+
+// An agent's folder is read once after each turn's end, and once when a
+// worker first sees it at rest; never on a clock, nor while its first turn
+// runs.
+//
+// What it costs when this fails: each round reads every idle agent's folder,
+// about seven programs each, or work left unsaved is not shown.
+func TestUnsavedWorkIsReadOnceATurn(t *testing.T) {
+	t.Parallel()
+	b := &begunTurns{told: make(chan struct{}, 1), began: map[string]time.Time{}, open: map[string]time.Time{}, saved: map[string]bool{}, rows: &agentrows.Shown{}}
+	idle, working := string(contract.Idle), string(contract.Working)
+	due := func(what, state string, want bool) {
+		t.Helper()
+		if got := b.workDue("a1", state); got != want {
+			t.Errorf("%s: due is %v, want %v", what, got, want)
+		}
+	}
+	due("never started", string(contract.NotStarted), false)
+	due("in a turn when first seen", working, false)
+	due("first at rest", idle, true)
+	due("the next round", idle, false)
+	b.heard(turn("a1", spec.SpoolTurnStart), time.Now())
+	due("in its next turn", working, false)
+	b.heard(turn("a1", spec.SpoolTurnEnd), time.Now())
+	due("its turn over, background work on", working, true)
+	due("the round after", idle, false)
+}
+
+// A folder no git holds is not read as clean.
+//
+// What it costs when this fails: its row is refused for a count with no
+// reason, and says nothing.
+func TestWorkNotReadSaysWhy(t *testing.T) {
+	t.Parallel()
+	if err := (spec.AgentShown{Agent: "a1", Work: shownWork("", spec.Settled{})}).Check(); err != nil {
+		t.Error(err)
+	}
+	none := 0
+	if w := shownWork("", spec.Settled{Dirty: &none, Unpushed: &none}); w.Why != "" {
+		t.Errorf("a clean folder says why: %q", w.Why)
 	}
 }
