@@ -1,11 +1,18 @@
 package engineclient
 
 import (
+	"bufio"
+	"bytes"
+	"context"
 	"errors"
+	"io"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-files/lock"
 	"github.com/birdtable/go-socket/listen"
@@ -41,13 +48,32 @@ func planted(t *testing.T, open bool) (string, <-chan []byte) {
 			if err != nil {
 				return
 			}
-			b := make([]byte, 1)
-			n, _ := c.Read(b)
-			sent <- b[:n]
-			_ = c.Close()
+			go replying(c, sent, nil)
 		}
 	}()
 	return state, sent
+}
+
+// replying sends on sent the first byte a caller sends on c, none where it
+// sends nothing, and answers each request that follows, calling before first.
+func replying(c net.Conn, sent chan<- []byte, before func()) {
+	defer func() { _ = c.Close() }()
+	said := bufio.NewReader(c)
+	first, _ := said.Peek(1)
+	sent <- bytes.Clone(first)
+	for {
+		r, err := http.ReadRequest(said)
+		if err != nil {
+			return
+		}
+		_ = r.Body.Close()
+		if before != nil {
+			before()
+		}
+		if _, err := io.WriteString(c, "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}"); err != nil {
+			return
+		}
+	}
 }
 
 // held takes the engine's lock of state, as a running engine holds it.
@@ -191,5 +217,97 @@ func TestTheEnginesOwnDoorIsKeptAtTheAddressGoSocketGives(t *testing.T) {
 	}
 	if err := HookAt(state).Up(t.Context()); err != nil {
 		t.Errorf("Up through the proven dial: %v", err)
+	}
+}
+
+// Where the system names the process that answers, a connection it names none
+// for is refused: a peer that has closed its end has none on macOS.
+//
+// What it costs when this fails: a program that answers and hangs up is taken
+// for the engine.
+func TestAPeerWithNoProcessIsRefusedWhereTheSystemNamesOne(t *testing.T) {
+	t.Parallel()
+	if !peer.NamesProcess() {
+		t.Skip("this system names no process for a socket's peer") //nolint:forbidigo // Windows names none
+	}
+	state, _ := planted(t, false)
+	held(t, state)
+	p := Proven{Over: Dial{}, Lock: filepath.Join(state, spec.EngineLockName), peerOf: func(c net.Conn) (peer.Peer, error) {
+		q, err := peer.PeerOf(c)
+		q.PID, q.PIDKnown = 0, false
+		return q, err
+	}}
+	addr, err := HookAt(state).where()
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, err := p.Local(t.Context(), addr)
+	if err == nil {
+		_ = conn.Close()
+		t.Fatal("kept a connection whose process the system did not name")
+	}
+	refused(t, dialErr(addr, err))
+}
+
+// The answering process is read only once the engine has replied: before it
+// has accepted, macOS names whoever last used the listening socket.
+//
+// What it costs when this fails: the hook refuses the right engine, and every
+// tool call with it.
+func TestTheProcessIsReadAfterTheEnginesReply(t *testing.T) {
+	t.Parallel()
+	if !peer.NamesProcess() {
+		t.Skip("this system names no process for a socket's peer") //nolint:forbidigo // Windows names none
+	}
+	state := testkit.ShortDir(t)
+	folder := filepath.Join(state, spec.EngineSocketFolder)
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	addr, l := answering(t, folder)
+	held(t, state)
+	var replied atomic.Bool
+	go func() {
+		c, err := l.Accept()
+		if err != nil {
+			return
+		}
+		replying(c, make(chan []byte, 1), func() { replied.Store(true) })
+	}()
+	p := Proven{Over: Dial{}, Lock: filepath.Join(state, spec.EngineLockName), peerOf: func(c net.Conn) (peer.Peer, error) {
+		q, err := peer.PeerOf(c)
+		if !replied.Load() {
+			q.PID, q.PIDKnown = 1, true
+		}
+		return q, err
+	}}
+	conn, err := p.Local(t.Context(), addr)
+	if err != nil {
+		t.Fatalf("the engine's own socket: %v", err)
+	}
+	_ = conn.Close()
+}
+
+// A socket that takes the call and gives no reply in the call's time is slow,
+// never another program's: the hook then answers alone, where it would refuse.
+//
+// What it costs when this fails: every tool call is refused while the engine
+// is busy.
+func TestNoReplyInTimeIsNotAnotherPrograms(t *testing.T) {
+	t.Parallel()
+	if !peer.NamesProcess() {
+		t.Skip("this system asks for no reply before the call") //nolint:forbidigo // Windows names no process
+	}
+	state := testkit.ShortDir(t)
+	folder := filepath.Join(state, spec.EngineSocketFolder)
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	addr, _ := answering(t, folder) // listens, and never accepts
+	held(t, state)
+	ctx := context.WithValue(t.Context(), callBound{}, 100*time.Millisecond)
+	_, err := Proven{Over: Dial{}, Lock: filepath.Join(state, spec.EngineLockName)}.Local(ctx, addr)
+	if !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrNotTheEngine) {
+		t.Fatalf("%v, want a deadline, and never a socket that is not the engine's", err)
 	}
 }
