@@ -32,7 +32,7 @@ func fullAutoSlot(t *testing.T) {
 	if err := os.WriteFile(roster, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
+	mt := filepath.Join(env[clitest.VarConfig], "skein", "machine.toml")
 	slot := "\n[jobs.heavy-test]\nslots = 1\nstall_after = \"1s\"\n"
 	if err := os.WriteFile(mt, []byte(readFile(mt)+slot), 0o600); err != nil {
 		t.Fatal(err)
@@ -42,7 +42,7 @@ func fullAutoSlot(t *testing.T) {
 		t.Fatal(err)
 	}
 	after := m.Jobs["heavy-test"].Stall()
-	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
+	agents := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "builder-1"))
 	pushed(t, filepath.Join(agents, "lead"))
 	if r := run("fleet", "init"); r.Code != 0 {

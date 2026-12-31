@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // instanceName is the <kind>-<4 hex> a run named, "" for none.
@@ -107,7 +108,7 @@ func TestRunBySomeoneOutsideTheRosterRecordsNoParentB310(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	in, ok, err := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein")).Instance(ctx, "tidy", name)
+	in, ok, err := engineclient.AtSocket(filepath.Join(env[clitest.VarState], "skein")).Instance(ctx, "tidy", name)
 	if err != nil || !ok {
 		t.Fatalf("%s's instance: kept %v, %v", name, ok, err)
 	}

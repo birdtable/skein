@@ -92,7 +92,7 @@ func TestAHookEventsStateShowsFirstAndFallsBackToTheListThenTheRecords(t *testin
 		}
 	}
 	stop() // its rows would still say working
-	if err := os.RemoveAll(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "events")); err != nil {
+	if err := os.RemoveAll(filepath.Join(env[clitest.VarState], "skein", "tidy", "events")); err != nil {
 		t.Fatal(err)
 	}
 	if st, src := builder("no Engine"); st != "idle" || src != "list" {

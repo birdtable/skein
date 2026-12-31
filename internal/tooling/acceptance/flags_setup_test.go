@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // setupRoster is the roster the setup rows run in: one builder of me/tidy
@@ -65,11 +67,11 @@ func TestSetupsFlagsHoldAsRowsSay(t *testing.T) {
 func TestSetupWritesOnceAndCountsWhatIsLeft(t *testing.T) {
 	t.Parallel()
 	dir, env, run := grown(t)
-	env["HOME"] = t.TempDir()
+	env[clitest.VarHome] = t.TempDir()
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	plugins := filepath.Join(env["XDG_DATA_HOME"], "skein", "plugins")
+	plugins := filepath.Join(env[clitest.VarData], "skein", "plugins")
 	files := func() int {
 		n := 0
 		_ = filepath.WalkDir(plugins, func(_ string, d os.DirEntry, err error) error {
@@ -98,7 +100,7 @@ func TestSetupWritesOnceAndCountsWhatIsLeft(t *testing.T) {
 		t.Errorf("a second setup: exit %d, %d files, want %d and nothing to write:\n%s", r.Code, files(), written, r.Out())
 	}
 
-	if err := os.MkdirAll(filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "repos", "me", "tidy", ".git"), 0o750); err != nil {
+	if err := os.MkdirAll(filepath.Join(env[clitest.VarData], "skein", "tidy", "repos", "me", "tidy", ".git"), 0o750); err != nil {
 		t.Fatal(err)
 	}
 	if r := run("fleet", "init"); r.Code != 0 || !strings.Contains(r.Out(), "the machine is ready") {

@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // replies are the replies a case writes to an agent's transcript, as Claude does: one every step,
@@ -139,7 +140,7 @@ func fullAutoContext(t *testing.T) {
 	// the builder's plugin is firing: its session has a hook event, so the round has no silent hook to tell
 	e := event.Event{TS: time.Now(), Project: "tidy", Agent: "builder-1", Session: launchedSession(t, env, "tidy", "builder-1"), Kind: spec.SpoolToolBefore, Src: "hook", V: event.Version}
 	e.ID = event.NewID(e.TS)
-	if err := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein")).PutEvent(t.Context(), e, nil); err != nil {
+	if err := engineclient.AtSocket(filepath.Join(env[clitest.VarState], "skein")).PutEvent(t.Context(), e, nil); err != nil {
 		t.Fatal(err)
 	}
 	const warned = "write the queue state to the run log now, before compaction"
@@ -161,7 +162,7 @@ func fullAutoContext(t *testing.T) {
 		}
 		t.Logf("tidy's ledger:\n%s", enginetest.Ledger(t, env, "tidy"))
 		for _, name := range []string{"watch.log", "watch.crash.log"} {
-			b, err := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", name))
+			b, err := os.ReadFile(filepath.Join(env[clitest.VarState], "skein", "tidy", name))
 			t.Logf("%s (%v):\n%s", name, err, b)
 		}
 	})

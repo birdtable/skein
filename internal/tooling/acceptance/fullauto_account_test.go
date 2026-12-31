@@ -46,14 +46,14 @@ func switchedMachine(t *testing.T) (dir string, env map[string]string, run func(
 		t.Fatal(err)
 	}
 	env["SKEIN_CSWAP_DIR"] = cswap
-	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
+	mt := filepath.Join(env[clitest.VarConfig], "skein", "machine.toml")
 	if err := os.WriteFile(mt, enginetest.Machine("[guards]\naccount = false\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--agents", "2"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
+	agents := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "lead"))
 	pushed(t, filepath.Join(agents, "builder-1"))
 	if r := run("fleet", "init"); r.Code != 0 {
@@ -91,7 +91,7 @@ func boundOnWork(t *testing.T, env map[string]string, folder string) {
 func accountDialogTo(t *testing.T, dialog string) {
 	t.Helper()
 	dir, env, run, cswap := switchedMachine(t)
-	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
+	agents := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents")
 	if r := run("agent", "start", "builder-1"); r.Code != 0 {
 		t.Fatalf("start builder-1: exit %d:\n%s", r.Code, r.Out())
 	}

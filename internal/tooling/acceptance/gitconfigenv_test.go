@@ -14,6 +14,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // A GIT_CONFIG_COUNT in skein's own environment names
@@ -107,7 +109,7 @@ func plantedFetch(t *testing.T, key, origin string, hits *atomic.Int32) {
 	}
 	planted := map[string]string{"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": key, "GIT_CONFIG_VALUE_0": value}
 
-	main := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "repos", "me", "tidy")
+	main := filepath.Join(env[clitest.VarData], "skein", "tidy", "repos", "me", "tidy")
 	if plainGit(t, nil, "init", "-q", "-b", "main", main) != nil || plainGit(t, nil, "-C", main, "commit", "-q", "--allow-empty", "-m", "base") != nil ||
 		plainGit(t, nil, "-C", main, "remote", "add", "origin", origin) != nil {
 		t.Fatal("the main clone could not be made")
