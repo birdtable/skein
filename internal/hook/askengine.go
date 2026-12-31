@@ -27,6 +27,7 @@ import (
 	"maps"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -87,9 +88,11 @@ const (
 	upButSlow = "skein's Engine is running but didn't answer in %d s, so this tool call is refused and nothing ran. Nothing needs starting: try the call again."
 	// lockUnread: no answer in time, and whether it runs was not read.
 	lockUnread = "skein couldn't tell whether the Engine is running: its lock couldn't be read. Try again; if it keeps failing, tell your lead."
-	// noAnswer: the call to it failed some other way, or the hook's own
-	// limit came first.
+	// noAnswer: the hook's own limit came first.
 	noAnswer = "The Engine didn't answer in time. Try again."
+	// callFailed, with the error on one line: the call to it failed, and not
+	// for time.
+	callFailed = "The call to skein's Engine failed, so this tool call is refused and nothing ran. Try again; if it keeps failing, tell your lead. The error: %s"
 	// eventUnread: the runtime's event could not be read, so nothing was asked.
 	eventUnread = "skein couldn't read this tool call, so it can't let it through. Retrying won't help: tell your lead."
 	// notSetUp: the engine keeps no database for the fleet on this machine.
@@ -189,7 +192,7 @@ func askEngine(runtime, event, guard string, d Deps) int {
 	case errors.Is(err, spec.ErrEngineNotAsked):
 		return unanswered(event, guard, reasons.CauseDoorMismatch, fmt.Sprintf(hooksNotAnswered, reasons.RestartEngine()), payload, d)
 	case err != nil:
-		return unanswered(event, guard, reasons.CauseEngineSlow, noAnswer, payload, d)
+		return unanswered(event, guard, reasons.CauseEngineFailed, fmt.Sprintf(callFailed, strings.Join(strings.Fields(err.Error()), " ")), payload, d)
 	}
 	_, _ = d.Out.Write(a.Stdout) //nolint:errcheck // a stream the runtime closed has no one left to tell
 	_, _ = d.Err.Write(a.Stderr) //nolint:errcheck // the same
@@ -291,7 +294,7 @@ func causeOf(err error) reasons.Token {
 	case errors.Is(err, context.DeadlineExceeded):
 		return reasons.CauseEngineUnread
 	}
-	return reasons.CauseEngineSlow
+	return reasons.CauseEngineFailed
 }
 
 // answers has every line d records from here take its id from the question's,

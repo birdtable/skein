@@ -31,6 +31,7 @@ func TestEveryFailureEndsOnItsReasonLine(t *testing.T) {
 		reasons.CauseEngineDown:       "reason: engine_down · retry: no",
 		reasons.CauseEngineRested:     "reason: engine_rested · retry: no",
 		reasons.CauseEngineSlow:       "reason: engine_slow · retry: safe",
+		reasons.CauseEngineFailed:     "reason: engine_failed · retry: safe",
 		reasons.CauseEngineRestarting: "reason: engine_restarting · retry: safe",
 		reasons.CauseEngineUnread:     "reason: engine_unread · retry: safe",
 		reasons.CauseDoorMismatch:     "reason: door_mismatch · retry: no",

@@ -200,6 +200,42 @@ type hotConn struct {
 	// before then, so a second read of the same text meanwhile is planned
 	// as any other statement is.
 	open map[string]bool
+	// unended is that a BEGIN, a COMMIT or a ROLLBACK failed on it, so
+	// DuckDB's transaction may still be open, though the driver takes the
+	// connection for a free one: a BEGIN whose caller gives up as it runs is
+	// interrupted once the transaction is open. It then goes back to no pool.
+	unended bool
+}
+
+// BeginTx is the driver's, a failure marking the connection unended.
+func (c *hotConn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver.Tx, error) {
+	tx, err := c.innerConn.BeginTx(ctx, opts)
+	if err != nil {
+		c.unended = true
+		return nil, err
+	}
+	return hotTx{tx, c}, nil
+}
+
+// hotTx is the driver's transaction, an end that fails marking its
+// connection unended.
+type hotTx struct {
+	driver.Tx
+	on *hotConn
+}
+
+// Commit is the driver's.
+func (t hotTx) Commit() error { return t.on.ended(t.Tx.Commit()) }
+
+// Rollback is the driver's.
+func (t hotTx) Rollback() error { return t.on.ended(t.Tx.Rollback()) }
+
+// ended is err, how a transaction's end went.
+func (c *hotConn) ended(err error) error {
+	if err != nil {
+		c.unended = true
+	}
+	return err
 }
 
 // stmt is the connection's prepared statement of the hot statement q,
@@ -232,9 +268,9 @@ func (c *hotConn) ResetSession(context.Context) error {
 	return nil
 }
 
-// IsValid is whether the connection is of the file in place: one that isn't
-// goes back to no pool.
-func (c *hotConn) IsValid() bool { return c.by.current(c.gen) }
+// IsValid is whether the connection is of the file in place and in no
+// transaction (unended): one that isn't goes back to no pool.
+func (c *hotConn) IsValid() bool { return !c.unended && c.by.current(c.gen) }
 
 // ExecContext runs q, from its prepared statement where q is hot, recorded
 // where a compaction records the writer's. A refusal for want of memory
