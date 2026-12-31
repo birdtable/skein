@@ -404,9 +404,10 @@ func warmUp(ctx context.Context, t *testing.T, client engineclient.Client) {
 const idleWait = 12 * time.Minute
 
 // idleMemory is the memory figures after the database's idle close: read
-// once the Engine no longer lists the fleet's database among those
-// skein-database holds open, waiting up to idleWait for that. A database still open then did not
-// close within the run (a loop's rounds use it), and the figures say so,
+// once the Engine no longer lists the fleet's database, by the name
+// skein-database calls it, among those held open, waiting up to idleWait for
+// that. A database still open then did not close within the run (a loop's
+// rounds use it), and the figures say so,
 // unread, since a reading with it open is the at-rest figure again.
 func idleMemory(ctx context.Context, t *testing.T, client engineclient.Client, watched []perf.Watched) ([]perf.Figure, error) {
 	t.Helper()
@@ -418,7 +419,7 @@ func idleMemory(ctx context.Context, t *testing.T, client engineclient.Client, w
 		}
 		open := false
 		for _, d := range own.Databases {
-			open = open || d.Name == "tidy"
+			open = open || d.Name == spec.DatabaseNameOf("tidy")
 		}
 		if !open {
 			return perf.SampleMemory(perf.SilentMemoryIdle, watched, perf.ReadProcess)
