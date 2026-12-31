@@ -181,7 +181,7 @@ func (x *exits) bindings(ctx context.Context, project string) ([]spec.Binding, f
 	if !lists || !ends {
 		return nil, nil, errKeepsNoEnds
 	}
-	bs, err := l.Bindings(ctx, project)
+	bs, err := x.fl.memory(project).Bindings(ctx, l, project)
 	return bs, e.EndSession, err
 }
 

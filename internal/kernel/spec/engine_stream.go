@@ -54,6 +54,14 @@ const (
 	MovedReading = "reading"
 )
 
+// The tables a Moved names that the engine holds in memory, and reads again
+// once one is named. A commit that writes such a row names its table,
+// whatever else it writes.
+const (
+	MovedBindings    = "bindings"
+	MovedAgentStates = "agent_state"
+)
+
 // The tables a Moved names that the engine's own waits sleep on.
 const (
 	MovedInbox      = "inbox"       // a note held, its Agent named, or one handed out or let go

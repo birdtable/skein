@@ -65,7 +65,10 @@ func (f *Fleets) openOne(name string) (FleetDatabase, error) {
 // long, as the fleet name's.
 func (f *Fleets) wire(name string, db FleetDatabase) {
 	if a, ok := db.(announcer); ok {
+		m := &memory{}
+		f.memories[name] = m
 		a.Announce(func(moved []spec.Moved) {
+			m.moved(moved)
 			f.stream.moved(name, moved)
 			if slices.ContainsFunc(moved, func(m spec.Moved) bool { return m.Table == spec.MovedHostTimers }) {
 				f.timersMoved()
@@ -113,6 +116,7 @@ func (f *Fleets) shut(name string) error {
 	}
 	delete(f.dbs, name)
 	delete(f.used, name)
+	delete(f.memories, name)
 	unwire(db)
 	ch := make(chan struct{})
 	f.closing[name] = ch

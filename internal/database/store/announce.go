@@ -13,7 +13,7 @@ import (
 // The tables whose writes a Writer announces: what the Engine's stream of
 // commits tells its readers moved.
 const (
-	agentStateTable = "agent_state"
+	agentStateTable = spec.MovedAgentStates
 	eventsTable     = spec.MovedEvents
 )
 
