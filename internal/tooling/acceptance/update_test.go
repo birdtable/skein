@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -34,7 +35,9 @@ var summary = os.Getenv("GITHUB_STEP_SUMMARY") //nolint:gochecknoglobals // read
 
 // A person on the release before replaces both programs with this tree's and
 // restarts the Engine, with three agents running, one paused and a note held
-// for a stopped one, and then goes back once.
+// for a stopped one, and then goes back once. What the fleet holds is read
+// through the installed programs or off the files, never through this tree's
+// client: the Engine of the release before speaks another door.
 //
 // What it costs when this fails: an update by our own notes starts an agent
 // twice or loses it, drops a pause or a held note, refuses the tool calls of a
@@ -105,20 +108,27 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 		for starts()[a] == 0 {
 			wait(ctx, t, "a start of "+a)
 		}
-		hadATurn(t, env, "tidy", a, folder(a))
+		tookATurn(t, env, folder(a), hosted(t, env, "tidy", a))
 	}
 	must("agent", "pause", "builder-4")
-	answered := clitest.ClaudeHooks(t, env, "tidy")
+	answered := clitest.ClaudeHooksAt(t, skein, env, "tidy")
 	stopped := person("agent", "stop", "builder-5", "--wait", "30s")
-	answered() // the answers come from this tree's skein, so none runs past the stop
+	answered()
 	if stopped.Code != 0 {
 		t.Fatalf("skein agent stop builder-5: exit %d", stopped.Code)
 	}
 	const note = "held over the update: ticket 43"
-	if r := person("agent", "send", "builder-5", note); !strings.Contains(r.Out(), "waits in its inbox") {
-		t.Fatalf("the note is not held: exit %d", r.Code)
+	must("agent", "send", "builder-5", note)
+	// held is whether the installed skein lists the note, whatever its words
+	held := func() bool {
+		t.Helper()
+		r := person("agent", "send", "--held", "builder-5", "--dry-run")
+		return r.Code == 0 && strings.Contains(r.Out(), note)
 	}
-	session := launchedSession(t, env, "tidy", "builder-1")
+	if !held() {
+		t.Fatal("the note is not held")
+	}
+	session := hosted(t, env, "tidy", "builder-1")
 
 	// shown is what a person reads of the fleet, and each agent's state in it
 	shown := func() map[string]string {
@@ -180,8 +190,8 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 				t.Errorf("%s, %s reads %q, %q before", when, a, now[a], was[a])
 			}
 		}
-		if held := enginetest.Inbox(t, env, "tidy", "builder-5"); !strings.Contains(held, note) { //nolint:contextcheck // Inbox bounds its own read
-			t.Errorf("%s, the held note is gone: %q", when, held)
+		if !held() {
+			t.Errorf("%s, the held note is gone", when)
 		}
 		for _, args := range [][]string{{"fleet", "show"}, {"agent"}, {"doctor"}} {
 			if said := person(args...).Out(); strings.Contains(said, reasons.RestartEngine()) {
@@ -205,6 +215,24 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 	replaced(ctx, t, env, func() { replace(old) })
 	between(release + " put back, the Engine not yet restarted")
 	check("after going back")
+}
+
+// sessionGiven is the session id on a claude command line.
+var sessionGiven = regexp.MustCompile(`--session-id[\s=]+([0-9a-f-]{36})`)
+
+// hosted is the session id agent's start launched, off the command line the
+// fake tmux keeps for the session it hosts.
+func hosted(t *testing.T, env map[string]string, project, agent string) string {
+	t.Helper()
+	argv, err := os.ReadFile(filepath.Join(env["SKEIN_FAKE_TMUX_DIR"], "sessions", project+"_"+agent, "argv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := sessionGiven.FindSubmatch(argv)
+	if id == nil {
+		t.Fatalf("%s's command line names no session:\n%s", agent, argv)
+	}
+	return string(id[1])
 }
 
 // refusedDown holds r, a tool call made with no Engine, to being refused as

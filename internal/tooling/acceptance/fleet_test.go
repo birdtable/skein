@@ -100,7 +100,13 @@ func launchedSession(t *testing.T, env map[string]string, project, agent string)
 // its first turn: the conversation a resume picks up.
 func hadATurn(t *testing.T, env map[string]string, project, agent, cwd string) {
 	t.Helper()
-	p := transcript.Path(env["CLAUDE_CONFIG_DIR"], cwd, launchedSession(t, env, project, agent))
+	tookATurn(t, env, cwd, launchedSession(t, env, project, agent))
+}
+
+// tookATurn is hadATurn for a session whose id is known.
+func tookATurn(t *testing.T, env map[string]string, cwd, session string) {
+	t.Helper()
+	p := transcript.Path(env["CLAUDE_CONFIG_DIR"], cwd, session)
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		t.Fatal(err)
 	}
