@@ -10,6 +10,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/readtest"
 	"github.com/birdtable/skein/internal/view/read"
@@ -39,6 +40,7 @@ func TestTheViewReadsTheLedgerAsStatusDoes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	cfg.Shown = readtest.Paned("shop-lead", &spec.ShownPane{Pane: spec.PaneGone, Exit: new(1), Started: at})
 	s, err := read.New(cfg).Snapshot(context.Background(), "acme", time.Time{})
 	if err != nil {
 		t.Fatal(err)
@@ -64,6 +66,7 @@ func TestTheViewReadsTheLedgerAsStatusDoes(t *testing.T) {
 func TestAStoppedAgentIsNoNeedAndNoZeroTime(t *testing.T) {
 	cfg := readtest.Config(t)
 	cfg.Sessions = func(context.Context) claude.Listing { return claude.Listing{} }
+	cfg.Shown = readtest.Paned("shop-lead", &spec.ShownPane{Pane: spec.PaneGone, Exit: new(1), Started: readtest.Now.Add(-time.Hour)})
 	if err := ledger.Append(cfg.Dirs, ledger.Line{Project: "acme", Agent: "shop-lead", Action: ledger.Started, At: readtest.Now.Add(-time.Hour)}); err != nil {
 		t.Fatal(err)
 	}

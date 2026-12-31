@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -20,6 +21,25 @@ type shownRows struct {
 	once sync.Once
 	rows map[string]spec.AgentShown
 	err  error
+
+	roundOnce sync.Once
+	round     observed.Round
+	roundErr  error
+}
+
+// paneRow is what name's pane is read from: its row, and when the fleet's
+// last round ended, asked for once a request.
+func (p *project) paneRow(name string) observed.PaneRow {
+	rows, err := p.shownNow()
+	p.shown.roundOnce.Do(func() {
+		if p.w.r.cfg.LastRound == nil {
+			p.shown.roundErr = errors.New("this view was started without a reader of it")
+			return
+		}
+		p.shown.round, p.shown.roundErr = p.w.r.cfg.LastRound(p.f)
+	})
+	return observed.PaneRow{Pane: rows[name].Pane, Unread: err, Last: p.shown.round, LastUnread: p.shown.roundErr,
+		Now: p.w.now, Grace: observed.BootGrace}
 }
 
 // shownNow is p's agents' rows, asked for once a request.

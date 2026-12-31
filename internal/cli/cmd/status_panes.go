@@ -3,19 +3,17 @@ package cmd
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/observe"
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/app/startconfig"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/domain/roster"
-	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -25,52 +23,36 @@ import (
 
 // markPanes takes from its row the pane of each agent the ledger says was
 // started and that has no session record: at Claude's trust dialog, or read
-// as stopped. Claude writes no record before its first session, so only the
-// pane says whether its process runs (R5), as the fleet's last round heard it
-// from the launcher, which is asked nothing here. One that ended at the trust
-// dialog stopped before it had a conversation, said with the folder to
-// trust, as the plan's restart says it (#130). One whose pane runs was
-// never stopped: past bootGrace it is at a dialog Claude shows before a
-// session, which only a person answers. One no round has read in this run is
-// starting within bootGrace, and past it unknown, as is one whose row can't
-// be read.
+// as stopped. The row holds what the fleet's last round heard from the
+// launcher, which is asked nothing here; what it says of the agent's state is
+// observe.PaneSays, as in the app.
 func markPanes(ctx context.Context, f *roster.Formation, r *StatusReport) {
 	at := panesToRead(r)
 	if len(at) == 0 {
 		return
 	}
-	pane := panesShown(ctx, r.dirs, f)
+	row := panesShown(ctx, r.dirs, f)
 	for _, a := range at {
-		p := pane(a)
-		if errors.Is(p.Err, observe.ErrNoRound) && time.Since(a.started) < bootGrace {
-			p = observe.Pane{Hold: spec.Holding{Is: spec.HoldHeld}}
-		}
+		p := observe.PaneOfRow(row(a.Name), a.started)
 		markPane(a, p.Hold, p.Err)
 		a.Note = lifecycle.UntilBind(a.State, a.Note, func() (int, error) { return lifecycle.Held(r.dirs, f.Project, a.Name) })
 	}
 }
 
-// panesShown is each agent's pane as its row holds it (observe.StoredPane),
-// the fleet's rows read in one call.
-func panesShown(ctx context.Context, d paths.Dirs, f *roster.Formation) func(*AgentStatus) observe.Pane {
+// panesShown is what each agent's pane is read from, the fleet's rows read in
+// one call.
+func panesShown(ctx context.Context, d paths.Dirs, f *roster.Formation) func(agent string) observed.PaneRow {
 	rows, err := shownRows(ctx, d, f.Project)
-	if err != nil {
-		return func(*AgentStatus) observe.Pane {
-			return observe.Pane{Err: fmt.Errorf("%w: %w", observe.ErrPaneRow, err)}
-		}
+	of := observed.PaneRow{Unread: err, Now: time.Now(), Grace: bootGrace}
+	if err == nil {
+		of.Last, of.LastUnread = lastRoundOf(d, f)
 	}
-	round, err := lastRoundOf(d, f)
-	now := time.Now()
-	return func(a *AgentStatus) observe.Pane {
-		var p *spec.ShownPane
-		if i := slices.IndexFunc(rows, func(s spec.AgentShown) bool { return s.Agent == a.Name }); i >= 0 {
-			p = rows[i].Pane
+	return func(agent string) observed.PaneRow {
+		r := of
+		if i := slices.IndexFunc(rows, func(s spec.AgentShown) bool { return s.Agent == agent }); i >= 0 {
+			r.Pane = rows[i].Pane
 		}
-		got := observe.StoredPane(p, a.started, round, now)
-		if err != nil && got.Err == nil && got.Hold.Is == spec.HoldHeld {
-			return observe.Pane{Err: fmt.Errorf("%w: the last round: %w", observe.ErrPaneRow, err)}
-		}
-		return got
+		return r
 	}
 }
 
@@ -87,8 +69,8 @@ func shownRows(ctx context.Context, d paths.Dirs, project string) ([]spec.AgentS
 // lastRoundOf is when f's last round ended and how old it may be before a
 // pane it read as running is not taken: two safety rounds, and paneLate at
 // least, which is all a fleet with its safety rounds off has.
-func lastRoundOf(d paths.Dirs, f *roster.Formation) (observe.Round, error) {
-	r := observe.Round{Late: paneLate}
+func lastRoundOf(d paths.Dirs, f *roster.Formation) (observed.Round, error) {
+	r := observed.Round{Late: paneLate}
 	if m, err := thisMachineConfig(d); err == nil {
 		if every := safetyOf(m.Engine, f); every != plan.NoFloor {
 			r.Late = max(paneLate, 2*every)
@@ -143,64 +125,32 @@ func orcaDown(ctx context.Context, l spec.Launcher, project string) string {
 func panesToRead(r *StatusReport) []*AgentStatus {
 	var at []*AgentStatus
 	for i := range r.Agents {
-		if a := &r.Agents[i]; !a.started.IsZero() && (a.State == string(contract.StoppedUnexpectedly) || atTrust(a)) {
+		if a := &r.Agents[i]; observe.NeedsPane(derivedOf(a, a.Note), a.started) {
 			at = append(at, a)
 		}
 	}
 	return at
 }
 
-// bootGrace is how long a started agent's running pane with no session
-// record reads as starting before it reads as waiting at a dialog. A var
-// for the tests.
-var bootGrace = 30 * time.Second
+// bootGrace is observed.BootGrace, a var for the tests.
+var bootGrace = observed.BootGrace
 
-func atTrust(a *AgentStatus) bool {
-	return a.State == string(contract.WaitingOnYou) && strings.HasPrefix(a.Note, state.NeedTrust)
+// derivedOf is a's state with note, as observe takes one.
+func derivedOf(a *AgentStatus, note string) contract.Derived {
+	return contract.Derived{State: contract.State(a.State), Why: a.Why, Note: note}
 }
 
-// markPane is markPanes' answer for one agent, from what its launcher said.
+// markPane is a's state and note, and its row's, as its launcher's word
+// leaves them.
 func markPane(a *AgentStatus, hold spec.Holding, err error) {
 	defer keepResumed(a)
-	row := AgentStatus{agentRun: a.agentRun, State: a.State, Why: a.Why, Note: a.shown.Note, started: a.started}
-	paneSays(&row, hold, err)
-	paneSays(a, hold, err)
-	if row.State != a.shown.State || row.Note != a.shown.Note {
-		a.shown = spec.ShownState{State: row.State, Why: row.Why, Note: row.Note}
+	pane, young := observe.Pane{Hold: hold, Err: err}, time.Since(a.started) < bootGrace
+	row := observe.PaneSays(derivedOf(a, a.shown.Note), pane, young)
+	d := observe.PaneSays(derivedOf(a, a.Note), pane, young)
+	a.State, a.Why, a.Note = string(d.State), d.Why, d.Note
+	if string(row.State) != a.shown.State || row.Note != a.shown.Note {
+		a.shown = spec.ShownState{State: string(row.State), Why: row.Why, Note: row.Note}
 	}
-}
-
-// paneSays is a's state and note as its launcher's word leaves them.
-func paneSays(a *AgentStatus, hold spec.Holding, err error) {
-	trust := atTrust(a)
-	switch {
-	case err != nil && trust:
-		a.State, a.Why = string(contract.Unknown), "at Claude's trust dialog unless its process ended, and "+paneUnread(err)
-	case err != nil:
-		a.State, a.Why = string(contract.Unknown), "no session record, and whether its pane still runs "+paneUnread(err)
-	case hold.Is == spec.HoldGone && trust:
-		ended := "its process ended"
-		if hold.Exit != nil {
-			ended = fmt.Sprintf("its process exited %d", *hold.Exit)
-		}
-		a.State, a.Note = string(contract.StoppedUnexpectedly), ended+" before it had a conversation; "+a.Note
-	case hold.Is == spec.HoldGone && !trust && a.State == string(contract.StoppedUnexpectedly) && hold.Exit != nil && *hold.Exit == 0:
-		// A clean exit with no stand-down asked is the agent's own end, as the
-		// plan reads it (#145), not a crash.
-		a.State, a.Note = string(contract.Exited), "its process exited 0 on its own"
-	case hold.Is == spec.HoldHeld && !trust && time.Since(a.started) < bootGrace:
-		a.State, a.Note = string(contract.Starting), ""
-	case hold.Is == spec.HoldHeld && !trust:
-		a.State, a.Note = string(contract.WaitingOnYou), contract.AtDialog
-	}
-}
-
-// paneUnread is who did not say whether a pane runs, and why.
-func paneUnread(err error) string {
-	if errors.Is(err, observe.ErrPaneRow) {
-		return err.Error()
-	}
-	return "the launcher could not say: " + err.Error()
 }
 
 // markDrift sets each running agent's Config from its binding's hash and

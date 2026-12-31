@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/step"
 )
@@ -50,18 +51,11 @@ func ShownPane(hold spec.Holding, err error, started time.Time) *spec.ShownPane 
 	return p
 }
 
-// A Round is when a fleet's last round ended, and how long ago that may be
-// before a pane it read as running is not known to run.
-type Round struct {
-	Ended time.Time
-	Late  time.Duration
-}
-
 // StoredPane is what p, a pane as its agent's row holds it, says at now of
 // the run begun at started. One gone in that run is gone however old the word
 // is; one held is taken only while the fleet's rounds go on, since a pane that
 // ends after the last round is in no row (R5).
-func StoredPane(p *spec.ShownPane, started time.Time, last Round, now time.Time) Pane {
+func StoredPane(p *spec.ShownPane, started time.Time, last observed.Round, now time.Time) Pane {
 	switch {
 	case !p.Of(started):
 		return Pane{Err: ErrNoRound}

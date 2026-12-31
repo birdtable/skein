@@ -111,6 +111,10 @@ type Config struct {
 	// the one place a live context comes from: the fleet's round reads it,
 	// for status and for this row. Nil, or an error, leaves each unread.
 	Shown func(ctx context.Context, project string) ([]spec.AgentShown, error)
+	// LastRound is when a fleet's last round ended, and how old it may be
+	// before a pane its row says runs is not known to: status's own. Nil, or
+	// an error, leaves such a pane unread.
+	LastRound func(f *formation.Formation) (observed.Round, error)
 	// Stalled is the machine's heavy-job slots at now, every holder's: the
 	// runs that read stalled (jobs.Stalled, never judged again here), the
 	// holders that could not be read, and why the slots were not read, ""

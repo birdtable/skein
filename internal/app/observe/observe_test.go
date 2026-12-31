@@ -1,6 +1,7 @@
 package observe_test
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -67,6 +68,25 @@ type situation struct {
 	want   answer
 	// note is what is said beside the state, "" for nothing.
 	note string
+	// ago is how long ago the ledger's first line was, an hour for 0.
+	ago time.Duration
+	// pane is what the fleet's last round heard of its pane in the run the
+	// ledger's first line began, nil for none, and rowsDown why no row was read.
+	pane     *observe.Pane
+	rowsDown error
+	// untrusted is the root of its folder that no home trusts.
+	untrusted string
+}
+
+// begun is when the ledger's first line was written.
+func (s situation) begun() time.Time { return readtest.Now.Add(-cmp.Or(s.ago, time.Hour)) }
+
+// row is the subject's row as the round of s left it.
+func (s situation) row() *spec.ShownPane {
+	if s.pane == nil {
+		return nil
+	}
+	return observe.ShownPane(s.pane.Hold, s.pane.Err, s.begun())
 }
 
 func record(pid int, status string) string {
@@ -95,6 +115,7 @@ func TestStatusAndTheViewAgree(t *testing.T) { //nolint:paralleltest // serial: 
 			want: answer{contract.Exited, ""}},
 		{name: "dead record, its run never closed",
 			files: map[string]string{"4999.json": record(deadPID, "busy")}, ledger: []string{ledger.Started},
+			pane: &observe.Pane{Hold: spec.Holding{Is: spec.HoldGone, Exit: new(1)}},
 			want: answer{contract.StoppedUnexpectedly, ""}},
 		{name: "bound with no record, running",
 			pid:  livePID,
@@ -118,41 +139,9 @@ func TestStatusAndTheViewAgree(t *testing.T) { //nolint:paralleltest // serial: 
 			want:  answer{contract.Unknown, "1 session record here could not be read, and may be this agent's"}},
 	} {
 		t.Run(s.name, func(t *testing.T) {
-			cfg := readtest.Config(t)
-			d := paths.Dirs{State: cfg.Dirs.State}
-			sessions := filepath.Join(cfg.ClaudeDir, "sessions")
-			for name, body := range s.files {
-				if err := os.WriteFile(filepath.Join(sessions, name), []byte(body), 0o600); err != nil {
-					t.Fatal(err)
-				}
-			}
-			table := readtest.Table()
-			for _, pid := range []int{livePID, otherPID} {
-				table[pid] = proc.Proc{PID: pid, PPID: 1, Name: "claude", Start: started}
-			}
-			cfg.Procs = func() (proc.Table, error) { return table, nil }
-			if s.pid != 0 {
-				pid := s.pid
-				if err := bound.Write(t.Context(), d, bound.Binding{Schema: 1, Project: "acme", Agent: subject, SessionID: session, Cwd: folder, PID: &pid, PIDStart: started, Source: s.source}); err != nil {
-					t.Fatal(err)
-				}
-			}
-			for i, action := range s.ledger {
-				l := ledger.Line{Schema: 1, At: readtest.Now.Add(time.Duration(i-60) * time.Minute), Project: "acme", Agent: subject, Action: action, Reason: "made up"}
-				if err := ledger.Append(d, l); err != nil {
-					t.Fatal(err)
-				}
-			}
-			alive := func(pid int, start string) spec.Tri {
-				if table.Alive(pid, start) {
-					return spec.Yes
-				}
-				return spec.No
-			}
-			status := statusSays(t, d, sessions, alive)
-			view, notes := viewSays(t, cfg)
-			if status != s.want {
-				t.Errorf("status says %+v, want %+v", status, s.want)
+			status, view, notes := s.said(t)
+			if got := (answer{status.State, status.Why}); got != s.want {
+				t.Errorf("status says %+v, want %+v", got, s.want)
 			}
 			if view != s.want {
 				t.Errorf("the view says %+v, want %+v", view, s.want)
@@ -164,9 +153,55 @@ func TestStatusAndTheViewAgree(t *testing.T) { //nolint:paralleltest // serial: 
 	}
 }
 
-// statusSays gathers the subject as status's report does and derives it
-// with status's drift.
-func statusSays(t *testing.T, d paths.Dirs, sessions string, alive spec.Liveness) answer {
+// said is what status and the view say of the subject on a machine that holds
+// s, and the view's notes.
+func (s situation) said(t *testing.T) (status contract.Derived, view answer, notes []string) {
+	t.Helper()
+	cfg := readtest.Config(t)
+	d := paths.Dirs{State: cfg.Dirs.State}
+	sessions := filepath.Join(cfg.ClaudeDir, "sessions")
+	for name, body := range s.files {
+		if err := os.WriteFile(filepath.Join(sessions, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	table := readtest.Table()
+	for _, pid := range []int{livePID, otherPID} {
+		table[pid] = proc.Proc{PID: pid, PPID: 1, Name: "claude", Start: started}
+	}
+	cfg.Procs = func() (proc.Table, error) { return table, nil }
+	if s.pid != 0 {
+		pid := s.pid
+		if err := bound.Write(t.Context(), d, bound.Binding{Schema: 1, Project: "acme", Agent: subject, SessionID: session, Cwd: folder, PID: &pid, PIDStart: started, Source: s.source}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, action := range s.ledger {
+		l := ledger.Line{Schema: 1, At: s.begun().Add(time.Duration(i) * time.Minute), Project: "acme", Agent: subject, Action: action, Reason: "made up"}
+		if err := ledger.Append(d, l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	alive := func(pid int, start string) spec.Tri {
+		if table.Alive(pid, start) {
+			return spec.Yes
+		}
+		return spec.No
+	}
+	cfg.Untrusted = func(context.Context, string) string { return s.untrusted }
+	cfg.Shown = func(ctx context.Context, project string) ([]spec.AgentShown, error) {
+		if s.rowsDown != nil {
+			return nil, s.rowsDown
+		}
+		return readtest.Paned(subject, s.row())(ctx, project)
+	}
+	view, notes = viewSays(t, cfg)
+	return s.statusSays(t, d, sessions, alive), view, notes
+}
+
+// statusSays gathers the subject as status's report does, derives it, and
+// takes its pane from its row as status does.
+func (s situation) statusSays(t *testing.T, d paths.Dirs, sessions string, alive spec.Liveness) contract.Derived {
 	t.Helper()
 	reads, err := runclaude.Records{Dir: sessions}.Sessions(context.Background())
 	if err != nil {
@@ -176,7 +211,8 @@ func statusSays(t *testing.T, d paths.Dirs, sessions string, alive spec.Liveness
 	lines, _, ledgerErr := ledger.Read(d, "acme")
 	p := observe.Match(reads, cands).Living(func(rd spec.SessionRead) spec.Tri { return observe.Alive(rd, alive) })
 	mine := p.Found[subject]
-	in := observed.Agent{Binding: cands[0].Binding, BindingErr: unbound[subject], Records: mine, LedgerRead: ledgerErr == nil}
+	in := observed.Agent{Binding: cands[0].Binding, BindingErr: unbound[subject], Records: mine, LedgerRead: ledgerErr == nil,
+		Untrusted: func() string { return s.untrusted }}
 	if in.LedgerRead {
 		in.Ran, in.Clean = ledger.Ended(lines, subject)
 	}
@@ -184,7 +220,14 @@ func statusSays(t *testing.T, d paths.Dirs, sessions string, alive spec.Liveness
 		in.Alive = observe.Alive(mine[0], alive)
 	}
 	ans := observe.Derive(in, p, alive)
-	return answer{ans.State, ans.Why}
+	var from time.Time
+	if ans.Unended {
+		from = spec.LedgerLastStart(lines, subject)
+	}
+	return observe.ByPane(ans.Derived, from, func() observed.PaneRow {
+		last, err := readtest.LastRound(nil)
+		return observed.PaneRow{Pane: s.row(), Unread: s.rowsDown, Last: last, LastUnread: err, Now: readtest.Now, Grace: observed.BootGrace}
+	})
 }
 
 // viewSays is the subject's state and reason in the view's live snapshot,

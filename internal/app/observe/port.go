@@ -30,6 +30,11 @@ func (Port) Derive(a observed.Agent, p observed.Project, alive spec.Liveness) ob
 	return Derive(a, p, alive)
 }
 
+// ByPane is the package's ByPane.
+func (Port) ByPane(d contract.Derived, started time.Time, row func() observed.PaneRow) contract.Derived {
+	return ByPane(d, started, row)
+}
+
 // Others is the package's Others.
 func (Port) Others(reads []spec.SessionRead, alive func(spec.SessionRead) spec.Tri) []observed.Other {
 	return Others(reads, alive)

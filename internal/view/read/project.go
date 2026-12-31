@@ -416,7 +416,11 @@ func (p *project) derive(ag *agent) contract.Derived {
 	if ans.AdoptedDown {
 		ans.Note = plan.AdoptedDown // its person's to end, in status's words
 	}
-	return p.held(ag, ans.Derived)
+	var started time.Time
+	if ans.Unended {
+		started = spec.LedgerLastStart(p.ledger, ag.a.Name)
+	}
+	return p.held(ag, p.w.r.cfg.Observe.ByPane(ans.Derived, started, func() observed.PaneRow { return p.paneRow(ag.a.Name) }))
 }
 
 // readStops is the project's stop holds, none when it holds none, and

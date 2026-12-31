@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/readtest"
 	"github.com/birdtable/skein/internal/view/read"
 )
@@ -153,6 +154,7 @@ func TestAStoppedAgentsTrustIsAskedOncePerTTL(t *testing.T) {
 func TestADownAgentsWorktreeIsReadOnceItIsDown(t *testing.T) { //nolint:paralleltest // serial: readtest.Config sets the state folder with t.Setenv
 	cfg := readtest.Config(t)
 	cfg.ProcTTL, cfg.GitTTL = 0, time.Hour
+	cfg.Shown = readtest.Paned("hub", &spec.ShownPane{Pane: spec.PaneGone, Exit: new(1), Started: readtest.Now.Add(-time.Hour)})
 	if err := ledger.Append(cfg.Dirs, ledger.Line{Project: "acme", Agent: "hub", Action: ledger.Started, At: readtest.Now.Add(-time.Hour)}); err != nil {
 		t.Fatal(err)
 	}

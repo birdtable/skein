@@ -140,6 +140,22 @@ func LedgerHeldSince[L LedgerRow](lines []L, agent string) (time.Time, bool) {
 	return since, ok
 }
 
+// LedgerLastStart is when the log last started, resumed or adopted agent, the
+// zero time where it never did.
+func LedgerLastStart[L LedgerRow](lines []L, agent string) time.Time {
+	var at time.Time
+	for _, l := range lines {
+		if l.LedgerAgent() != agent {
+			continue
+		}
+		switch l.LedgerAction() {
+		case LedgerStarted, LedgerResumed, LedgerAdopted:
+			at = l.LedgerAt()
+		}
+	}
+	return at
+}
+
 // LedgerEnded is what the log says of agent's last session, for an agent no
 // live session record speaks for: ran is No when the log holds no start of
 // it, and clean is Yes when its last start was followed by a close, No when
