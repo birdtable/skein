@@ -7,20 +7,19 @@ import (
 	"strings"
 
 	"github.com/birdtable/skein/internal/kernel/redact"
-	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// saidMost bounds what is read of one file a started Engine wrote to.
+// saidMost bounds what is read of one file a started program wrote to.
 const saidMost = 1 << 20
 
-// engineSaid is EngineStarted's Said for an Engine about to start with its
-// output added to panics, whose day log is beside it. The Engine's own words
+// saidOf is EngineStarted's Said for program about to start with its output
+// added to panics, whose day log, named log, is beside it. Its own words
 // go to the day log, and only a crash, or a program the system could not run,
 // writes to panics itself, so that file is read first. Both hold earlier
 // runs' lines, so each is read from where it ends now; one that is shorter by
 // then was started anew, and is read whole.
-func engineSaid(panics string) func() (line, file string) {
-	day := filepath.Join(filepath.Dir(panics), spec.EngineLogFile)
+func saidOf(panics, log, program string) func() (line, file string) {
+	day := filepath.Join(filepath.Dir(panics), log)
 	panicsFrom, dayFrom := sizeOf(panics), sizeOf(day)
 	return func() (string, string) {
 		if l := crashLine(linesFrom(panics, panicsFrom)); l != "" {
@@ -31,7 +30,7 @@ func engineSaid(panics string) func() (line, file string) {
 			return "", ""
 		}
 		last := lines[len(lines)-1]
-		if _, said, ok := strings.Cut(last, spec.EngineProgram+": "); ok { // after its time and its name
+		if _, said, ok := strings.Cut(last, program+": "); ok { // after its time and its name
 			last = said
 		}
 		return last, day

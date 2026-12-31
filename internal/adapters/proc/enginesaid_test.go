@@ -35,7 +35,7 @@ func TestWhatAStartedEngineSaidIsThisRunsOwnLine(t *testing.T) {
 			day, panics := filepath.Join(dir, spec.EngineLogFile), filepath.Join(dir, spec.EnginePanicFile)
 			put(t, day, old)
 			put(t, panics, "panic: yesterday's crash\n")
-			said := engineSaid(panics)
+			said := saidOf(panics, spec.EngineLogFile, spec.EngineProgram)
 			if c.anew {
 				if err := os.Truncate(day, 0); err != nil {
 					t.Fatal(err)

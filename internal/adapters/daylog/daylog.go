@@ -1,9 +1,9 @@
 // Package daylog is a day log: a file that starts anew at local
 // midnight and keeps a count of days, written through timberjack, this
-// package being its one importer in skein. skein-engine writes both of
-// skein's: its own, its streams, which keeps [engine] log_keep, and each
-// fleet's, its loop's lines, which keeps seven. One Engine runs for a user, so
-// each file has one writer, as timberjack asks.
+// package being its one importer in skein. skein-engine writes its own, its
+// streams, which keeps [engine] log_keep, and each fleet's, its loop's lines,
+// which keeps seven; skein-database writes its own streams. One of each
+// program runs for a user, so each file has one writer, as timberjack asks.
 package daylog
 
 import (

@@ -159,9 +159,9 @@ func hasOption(c *ast.CallExpr, names map[string]string, opt string) bool {
 
 // Go-socket's listen and peer are imported where each is held and
 // nowhere else: listen by the view (loopback), the approvals socket,
-// skein-engine's door and the suites' enginetest, which picks a free loopback
+// skein-engine's door, skein-database's socket and the suites' enginetest, which picks a free loopback
 // port, and peer by osuser, which reads who called, by the
-// door, which closes another account's connection, by engineclient,
+// door and skein-database's socket, which close another account's connection, by engineclient,
 // which reads who answers the engine's socket, and by the approvals socket,
 // whose listener where the address is a named pipe is peer.ListenPipe's,
 // the one call that makes a pipe with its access list. No file of skein
@@ -172,8 +172,8 @@ func hasOption(c *ast.CallExpr, names map[string]string, opt string) bool {
 func TestGoSocketIsImportedWhereItIsHeld(t *testing.T) {
 	t.Parallel()
 	held := map[string][]string{
-		goSocketListen: {"internal/surfaces/api/socket", "internal/engine/host/door", "internal/tooling/acceptance/enginetest"},
-		goSocketPeer:   {"internal/adapters/identity/osuser", "internal/engine/host/door", "internal/adapters/engineclient", "internal/surfaces/api/socket"},
+		goSocketListen: {"internal/surfaces/api/socket", "internal/database/process", "internal/engine/host/door", "internal/tooling/acceptance/enginetest"},
+		goSocketPeer:   {"internal/adapters/identity/osuser", "internal/engine/host/door", "internal/adapters/engineclient", "internal/surfaces/api/socket", "internal/database/process"},
 	}
 	var bad []string
 	for _, rel := range filesIn(t, goSource) {
