@@ -443,7 +443,15 @@ funny. The CLI can't.
                            stops on a signal, or by itself once nothing has needed it for
                            [engine] rest_after with no login unit installed, every loop
                            ended and every database closed
+    cmd/skein-database/    the databases' own program, one per user by its lock (database.lock),
+                           on a local socket, no port: opens the machine's database and a
+                           fleet's as it is asked, names one that won't open and serves the
+                           rest, and ends 5 minutes after its last connection closed. A
+                           person's command or the Engine starts it, never an agent's; it
+                           never calls nor starts the Engine. Nothing starts it yet, and
+                           skein-engine still opens the databases itself
     internal/engine/host/  skein-engine's process (process/) and its socket (door/)
+    internal/database/process/  skein-database's life: its lock, its socket, its databases, its rest
     internal/surfaces/cli/root/  the command tree, on cobra, run by go-console's Execute
     internal/cli/cmd/      one file per command, each returning an exit code; console.go is
                            the go-console session every command prints through
@@ -521,6 +529,9 @@ funny. The CLI can't.
                            wrote a record, its tree; account/, cswap's usage and
                            accounts, read only, never a credential (R6), and every Claude
                            config home on the machine, by label
+    internal/adapters/databaseclient/  L1: a client of skein-database, and Starter, the one way
+                           to it: starts it where none runs, waits where one ends, and ends
+                           one that hangs, once shown to be the process its lock names
     internal/app/          L4: observe/, the one
                            gathering of what runs and its one Derive, for status, the plan
                            and the TUI; its sources are handed in, never imported;

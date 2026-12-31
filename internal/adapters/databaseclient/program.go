@@ -1,0 +1,167 @@
+package databaseclient
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"net"
+	"net/http"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/birdtable/go-files/trust"
+	"github.com/birdtable/go-socket/dial"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// ErrNoAnswer is a skein-database that did not answer: none runs, or it is
+// starting, ending or hung. Any other error is one asking again won't mend.
+var ErrNoAnswer = errors.New("skein-database gave no answer")
+
+const (
+	healthWait = 3 * time.Second // answered from memory
+	openWait   = time.Minute     // a database that replays its log takes longer than one that doesn't
+	maxRecord  = 4 << 10
+	maxAnswer  = 1 << 20
+)
+
+// A Program asks the skein-database of one state folder about itself, and to
+// open a database; what a database holds is asked by a Client. It keeps one
+// connection open between its calls, which keeps the program running, until
+// Close.
+type Program struct {
+	record string
+
+	mu   sync.Mutex
+	addr string // the socket next's connections go to
+	next *http.Transport
+}
+
+// At is the skein-database whose state folder is state.
+func At(state string) *Program {
+	return &Program{record: filepath.Join(state, spec.DatabaseSocketFolder, spec.DatabaseSocketRecord)}
+}
+
+// Close lets the program go: it may end once its rest has passed.
+func (p *Program) Close() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.next != nil {
+		p.next.CloseIdleConnections()
+	}
+}
+
+// Health is what the program says of itself.
+func (p *Program) Health(ctx context.Context) (spec.DatabaseHealth, error) {
+	var out spec.DatabaseHealth
+	err := p.call(ctx, healthWait, http.MethodGet, spec.DatabaseHealthPath, nil, &out)
+	return out, err
+}
+
+// Open has the program open the database name, "machine" or "fleet-<name>".
+func (p *Program) Open(ctx context.Context, name string) error {
+	return p.call(ctx, openWait, http.MethodPost, spec.DatabaseOpenPath, spec.DatabaseOpen{Database: name}, &spec.DatabaseOpen{})
+}
+
+func (p *Program) call(ctx context.Context, limit time.Duration, method, path string, ask, into any) error {
+	next, err := p.transport()
+	if err != nil {
+		return err
+	}
+	var body io.Reader
+	if ask != nil {
+		b, err := json.Marshal(ask)
+		if err != nil {
+			return err
+		}
+		body = bytes.NewReader(b)
+	}
+	limited, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	req, err := http.NewRequestWithContext(limited, method, "http://"+spec.DatabaseProgram+path, body)
+	if err != nil {
+		return err
+	}
+	resp, err := next.RoundTrip(req)
+	if err != nil {
+		return unanswered(ctx, err)
+	}
+	defer resp.Body.Close() //nolint:errcheck // read whole below
+	b, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
+	if err != nil {
+		return unanswered(ctx, err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		var no spec.DatabaseProgramRefusal
+		if json.Unmarshal(b, &no) != nil || no.Error == "" {
+			no.Error = resp.Status
+		}
+		return fmt.Errorf("skein-database refused: %s", no.Error)
+	}
+	if err := json.Unmarshal(b, into); err != nil {
+		return fmt.Errorf("skein-database's answer can't be read: %w", err)
+	}
+	return nil
+}
+
+// unanswered is a call's err: the caller's own end and a permission refused
+// as they are, and everything else ErrNoAnswer.
+func unanswered(ctx context.Context, err error) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if errors.Is(err, fs.ErrPermission) {
+		return err
+	}
+	return fmt.Errorf("%w: %w", ErrNoAnswer, err)
+}
+
+// transport reaches the socket recorded now: one started again in another
+// folder is found.
+func (p *Program) transport() (*http.Transport, error) {
+	addr, err := recorded(p.record)
+	if err != nil {
+		return nil, err
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.next == nil || p.addr != addr {
+		if p.next != nil {
+			p.next.CloseIdleConnections()
+		}
+		p.addr = addr
+		p.next = &http.Transport{
+			DialContext:         func(ctx context.Context, _, _ string) (net.Conn, error) { return dial.Local(ctx, addr) },
+			MaxIdleConnsPerHost: 1,
+		}
+	}
+	return p.next, nil
+}
+
+// recorded is the socket's path in the program's record: a file of this
+// account's alone, holding one absolute path.
+func recorded(record string) (string, error) {
+	me, err := trust.Account()
+	if err != nil {
+		return "", fmt.Errorf("skein-database's socket record %s: the account this runs as can't be read: %w", record, err)
+	}
+	b, err := trust.ReadOwned(record, me, true, maxRecord)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("%w: no socket is recorded at %s", ErrNoAnswer, record)
+	}
+	if err != nil {
+		return "", fmt.Errorf("skein-database's socket record %s: %w", record, err)
+	}
+	addr := strings.TrimSpace(string(b))
+	if !filepath.IsAbs(addr) {
+		return "", fmt.Errorf("skein-database's socket record %s holds %q, which is no socket's path", record, addr)
+	}
+	return addr, nil
+}

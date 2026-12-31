@@ -227,7 +227,8 @@ func numberLines(t *testing.T) []numberLine {
 }
 
 // pathConstants is every constant of this package, outside its tests, whose
-// name ends in Path and whose value is a path: the door's paths.
+// name ends in Path and whose value is a path: the door's paths. The paths
+// in databaseprogram.go are of another program's socket, skein-database's.
 func pathConstants(t *testing.T) map[string]string {
 	t.Helper()
 	fset := token.NewFileSet()
@@ -237,7 +238,7 @@ func pathConstants(t *testing.T) map[string]string {
 	}
 	out := map[string]string{}
 	for _, name := range files {
-		if strings.HasSuffix(name, "_test.go") {
+		if strings.HasSuffix(name, "_test.go") || name == "databaseprogram.go" {
 			continue
 		}
 		f, err := parser.ParseFile(fset, name, nil, 0)
