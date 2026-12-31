@@ -252,6 +252,9 @@ func (m quietMachine) rowsGained(ctx context.Context, t *testing.T) []perf.Figur
 	if err != nil {
 		return perf.WithShown(figs, perf.Figure{Name: perf.SilentRows, Of: perf.ShownTable, Unread: err.Error()})
 	}
+	for _, w := range perf.ShownWrites(shown, m.warm) {
+		t.Logf("silent budget   written: %s", w)
+	}
 	return perf.WithShown(figs, perf.ShownFigure(shown, silentNames(), m.warm, took))
 }
 

@@ -105,3 +105,24 @@ func TestTheShownFigureTakesItsTablesPlace(t *testing.T) {
 		t.Errorf("%+v, want the events' figure and %+v", got, shown)
 	}
 }
+
+// Each value the figure counts is named with its agent, its time in the window
+// and what it says, the earliest first, and one written before is left out.
+//
+// What it costs when this fails: a red hosted run gives a count and nothing to
+// find the writer by.
+func TestEachShownWriteIsNamed(t *testing.T) {
+	t.Parallel()
+	since := time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC)
+	got := ShownWrites([]spec.AgentShown{
+		{Agent: "builder-1", State: &spec.ShownState{State: "idle", At: since.Add(time.Minute)}, Need: &spec.ShownNeed{At: since.Add(-time.Second)}},
+		{Agent: "builder-2", Pane: &spec.ShownPane{Pane: spec.PaneHeld, At: since.Add(time.Second)}},
+	}, since)
+	want := []string{
+		`builder-2's pane at +1s: {"pane":"held","at":"2026-12-31T12:00:01Z"}`,
+		`builder-1's state at +1m0s: {"state":"idle","at":"2026-12-31T12:01:00Z"}`,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
