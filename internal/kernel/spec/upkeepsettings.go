@@ -71,6 +71,10 @@ func (s UpkeepSettings) Check() error {
 // yet: it is left as it is, never swept under a default.
 var ErrNoUpkeepSettings = errors.New("skein-engine has written no upkeep settings for it yet")
 
+// ErrSettingsUnread is a database whose settings files can't be read now: it
+// is left as it is, whatever its last settings were.
+var ErrSettingsUnread = errors.New("its settings files can't be read")
+
 // UpkeepSettingsRows are the databases' settings, a row a database, kept in
 // the machine's database. PutUpkeepSettings writes over the row of s's
 // database; UpkeepSettings is every row, by database.

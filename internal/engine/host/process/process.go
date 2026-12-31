@@ -66,10 +66,14 @@ type Config struct {
 	// Upkeep, when not nil, keeps the databases the engine holds open in
 	// shape and copies them; nil leaves them as they are.
 	Upkeep Upkeep
-	// Sweep, when not nil, is a fleet's rule for its detail, read again each
-	// Tick, by which the long notes' files of Notes no note needs any more
-	// are removed (sweep.go); nil removes none.
-	Sweep func(fleet string) (spec.SweepRule, error)
+	// Sweep, when not nil, is a fleet's rule for its detail, or the machine's
+	// for "", and Schedule the standing backup, as the settings files say
+	// them, read again each Tick and written into the machine's database,
+	// where Upkeep reads them (settings.go). By Sweep the long notes' files
+	// of Notes no note needs any more are removed too (sweep.go). A nil Sweep
+	// writes no settings and removes none.
+	Sweep    func(fleet string) (spec.SweepRule, error)
+	Schedule func() (spec.BackupSchedule, error)
 	// IdleClose is how long a fleet's database goes unused before it is
 	// closed, checked each Tick; the fleet stays owned and its next call
 	// opens it again (idle.go). 0 closes none.
@@ -303,8 +307,10 @@ func Run(ctx context.Context, c Config) (err error) {
 	loops := runWorkers(wctx, c, fl, d) // here, before the door and the jobs below read what it sets in fl
 	left.beside("the fleets' loops", func() { ended <- <-loops })
 	if c.Upkeep != nil {
-		left.beside("the scheduled backup", func() { c.Upkeep.Scheduled(wctx, fl) })
-		left.beside("the sweep of old rows", func() { c.Upkeep.Sweep(wctx, fl) })
+		swept, copied, first := fl.settledFirst(wctx, c)
+		left.beside("the upkeep settings", func() { fl.settling(wctx, c, now, first) }) // settings.go
+		left.beside("the scheduled backup", func() { copied(c.Upkeep.Scheduled) })
+		left.beside("the sweep of old rows", func() { swept(c.Upkeep.Sweep) })
 		left.beside("the reading of the databases' sizes", func() { c.Upkeep.Measure(wctx, fl) })
 	}
 	left.beside("the removal of old notes' files", func() { fl.sweepingNotes(wctx, c, now) }) // sweep.go

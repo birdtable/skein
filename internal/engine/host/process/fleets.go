@@ -117,6 +117,9 @@ type Fleets struct {
 	ownCPU  func() (time.Duration, error) // nil reads no CPU time (cost.go)
 	upkeep  Upkeep                        // nil keeps none of them: no backup, restore or export
 	copying sync.RWMutex
+	// settled is each database whose upkeep settings row the last round left
+	// as the files say, by its name among the held ones (settings.go).
+	settled map[string]bool
 	// tidying is whether old notes' files are being removed now, and need
 	// what the last ask of the rest found (rest.go).
 	tidying atomic.Bool

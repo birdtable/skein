@@ -27,7 +27,7 @@ func sweepRule(d paths.Dirs) func(fleet string) (spec.SweepRule, error) {
 		if fleet == "" { // the machine's database
 			rule.MaxBytes = retain.DefaultMachineMaxBytes
 		}
-		if err := machineRule(d, fleet, &rule); err != nil {
+		if err := machineRule(d, fleet, &rule); err != nil || fleet == "" {
 			return rule, err
 		}
 		e, ok, err := registry.Lookup(d, fleet)

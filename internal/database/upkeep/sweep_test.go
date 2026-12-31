@@ -1,6 +1,7 @@
 package upkeep
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -23,7 +24,7 @@ func TestEachFleetIsSweptAtItsKeepDays(t *testing.T) {
 	db := sweptDB{lines: &lines, cutoffs: &cutoffs, swept: []spec.Swept{{Table: "events", Deleted: 5}, {Table: "steps", Deleted: 1, Waiting: 2}}}
 	day := time.Date(2026, 12, 9, 6, 0, 0, 0, time.UTC)
 	clock := day
-	k := &Keeper{Host: "box", Now: func() time.Time { return clock }, Rule: func(string) (spec.SweepRule, error) {
+	k := &Keeper{Host: "box", Now: func() time.Time { return clock }, Rule: func(context.Context, []spec.HeldDatabase, string) (spec.SweepRule, error) {
 		return spec.SweepRule{KeepDays: 30, From: "machine.toml [store] keep_days", Config: "abc", Every: 24 * time.Hour}, nil
 	}}
 	sweepOnce(t, k, fleetOf(db))
@@ -59,7 +60,9 @@ func TestASweepWithNoRuleDeletesNothing(t *testing.T) {
 	var cutoffs []time.Time
 	var told []string
 	k := &Keeper{Host: "box", Say: func(format string, a ...any) { told = append(told, format) },
-		Rule: func(string) (spec.SweepRule, error) { return spec.SweepRule{KeepDays: 400}, errors.New("unreadable") }}
+		Rule: func(context.Context, []spec.HeldDatabase, string) (spec.SweepRule, error) {
+			return spec.SweepRule{KeepDays: 400}, errors.New("unreadable")
+		}}
 	db, last := sweptDB{lines: &lines, cutoffs: &cutoffs}, map[string]time.Time{}
 	k.sweepAll(t.Context(), fleetOf(db), last)
 	k.sweepAll(t.Context(), fleetOf(db), last)

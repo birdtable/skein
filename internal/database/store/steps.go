@@ -145,23 +145,18 @@ func steps(sc scope) ([]migrate.Step, error) {
 		first = append(append(facts, live...), sources)
 	}
 	out := []migrate.Step{{Version: 1, Statements: first}}
+	made, last := 2, 4 // the steps that make tables
 	if sc == machineScope {
 		out = append(out, migrate.Step{Version: 2, Statements: jobRunsStep2}, migrate.Step{Version: 3, Statements: jobRunsStep3},
 			migrate.Step{Version: 4, Statements: engineRunsStep4})
-		later, err := liveTables(sc, 5)
+		made, last = 5, 5
+	}
+	for v := made; v <= last; v++ {
+		later, err := liveTables(sc, v)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, migrate.Step{Version: 5, Statements: later})
-	}
-	if sc == fleetScope {
-		for v := 2; v <= 4; v++ {
-			later, err := liveTables(sc, v)
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, migrate.Step{Version: v, Statements: later})
-		}
+		out = append(out, migrate.Step{Version: v, Statements: later})
 	}
 	built, _ := strconv.Atoi(stepsBuilt) //nolint:errcheck // a build that links none, or no number, has the record's steps alone
 	for v := out[len(out)-1].Version + 1; v <= built; v++ {

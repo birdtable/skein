@@ -193,7 +193,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		return 1
 	}
 	held := inProcess{databases{dirs: d}}
-	keeper := &upkeep.Keeper{Disk: upkeepOf(d, machine), Host: machine, Rule: sweepRule(d), Schedule: backupSchedule(d), Compact: compactRule(d), Say: say} //nolint:contextcheck // the registry bounds its own wait on the Engine
+	keeper := &upkeep.Keeper{Disk: upkeepOf(d, machine), Host: machine, Rule: upkeep.RuleIn, Schedule: upkeep.ScheduleIn, Compact: compactRule(d), Say: say}
 	defer held.letGo()
 	c := process.Config{
 		Lock:    filepath.Join(d.State, process.LockName),
@@ -231,6 +231,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		HookPort:       hookPort(d, say),
 		Down:           ledger.DownLine,
 		Sweep:          sweepRule(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
+		Schedule:       backupSchedule(d),
 		Upkeep:         keeper,
 		Probes:         probes(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
 		ProbeRun:       probe.Runner{}.RunProbe,
