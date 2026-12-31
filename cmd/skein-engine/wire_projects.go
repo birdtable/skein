@@ -22,8 +22,12 @@ func wireProjects() {
 }
 
 // inProcess is databases whose machine's database, once it opens, is the
-// registry the Engine's own code reads for its state folder.
-type inProcess struct{ databases }
+// registry the Engine's own code reads for its state folder, with the upkeep
+// of the databases' files beside it.
+type inProcess struct {
+	databases
+	upkeeper
+}
 
 // Machine opens the machine's database and holds its registry of projects
 // as the one under the Engine's state folder (spec.HoldProjectRows), the

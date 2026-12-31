@@ -3,6 +3,7 @@ package process
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -21,7 +22,7 @@ type exports struct {
 	begun, gate chan struct{}
 }
 
-func (e exports) Export(_ context.Context, db FleetDatabase, name string) (spec.EngineExported, error) {
+func (e exports) Export(_ context.Context, db io.Closer, name string) (spec.EngineExported, error) {
 	if e.gate != nil {
 		e.begun <- struct{}{}
 		<-e.gate
