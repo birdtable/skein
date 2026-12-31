@@ -46,10 +46,6 @@ func init() { //nolint:gochecknoinits // registry: wired once, as cmd/skein wire
 	spec.RegisterSessionFiles(runclaude.SessionFiles{})
 }
 
-// statusDrift is what status asks of Derive (statusread.StatusDrift);
-// internal/cli/cmd's own same-answer test runs the command.
-var statusDrift = observed.Drift{AdoptedDown: true} //nolint:gochecknoglobals // a fixed value the tests read
-
 type answer struct {
 	state contract.State
 	why   string
@@ -187,7 +183,7 @@ func statusSays(t *testing.T, d paths.Dirs, sessions string, alive spec.Liveness
 	if len(mine) == 1 {
 		in.Alive = observe.Alive(mine[0], alive)
 	}
-	ans := observe.Derive(in, p, alive, statusDrift)
+	ans := observe.Derive(in, p, alive)
 	return answer{ans.State, ans.Why}
 }
 

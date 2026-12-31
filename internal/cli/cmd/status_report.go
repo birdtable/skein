@@ -69,7 +69,7 @@ func (sr statusRead) report(ctx context.Context, f *roster.Formation, reads []sp
 		now := ledger.TakeNow(sr.dirs, f.Project)
 		taken = &now
 	}
-	in := statusread.Input{Gathered: sr.gather(ctx, f, reads, taken), Ledger: taken, Folders: projectFolders(sr.dirs, f), Limits: contextLimits(sr.dirs, f), Drift: statusread.StatusDrift(),
+	in := statusread.Input{Gathered: sr.gather(ctx, f, reads, taken), Ledger: taken, Folders: projectFolders(sr.dirs, f), Limits: contextLimits(sr.dirs, f),
 		Words: statusread.Words{AdoptedDown: plan.AdoptedDown, GuardsOff: plan.GuardsOff, GuardsOn: plan.GuardsOn,
 			Link: func(agent string, runs ledger.Runs, version, link string) string {
 				return plan.LinkNote(f.Project, agent, plan.Runs(runs), version, link)

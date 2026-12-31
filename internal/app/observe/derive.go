@@ -16,7 +16,7 @@ import (
 // read, as with the Engine down, leaves the state to the one record its
 // folder matched, the note saying the binding's fields are unread; with no
 // such record it is Unknown.
-func Derive(a observed.Agent, p observed.Project, alive spec.Liveness, d observed.Drift) observed.Answer {
+func Derive(a observed.Agent, p observed.Project, alive spec.Liveness) observed.Answer {
 	var ans observed.Answer
 	switch n := len(a.Records); {
 	case a.BindingErr != nil && n != 1:
@@ -58,7 +58,7 @@ func Derive(a observed.Agent, p observed.Project, alive spec.Liveness, d observe
 	default:
 		ans = noRecord(a)
 	}
-	if d.AdoptedDown && ans.State == contract.StoppedUnexpectedly && a.Binding != nil && a.Binding.Source == state.SourceAdopt {
+	if ans.State == contract.StoppedUnexpectedly && a.Binding != nil && a.Binding.Source == state.SourceAdopt {
 		// Its person ended it, or it ended where they ran it: either way
 		// it is theirs, and the surface says so in the plan's words.
 		ans.Derived = contract.Derived{State: contract.Exited}

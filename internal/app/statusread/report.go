@@ -61,7 +61,6 @@ type Input struct {
 	// effort, as its start passes them.
 	Limits map[string]ContextLimit
 	Words  Words
-	Drift  observed.Drift
 }
 
 // A ContextLimit is an agent's context limit in tokens, the share of it in
@@ -163,7 +162,7 @@ func (r Reader) agent(ctx context.Context, in Input, f facts, m Member) Agent {
 	l := in.Limits[m.Name]
 	s := Agent{Member: m, ContextLimit: l.Tokens, Model: l.Model, Effort: l.Effort}
 	a, project := in.Gathered.Agents[m.Name], in.Gathered.Project
-	ans := observe.Derive(a, project, r.Alive, in.Drift)
+	ans := observe.Derive(a, project, r.Alive)
 	d := ans.Derived
 	s.BoundRuns, s.Several, s.AdoptedDown, s.Gone = ans.BoundRuns, ans.Several, ans.AdoptedDown, ans.Gone
 	s.NoSession = len(a.Records) == 0 && project.Unreadable == 0
@@ -339,12 +338,6 @@ func LastStart(lines []ledger.Line, agent string) time.Time {
 		}
 	}
 	return at
-}
-
-// StatusDrift is status's side of each question it and the view decide
-// apart today (observed.Drift): each is a ticket.
-func StatusDrift() observed.Drift {
-	return observed.Drift{AdoptedDown: true}
 }
 
 // folds is the fleet's index where in carries the round's ledger and the

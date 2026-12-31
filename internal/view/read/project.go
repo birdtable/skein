@@ -411,7 +411,7 @@ func (p *project) derive(ag *agent) contract.Derived {
 	if p.w.r.cfg.Untrusted != nil {
 		in.Untrusted = func() string { return p.w.r.untrusted(p.w.ctx, ag.dir) }
 	}
-	ans := p.w.r.cfg.Observe.Derive(in, p.matched, p.w.runs, observed.Drift{AdoptedDown: true})
+	ans := p.w.r.cfg.Observe.Derive(in, p.matched, p.w.runs)
 	if ans.AdoptedDown {
 		ans.Note = plan.AdoptedDown // its person's to end, in status's words
 	}

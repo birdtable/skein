@@ -75,20 +75,12 @@ func (a *Agent) Listed(l Listing) {
 	}
 }
 
-// Drift is the branches of Derive a caller asks for. Status and the view ask
-// for the same, so they give one answer, which the same-answer test holds.
-type Drift struct {
-	// AdoptedDown is that an adopted agent stopped unexpectedly is its
-	// person's, exited.
-	AdoptedDown bool
-}
-
 // An Answer is an agent's state, and which of Derive's branches gave it.
 type Answer struct {
 	statecontract.Derived
 	// BoundRuns is no record read and a bound session that may still run,
-	// Several more than one record matching, and AdoptedDown the branch of
-	// Drift's field of that name.
+	// Several more than one record matching, and AdoptedDown an adopted
+	// agent that ended with no clean end: its person's, exited.
 	BoundRuns, Several, AdoptedDown bool
 	// Gone is an unknown agent that ran and runs no more: its one record's
 	// process is gone, or it has no record, and its binding names none that
