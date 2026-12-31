@@ -40,16 +40,18 @@ func Derive(a observed.Agent, p observed.Project, alive spec.Liveness, d observe
 			// The record outlived its process and says nothing now: the
 			// ledger does, as it does for an agent with no record, so a
 			// start of the same conversation in flight reads starting
-			// and not stopped.
-			switch {
-			case a.Ran == spec.Yes:
+			// and not stopped. The record is of a run, so a ledger with no
+			// start of it leaves how it ended unknown, never not started.
+			if a.Ran == spec.Yes {
 				f.EndedClean = a.Clean
 				ans.Unended = a.Clean != spec.Yes
-			case d.DeadUnlogged:
-				f.EverRan = a.Ran
 			}
 		}
 		ans.Derived = state.Derive(f)
+		if a.Alive == spec.No && ans.State == contract.Unknown && ans.Why == state.NoWord {
+			ans.Why = "its last session has ended, and " + words.EndUnread(a.LedgerRead, a.LedgerErr)
+			ans.Gone = a.BindingErr == nil && (a.Binding == nil || state.Runs(*a.Binding, alive) == spec.No)
+		}
 		if a.BindingErr != nil {
 			ans.Note = joinNote(ans.Note, "its binding could not be read, so its run, step and account are unread: "+a.BindingErr.Error())
 		}

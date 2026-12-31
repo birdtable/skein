@@ -40,8 +40,7 @@ func TestEachDriftFieldTurnsOnlyItsBranch(t *testing.T) {
 		{"a record unread", observed.Agent{}, observed.Project{Unreadable: 1}, nil, observed.Drift{}, contract.Unknown, "1 session record here", nil},
 		{"ledger ended", observed.Agent{Records: []spec.SessionRead{record}, Alive: spec.No, LedgerRead: true, Ran: spec.Yes, Clean: spec.Yes}, observed.Project{}, nil, observed.Drift{}, contract.Exited, "", func(a observed.Answer) bool { return !a.Unended }},
 		{"ledger unended", observed.Agent{Records: []spec.SessionRead{record}, Alive: spec.No, LedgerRead: true, Ran: spec.Yes, Clean: spec.No}, observed.Project{}, nil, observed.Drift{}, contract.StoppedUnexpectedly, "", func(a observed.Answer) bool { return a.Unended }},
-		{"DeadUnlogged off", observed.Agent{Records: []spec.SessionRead{record}, Alive: spec.No, LedgerRead: true, Ran: spec.No}, observed.Project{}, nil, observed.Drift{}, contract.Unknown, "no live session record", nil},
-		{"DeadUnlogged on", observed.Agent{Records: []spec.SessionRead{record}, Alive: spec.No, LedgerRead: true, Ran: spec.No}, observed.Project{}, nil, observed.Drift{DeadUnlogged: true}, contract.NotStarted, "", nil},
+		{"ledger silent", observed.Agent{Records: []spec.SessionRead{record}, Alive: spec.No, LedgerRead: true, Ran: spec.No}, observed.Project{}, nil, observed.Drift{}, contract.Unknown, "its last session has ended", func(a observed.Answer) bool { return a.Gone }},
 		{"BindingRan off", observed.Agent{Binding: &state.Binding{}, LedgerRead: true, Ran: spec.No}, observed.Project{}, nil, observed.Drift{}, contract.NotStarted, "", nil},
 		{"BindingRan on", observed.Agent{Binding: &state.Binding{}, LedgerRead: true, Ran: spec.No}, observed.Project{}, nil, observed.Drift{BindingRan: true}, contract.Unknown, "", nil},
 		{"AdoptedDown off", observed.Agent{Binding: &state.Binding{Source: state.SourceAdopt}, LedgerRead: true, Ran: spec.Yes, Clean: spec.No}, observed.Project{}, nil, observed.Drift{}, contract.StoppedUnexpectedly, "", func(a observed.Answer) bool { return a.Unended }},
@@ -125,6 +124,57 @@ func TestAGoneReadingIsNoSecondSession(t *testing.T) {
 		}
 		if strings.Join(got, " ") != want {
 			t.Errorf("%s: %v, want %s", agent, got, want)
+		}
+	}
+}
+
+// deadRecord is an agent whose one session record outlived its process.
+func deadRecord() observed.Agent {
+	return observed.Agent{Records: []spec.SessionRead{{Record: spec.Session{PID: 4101, Status: spec.StatusBusy}}}, Alive: spec.No, LedgerRead: true}
+}
+
+// A dead record's agent reads as the ledger says its run ended (B-616).
+//
+// What it costs when this fails: an agent that stood down, or that crashed,
+// reads unknown, and nobody knows which to look at.
+func TestDeadRecord(t *testing.T) {
+	t.Parallel()
+	for clean, want := range map[spec.Tri]contract.State{spec.Yes: contract.Exited, spec.No: contract.StoppedUnexpectedly} {
+		a := deadRecord()
+		a.Ran, a.Clean = spec.Yes, clean
+		if got := Derive(a, observed.Project{}, dead, observed.Drift{}); got.State != want || got.Why != "" || got.Gone {
+			t.Errorf("ended clean %v: %+v, want %s", clean, got, want)
+		}
+	}
+}
+
+// A dead record whose end the ledger does not say is unknown, and says what
+// was not read: no start of it in the history, or the history itself (R5).
+// It is gone, unless its binding is unread or names a process that may run.
+//
+// What it costs when this fails: a guess stands for an end nobody recorded,
+// or the Engine's stop waits on a process that is not there.
+func TestDeadRecordSilentLedger(t *testing.T) {
+	t.Parallel()
+	pid := 4102
+	for _, c := range []struct {
+		name  string
+		set   func(*observed.Agent)
+		alive spec.Liveness
+		why   string
+		gone  bool
+	}{
+		{"no start", func(a *observed.Agent) { a.Ran = spec.No }, dead, "holds no start of it", true},
+		{"the ledger unread", func(a *observed.Agent) { a.LedgerRead, a.LedgerErr = false, errors.New("disk gone") }, dead, "could not be read: disk gone", true},
+		{"the ledger unread, unsaid", func(a *observed.Agent) { a.LedgerRead = false }, dead, "could not be read", true},
+		{"its binding's process may run", func(a *observed.Agent) { a.Ran, a.Binding = spec.No, &state.Binding{PID: &pid} }, runs, "holds no start of it", false},
+		{"its binding unread", func(a *observed.Agent) { a.Ran, a.BindingErr = spec.No, errors.New("skein is not up") }, dead, "holds no start of it", false},
+	} {
+		a := deadRecord()
+		c.set(&a)
+		got := Derive(a, observed.Project{}, c.alive, observed.Drift{})
+		if got.State != contract.Unknown || !strings.HasPrefix(got.Why, "its last session has ended, and the fleet's history") || !strings.Contains(got.Why, c.why) || got.Gone != c.gone {
+			t.Errorf("%s: %+v, want unknown, %q, gone %v", c.name, got, c.why, c.gone)
 		}
 	}
 }

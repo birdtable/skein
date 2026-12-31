@@ -70,7 +70,7 @@ func Gather(ctx context.Context, s Sources, r Roster) Gathered {
 	for _, c := range cands {
 		mine := g.Project.Found[c.Agent]
 		a := observed.Agent{Binding: c.Binding, BindingErr: unbound[c.Agent], Records: mine, Held: stopped[c.Agent],
-			LedgerRead: g.LedgerErr == nil, Hook: HookOf(hooks, mine)}
+			LedgerRead: g.LedgerErr == nil, LedgerErr: g.LedgerErr, Hook: HookOf(hooks, mine)}
 		if a.LedgerRead {
 			a.Ran, a.Clean = ended(c.Agent)
 		}

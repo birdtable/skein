@@ -46,7 +46,7 @@ func init() { //nolint:gochecknoinits // registry: wired once, as cmd/skein wire
 
 // statusDrift is status's side of observed.Drift, as internal/cli/cmd sets
 // it; that package's own same-answer test runs the command.
-var statusDrift = observed.Drift{AdoptedDown: true, DeadUnlogged: true} //nolint:gochecknoglobals // a fixed value the tests read
+var statusDrift = observed.Drift{AdoptedDown: true} //nolint:gochecknoglobals // a fixed value the tests read
 
 type answer struct {
 	state contract.State
@@ -93,9 +93,15 @@ func TestStatusAndTheViewAgree(t *testing.T) { //nolint:paralleltest // serial: 
 			files: map[string]string{"4400.json": record(livePID, "idle")}, ledger: []string{ledger.Started},
 			status: answer{contract.Idle, ""}, view: answer{contract.Idle, ""}},
 		{name: "dead record",
-			files: map[string]string{"4999.json": record(deadPID, "busy")}, pin: "DeadUnlogged",
-			status: answer{contract.NotStarted, ""},
+			files:  map[string]string{"4999.json": record(deadPID, "busy")},
+			status: answer{contract.Unknown, "its last session has ended, and " + noStart},
 			view:   answer{contract.Unknown, "its last session has ended, and " + noStart}},
+		{name: "dead record, its run ended clean", // B-616
+			files: map[string]string{"4999.json": record(deadPID, "busy")}, ledger: []string{ledger.Started, ledger.Closed},
+			status: answer{contract.Exited, ""}, view: answer{contract.Exited, ""}},
+		{name: "dead record, its run never closed",
+			files: map[string]string{"4999.json": record(deadPID, "busy")}, ledger: []string{ledger.Started},
+			status: answer{contract.StoppedUnexpectedly, ""}, view: answer{contract.StoppedUnexpectedly, ""}},
 		{name: "bound with no record, running",
 			pid:    livePID,
 			status: answer{contract.Unknown, "no session record was read, and its bound session 55555555 may still run as pid 4400"},

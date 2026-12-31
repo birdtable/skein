@@ -63,12 +63,12 @@ func unreadState(o plan.Observed) bool {
 }
 
 // mayRun is whether an agent has a session, or may: one that can't be
-// read counts, never as none (R5).
+// read counts, never as none (R5), but for one whose process is gone.
 func mayRun(o plan.Observed) bool {
 	if o.Launching || o.BoundRuns || len(o.Holding) > 0 {
 		return true
 	}
-	return !o.Dead && (o.Held || o.State.Running() || unreadState(o))
+	return !o.Dead && (o.Held || o.State.Running() || unreadState(o) && !o.Gone)
 }
 
 // agentsRunning is each of fleets that has an agent that may run, and apart

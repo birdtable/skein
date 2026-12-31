@@ -144,11 +144,13 @@ func (r *StatusReport) everRan(ctx context.Context, d paths.Dirs) func(agent str
 
 // needsEngine is whether anything in r needs the Engine up: an agent that
 // runs, one queued, one that fell, which it starts again, or one whose
-// state could not be read, which may be any of these.
+// state could not be read, which may be any of these. One unknown for how
+// its last session ended alone runs nothing, so it needs no Engine, unless
+// the Engine being down is what kept that unread: then it may have fallen.
 func (r *StatusReport) needsEngine() bool {
 	return slices.ContainsFunc(r.Agents, func(a AgentStatus) bool {
 		s := contract.State(a.State)
-		return s.Running() || s == contract.Queued || s == contract.StoppedUnexpectedly || s == contract.Unknown
+		return s.Running() || s == contract.Queued || s == contract.StoppedUnexpectedly || s == contract.Unknown && (!a.gone || a.ledgerDown)
 	})
 }
 
