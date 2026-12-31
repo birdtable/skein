@@ -46,6 +46,16 @@ var untrusted = func(ctx context.Context, d paths.Dirs, dir string) string { //n
 // candidates are f's agents as state.Match takes them, each with its folder
 // and binding, and the agents whose binding could not be read, with why.
 func candidates(ctx context.Context, d paths.Dirs, f *roster.Formation) ([]contract.Candidate, map[string]string) {
+	cands, errs := observe.Candidates(bound.Cached(ctx, d, f.Project), bound.Read, d, f.Project, rosterMembers(d, f))
+	unbound := make(map[string]string, len(errs))
+	for a, err := range errs {
+		unbound[a] = err.Error()
+	}
+	return cands, unbound
+}
+
+// rosterMembers are f's agents, each with its folder where it has one.
+func rosterMembers(d paths.Dirs, f *roster.Formation) []observed.Member {
 	members := make([]observed.Member, 0, len(f.Agents))
 	for _, a := range f.Agents {
 		m := observed.Member{Name: a.Name}
@@ -54,12 +64,7 @@ func candidates(ctx context.Context, d paths.Dirs, f *roster.Formation) ([]contr
 		}
 		members = append(members, m)
 	}
-	cands, errs := observe.Candidates(bound.Cached(ctx, d, f.Project), bound.Read, d, f.Project, members)
-	unbound := make(map[string]string, len(errs))
-	for a, err := range errs {
-		unbound[a] = err.Error()
-	}
-	return cands, unbound
+	return members
 }
 
 func shortHash(h string) string {
