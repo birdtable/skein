@@ -74,8 +74,19 @@ func replacing(t *testing.T, f *files) (all *databases, replace func() error) {
 // call is a call that uses acme's database from now until free.
 func call(t *testing.T, all *databases) (n int, free func()) {
 	t.Helper()
+	return callIn(t.Context(), t, all)
+}
+
+// writeCall is call by one that writes.
+func writeCall(t *testing.T, all *databases) (n int, free func()) {
+	t.Helper()
+	return callIn(context.WithValue(t.Context(), writesKey{}, true), t, all)
+}
+
+func callIn(ctx context.Context, t *testing.T, all *databases) (n int, free func()) {
+	t.Helper()
 	u := used{}
-	db, err := all.use(context.WithValue(t.Context(), usedKey{}, u), "fleet-acme")
+	db, err := all.use(context.WithValue(ctx, usedKey{}, u), "fleet-acme")
 	if err != nil {
 		t.Error(err)
 		return 0, func() {}
@@ -125,6 +136,11 @@ func TestARestoreWaitsForWhoeverUsesTheDatabase(t *testing.T) {
 		"a call": func(t *testing.T, all *databases) func() {
 			t.Helper()
 			_, free := call(t, all)
+			return free
+		},
+		"a write": func(t *testing.T, all *databases) func() {
+			t.Helper()
+			_, free := writeCall(t, all)
 			return free
 		},
 	} {
@@ -199,6 +215,84 @@ func TestAsksGoOnUntilARestoreHasItsTurn(t *testing.T) {
 			t.Errorf("an ask during the restore is answered from version %d, want the restored one", n)
 		}
 	})
+}
+
+// A write goes on beside a question, an order of upkeep or the scheduled one
+// that has not ended, also while a restore waits for it. It is answered while
+// the other still has the database.
+//
+// What it costs when this fails: each guarded tool call of a fleet waits for
+// as long as a person's question or a backup runs.
+func TestAWriteWaitsForNothingThatRunsLong(t *testing.T) {
+	t.Parallel()
+	for who, use := range map[string]func(*testing.T, *databases) (free func()){
+		"a question": func(t *testing.T, all *databases) func() {
+			t.Helper()
+			_, free := call(t, all)
+			return free
+		},
+		"an order": func(t *testing.T, all *databases) func() {
+			t.Helper()
+			o := &ordered{all: all, name: "fleet-acme", gate: all.gate("fleet-acme")}
+			if _, err := o.Open(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			return o.done
+		},
+		"the scheduled upkeep": func(t *testing.T, all *databases) func() {
+			t.Helper()
+			handed, done := make(chan int), make(chan struct{})
+			go all.whileOpen(all.held, func(h []spec.HeldDatabase) { handed <- len(h); <-done })
+			if n := <-handed; n != 1 {
+				t.Fatalf("it is handed %d databases, want 1", n)
+			}
+			return func() { close(done) }
+		},
+	} {
+		t.Run(who, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				f := &files{}
+				all, replace := replacing(t, f)
+				if err := all.open(t.Context(), "fleet-acme"); err != nil {
+					t.Fatal(err)
+				}
+				var late []chan int
+				write := func(when string) {
+					t.Helper()
+					wrote := make(chan int, 1)
+					go func() {
+						n, free := writeCall(t, all)
+						free()
+						wrote <- n
+					}()
+					synctest.Wait()
+					select {
+					case n := <-wrote:
+						if n != 1 {
+							t.Errorf("%s a write went to version %d, want 1", when, n)
+						}
+					default:
+						t.Errorf("%s a write waits", when)
+						late = append(late, wrote)
+					}
+				}
+				free := use(t, all)
+				write("beside " + who)
+				restored := make(chan error, 1)
+				go func() { restored <- replace() }()
+				waits(t, f, who)
+				write("while a restore waits for " + who)
+				free()
+				if err := <-restored; err != nil {
+					t.Error(err)
+				}
+				for _, wrote := range late {
+					<-wrote
+				}
+			})
+		})
+	}
 }
 
 // While a restore waits for the machine's database, which holds the settings,

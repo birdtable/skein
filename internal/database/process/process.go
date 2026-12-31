@@ -186,12 +186,12 @@ func (c Config) answers(all *databases, stream spec.EngineStream, eng *engine, k
 		}
 		return err
 	}
-	mux.Handle("POST "+spec.DatabaseWritePath+"{"+spec.DatabaseAskName+"}", socket.Writes(open, grant))
-	mux.Handle("POST "+spec.DatabaseSettledPath, socket.Settled(open, grant, func(names []string) {
+	mux.Handle("POST "+spec.DatabaseWritePath+"{"+spec.DatabaseAskName+"}", toWrite(socket.Writes(open, grant)))
+	mux.Handle("POST "+spec.DatabaseSettledPath, toWrite(socket.Settled(open, grant, func(names []string) {
 		if eng.settle(names) {
 			keep()
 		}
-	}))
+	})))
 	mux.Handle("POST "+spec.DatabaseUpkeepPath+"{"+spec.DatabaseAskName+"}", socket.Orders(c.orders(all)))
 	return letGo(mux)
 }
