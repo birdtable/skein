@@ -1,4 +1,0 @@
-kind: Fixed
-body: |-
-  - Fixed: skein-engine no longer asks `skein-database` for the list of fleets, the machine's room, the start queue and the open notices over and over. Each is asked for once, and again only after one of them changed.
-time: 2026-12-31T21:30:00Z

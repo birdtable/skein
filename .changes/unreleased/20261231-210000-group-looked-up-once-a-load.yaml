@@ -1,4 +1,0 @@
-kind: Fixed
-body: |-
-  - Fixed: on Linux, skein looks up your account's group once each time it loads a fleet's config, and no longer again for every file it reads. Each file's owner and mode are checked at every read, as before.
-time: 2026-12-31T21:00:00Z

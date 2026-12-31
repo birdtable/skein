@@ -1,4 +1,0 @@
-kind: Fixed
-body: |-
-  - Fixed: skein-engine no longer asks `skein-database` for the end of the ledger, the hook events and the job runs several times a round. Each is asked for once, and again only after one of them changed.
-time: 2026-12-31T22:00:00Z

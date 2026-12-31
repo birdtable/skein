@@ -78,7 +78,11 @@ Proven with Claude Code 2.1.358. The hosted tests use a stand-in for Claude Code
 - Fixed: after an upgrade into another folder, as Homebrew makes, or after going back a release, the new Engine ends the `skein-database` the release before left running and starts its own. What it had to write waits for that. Where the old one can't be ended, the Engine's log says which process to end.
 - v0.7.1's two fixes are in this release too: tool calls refused in bursts while the Engine was up, and a failed call to the Engine told as a late one.
 - `skein doctor` counts the tool calls the Engine gave no answer to, those whose call failed too, and no longer says of all of them that the answer was late.
-
+- Fixed: on Linux, skein looks up your account's group once each time it loads a fleet's config, and no longer again for every file it reads. Each file's owner and mode are checked at every read, as before.
+- Fixed: skein-engine asks `skein-database` far less while a fleet runs. What the fleet's agents, launches, configs, held notes and holds are is asked once for the whole fleet, and again only after one of them changed.
+- Fixed: skein-engine no longer asks `skein-database` for the list of fleets, the machine's room, the start queue and the open notices over and over. Each is asked for once, and again only after one of them changed.
+- Fixed: a fleet at rest no longer reads its config files again every minute. skein still checks each file's owner and mode, and those of the folders above it, as often as before, and reads the files again when one changes.
+- Fixed: skein-engine no longer asks `skein-database` for the end of the ledger, the hook events and the job runs several times a round. Each is asked for once, and again only after one of them changed.
 ## v0.7.1 (31 December 2026)
 
 A hotfix for v0.7.0: the Engine could refuse a fleet's tool calls in bursts, for minutes at a time, while it was up.
