@@ -20,8 +20,8 @@ import (
 // transaction, if the agent's binding is still the one s was decided over:
 // else it is a *spec.BindingInTheWay with the binding there, and nothing is
 // written. The agent's row goes in with them where s brings one, on its own
-// condition (ChangeAgent). A start already kept is taken in again unchanged and binds
-// nothing.
+// condition (ChangeAgent), and stays as it is where s brings none. A start
+// already kept is taken in again unchanged and binds nothing.
 func (w *Writer) BindSession(ctx context.Context, s spec.SessionBind) error {
 	return w.bindSession(ctx, s, nil)
 }

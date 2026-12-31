@@ -53,6 +53,27 @@ func CheckAppLook(project string, at time.Time) error {
 	return nil
 }
 
+// An AppLookMove moves Project's last look to At, one message with its
+// condition: At is later than the look held, or that one is ahead of the
+// database's clock. An At ahead of that clock counts as its now. The database
+// checks it and writes in one transaction, or refuses with an
+// *AppLookInTheWay and writes nothing.
+type AppLookMove struct {
+	Project string
+	At      time.Time
+}
+
+// An AppLookInTheWay is the refusal of an AppLookMove: Held, the look at
+// Project the database holds, is as late or later.
+type AppLookInTheWay struct {
+	Project string
+	Held    time.Time
+}
+
+func (e *AppLookInTheWay) Error() string {
+	return fmt.Sprintf("%s was looked at since, at %s", e.Project, e.Held.UTC().Format(time.RFC3339))
+}
+
 // NextAppLook is the look to hold after held, at put at now on the keeper's
 // clock, and false where held stands.
 func NextAppLook(held, at, now time.Time) (time.Time, bool) {
