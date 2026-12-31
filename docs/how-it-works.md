@@ -169,7 +169,8 @@ the retry. The tokens are one set, in `kernel/reasons`, with a command's own, wh
 | `engine_down` | nothing holds the Engine's lock | no |
 | `engine_rested` | the same, and its last run stopped by itself since nothing needed it | no |
 | `engine_restarting` | it held its lock, or a planned restart left its mark, and it took no call for the whole 10 s wait | safe |
-| `engine_slow` | it is up and gave no answer in time, or the call to it failed | safe |
+| `engine_slow` | it is up and gave no answer in time | safe |
+| `engine_failed` | the call to it failed, not for time; the refusal names the error | safe |
 | `engine_unread` | no answer, and its lock couldn't be read | safe |
 | `door_mismatch` | it and the hook are of two releases | no |
 | `not_set_up` | the fleet has no database on this machine and was never set up here | no |

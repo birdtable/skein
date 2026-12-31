@@ -47,8 +47,8 @@ type TokenSays struct {
 // CLI and the hook say. Safe to run again is what may come out another way
 // by itself: a start that did not take, an agent that will be idle, a fleet
 // that moved under the plan, a turn another run held, and an Engine slow to
-// answer, restarting, or whose lock could not be read. The rest wait on a
-// person, or on a command of another form.
+// answer, restarting, whose call failed, or whose lock could not be read. The
+// rest wait on a person, or on a command of another form.
 func Tokens() map[reasons.Token]TokenSays {
 	out := map[reasons.Token]TokenSays{
 		reasons.CauseStartFailed:   {RetrySafe, "a start was tried and did not take"},
@@ -64,6 +64,7 @@ func Tokens() map[reasons.Token]TokenSays {
 		reasons.CauseEngineDown:       {RetryNo, "skein's Engine is not running, and a person starts it"},
 		reasons.CauseEngineRested:     {RetryNo, "skein's Engine stopped by itself since nothing needed it, and a person starts it"},
 		reasons.CauseEngineSlow:       {RetrySafe, "skein's Engine runs and did not answer in time"},
+		reasons.CauseEngineFailed:     {RetrySafe, "the call to skein's Engine failed, and the line above names the error"},
 		reasons.CauseEngineRestarting: {RetrySafe, "skein's Engine is restarting and did not answer in the wait, and nothing needs starting"},
 		reasons.CauseEngineUnread:     {RetrySafe, "skein's Engine did not answer, and whether it runs could not be read"},
 		reasons.CauseDoorMismatch:     {RetryNo, "skein and its Engine are of two releases, and a person restarts the Engine"},

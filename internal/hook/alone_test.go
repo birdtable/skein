@@ -138,8 +138,8 @@ func TestAGuardedCallRefusedForNoAnswerNamesItsCause(t *testing.T) { //nolint:pa
 		"plain and down":                    {engine: &asked{err: spec.ErrEngineDown}, code: "engine_down", not: "is running", says: "skein-hook: refused (engine_down). skein's Engine isn't running, so this tool call is refused and nothing ran. Retrying won't help until it's started: tell your lead. A person starts it with: skein engine start\nreason: engine_down · retry: no"},
 		"plain and not set up": {engine: &asked{err: fmt.Errorf("%w: acme was never set up", spec.ErrFleetNotSetUp)}, code: "not_set_up", not: "is running",
 			says: "skein isn't set up for this fleet on this machine. Retrying won't help: tell your lead.\nreason: not_set_up · retry: no"},
-		"no answer": {engine: &asked{err: errors.New("connection reset by peer")}, code: "engine_slow", not: "is running",
-			says: "The Engine didn't answer in time. Try again.\nreason: engine_slow · retry: safe"},
+		"the call failed": {engine: &asked{err: errors.New("skein-engine refused /hook/ask: context canceled\nINTERRUPT Error: Interrupted!")}, code: "engine_failed", not: "in time",
+			says: "The call to skein's Engine failed, so this tool call is refused and nothing ran. Try again; if it keeps failing, tell your lead. The error: skein-engine refused /hook/ask: context canceled INTERRUPT Error: Interrupted!\nreason: engine_failed · retry: safe"},
 	} {
 		x := newFixture(t, "builder-2", "building")
 		x.d.Engine = c.engine

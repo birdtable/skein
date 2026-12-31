@@ -44,6 +44,7 @@ hook refuses for want of the Engine's answer says the line in its refusal.
 | declined | no | exit 6, declined, where no step named the cause |
 | door_mismatch | no | skein and its Engine are of two releases, and a person restarts the Engine |
 | engine_down | no | skein's Engine is not running, and a person starts it |
+| engine_failed | safe | the call to skein's Engine failed, and the line above names the error |
 | engine_restarting | safe | skein's Engine is restarting and did not answer in the wait, and nothing needs starting |
 | engine_rested | no | skein's Engine stopped by itself since nothing needed it, and a person starts it |
 | engine_slow | safe | skein's Engine runs and did not answer in time |
