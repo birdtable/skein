@@ -24,6 +24,10 @@ import (
 // engineOff is why a row only the Engine can read is unread while it is down.
 const engineOff = "the Engine isn't running"
 
+// databaseOff is why a row only skein-database can read is unread while it is
+// down.
+const databaseOff = "skein-database isn't running"
+
 // dataRow is how much skein's databases take together and how old their
 // backup is, the oldest of each one's newest; and its page, a line each. With
 // skein-database down none of it is read until ↵ starts the Engine, which
@@ -32,7 +36,9 @@ func (s *appSource) dataRow(ctx context.Context, now time.Time) tui.MacRow {
 	const name = "Data"
 	rows, err := readSizes(s.d, now) //nolint:contextcheck // readSizes bounds its own wait
 	switch {
-	case errors.Is(err, spec.ErrEngineDown), errors.Is(err, spec.ErrDatabaseDown):
+	case errors.Is(err, spec.ErrDatabaseDown):
+		return tui.MacRow{Name: name, Opens: true, Unread: databaseOff, Starts: true}
+	case errors.Is(err, spec.ErrEngineDown):
 		return tui.MacRow{Name: name, Opens: true, Unread: engineOff, Starts: true}
 	case err != nil:
 		return tui.MacRow{Name: name, Unread: account.Pathless(err)}
