@@ -68,9 +68,7 @@ func (s *Shown) Keep(ctx context.Context, roster []string) error {
 // can't be kept is left out and named in the error, and the rest go. A send
 // that fails keeps nothing, so the next sends it again.
 func (s *Shown) Send(ctx context.Context, now time.Time, told []spec.AgentShown) error {
-	if s.owed == nil {
-		s.owed = map[string]*spec.ShownWork{}
-	}
+	s.Owe(nil)
 	var refused []error
 	var moved, next []spec.AgentShown
 	sends := map[string]bool{}
@@ -106,6 +104,38 @@ func (s *Shown) Send(ctx context.Context, now time.Time, told []spec.AgentShown)
 		s.held[n.Agent] = n
 	}
 	return errors.Join(refused...)
+}
+
+// Owe has the next send tell read, unsaved work by agent.
+func (s *Shown) Owe(read map[string]*spec.ShownWork) {
+	if s.owed == nil {
+		s.owed = map[string]*spec.ShownWork{}
+	}
+	maps.Copy(s.owed, read)
+}
+
+// Work is the unsaved work last read of each agent: its row's, or what is
+// still to be sent, which is all of it where the rows can't be read.
+func (s *Shown) Work(ctx context.Context) map[string]*spec.ShownWork {
+	rows, err := s.Rows.AgentsShown(ctx, s.Project)
+	if err != nil {
+		rows = nil
+	}
+	work := WorkOf(rows)
+	maps.Copy(work, s.owed)
+	return work
+}
+
+// WorkOf is the unsaved work each of rows holds, by agent, with none for an
+// agent whose folder was not read yet.
+func WorkOf(rows []spec.AgentShown) map[string]*spec.ShownWork {
+	work := make(map[string]*spec.ShownWork, len(rows))
+	for _, r := range rows {
+		if r.Work != nil {
+			work[r.Agent] = r.Work
+		}
+	}
+	return work
 }
 
 // Begun sends each agent of turns, by when its turn began, as working. One

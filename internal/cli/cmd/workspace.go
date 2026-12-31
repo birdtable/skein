@@ -85,6 +85,7 @@ func withHost(fl *crew) *crew {
 	h := folderHost{fl}
 	fl.Host, fl.Words, fl.Logins = h, h, h
 	fl.turns = newBegunTurns(fl.Dirs.State, fl.Roster.Project)
+	fl.DownWork = fl.downWork
 	return fl
 }
 

@@ -3,6 +3,7 @@ package loop
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -26,27 +27,10 @@ type liveHost struct {
 
 func (h liveHost) Log() (Log, error) { return h.log, h.err }
 
-// liveStand is a Stand whose builder-2 folder holds a commit no remote does,
-// and whose builder-3 folder could not be read.
-type liveStand struct{ Stand }
-
-func (liveStand) Dir(a plan.Agent) string { return "/agents/" + a.Name }
-func (liveStand) Unsaved(_ context.Context, dir string, _ bool) (string, spec.Settled) {
-	one := 1
-	switch dir {
-	case "/agents/builder-2":
-		return "1 commit not pushed", spec.Settled{Unpushed: &one}
-	case "/agents/builder-3":
-		return "git status could not be read", spec.Settled{}
-	}
-	zero := 0
-	return "", spec.Settled{Dirty: &zero, Unpushed: &zero}
-}
-
-// The live work of a down on-demand agent: a commit its folder holds
-// unpushed, never its ticket. A folder that could not be
-// read is no live work, an agent running or held down by a person is not
-// read, and an unread log or a restart turned off reads nothing.
+// The live work of a down on-demand agent: a commit its folder was last read
+// to hold unpushed, never its ticket. A folder that could not be read, or was
+// not read yet, is no live work; an agent running or held down by a person is
+// not asked about; and an unread log or a restart turned off asks nothing.
 //
 // What it costs when this fails: an agent that crashed mid-ticket stays
 // down until a person looks, or one a person parked starts again.
@@ -62,7 +46,19 @@ func TestTheLiveWorkOfADownAgentIsItsUnsavedWork(t *testing.T) {
 			"running": {Held: true}, "asked": {Ended: plan.EndedAsked},
 		}}
 	}
-	c := &Crew{Agents: agents, Stand: liveStand{}}
+	zero, one := 0, 1
+	var asked []string
+	c := &Crew{Agents: agents, DownWork: func(_ context.Context, down []plan.Agent) map[string]*spec.ShownWork {
+		for _, a := range down {
+			asked = append(asked, a.Name)
+		}
+		return map[string]*spec.ShownWork{
+			"builder-2": {Dirty: &zero, Unpushed: &one, Why: "1 commit not pushed"},
+			"builder-3": {Why: "git status could not be read"},
+			"clean":     {Dirty: &zero, Unpushed: &zero},
+			"running":   {Dirty: &one, Unpushed: &zero, Why: "1 file changed"},
+		}
+	}}
 	w := world()
 	c.observeLive(t.Context(), &w, liveHost{log: liveLog{at: at}})
 	want := map[string]string{"builder-2": "1 commit not pushed"}
@@ -71,6 +67,10 @@ func TestTheLiveWorkOfADownAgentIsItsUnsavedWork(t *testing.T) {
 			t.Errorf("%s: live %q, want %q", a.Name, got, want[a.Name])
 		}
 	}
+	if want := []string{"builder-1", "builder-2", "builder-3", "clean"}; !slices.Equal(asked, want) {
+		t.Errorf("asked for the work of %v, want of the agents down alone: %v", asked, want)
+	}
+	asked = nil
 	if w.Observed["builder-1"].RanAt != at.Add(-time.Hour) {
 		t.Errorf("its last start was not read: %v", w.Observed["builder-1"].RanAt)
 	}
@@ -82,6 +82,9 @@ func TestTheLiveWorkOfADownAgentIsItsUnsavedWork(t *testing.T) {
 			if o.Live != "" {
 				t.Errorf("%s: %s has live work %q", name, n, o.Live)
 			}
+		}
+		if len(asked) != 0 {
+			t.Errorf("%s: asked for the work of %v", name, asked)
 		}
 	}
 }

@@ -41,17 +41,21 @@ type begunTurns struct {
 	// last read their agents, whether or not it read a whole world, which
 	// began waits for; said is what was told of the rows' failures. saved is
 	// whether each agent's unsaved work was read since its last turn's end,
-	// with none for an agent not seen at rest yet (workDue).
+	// with none for an agent not seen at rest yet (workDue). down is how
+	// often the folder of each agent that is down was read since it went
+	// down (downDue), and anew is how many folders this round read.
 	rows  *agentrows.Shown
 	open  map[string]time.Time
 	saved map[string]bool
+	down  map[string]int
+	anew  int
 	said  ui.Told
 }
 
 // newBegunTurns are project's, with no reading yet. They outlive the crew
 // that opened with them (reread), so they hold none.
 func newBegunTurns(state, project string) *begunTurns {
-	b := &begunTurns{told: make(chan struct{}, 1), began: map[string]time.Time{}, open: map[string]time.Time{}, saved: map[string]bool{},
+	b := &begunTurns{told: make(chan struct{}, 1), began: map[string]time.Time{}, open: map[string]time.Time{}, saved: map[string]bool{}, down: map[string]int{},
 		put: func(ctx context.Context, m spec.EngineReadingPut) { putReading(ctx, state, project, m) }}
 	if EngineShown != nil {
 		b.rows = &agentrows.Shown{Rows: EngineShown(state), Project: project}
@@ -72,6 +76,7 @@ func (b *begunTurns) heard(m spec.Moved, at time.Time) {
 		b.began[m.Agent] = at
 		if b.rows != nil {
 			b.open[m.Agent] = at
+			delete(b.down, m.Agent)
 		}
 		select {
 		case b.told <- struct{}{}:
@@ -86,6 +91,10 @@ func (b *begunTurns) heard(m spec.Moved, at time.Time) {
 	}
 }
 
+// workAnew is how many agents' folders one round reads at most, each about
+// seven git programs; the rest are the next rounds'.
+const workAnew = 8
+
 // workDue is whether agent's unsaved work is to be read now, by a round that
 // read it in state, and takes it as read: once after each turn's end, and
 // once for one this worker first sees at rest. A turn that ends while its
@@ -94,11 +103,57 @@ func (b *begunTurns) workDue(agent, state string) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	saved, seen := b.saved[agent]
-	if saved || !seen && state == string(contract.Working) || state == string(contract.NotStarted) {
+	if saved || !seen && state == string(contract.Working) || state == string(contract.NotStarted) || b.anew >= workAnew {
 		return false
 	}
+	b.anew++
 	b.saved[agent] = true
 	return true
+}
+
+// downReads is how often the folder of an agent that is down is read before
+// it stands as unread, where git can't read it.
+const downReads = 3
+
+// downDue is whether the folder of agent, which is down, is still to be read
+// since it went down, as a crash in mid turn sends no turn's end; and whether
+// it is to be read now, which counts as one of its reads (downRead). Its next
+// turn makes it due again. A folder due and not read now has a later round's
+// turn.
+func (b *begunTurns) downDue(agent string) (due, now bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.down[agent] >= downReads && b.saved[agent] {
+		return false, false
+	}
+	if b.anew >= workAnew {
+		return true, false
+	}
+	b.anew++
+	b.down[agent]++
+	b.saved[agent] = true
+	return true, true
+}
+
+// downRead takes the folder of agent as read whole, so it is not read again
+// while agent is down. A turn begun meanwhile leaves it due.
+func (b *begunTurns) downRead(agent string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if _, ok := b.down[agent]; ok {
+		b.down[agent] = downReads
+	}
+}
+
+// workOf is the unsaved work last read of each agent: read, what this round
+// just read, which the round's rows take with them, over what the Engine holds.
+func (b *begunTurns) workOf(ctx context.Context, read map[string]*spec.ShownWork) map[string]*spec.ShownWork {
+	b.putting.Lock()
+	defer b.putting.Unlock()
+	b.rows.Owe(read)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), readingPutWithin)
+	defer cancel()
+	return b.rows.Work(ctx)
 }
 
 // Trigger puts the last reading again for each turn begun, until ctx ends.
@@ -141,6 +196,7 @@ func (b *begunTurns) keep(ctx context.Context, roster []string) error {
 	if len(roster) > 0 {
 		b.mu.Lock()
 		maps.DeleteFunc(b.saved, func(a string, _ bool) bool { return !slices.Contains(roster, a) })
+		maps.DeleteFunc(b.down, func(a string, _ int) bool { return !slices.Contains(roster, a) })
 		b.mu.Unlock()
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), readingPutWithin)
@@ -148,12 +204,14 @@ func (b *begunTurns) keep(ctx context.Context, roster []string) error {
 	return b.rows.Keep(ctx, roster)
 }
 
-// show sends told, what a round begun at from read of its agents. A turn
-// begun after from may be in none of it, so its agent is shown working.
+// show sends told, what a round begun at from read of its agents, and ends
+// that round's count of folders. A turn begun after from may be in none of
+// told, so its agent is shown working.
 func (b *begunTurns) show(ctx context.Context, told []spec.AgentShown, from time.Time) error {
 	b.putting.Lock()
 	defer b.putting.Unlock()
 	b.mu.Lock()
+	b.anew = 0
 	for i, t := range told {
 		at, ok := b.open[t.Agent]
 		switch {
