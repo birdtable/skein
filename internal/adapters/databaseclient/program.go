@@ -87,6 +87,10 @@ func (p *Program) To(name string) Send {
 			path, limit = spec.DatabaseUpkeepPath, 0
 		}
 		err := p.call(ctx, limit, http.MethodPost, path+url.PathEscape(name), m, &a)
+		// A message the program can't read is refused, however often it is sent.
+		if no := (*spec.DatabaseRefusal)(nil); errors.As(err, &no) {
+			return spec.DatabaseAnswer{Refused: no}, nil
+		}
 		return a, err
 	}
 }
@@ -131,6 +135,9 @@ func (p *Program) call(ctx context.Context, limit time.Duration, method, path st
 		var no spec.DatabaseProgramRefusal
 		if json.Unmarshal(b, &no) != nil || no.Error == "" {
 			no.Error = resp.Status
+		}
+		if resp.StatusCode == http.StatusBadRequest {
+			return &spec.DatabaseRefusal{Text: "skein-database refused: " + no.Error}
 		}
 		return fmt.Errorf("skein-database refused: %s", no.Error)
 	}
