@@ -65,10 +65,9 @@ type Crew struct {
 	// the disk floor began to wait there, kept across its rounds, so one wait
 	// asks the Engine's prune for one run.
 	DiskWaits map[string]time.Time
-	// Lived is what was read of each down agent's folder, one record for a
-	// worker's rounds and the Commands it applies (live_kept.go); nil, a
-	// command's own plan, keeps nothing.
-	Lived *LiveKept
+	// DownWork is the unsaved work read of each of down since its last run,
+	// by name: none for one not read since. nil reads nothing.
+	DownWork func(ctx context.Context, down []Down) map[string]*spec.ShownWork
 	// Again reads one agent again just before a park or a stand-down acts
 	// on what the crew read of it (again.go); nil reads nothing again.
 	Again ReadAgain
@@ -132,10 +131,9 @@ type Crew struct {
 
 // AsRound marks c as the crew of the Engine's worker's rounds: they release
 // no stop's hold (Watching), and the ledger lines they write name skein
-// (By), whatever agent the worker's environment names, or none, and they
-// keep what they read of a down agent's folder (Lived).
+// (By), whatever agent the worker's environment names, or none.
 func (c *Crew) AsRound() {
-	c.Watching, c.By, c.Lived = true, plan.BySkein, LiveOf(c.Dirs.State, c.Roster.Project)
+	c.Watching, c.By = true, plan.BySkein
 }
 
 // A RowSender sends a round's sights of its agents to skein-engine, the

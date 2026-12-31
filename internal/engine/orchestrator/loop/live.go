@@ -1,22 +1,29 @@
 package loop
 
 // The work an on-demand agent that went down still holds, which the plan's
-// [sweep] restart reads: what its folder holds unsaved. Neither its ticket
-// nor an open pull request is asked of the forge, a query of the GitHub
-// budget every agent on the machine shares (B-722).
+// [sweep] restart reads: what its folder holds unsaved, as last read. Neither
+// its ticket nor an open pull request is asked of the forge, a query of the
+// GitHub budget every agent on the machine shares (B-722).
 
 import (
 	"context"
-	"maps"
-	"slices"
+	"time"
 
 	"github.com/birdtable/skein/internal/plan"
 )
 
-// observeLive puts on each on-demand agent that is down, and that nothing a
-// person or a lead asked holds down, the live work it still holds. A log
-// that can't be read, or a restart the roster turned off, reads nothing, so
-// nothing restarts (R5).
+// A Down is an on-demand agent that went down, and when its last run began.
+type Down struct {
+	plan.Agent
+	RanAt time.Time
+}
+
+// observeLive puts on each on-demand agent that went down, and that nothing a
+// person or a lead asked holds down, the live work it still holds (DownWork).
+// Only work read as there starts it again. A folder not read is said to be so
+// (LiveUnread), never taken as holding none (R5). An agent with no start on the log never went down. A
+// log that can't be read, or a restart the roster turned off, asks nothing, so
+// nothing restarts.
 func (c *Crew) observeLive(ctx context.Context, w *plan.World, h Host) {
 	if !w.Sweep.Restart {
 		return
@@ -25,36 +32,33 @@ func (c *Crew) observeLive(ctx context.Context, w *plan.World, h Host) {
 	if err != nil {
 		return
 	}
-	var down []plan.Agent
+	var down []Down
 	for _, a := range c.Agents {
 		o := w.Observed[a.Name]
-		if c.mayRevive(a, o) {
-			down = append(down, a)
+		if !c.mayRevive(a, o) {
+			continue
 		}
-	}
-	if len(down) == 0 {
-		return
-	}
-	// the folders read longest ago, those never read first, have this
-	// read's turns (live_kept.go)
-	dirs := map[string]string{}
-	if c.Stand != nil {
-		for _, a := range down {
-			dirs[a.Name] = c.Stand.Dir(a)
-		}
-		at := c.Lived.readAt(slices.Collect(maps.Values(dirs)))
-		slices.SortStableFunc(down, func(a, b plan.Agent) int {
-			return at[dirs[a.Name]].Compare(at[dirs[b.Name]])
-		})
-	}
-	left := liveAnew
-	for _, a := range down {
-		o := w.Observed[a.Name]
 		if o.RanAt.IsZero() {
 			o.RanAt = log.Runs(a.Name).Last
 		}
-		if dir := dirs[a.Name]; dir != "" {
-			o.Live = c.liveIn(ctx, dir, o.RanAt, &left)
+		w.Observed[a.Name] = o
+		if !o.RanAt.IsZero() {
+			down = append(down, Down{Agent: a, RanAt: o.RanAt})
+		}
+	}
+	if len(down) == 0 || c.DownWork == nil {
+		return
+	}
+	work := c.DownWork(ctx, down)
+	for _, a := range down {
+		o := w.Observed[a.Name]
+		switch s := work[a.Name]; {
+		case s == nil:
+			o.LiveUnread = "not read since its last run"
+		case counted(s.Dirty) || counted(s.Unpushed):
+			o.Live = s.Why
+		case s.Dirty == nil || s.Unpushed == nil:
+			o.LiveUnread = s.Why
 		}
 		w.Observed[a.Name] = o
 	}
