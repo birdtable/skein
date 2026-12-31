@@ -47,6 +47,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/nowline"
 	"github.com/birdtable/skein/internal/app/prune"
+	"github.com/birdtable/skein/internal/database/upkeep"
 	dredact "github.com/birdtable/skein/internal/domain/redact"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
@@ -192,6 +193,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		return 1
 	}
 	held := inProcess{databases{dirs: d}, upkeepOf(d, machine)}
+	keeper := &upkeep.Keeper{Sizes: held, Host: machine, Rule: sweepRule(d), Compact: compactRule(d), Say: say} //nolint:contextcheck // the registry bounds its own wait on the Engine
 	defer held.letGo()
 	c := process.Config{
 		Lock:    filepath.Join(d.State, process.LockName),
@@ -230,13 +232,11 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		HookPort:       hookPort(d, say),
 		Down:           ledger.DownLine,
 		Sweep:          sweepRule(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
-		Swept:          ledger.SweptLine,
+		Upkeep:         keeper,
 		Probes:         probes(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
 		ProbeRun:       probe.Runner{}.RunProbe,
 		ProbeLine:      ledger.ProbeLine,
 		Wake:           wakes(skein, own),
-		Compact:        compactRule(d),
-		Compacted:      ledger.CompactedLine,
 		IdleClose:      idleClose,
 		Weigh:          func(ctx context.Context, fleet string) error { return prune.Weigh(ctx, d, fleet, time.Now()) },
 		Notes:          inbox.Bodies{Dirs: d},

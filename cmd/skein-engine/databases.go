@@ -25,7 +25,7 @@ const hasDatabase = true
 type databases struct{ dirs paths.Dirs }
 
 // upkeeper is the care of those databases' files: the process's Copier,
-// Restorer, Exports, Sizer and Filer.
+// Restorer, Exports and Filer, and the upkeep's Sizer.
 type upkeeper = upkeep.Databases
 
 // upkeepOf is the upkeep of the databases under d, on the machine host.
@@ -37,8 +37,8 @@ var _ interface {
 	process.Copier
 	process.Restorer
 	process.Exports
-	process.Sizer
 	process.Filer
+	upkeep.Sizer
 } = inProcess{}
 
 func (b databases) Machine(ctx context.Context) (process.MachineDatabase, error) {

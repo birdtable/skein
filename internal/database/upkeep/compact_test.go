@@ -1,4 +1,4 @@
-package process
+package upkeep
 
 import (
 	"context"
@@ -51,27 +51,22 @@ func TestASweepThatDeletedRowsCompactsTheFile(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			dbs := &chains{opened: &opened{}, lines: map[string][]ledger.Line{}}
+			var lines []ledger.Line
 			var cutoffs []time.Time
 			asked := 0
-			db := compactDB{all: dbs, name: "acme", cutoffs: &cutoffs,
+			db := compactDB{lines: &lines, cutoffs: &cutoffs,
 				swept: []spec.Swept{{Table: "events", Deleted: tc.deleted}}, got: tc.got, err: tc.err, asked: &asked}
 			var said []string
-			f := NewFleets(time.Now)
-			f.dbs["acme"] = db
-			c := Config{Machine: "box", Swept: ledger.SweptLine, Compacted: ledger.CompactedLine,
-				Say: func(format string, a ...any) { said = append(said, format) },
-				Sweep: func(string) (spec.SweepRule, error) {
+			k := &Keeper{Host: "box", Say: func(format string, a ...any) { said = append(said, format) },
+				Rule: func(string) (spec.SweepRule, error) {
 					return spec.SweepRule{KeepDays: 30, From: "machine.toml [store] keep_days", Every: 24 * time.Hour}, nil
 				}}
-			ctx, cancel := context.WithCancel(t.Context())
-			cancel()
-			f.sweeping(ctx, c, time.Now)
+			sweepOnce(t, k, fleetOf(db))
 			if asked != tc.asked {
 				t.Fatalf("compacted %d times, want %d", asked, tc.asked)
 			}
 			var compacted []ledger.Line
-			for _, l := range dbs.lines["acme"] {
+			for _, l := range lines {
 				if l.Action == ledger.Compacted {
 					compacted = append(compacted, l)
 				}
@@ -86,7 +81,7 @@ func TestASweepThatDeletedRowsCompactsTheFile(t *testing.T) {
 				t.Errorf("the ledger says %+v, want a line saying %q", compacted, tc.reason)
 			}
 			if failed := tc.err != nil; failed != (len(said) == 1 && strings.Contains(said[0], "not compacted")) {
-				t.Errorf("the Engine's log says %q", said)
+				t.Errorf("the log says %q", said)
 			}
 		})
 	}
@@ -113,7 +108,7 @@ func (d machineEdges) Compact(context.Context, spec.CompactRule) (spec.Compacted
 }
 
 // The machine's database is compacted after a sweep of its calls deleted
-// rows, a failure said in the Engine's log; a sweep that deleted nothing
+// rows, a failure said in the log; a sweep that deleted nothing
 // compacts nothing.
 //
 // What it costs when this fails: the machine's file, which every fleet's
@@ -134,19 +129,17 @@ func TestASweepOfTheMachinesCallsCompactsItsFile(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			asked := 0
-			f := NewFleets(time.Now)
-			f.machine = machineEdges{deleted: tc.deleted, err: tc.err, asked: &asked}
 			var said []string
-			c := Config{Machine: "box", Say: func(format string, a ...any) { said = append(said, format) },
-				Sweep: func(string) (spec.SweepRule, error) {
+			k := &Keeper{Host: "box", Say: func(format string, a ...any) { said = append(said, format) },
+				Rule: func(string) (spec.SweepRule, error) {
 					return spec.SweepRule{Every: 24 * time.Hour, EdgeOKDays: 30, EdgeFailedDays: 90}, nil
 				}}
-			f.sweepMachine(t.Context(), c, map[string]time.Time{}, time.Now)
+			sweepOnce(t, k, machineOf(machineEdges{deleted: tc.deleted, err: tc.err, asked: &asked}))
 			if asked != tc.asked {
 				t.Fatalf("compacted %d times, want %d", asked, tc.asked)
 			}
 			if len(said) != tc.said || (tc.said == 1 && !strings.Contains(said[0], "not compacted")) {
-				t.Errorf("the Engine's log says %q", said)
+				t.Errorf("the log says %q", said)
 			}
 		})
 	}

@@ -1,6 +1,7 @@
-// Package upkeep is the care of the databases' files: a backup and the newest
-// one, a restore with the gap it leaves in the record, an export, and the
-// bytes each takes on disk.
+// Package upkeep is the care of the databases: a backup and the newest one, a
+// restore with the gap it leaves in the record, an export, and the bytes
+// each takes on disk; and a Keeper's sweep of old rows, size limit,
+// compaction and measures over the databases a program holds open.
 //
 // It imports the store and the ledger's lines and nothing of the Engine,
 // which reaches it through ports of its own that cmd/skein-engine fills.

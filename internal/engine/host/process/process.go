@@ -64,18 +64,13 @@ type Config struct {
 	// every Tick (a minute when 0), so a change takes no restart.
 	Schedule func() (spec.BackupSchedule, error)
 	Tick     time.Duration
+	// Upkeep, when not nil, sweeps, compacts and measures the databases the
+	// engine holds open; nil leaves them as they are.
+	Upkeep Upkeep
 	// Sweep, when not nil, is a fleet's rule for its detail, read again each
-	// Tick: each owned fleet's database is swept once every rule's Every
-	// (sweep.go), Swept writing each table's ledger line, and the long
-	// notes' files of Notes no note needs any more are removed. nil sweeps
-	// nothing.
+	// Tick, by which the long notes' files of Notes no note needs any more
+	// are removed (sweep.go); nil removes none.
 	Sweep func(fleet string) (spec.SweepRule, error)
-	Swept SweptLine
-	// Compact is when a database whose sweep deleted rows is compacted, and
-	// Compacted the ledger line that says what it did or why it did not;
-	// nil Compacted compacts nothing.
-	Compact   spec.CompactRule
-	Compacted CompactedLine
 	// IdleClose is how long a fleet's database goes unused before it is
 	// closed, checked each Tick; the fleet stays owned and its next call
 	// opens it again (idle.go). 0 closes none.
@@ -309,9 +304,12 @@ func Run(ctx context.Context, c Config) (err error) {
 	loops := runWorkers(wctx, c, fl, d) // here, before the door and the jobs below read what it sets in fl
 	left.beside("the fleets' loops", func() { ended <- <-loops })
 	left.beside("the scheduled backup", func() { fl.scheduled(wctx, c, now) })
-	left.beside("the sweep of old rows", func() { fl.sweeping(wctx, c, now) })                // sweep.go
+	if c.Upkeep != nil {
+		left.beside("the sweep of old rows", func() { c.Upkeep.Sweep(wctx, fl) })
+		left.beside("the reading of the databases' sizes", func() { c.Upkeep.Measure(wctx, fl) })
+	}
+	left.beside("the removal of old notes' files", func() { fl.sweepingNotes(wctx, c, now) }) // sweep.go
 	left.beside("the probes", func() { fl.probing(wctx, c, now) })                            // probe.go
-	left.beside("the reading of the databases' sizes", func() { fl.measuring(wctx, c, now) }) // sizes.go
 	left.beside("the close of unused databases", func() { fl.idling(wctx, c, now) })          // idle.go
 	left.beside("the weighing of the agents' folders", func() { fl.weighing(wctx, c) })       // weigh.go
 	left.beside("the take-in of unsent events", func() { fl.takeIn(wctx, c) })                // unsent.go

@@ -33,4 +33,7 @@ func (databases) Fleet(context.Context, string) (process.FleetDatabase, error) {
 // upkeeper keeps no file: a build with no database has none to back up.
 type upkeeper struct{}
 
+// Size is of no file: the engine does not start.
+func (upkeeper) Size(string) (int64, error) { return 0, errNoCgo }
+
 func upkeepOf(paths.Dirs, string) upkeeper { return upkeeper{} }
