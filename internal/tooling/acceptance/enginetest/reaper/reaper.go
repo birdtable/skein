@@ -48,7 +48,7 @@ func Start() (stop func() error, err error) {
 	self := standin.Note(tree.Leader.Pid())
 	return func() error {
 		_, swept := Sweep(folder, self.PID)
-		_, ended := self.End(time.Second)
+		_, ended := endNoted(self, program, self.End, time.Second)
 		_, _ = tree.Leader.Wait() //nolint:errcheck // ended above, or its end said why not
 		return errors.Join(swept, ended)
 	}, nil
@@ -90,13 +90,30 @@ func sweep(folders []string, but int) ([]int, error) {
 		if l.Pid == os.Getpid() || l.Pid == but || len(l.Argv) == 0 || !in(folders, l.Argv[0]) {
 			continue
 		}
-		end, endErr := standin.Note(l.Pid).End(5 * time.Second)
+		n := standin.Note(l.Pid)
+		end, endErr := endNoted(n, l.Argv[0], n.End, 5*time.Second)
 		if len(end.Signalled) > 0 {
 			ended = append(ended, l.Pid)
 		}
 		err = errors.Join(err, endErr)
 	}
 	return ended, err
+}
+
+// endNoted ends n, which runs program, by end. An End can find the process
+// gone since it was looked at, as an Engine's worker goes with its tree: that
+// is no failure where n is gone within grace.
+func endNoted(n standin.Noted, program string, end func(time.Duration) (gp.TreeEnd, error), grace time.Duration) (gp.TreeEnd, error) {
+	done, err := end(grace)
+	if !errors.Is(err, gp.ErrStale) && !errors.Is(err, gp.ErrNoProcess) {
+		return done, err
+	}
+	for until := time.Now().Add(grace); !n.Gone(); time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(until) {
+			return done, fmt.Errorf("pid %d, %s, is still there: %w", n.PID, program, err)
+		}
+	}
+	return done, nil
 }
 
 func in(folders []string, program string) bool {
