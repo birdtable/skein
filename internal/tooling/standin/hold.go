@@ -8,8 +8,9 @@ import (
 
 // holdBound is the longest a hold on a folder runs, longer than any test: a
 // test killed before its cleanup never removes the folder, and the hold is
-// detached, so nothing else ends it.
-var holdBound = 10 * time.Minute //nolint:gochecknoglobals // test seam: the bound's test shortens it
+// detached, so nothing else ends it. The longest is the silent budget's, whose
+// agents stay at their prompt through its setup and a ten-minute window.
+var holdBound = 30 * time.Minute //nolint:gochecknoglobals // test seam: the bound's test shortens it
 
 // SessionHold is whether argv is the process of a stand-in's session (begin):
 // a hold on a folder. It runs on when the program that started it ends, as a

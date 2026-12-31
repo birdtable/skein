@@ -30,6 +30,7 @@
   "rows_per_hour": {
     "ledger": {"limit": 66},
     "content": {"limit": 66},
+    "agent_shown": {"limit": 0, "target": 0},
     "*": {"limit": 0}
   }
 }
