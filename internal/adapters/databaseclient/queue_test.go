@@ -60,7 +60,7 @@ func TestAfterABreakTheUnconfirmedWritesGoFirst(t *testing.T) {
 			t.Fatalf("write %d to a database that is not reached: %v", n+1, err)
 		}
 	}
-	if _, err := write(gone, 4); !errors.Is(err, databaseclient.ErrQueueFull) {
+	if _, err := write(gone, 4); !errors.Is(err, spec.ErrQueueFull) {
 		t.Errorf("a fourth write into a queue of three: %v", err)
 	}
 

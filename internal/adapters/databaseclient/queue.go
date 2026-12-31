@@ -13,9 +13,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/step"
 )
 
-// ErrQueueFull is a write not taken: as many wait as the queue holds.
-var ErrQueueFull = errors.New("too many writes wait for skein-database")
-
 // errStopped is a write whose queue has stopped sending.
 var errStopped = errors.New("the queue of writes has stopped")
 
@@ -93,7 +90,9 @@ func (q *Queue) OnRefused(refused func(SetAside)) { q.refused = refused }
 
 // Send is the Send of a Client. A write is answered once the database has
 // answered it; one whose caller stops waiting stays in the queue and is still
-// sent.
+// sent, but for one kept elsewhere (spec.KeptElsewhere), which leaves with its
+// caller. A full queue takes no write but the deny of an allow it took, so it
+// holds at most twice its most.
 func (q *Queue) Send(ctx context.Context, m spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
 	if !slices.Contains(spec.DatabaseWrites(), m.Name) {
 		defer q.wake()
@@ -106,10 +105,10 @@ func (q *Queue) Send(ctx context.Context, m spec.DatabaseMessage) (spec.Database
 		return replaced(), nil
 	}
 	w.m.Copy = q.known
-	if len(q.waiting) >= q.most {
+	if len(q.waiting) >= q.most && m.Name != "DenyDecision" {
 		q.mu.Unlock()
 		q.wake()
-		return spec.DatabaseAnswer{}, fmt.Errorf("%w: %d", ErrQueueFull, q.most)
+		return spec.DatabaseAnswer{}, fmt.Errorf("%w: %d", spec.ErrQueueFull, q.most)
 	}
 	q.waiting = append(q.waiting, w)
 	down := q.down
@@ -119,18 +118,26 @@ func (q *Queue) Send(ctx context.Context, m spec.DatabaseMessage) (spec.Database
 	case <-w.done:
 		return w.a, nil
 	case <-ctx.Done():
-		if q.leave(w) {
+		if q.leave(ctx, w) {
 			return w.a, nil
 		}
-		return spec.DatabaseAnswer{}, fmt.Errorf("%w: it is queued and will be sent", ctx.Err())
+		return spec.DatabaseAnswer{}, fmt.Errorf("%w: %s", ctx.Err(), after(ctx))
 	case <-q.stopped:
 		return spec.DatabaseAnswer{}, errStopped
 	case <-down:
-		if q.leave(w) {
+		if q.leave(ctx, w) {
 			return w.a, nil
 		}
-		return spec.DatabaseAnswer{}, fmt.Errorf("it is queued and will be sent: %w", q.unreached())
+		return spec.DatabaseAnswer{}, fmt.Errorf("%s: %w", after(ctx), q.unreached())
 	}
+}
+
+// after says what comes of a write once its caller, whose ctx is ctx, leaves.
+func after(ctx context.Context) string {
+	if spec.KeptElsewhere(ctx) {
+		return "it is kept, and sent when it is asked for again"
+	}
+	return "it is queued and will be sent"
 }
 
 // read is Send of a message that writes nothing. What a copy that is known no
@@ -256,8 +263,9 @@ func (q *Queue) wake() {
 }
 
 // leave marks w as one whose caller no longer waits, unless it is answered,
-// which it reports.
-func (q *Queue) leave(w *queued) (answered bool) {
+// which it reports. One kept elsewhere is taken out: a try of it under way may
+// still store it, and then storing it again changes nothing.
+func (q *Queue) leave(ctx context.Context, w *queued) (answered bool) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	select {
@@ -265,6 +273,9 @@ func (q *Queue) leave(w *queued) (answered bool) {
 		return true
 	default:
 		w.left = true
+		if spec.KeptElsewhere(ctx) {
+			q.waiting = slices.DeleteFunc(q.waiting, func(other *queued) bool { return other == w })
+		}
 		return false
 	}
 }
@@ -374,7 +385,7 @@ func (q *Queue) settle(w *queued, sent string, a spec.DatabaseAnswer) (s SetAsid
 	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	if len(q.waiting) == 0 || q.waiting[0] != w { // Reopen has set it aside
+	if len(q.waiting) == 0 || q.waiting[0] != w { // Reopen has set it aside, or it left with its caller
 		return s, false
 	}
 	q.waiting = slices.Delete(q.waiting, 0, 1)

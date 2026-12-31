@@ -107,9 +107,10 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 // stored writes d and waits for it until until ends. An error is an answer not
 // to give, and the hook refuses the call: an allow is then followed by its
 // deny, which nothing waits for, since the allow may still be stored after it.
+// One the queue did not take is never stored, and has none.
 func (f *Fleets) stored(until context.Context, record decisions, d spec.Decision) error {
 	err := record.PutDecision(until, d)
-	late := until.Err() != nil
+	late, untaken := until.Err() != nil, errors.Is(err, spec.ErrQueueFull)
 	switch {
 	case err == nil && !late:
 		return nil
@@ -118,7 +119,7 @@ func (f *Fleets) stored(until context.Context, record decisions, d spec.Decision
 	default:
 		err = fmt.Errorf("the decision was not recorded, so it is not given: %w", err)
 	}
-	if d.Outcome != spec.DecisionAllow {
+	if d.Outcome != spec.DecisionAllow || untaken {
 		return err
 	}
 	d.Outcome, d.Decided = spec.DecisionDeny, f.now()
