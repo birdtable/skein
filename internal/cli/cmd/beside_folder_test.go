@@ -64,7 +64,7 @@ func keptFor(cwd, agent string) string {
 // oldFile writes path, last changed ten days ago.
 func oldFile(t *testing.T, path string) string {
 	t.Helper()
-	putFile(t, path, "x", 0o600)
+	putFile(t, path, "x")
 	at := time.Now().Add(-10 * 24 * time.Hour)
 	if err := os.Chtimes(path, at, at); err != nil {
 		t.Fatal(err)
@@ -82,7 +82,7 @@ func (p *project) addedWorktree(t *testing.T) string {
 	git(t, "", "init", "-q", "-b", "main", main)
 	git(t, main, "config", "user.name", "t")
 	git(t, main, "config", "user.email", "t@example.com")
-	putFile(t, filepath.Join(main, ".gitignore"), "*.local\n", 0o600)
+	putFile(t, filepath.Join(main, ".gitignore"), "*.local\n")
 	git(t, main, "add", ".gitignore")
 	git(t, main, "commit", "-q", "-m", "one")
 	git(t, main, "remote", "add", "origin", origin)
@@ -117,7 +117,7 @@ func TestRemoveKeepsAWorktreeInUse(t *testing.T) { //nolint:paralleltest // seri
 			swap(t, &GitWrite, workspace.GitWrite(gitwrite.Writer{}))
 			sameFolder(t, c.same)
 			ignored := filepath.Join(p.addedWorktree(t), "notes.local")
-			putFile(t, ignored, "x", 0o600)
+			putFile(t, ignored, "x")
 			cwd := p.byHand(t, c.at(p, "builder"))
 			before, err := os.ReadFile(p.file)
 			if err != nil {
@@ -300,7 +300,7 @@ func TestRenameLeavesAWorktreeInUse(t *testing.T) { //nolint:paralleltest // ser
 			sameFolder(t, c.same)
 			dir := p.addedWorktree(t)
 			if c.named {
-				putFile(t, p.file, strings.Replace(oneBuilder, `repo = "me/acme"`, `repo = "me/acme", dir = `+js(dir), 1), 0o600)
+				putFile(t, p.file, strings.Replace(oneBuilder, `repo = "me/acme"`, `repo = "me/acme", dir = `+js(dir), 1))
 			}
 			cwd := ""
 			if c.at != nil {

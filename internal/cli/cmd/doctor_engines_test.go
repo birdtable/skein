@@ -40,8 +40,8 @@ func TestDoctorNamesAnEngineThatIsNotThePersonsOwn(t *testing.T) { //nolint:para
 	if err := held.Note(nil); err != nil {
 		t.Fatal(err)
 	}
-	own := spec.ProcArgs{PID: os.Getpid(), Argv: []string{"/opt/acme/skein-engine"}}
-	other := spec.ProcArgs{PID: os.Getpid() + 1, Argv: []string{"/tmp/case/skein-engine"}}
+	own := spec.ProcArgs{PID: os.Getpid(), Argv: []string{"/box/acme/skein-engine"}}
+	other := spec.ProcArgs{PID: os.Getpid() + 1, Argv: []string{"/box/case/skein-engine"}}
 	says := func(t *testing.T, l engineList) []string {
 		t.Helper()
 		t.Cleanup(spec.RegisterProcesses(l))
@@ -51,7 +51,7 @@ func TestDoctorNamesAnEngineThatIsNotThePersonsOwn(t *testing.T) { //nolint:para
 		t.Errorf("the person's own Engine alone: %q", w)
 	}
 	w := says(t, engineList{lines: []spec.ProcArgs{own, other}})
-	if len(w) != 1 || !strings.Contains(w[0], "/tmp/case/skein-engine") || strings.Contains(w[0], "/opt/acme") {
+	if len(w) != 1 || !strings.Contains(w[0], "/box/case/skein-engine") || strings.Contains(w[0], "/box/acme") {
 		t.Errorf("another Engine beside the person's own: %q", w)
 	}
 	w = says(t, engineList{err: errors.New("the table is closed")})

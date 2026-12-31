@@ -90,7 +90,7 @@ func TestAFleetsWorkerLacksWhatItsStarterHasUnset(t *testing.T) {
 	if out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }); code != 0 || len(handed(t)) != 1 {
 		t.Fatalf("fleet start: exit %d, listed %v\n%s", code, handed(t), out)
 	}
-	env := engine.WorkerEnv([]string{homeVar + "=/the/engine's", "PATH=/bin"}, handed(t)[0], "SKEIN_ENGINE_FLEET")
+	env := engine.WorkerEnv([]string{homeVar + "=/the/engine's", "PATH=/box/bin"}, handed(t)[0], "SKEIN_ENGINE_FLEET")
 	if slices.ContainsFunc(env, func(kv string) bool { return strings.HasPrefix(kv, homeVar+"=") }) {
 		t.Errorf("the worker has the Engine's own %s: %v", homeVar, env)
 	}

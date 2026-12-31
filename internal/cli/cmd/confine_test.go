@@ -25,7 +25,7 @@ func TestTheConfineStepEndsOnEveryAnswerOfItsBlock(t *testing.T) {
 	t.Parallel()
 	for _, err := range []error{errors.New("no block"), spec.ErrNoBlockHere, nil} {
 		var said strings.Builder
-		if code := enterBlock(failedBlock{err: err}, &said, "report", "/bin/x", nil); code == 0 || said.Len() == 0 {
+		if code := enterBlock(failedBlock{err: err}, &said, "report", "/box/x", nil); code == 0 || said.Len() == 0 {
 			t.Errorf("Enter gave %v: exit %d, said %q", err, code, said.String())
 		}
 	}

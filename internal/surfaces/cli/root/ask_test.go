@@ -58,11 +58,12 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 	ownRun(t)
 	dir := t.TempDir()
 	t.Chdir(dir)
-	for _, k := range []string{"XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "LOCALAPPDATA", "HOME", "CLAUDE_CONFIG_DIR", "SKEIN_FAKE_TMUX_DIR", "SKEIN_FAKE_LAUNCHCTL_DIR", "SKEIN_FAKE_SYSTEMCTL_DIR"} {
+	isolate.Folders(t)
+	for _, k := range []string{"CLAUDE_CONFIG_DIR", "SKEIN_FAKE_TMUX_DIR", "SKEIN_FAKE_LAUNCHCTL_DIR", "SKEIN_FAKE_SYSTEMCTL_DIR"} {
 		t.Setenv(k, t.TempDir())
 	}
-	// Windows' home is USERPROFILE. git reaches no github.com: a start's access check asks an empty folder.
-	home := os.Getenv("HOME")
+	// git reaches no github.com: a start's access check asks an empty folder
+	home := isolate.TempDir(t)
 	isolate.Home(t, home)
 	gittest.Rewrite(t, home, filepath.Join(home, "no-remote")+"/", "https://github.com/")
 	if roster != "" {
@@ -75,7 +76,7 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 		}
 		for _, a := range []string{"hub", "builder"} {
 			if r.pushed {
-				// where skein looks, which is not XDG_DATA_HOME on Windows
+				// where skein looks
 				clone, err := d.AgentDir("acme", "", a, "")
 				if err != nil {
 					t.Fatal(err)
@@ -232,9 +233,7 @@ func (f fakeEngine) Fleets(ctx context.Context) (spec.EngineFleets, error) {
 func besideEngine(t *testing.T, dir string) {
 	t.Helper()
 	p := filepath.Join(dir, "skein-engine")
-	if err := os.WriteFile(p, []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	isolate.Script(t, p, "exit 0\n")
 	was, ran := cmd.EngineBeside, cmd.Runnable
 	t.Cleanup(func() { cmd.EngineBeside, cmd.Runnable = was, ran })
 	cmd.EngineBeside = func(string) string { return p }
@@ -495,10 +494,7 @@ func TestThreeCommandsAskYesOrNo(t *testing.T) {
 // test's registry: the package's tests share one otherwise.
 func ownState(t *testing.T) string {
 	t.Helper()
-	state := t.TempDir()
-	t.Setenv("XDG_STATE_HOME", state)
-	t.Setenv("LOCALAPPDATA", state) // where Windows keeps it
-	return state
+	return isolate.Folders(t).State
 }
 
 // pickerAsks runs argv as agent ("" for a person), in a folder with no
