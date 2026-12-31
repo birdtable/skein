@@ -11,8 +11,8 @@ import (
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
-	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/programs"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -37,10 +37,10 @@ const (
 	crashLog = "watch.crash.log"
 )
 
-// beside is the skein program in the folder of exe, the path this program
-// runs from, with exe's extension, as a release puts the two side by side.
+// beside is the skein whose workers this Engine, running from exe, runs: the
+// one a release puts beside it.
 func beside(exe string) string {
-	return filepath.Join(filepath.Dir(exe), names.Tool+filepath.Ext(exe))
+	return programs.Beside(exe, programs.Skein)
 }
 
 // workers is how each owned fleet's worker runs, but for its loop (looped):

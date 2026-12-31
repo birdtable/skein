@@ -14,6 +14,7 @@ import (
 
 	gp "github.com/birdtable/go-proc/proc"
 
+	"github.com/birdtable/skein/internal/kernel/programs"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -95,10 +96,10 @@ func entries(program string) []string {
 // program's entry script on, so that script stands where the program would
 // and node's own flags are dropped; and no line at all otherwise.
 func programLine(argv []string, program string) ([]string, bool) {
-	if isImage(argv[0], program) {
+	if programs.Named(argv[0], program) {
 		return argv, true
 	}
-	if !isImage(argv[0], "node") {
+	if !programs.Named(argv[0], "node") {
 		return nil, false
 	}
 	for i, a := range argv {
@@ -110,10 +111,4 @@ func programLine(argv []string, program string) ([]string, bool) {
 		}
 	}
 	return nil, false
-}
-
-// isImage is whether path, a program's as its command line has it, is
-// program's, in any case.
-func isImage(path, program string) bool {
-	return strings.EqualFold(gp.LocalProgramName(path), program)
 }

@@ -26,6 +26,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/programs"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -43,10 +44,7 @@ var skeinPath = func() string {
 	if err != nil {
 		return names.Tool
 	}
-	if r, err := filepath.EvalSymlinks(p); err == nil {
-		return r
-	}
-	return p
+	return resolved(p)
 }
 
 // ensurePlugin writes skein's plugin (the runtime's files for hook.Plugin) where any
@@ -107,8 +105,8 @@ func writePlugin(dir string, s spec.PluginSpec) error {
 // and runtime's settings set now, without which a fleet on a private tmux
 // sees none of its agents. A profile's AWS_PROFILE stays the shell's.
 func launchdEnv(d paths.Dirs) map[string]string {
-	env := engine.Env(d.Home, os.Environ(), carriedVars()...)                                              //nolint:forbidigo // a fleet's worker takes this shell's settings, as its own unit did
-	env["PATH"] = launchd().UnitPath(skeinPath(), os.Getenv("PATH"), spec.Wired.Runtime("").Env.Program()) //nolint:forbidigo // as above
+	env := engine.Env(d.Home, os.Environ(), carriedVars()...)                                                              //nolint:forbidigo // a fleet's worker takes this shell's settings, as its own unit did
+	env["PATH"] = launchd().UnitPath(programs.Typed(skeinPath()), os.Getenv("PATH"), spec.Wired.Runtime("").Env.Program()) //nolint:forbidigo // as above
 	return env
 }
 
