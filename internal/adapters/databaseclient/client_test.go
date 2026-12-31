@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -15,8 +16,12 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// names are every message there is.
-func names() []string { return append(spec.DatabaseReads(), spec.DatabaseWrites()...) }
+// names are every message there is that skein-database answers with what it
+// did: it stops and is replaced by no message yet.
+func names() []string {
+	return slices.DeleteFunc(slices.Concat(spec.DatabaseReads(), spec.DatabaseWrites(), spec.DatabaseUpkeep()),
+		func(name string) bool { return name == "Stop" || name == "Upgrade" })
+}
 
 // Every message has its method, which sends each argument whole and hands
 // each result back whole.
