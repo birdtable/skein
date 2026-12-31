@@ -3,6 +3,8 @@
 package store
 
 import (
+	"context"
+	"database/sql"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -17,6 +19,12 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
+
+// openThrough opens the database at path as a skein whose steps are all does.
+func openThrough(t *testing.T, path string, all []migrate.Step) (*sql.DB, *preparing, error) {
+	t.Helper()
+	return openStepped(t.Context(), path, spec.FleetShare(), len(all), func(ctx context.Context, db *sql.DB) error { return stepThrough(ctx, db, all) })
+}
 
 // olderAt is the record version older leaves a database at.
 const olderAt = 3
@@ -36,7 +44,7 @@ func older(t *testing.T, o opener, d paths.Dirs) (string, []migrate.Step) {
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	db, hot, err := openLive(t.Context(), p, spec.FleetShare(), o.sc, all[:olderAt])
+	db, hot, err := openThrough(t, p, all[:olderAt])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,11 +121,11 @@ func TestAStepThatFailsPutsTheDatabaseBack(t *testing.T) {
 			d := paths.Dirs{State: isolate.TempDir(t)}
 			p, all := older(t, o, d)
 			bad := append(slices.Clone(all), migrate.Step{Version: len(all) + 1, Statements: []string{"ALTER TABLE no_such_table ADD COLUMN a BIGINT"}})
-			_, _, err := openLive(t.Context(), p, spec.FleetShare(), o.sc, bad)
+			_, _, err := openThrough(t, p, bad)
 			if err == nil || !strings.Contains(err.Error(), "put back as it was") || !strings.Contains(err.Error(), "step "+strconv.Itoa(len(bad))) {
 				t.Fatalf("the open says %v, want the step that failed and that the database was put back", err)
 			}
-			db, hot, err := openLive(t.Context(), p, spec.FleetShare(), o.sc, all[:olderAt])
+			db, hot, err := openThrough(t, p, all[:olderAt])
 			if err != nil {
 				t.Fatalf("the older skein does not open it: %v", err)
 			}
@@ -141,7 +149,7 @@ func TestNoStepIsMadeWithoutACopy(t *testing.T) {
 	if err := os.MkdirAll(inTheWay, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := openLive(t.Context(), p, spec.FleetShare(), o.sc, all); err == nil || !strings.Contains(err.Error(), "could not be copied") {
+	if _, _, err := openThrough(t, p, all); err == nil || !strings.Contains(err.Error(), "could not be copied") {
 		t.Fatalf("the open says %v, want that it could not be copied", err)
 	}
 	if v := numberAt(t, p, "SELECT max(version) FROM "+migrate.Table); v != 3 {
@@ -187,13 +195,13 @@ func TestTheCopyJustMadeStaysBesideHigherOnes(t *testing.T) {
 				}
 			}
 			bad := append(slices.Clone(all), migrate.Step{Version: len(all) + 1, Statements: []string{"ALTER TABLE no_such_table ADD COLUMN a BIGINT"}})
-			if _, _, err := openLive(t.Context(), p, spec.FleetShare(), o.sc, bad); err == nil || !strings.Contains(err.Error(), "put back as it was") {
+			if _, _, err := openThrough(t, p, bad); err == nil || !strings.Contains(err.Error(), "put back as it was") {
 				t.Fatalf("the open says %v, want that the database was put back", err)
 			}
 			if n := numberAt(t, p, o.count); n != 1 {
 				t.Errorf("it holds %d of the older skein's row, want 1", n)
 			}
-			db, hot, err := openLive(t.Context(), p, spec.FleetShare(), o.sc, all)
+			db, hot, err := openThrough(t, p, all)
 			if err != nil {
 				t.Fatal(err)
 			}

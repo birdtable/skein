@@ -24,13 +24,23 @@ import (
 // was stepped, before the record version the copy is at.
 const beforeStep = ".before-step-"
 
-// openLive opens the database at path on share, stepped through all, the steps
-// of sc. One already there that has a step to take is copied whole beside
+// openLive opens the database at path on share, stepped to the record's
+// version of sc (openStepped, makeLive).
+func openLive(ctx context.Context, path string, share spec.DatabaseShare, sc scope) (*sql.DB, *preparing, error) {
+	all, err := steps(sc)
+	if err != nil {
+		return nil, nil, err
+	}
+	return openStepped(ctx, path, share, len(all), func(ctx context.Context, db *sql.DB) error { return makeLive(ctx, db, sc) })
+}
+
+// openStepped opens the database at path on share, stepped to version last by
+// step. One already there that has a step to take is copied whole beside
 // itself first, while closed: with no copy no step is made, and where a step
 // fails the copy takes the database's place again, so the skein that wrote it
 // still opens it.
-func openLive(ctx context.Context, path string, share spec.DatabaseShare, sc scope, all []migrate.Step) (*sql.DB, *preparing, error) {
-	kept, err := keptFirst(ctx, path, share, len(all))
+func openStepped(ctx context.Context, path string, share spec.DatabaseShare, last int, step func(context.Context, *sql.DB) error) (*sql.DB, *preparing, error) {
+	kept, err := keptFirst(ctx, path, share, last)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -38,7 +48,7 @@ func openLive(ctx context.Context, path string, share spec.DatabaseShare, sc sco
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := makeLive(ctx, db, sc, all); err != nil {
+	if err := step(ctx, db); err != nil {
 		if kept == "" {
 			return nil, nil, errors.Join(err, db.Close())
 		}
