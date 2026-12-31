@@ -38,7 +38,7 @@ func TestRemoveRetiresOnlyACleanPushedWorktreeSkeinAdded(t *testing.T) {
 			t.Fatalf("add %s: exit %d:\n%s", a, r.Code, r.Out())
 		}
 	}
-	home := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy")
+	home := filepath.Join(env[clitest.VarData], "skein", "tidy")
 	agents, main := filepath.Join(home, "agents"), filepath.Join(home, "repos", "me", "tidy")
 	clitest.Pushed(t, main)
 	for _, a := range []string{"clean", "dirty", "ahead"} {

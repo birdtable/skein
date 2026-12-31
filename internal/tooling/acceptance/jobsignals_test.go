@@ -35,7 +35,7 @@ func TestAJobSignalsOnlyItsOwnProcesses(t *testing.T) {
 		t.Skip("inside a confined skein job, where every process this test starts shares one block; a run outside skein job holds it") //nolint:forbidigo // tests.admission.5: skein's own marker says it, never a command that failed
 	}
 	_, env, _ := grown(t)
-	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
+	mt := filepath.Join(env[clitest.VarConfig], "skein", "machine.toml")
 	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
 	_ = os.WriteFile(mt, enginetest.Machine("[jobs.tests]\nslots = 1\n\n[jobs.inner]\nslots = 1\n\n[jobs.restart]\nslots = 1\nsignals_outside = true\n"), 0o600)
 	_, err := sandbox.CheckSignals() // sets and starts nothing

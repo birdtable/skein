@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // Through the binary: an ordinary prompt, skein's brief and a
@@ -35,7 +36,7 @@ func TestAnAgentsNoteAndParkWaitWhileTheOperatorIsFocusedOnTheBuilder(t *testing
 	if err := os.WriteFile(roster, []byte(onDemand), 0o600); err != nil || onDemand == string(b) {
 		t.Fatalf("the roster init wrote:\n%s", b)
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
+	pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}

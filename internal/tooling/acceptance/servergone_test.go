@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // #199, e2e: skein starts an agent that sits at Claude's trust dialog, so
@@ -22,7 +24,7 @@ func TestAnAgentAtTheDialogIsStartedAgainWhenItsServerGoes(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
+	pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -30,7 +32,7 @@ func TestAnAgentAtTheDialogIsStartedAgainWhenItsServerGoes(t *testing.T) {
 		t.Fatalf("up: exit %d:\n%s", r.Code, r.Out())
 	}
 	// At the dialog: Claude trusts no folder and lists no session.
-	for _, home := range []string{env["CLAUDE_CONFIG_DIR"], env["HOME"]} {
+	for _, home := range []string{env["CLAUDE_CONFIG_DIR"], env[clitest.VarHome]} {
 		if home == "" {
 			continue
 		}

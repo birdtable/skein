@@ -250,12 +250,12 @@ func quietFleet(t *testing.T, engineProgram string) quietMachine {
 	dir, env, run := unkeptFleetMachine(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
 	defer cancel()
-	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in the state folder, held to a socket path's length
+	env[clitest.VarState] = testkit.ShortDir(t) // the Engine's socket is in the state folder, held to a socket path's length
 	engine, client := engineUp(ctx, t, engineProgram, dir, env)
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
+	agents := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "builder-1"))
 	for i := 2; i <= silentAgents; i++ {
 		name := fmt.Sprintf("builder-%d", i)
@@ -284,7 +284,7 @@ func quietFleet(t *testing.T, engineProgram string) quietMachine {
 	home := clitest.Home(t)
 	rows := func(ctx context.Context) (map[string]int64, error) {
 		d, err := dirs.ReadHere(func(k string) string {
-			if k == "HOME" {
+			if k == clitest.VarHome {
 				return home
 			}
 			return env[k]

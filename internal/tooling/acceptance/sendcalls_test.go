@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
@@ -35,7 +36,7 @@ func TestASendReadsItsHeldNotesTicketsInOneCall(t *testing.T) {
 	if err := os.WriteFile(roster, []byte(onDemand), 0o600); err != nil || onDemand == string(b) {
 		t.Fatalf("the roster init wrote:\n%s", b)
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
+	pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -88,7 +89,7 @@ const sendAsks = 14
 func TestAPostedSendAsksTheEngineAFewTimesInAll(t *testing.T) {
 	t.Parallel()
 	run, env, _ := keptFleet(t)
-	if err := os.WriteFile(filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml"), []byte("disk.available = \"900000G\"\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(env[clitest.VarConfig], "skein", "machine.toml"), []byte("disk.available = \"900000G\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	posted(t, run("agent", "send", "builder-1", "the first"))

@@ -20,6 +20,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -103,7 +104,7 @@ func newerSaid(said string) bool {
 func newerFleetDatabase(t *testing.T, dir string, env map[string]string) string {
 	t.Helper()
 	at := maps.Clone(env)
-	at["XDG_STATE_HOME"], at["XDG_CONFIG_HOME"] = testkit.ShortDir(t), testkit.ShortDir(t)
+	at[clitest.VarState], at[clitest.VarConfig] = testkit.ShortDir(t), testkit.ShortDir(t)
 	release := isolate.TempDir(t) // the newer Engine, with its worker beside it
 	engine := enginetest.Program.X(stepsBuilt, "4").Install(t, release, "skein-engine")
 	skeinProgram.Install(t, release, "skein")

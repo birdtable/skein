@@ -37,7 +37,7 @@ func TestTheEngineLooksAfterAFleetUntilItsLastStop(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--agents", "3"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
+	agents := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents")
 	for _, a := range []string{"lead", "builder-1", "e2e"} {
 		pushed(t, filepath.Join(agents, a))
 	}
@@ -45,7 +45,7 @@ func TestTheEngineLooksAfterAFleetUntilItsLastStop(t *testing.T) {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	starts := func() int { return strings.Count(calls(t, env), "new-session") }
-	log := func() string { return readFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "watch.log")) }
+	log := func() string { return readFile(filepath.Join(env[clitest.VarState], "skein", "tidy", "watch.log")) }
 
 	r := run("agent", "start", "lead")
 	if r.Code != 0 || !strings.Contains(r.Out(), "only lead was asked for; left off: ") || !ownsTidy(t, env) {

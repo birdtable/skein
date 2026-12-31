@@ -36,10 +36,10 @@ func TestTrustNoDamageStartStop(t *testing.T) {
 		t.Fatalf("add hub: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(agents, "hub"))
-	if err := os.MkdirAll(filepath.Join(env["XDG_CONFIG_HOME"], "skein"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(env[clitest.VarConfig], "skein"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml"), enginetest.Machine("cap = 1\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(env[clitest.VarConfig], "skein", "machine.toml"), enginetest.Machine("cap = 1\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	const (
