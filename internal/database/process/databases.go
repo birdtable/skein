@@ -22,6 +22,11 @@ type Opener interface {
 	Open(ctx context.Context, name string) (io.Closer, error)
 }
 
+// A Maker is an Opener that also makes a fleet's database where there is none.
+type Maker interface {
+	Make(ctx context.Context, name string) (io.Closer, error)
+}
+
 // databases are those asked for so far. Each opens once, however many ask at
 // once, on the process's own context, so an asker that gives up ends no open;
 // one that did not open is opened again at the next ask.
@@ -85,7 +90,26 @@ func (d *databases) projects() []string {
 
 // open answers once name is open, or why it is not.
 func (d *databases) open(ctx context.Context, name string) error {
-	one, err := d.opening(name)
+	return d.openWith(ctx, name, d.opener.Open)
+}
+
+// make is open, name made first where there is none.
+func (d *databases) make(ctx context.Context, name string) error {
+	m, ok := d.opener.(Maker)
+	if !ok {
+		return ErrNoDatabase
+	}
+	for {
+		err := d.openWith(ctx, name, m.Make)
+		// An open under way that makes none was joined: it has ended.
+		if !errors.Is(err, ErrNoDatabase) || ctx.Err() != nil {
+			return err
+		}
+	}
+}
+
+func (d *databases) openWith(ctx context.Context, name string, how func(context.Context, string) (io.Closer, error)) error {
+	one, err := d.opening(name, how)
 	if err != nil {
 		return err
 	}
@@ -132,7 +156,7 @@ func (d *databases) order(ctx context.Context) (_ context.Context, done func(), 
 
 // opening is name's database, its open begun where it is not open and none
 // is under way.
-func (d *databases) opening(name string) (*database, error) {
+func (d *databases) opening(name string, how func(context.Context, string) (io.Closer, error)) (*database, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.ending {
@@ -150,7 +174,7 @@ func (d *databases) opening(name string) (*database, error) {
 	release := d.hold()
 	d.opens.Go(func() {
 		defer release()
-		db, err := d.opener.Open(d.ctx, name)
+		db, err := how(d.ctx, name)
 		if a, ok := db.(announcer); ok && err == nil { // before any write is handed to it
 			a.Announce(func(moved []spec.Moved) { d.moved(projectOf(name), moved) })
 		}
