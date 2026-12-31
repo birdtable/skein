@@ -71,7 +71,7 @@ func ProgramAt(program string, runnable func(string) bool) (string, error) {
 	case runnable == nil:
 		return program, fmt.Errorf("whether %s is at %s could not be read", Program, program)
 	case !runnable(program):
-		return program, fmt.Errorf("%w: %s is not at %s, beside this skein, where the Engine's unit runs it from; a release carries both, and go install gives skein alone",
+		return program, fmt.Errorf("%w: %s is not at %s, beside this skein, where the Engine's unit runs it from; a release carries both, so unpack its archive again in the folder you run skein from; go install gives skein alone",
 			ErrNoProgram, Program, program)
 	}
 	return program, nil
@@ -132,7 +132,7 @@ func Unit(svc spec.Service, state string, at Programs, env map[string]string, re
 		return "", spec.ServiceUnit{}, errors.New("skein's state folder is not known, where the Engine logs")
 	}
 	dir := filepath.Join(state, names.Engine)
-	env["PATH"] = svc.UnitPath(programs.Typed(at.Skein), at.GitFolder)
+	env["PATH"] = svc.UnitPath(programs.Typed(at.Skein, programs.Skein), at.GitFolder)
 	env[spec.EngineServiceEnv] = "1"
 	env[spec.EngineDayLogEnv] = "1"
 	return path, spec.ServiceUnit{Label: label, Skein: at.Engine, Dir: dir, Log: filepath.Join(dir, spec.EnginePanicFile), Env: env,

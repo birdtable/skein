@@ -1000,6 +1000,7 @@ tasks:
   # into each archive and package; engine is go-release's word for a program built so. Linux's is fully static, so the packages depend on no glibc or
   # libstdc++; darwin's asks for macOS 15.0 or later, set here and not by the runner's own version.
   # The release links Linux's in release.yml's engine-image: on arm64 not every libc.a can (there).
+  # Darwin's is named as Skein.app holds it, Skein Database.
   # -trimpath, -s -w and the commit's own stamp make a build of the same tree the same bytes, which
   # the release's rebuild holds it to.
   release-engine:
@@ -1014,7 +1015,7 @@ tasks:
           CGO_ENABLED=1 GOOS={{.OS_}} GOARCH={{.ARCH_}}{{if eq .OS_ "darwin"}} MACOSX_DEPLOYMENT_TARGET=15.0
           CC="clang -arch {{if eq .ARCH_ "amd64"}}x86_64{{else}}arm64{{end}}"{{end}}
           go build -trimpath -ldflags "-s -w{{if eq .OS_ "linux"}} -linkmode external -extldflags -static{{end}}"
-          -o .tools/engine/{{.TARGET}}/skein-database ./cmd/skein-database
+          -o ".tools/engine/{{.TARGET}}/{{if eq .OS_ "darwin"}}Skein Database{{else}}skein-database{{end}}" ./cmd/skein-database
 
   # What skein-database's table of addresses (the GOT) holds, against what the libraries it was linked
   # from reach: run where release-engine linked it, since it reads that C compiler's own libraries.
@@ -1068,7 +1069,7 @@ tasks:
     cmds: ['{{.G}} mtime {{.AT}} LICENSE .tools/engine']
 
   # Every archive in dist carries skein-engine, which GoReleaser built, and skein-database, which the
-  # engine jobs did, beside skein, every .deb and .rpm puts them in /usr/bin, and each Linux one is
+  # engine jobs did, beside skein, a Mac's in Skein.app with its name, icon and identifier, every .deb and .rpm puts them in /usr/bin, and each Linux one is
   # statically linked (gate carries, which reads the files and starts nothing).
   release-carries:
     desc: Every archive and Linux package in dist carries skein-engine and skein-database, and Linux's are statically linked

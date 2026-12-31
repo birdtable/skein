@@ -228,6 +228,11 @@ is not a task of the Taskfile (`TestTheLongRunsAreTargets`).
   `CHANGELOG.md`, `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES`. The last is the licence text of
   every module the three binaries link, and DuckDB's own licence files, for DuckDB's library and
   what it holds of other fleets (`tools/notices-duckdb.txt`).
+- A macOS archive holds the three programs in `skein-app/Skein.app/Contents/MacOS`, as `Skein`,
+  `Skein Engine` and `Skein Database`, the names the system shows for them, with the app's
+  `Info.plist` and icon from `packaging/darwin`. `skein`, `skein-engine` and `skein-database` are
+  links to them. `task release-carries` reads the names, the identifier, the icon and the links in each built archive.
+  The app is laid out as a signed one is, so a signature adds its own files and moves none.
 - `skein-database` is built with cgo, and on macOS it needs macOS 15.0 or later.
   On Linux every program is statically linked and needs no glibc or C++ library of a given version.
 - A `.deb` and an `.rpm` for each Linux arch: `skein_<version>_linux_amd64.deb`,
@@ -254,3 +259,21 @@ shasum -a 256 -c --ignore-missing checksums.txt   # sha256sum on Linux; must say
 ```
 
 The README's install section shows the whole download, check and install.
+
+## Putting the programs in place by a script
+
+A script that updates a machine without the README's `tar` line puts these in one folder, `skein`
+last, then a person runs `skein engine restart` there:
+
+- **From a macOS archive:** `skein-app` whole, then the links `skein-database`, `skein-engine` and
+  `skein`, as links (`cp -R` keeps them, plain `cp` does not). Take an earlier `skein-app` away
+  first: `mv` does not replace a folder that holds files. A link whose `skein-app` is missing starts nothing.
+- **Plain programs** (`task candidate`, a Linux archive): `skein-database`, `skein-engine`, `skein`.
+  Copy each to a new name beside its place and `mv` it over. Never `cp` onto the name itself: on a
+  Mac that name can be a link, and `cp` writes through it into the program that runs. They run from any folder; a
+  Mac shows them by their file names.
+
+Either way over the other works. The Engine that runs ends once its program is replaced, and its
+login item starts the new one. `skein engine restart` writes the login item again where it names the
+Engine by the other layout's path, and removes the one an early release wrote for `skein view`.
+On the way back to v0.7, `skein engine stop --back-to` first gives the login item its plain path again.

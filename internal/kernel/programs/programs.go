@@ -7,7 +7,6 @@
 package programs
 
 import (
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -82,17 +81,29 @@ func Real(path string) string {
 	return to
 }
 
-// Typed is the file a person's command starts skein by, skein being its
-// program's full path: the link beside the app a release puts there, else
-// the program itself.
-func Typed(skein string) string {
-	dir := filepath.Dir(skein)
-	if !isApp(dir) {
-		return skein
+// Folder is the folder a release was unpacked in, by path, one of its
+// programs: the one the program is in, and for a program in an app the one
+// the app's own folder is in. The program need not be there any more.
+func Folder(path string) string {
+	dir := filepath.Dir(path)
+	if app := filepath.Dir(filepath.Dir(dir)); filepath.Ext(app) == ".app" { // skein-app/<name>.app/Contents/MacOS
+		return filepath.Dir(filepath.Dir(app))
 	}
-	link := filepath.Join(dir, "..", "..", "..", proc.LocalFileName(names.Tool)) // out of <name>.app/Contents/MacOS
-	if to, err := filepath.EvalSymlinks(link); err != nil || Real(to) != Real(skein) {
-		return skein
+	return dir
+}
+
+// Typed is the plain name's file that starts p, one of skein's programs by
+// its full path in an app: the link a release puts in the folder a person
+// types skein from, beside the one the app is in. It is path itself where no
+// such link leads to it. What is to outlive a release is written with it: the
+// release before the app had its program there.
+func Typed(path string, p Part) string {
+	if !isApp(filepath.Dir(path)) {
+		return path
+	}
+	link := filepath.Join(Folder(path), proc.LocalFileName(string(p)))
+	if to, err := filepath.EvalSymlinks(link); err != nil || Real(to) != Real(path) {
+		return path
 	}
 	return link
 }
@@ -108,8 +119,7 @@ func isApp(dir string) bool {
 // followed is the file path leads to where path is a link, else path as it
 // is: a folder on the way that is a link stays as the caller wrote it.
 func followed(path string) string {
-	fi, err := os.Lstat(path)
-	if err != nil || fi.Mode()&fs.ModeSymlink == 0 {
+	if _, err := os.Readlink(path); err != nil {
 		return path
 	}
 	if to, err := filepath.EvalSymlinks(path); err == nil {

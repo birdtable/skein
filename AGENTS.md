@@ -576,6 +576,7 @@ funny. The CLI can't.
                            made-up fleets every config test reads
     docs/                  the register, agents/ for standards,
                            images/ for the README's pictures (task screens)
+    packaging/darwin/      what a macOS archive adds: Skein.app's Info.plist and icon, and the links to its programs
     hooks/                 pre-commit and pre-push, one hatch hook line each, running task's tiers
     Taskfile.yml           the gate's tiers and members, as go-task runs them
     gate/                  members.yaml, each tier's members; budgets.yaml, their limits; testtimes.txt, the tests' seconds new-tests deals its parts by
