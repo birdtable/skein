@@ -1,27 +1,20 @@
+//go:build cgo
+
 package acceptance
 
 import (
 	"bufio"
-	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
-	"io"
-	"maps"
-	"net"
-	"net/http"
-	"net/http/httputil"
 	"net/netip"
-	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
-	"github.com/birdtable/go-socket/dial"
-	"github.com/birdtable/go-testkit"
+	"github.com/birdtable/skein/internal/database/store"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
@@ -52,7 +45,6 @@ func netAdapters() map[string]string {
 func TestAdoptionStep1(t *testing.T) {
 	t.Parallel()
 	_, env, run := fleetMachine(t)
-	sent := edgesSent(t, env)
 	if r := run("fleet", "init", "--name", "tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -89,7 +81,7 @@ func TestAdoptionStep1(t *testing.T) {
 		t.Errorf("the ledger holds %d start lines, want 1", starts)
 	}
 
-	edges := sent()
+	edges := edgesKept(t, env)
 	if len(edges["launcher"]) == 0 {
 		t.Fatalf("no launcher edge, so this checked nothing: %v", edges)
 	}
@@ -131,70 +123,38 @@ func chained(t *testing.T, ledgerText string) (starts int, faults []string) {
 	return starts, faults
 }
 
-// edgesSent stands between skein and its Engine's socket, keeping the
-// machine events sent on it, whose targets no read of the Engine gives; what
-// it returns is the edge events so far, each "op target" by its adapter.
-// Skein sends them only to the process the Engine's lock is noted as, which
-// Linux can check, so the note of this test's own Engine names the test.
-func edgesSent(t *testing.T, env map[string]string) func() map[string][]string {
+// edgesKept stops env's Engine and its skein-database, and is the edge events
+// the machine's database then holds, each "op target" by its adapter: the
+// commands' own and the Engine's. No read of the Engine gives a call's target.
+func edgesKept(t *testing.T, env map[string]string) map[string][]string {
 	t.Helper()
-	record := filepath.Join(env[clitest.VarState], "skein", spec.EngineSocketFolder, spec.EngineSocketRecord)
-	engine := strings.TrimSpace(readFile(record))
-	addr := filepath.Join(testkit.ShortDir(t), "tee.sock")
-	l, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", addr)
+	enginetest.Stop(t, env)
+	enginetest.EndDatabase(t, stateOf(env)) // it holds the file while it runs
+	db, err := store.OpenMachineWriter(t.Context(), paths.Dirs{State: stateOf(env)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	var mu sync.Mutex
-	out := map[string][]string{}
-	pass := &httputil.ReverseProxy{FlushInterval: -1,
-		Rewrite: func(r *httputil.ProxyRequest) { r.Out.URL.Scheme, r.Out.URL.Host = "http", "engine" },
-		Transport: &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return dial.Local(ctx, engine)
-		}}}
-	srv := &http.Server{ReadHeaderTimeout: 10 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == spec.EngineMachineEventsPath {
-			b, err := io.ReadAll(r.Body)
-			var m spec.EngineMachineEvents
-			if err == nil && json.Unmarshal(b, &m) == nil {
-				mu.Lock()
-				for _, e := range m.Events {
-					adapter, _ := e.Data["adapter"].(string)
-					op, _ := e.Data["op"].(string)
-					target, _ := e.Data["target"].(string)
-					if strings.HasPrefix(e.Kind, spec.EdgeKindPrefix) {
-						out[adapter] = append(out[adapter], op+" "+target)
-					}
-				}
-				mu.Unlock()
-			}
-			r.Body = io.NopCloser(bytes.NewReader(b))
-		}
-		pass.ServeHTTP(w, r)
-	})}
-	go func() { _ = srv.Serve(l) }()
-	t.Cleanup(func() { _ = srv.Close() })
-	enginetest.PutsBackSocket(t, filepath.Join(env[clitest.VarState], "skein"))
-	if err := os.WriteFile(record, []byte(addr+"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	note := filepath.Join(env[clitest.VarState], "skein", spec.EngineLockName+".note")
-	was := readFile(note)
-	if was == "" {
-		t.Fatalf("the Engine's lock has no note at %s", note)
-	}
-	if err := os.WriteFile(note, fmt.Appendf(nil, `{"pid":%d}`+"\n", os.Getpid()), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := os.WriteFile(note, []byte(was), 0o600); err != nil {
+	defer func() {
+		if err := db.Close(); err != nil {
 			t.Error(err)
 		}
-	})
-	return func() map[string][]string {
-		mu.Lock()
-		defer mu.Unlock()
-		return maps.Clone(out)
+	}()
+	out := map[string][]string{}
+	var after *spec.EventCursor
+	for {
+		page, more, err := db.EventPage(t.Context(), "", "", time.Time{}, time.Now(), after)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range page {
+			after = &spec.EventCursor{At: e.TS, ID: e.ID}
+			if strings.HasPrefix(e.Kind, spec.EdgeKindPrefix) {
+				out[e.Str("adapter")] = append(out[e.Str("adapter")], e.Str("op")+" "+e.Str("target"))
+			}
+		}
+		if !more {
+			return out
+		}
 	}
 }
 

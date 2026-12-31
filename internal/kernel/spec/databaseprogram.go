@@ -9,6 +9,11 @@ import (
 // is starting, ending or hung.
 var ErrDatabaseDown = errors.New("skein-database gave no answer")
 
+// ErrNotWriter is a write refused for who sent it: skein-database takes
+// writes from the installed skein-engine that holds the Engine's lock alone,
+// and asking the same skein-database again changes nothing.
+var ErrNotWriter = errors.New("this process may not write to skein's databases")
+
 // ErrDatabaseReplaced is a message meant for a copy of the database that a
 // restore has replaced. Nothing of it was stored, and what it was decided on
 // is to be read again.
@@ -109,6 +114,7 @@ type DatabaseHold struct {
 type DatabaseHealth struct {
 	PID           int              `json:"pid"`
 	Build         string           `json:"build"`
+	Program       string           `json:"program,omitempty"` // the file it runs from, "" where it can't be read
 	Since         time.Time        `json:"since"`
 	Broken        []BrokenDatabase `json:"broken,omitempty"`
 	Waiting       int              `json:"waiting"`

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,7 +11,6 @@ import (
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
@@ -42,13 +40,6 @@ func envIn(t *testing.T, home string) map[string]string {
 		}
 	}
 	return env
-}
-
-// noLoop is a fleet's loop, for a run in the test's own process, that makes no
-// round: skein's own would wire the commands for every case beside it, and
-// read the machine's claude and tmux.
-func noLoop(loopsWiring) fleetLoop {
-	return fleetLoop{run: func(ctx context.Context, _ spec.Fleet) error { <-ctx.Done(); return nil }, flush: func(context.Context) {}}
 }
 
 // placedPairs is envIn of home as NAME=value pairs, for a built program's

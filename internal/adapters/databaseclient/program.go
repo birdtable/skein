@@ -46,7 +46,8 @@ const (
 // Close.
 type Program struct {
 	// Up, where set before the first call, has a program that gave no answer
-	// run again. The call is then made once more, but for Health, which says
+	// run again, and one that takes no write of this process give way to the
+	// one that does. The call is then made once more, but for Health, which says
 	// only what answers, and upkeep, which is never made twice: Up comes before
 	// it.
 	Up func(context.Context) error
@@ -150,17 +151,36 @@ func (p *Program) Footprints(ctx context.Context) ([]spec.EngineDatabase, error)
 	return out.Databases, err
 }
 
-// call is once, and once more where Up had a program that gave no answer run
-// again: a write's number tells the database the two apart from two writes.
+// call is once, and once more where Up had the program run that is to answer
+// it: a write's number tells the database the two apart from two writes.
 func (p *Program) call(ctx context.Context, limit time.Duration, method, path string, ask, into any) error {
 	err := p.once(ctx, limit, method, path, ask, into)
-	if p.Up == nil || !errors.Is(err, ErrNoAnswer) {
+	switch {
+	case p.Up == nil:
+		return err
+	case notWriter(err, into):
+		err = p.up(ctx, nil) // no program here takes the write, so it is not refused yet
+	case errors.Is(err, ErrNoAnswer):
+		err = p.up(ctx, err)
+	default:
 		return err
 	}
-	if err := p.up(ctx, err); err != nil {
+	if err != nil {
 		return err
+	}
+	if a, ok := into.(*spec.DatabaseAnswer); ok {
+		*a = spec.DatabaseAnswer{}
 	}
 	return p.once(ctx, limit, method, path, ask, into)
+}
+
+// notWriter is whether a call that ended on err, its answer read into into,
+// was refused as spec.ErrNotWriter.
+func notWriter(err error, into any) bool {
+	if a, ok := into.(*spec.DatabaseAnswer); ok && err == nil && a.Refused != nil {
+		err = a.Refused
+	}
+	return errors.Is(err, spec.ErrNotWriter)
 }
 
 // up has the program run, where Up is set. A program that can't be had is no

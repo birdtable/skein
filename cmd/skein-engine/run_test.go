@@ -50,6 +50,13 @@ func (s *syncBuffer) String() string {
 	return s.b.String()
 }
 
+// noLoop is a fleet's loop, for a run in the test's own process, that makes no
+// round: skein's own would wire the commands for every case beside it, and
+// read the machine's claude and tmux.
+func noLoop(loopsWiring) fleetLoop {
+	return fleetLoop{run: func(ctx context.Context, _ spec.Fleet) error { <-ctx.Done(); return nil }, flush: func(context.Context) {}}
+}
+
 // skein-engine opens the machine's database in skein's state folder,
 // listens in the engine folder of skein's sockets folder, the run folder,
 // even where the state folder is too deep for a socket's path, says where,

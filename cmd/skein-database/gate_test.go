@@ -31,7 +31,6 @@ import (
 	"github.com/birdtable/skein/internal/adapters/databaseclient"
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/database/process"
-	"github.com/birdtable/skein/internal/database/socket"
 	"github.com/birdtable/skein/internal/database/store"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -442,7 +441,7 @@ func TestAnEngineEndedAtAnyStepOfAGuardedCallLeavesNoneUnrecorded(t *testing.T) 
 				fault = "the Engine never came to the step"
 			}
 			direct := databaseclient.New(p.To(acme), "another's")
-			if err := direct.PutDecision(t.Context(), theDecision()); fault == "" && (err == nil || !strings.Contains(err.Error(), socket.ErrNotWriter.Error())) {
+			if err := direct.PutDecision(t.Context(), theDecision()); fault == "" && (err == nil || !strings.Contains(err.Error(), spec.ErrNotWriter.Error())) {
 				fault = fmt.Sprintf("while the Engine hangs, another process's write came to %v, want it refused", err)
 			}
 			_ = c.Process.Kill() // it may have ended

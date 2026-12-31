@@ -170,14 +170,18 @@ func run(ctx context.Context, o options, getenv func(string) string, errw io.Wri
 	all := databases{dirs: d, options: o, say: say}
 	keeper := &upkeep.Keeper{Disk: all.disk(machine), Host: machine, By: spec.DatabaseProgram, Say: say, Rule: upkeep.RuleIn, Schedule: upkeep.ScheduleIn,
 		Compact: upkeep.CompactRuleOn(func() spec.DiskReading { return osmachine.Disk(d.State) })}
+	self, err := os.Executable()
+	if err != nil {
+		say("where this program is can't be read, so nothing may write: %v", err)
+	}
 	err = process.Run(ctx, process.Config{
-		State: d.State, Sockets: sockets, Start: ownStart(say), Build: versionLine(version, commit),
+		State: d.State, Sockets: sockets, Start: ownStart(say), Build: versionLine(version, commit), Program: self,
 		Databases:  all,
 		Machine:    machine,
 		Upkeep:     keeper.Order,
 		Keep:       keeper.Keep,
 		Footprints: keeper.Footprints,
-		Installed:  installedEngine(say),
+		Installed:  installedEngine(self),
 		Say:        say,
 		Waiting: func() (int, error) {
 			n, _, err := unsent.Waiting(d.State)
@@ -202,13 +206,9 @@ func run(ctx context.Context, o options, getenv func(string) string, errw io.Wri
 	return 0
 }
 
-// installedEngine says whether a process runs the skein-engine beside this
-// program, where a release puts both.
-func installedEngine(say func(string, ...any)) func(context.Context, int) (bool, error) {
-	self, err := os.Executable()
-	if err != nil {
-		say("where this program is can't be read, so nothing may write: %v", err)
-	}
+// installedEngine says whether a process runs the skein-engine beside self,
+// this program, where a release puts both.
+func installedEngine(self string) func(context.Context, int) (bool, error) {
 	return func(ctx context.Context, pid int) (bool, error) {
 		if self == "" {
 			return false, errors.New("where skein-database is can't be read")

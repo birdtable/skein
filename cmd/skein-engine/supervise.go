@@ -46,9 +46,12 @@ func (s *supervisor) Up(ctx context.Context) error {
 	}
 }
 
-// startsDatabase starts the skein-database beside engine, this program, where
-// none answers, on what the machine file under d says at that start.
-func startsDatabase(d paths.Dirs, engine string) func(context.Context) error {
+// startsDatabase has the skein-database beside engine, this program, answer:
+// it is started where none does, on what the machine file under d says at that
+// start, and in the place of another release's.
+func startsDatabase(d paths.Dirs, engine string, say func(string, ...any)) func(context.Context) error {
+	program := appengine.DatabaseBeside(engine)
+	own := &ownDatabase{program: program, build: spec.DatabaseProgram + " " + build(version, commit), say: say}
 	limit := &startLimit{most: startsAtOnce, every: startEvery}
 	s := databaseclient.Starter{
 		State: d.State,
@@ -56,17 +59,24 @@ func startsDatabase(d paths.Dirs, engine string) func(context.Context) error {
 			if err := limit.take(time.Now()); err != nil {
 				return spec.EngineStarted{}, err
 			}
-			return proc.StartDatabase(appengine.DatabaseBeside(engine), filepath.Join(d.State, names.Engine, spec.DatabasePanicFile), databaseArgs(d))
+			own.settled = true // Up is the one that has it started
+			return proc.StartDatabase(program, filepath.Join(d.State, names.Engine, spec.DatabasePanicFile), databaseArgs(d))
 		},
 		End: proc.EndDatabase,
 	}
-	return func(ctx context.Context) error {
+	own.up = func(ctx context.Context) (spec.DatabaseHealth, error) {
 		p, err := s.Up(ctx)
-		if err == nil {
-			p.Close() // the callers have connections of their own
+		if err != nil {
+			return spec.DatabaseHealth{}, err
 		}
+		defer p.Close() // the callers have connections of their own
+		return p.Health(ctx)
+	}
+	own.stop = func(ctx context.Context) error {
+		_, err := databaseclient.Stop(ctx, d.State, proc.StopDatabase)
 		return err
 	}
+	return own.Up
 }
 
 // databaseArgs is what the machine file under d says skein-database is started

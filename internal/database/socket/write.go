@@ -12,12 +12,9 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// ErrNotWriter is a Grant refused: the process may not write, and asking
-// again changes nothing. Any other error of a Grant is one to ask again.
-var ErrNotWriter = errors.New("this process may not write to skein's databases")
-
 // A Grant is nil where the process pid may write to the database name, open
-// as db.
+// as db, and spec.ErrNotWriter where it may not. Any other error is one to
+// ask again.
 type Grant func(ctx context.Context, name string, db any, pid int) error
 
 type peerKey struct{}
@@ -33,13 +30,13 @@ func WithPeer(ctx context.Context, pid int) context.Context {
 func WriterOf(r *http.Request) (int, error) {
 	if pid, ok := r.Context().Value(peerKey{}).(int); ok {
 		if pid <= 0 {
-			return 0, fmt.Errorf("%w: the system names no process for this connection", ErrNotWriter)
+			return 0, fmt.Errorf("%w: the system names no process for this connection", spec.ErrNotWriter)
 		}
 		return pid, nil
 	}
 	pid, err := strconv.Atoi(r.Header.Get(spec.DatabaseWriterHeader))
 	if err != nil || pid <= 0 {
-		return 0, fmt.Errorf("%w: the message does not say which process sends it", ErrNotWriter)
+		return 0, fmt.Errorf("%w: the message does not say which process sends it", spec.ErrNotWriter)
 	}
 	return pid, nil
 }
@@ -107,7 +104,7 @@ func Settled(open Open, grant Grant, tell func(databases []string)) http.Handler
 func granted(w http.ResponseWriter, r *http.Request, name string, open Open, grant Grant) (any, bool) {
 	pid, err := WriterOf(r)
 	if err != nil {
-		refused(w, err.Error())
+		say(w, http.StatusOK, spec.DatabaseAnswer{Refused: spec.RefusalOf(err)})
 		return nil, false
 	}
 	db, ok := open(w, r, name)
@@ -116,8 +113,8 @@ func granted(w http.ResponseWriter, r *http.Request, name string, open Open, gra
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), questionWait)
 	defer cancel()
-	if err := grant(ctx, name, db, pid); errors.Is(err, ErrNotWriter) {
-		refused(w, err.Error())
+	if err := grant(ctx, name, db, pid); errors.Is(err, spec.ErrNotWriter) {
+		say(w, http.StatusOK, spec.DatabaseAnswer{Refused: spec.RefusalOf(err)})
 		return nil, false
 	} else if err != nil {
 		say(w, http.StatusServiceUnavailable, spec.DatabaseProgramRefusal{Error: err.Error()})

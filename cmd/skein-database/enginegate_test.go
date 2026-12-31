@@ -86,10 +86,15 @@ func ordered(ctx context.Context) int {
 	o := &orders{state: d.State, say: say}
 	all := databases{dirs: d, say: say}
 	keeper := &upkeep.Keeper{Disk: all.disk("box"), Host: "box", By: spec.DatabaseProgram, Say: say, Rule: upkeep.RuleIn, Schedule: upkeep.ScheduleIn}
-	err = process.Run(ctx, process.Config{State: d.State, Sockets: sockets, Start: ownStart(say), Build: "a build",
+	self, err := os.Executable()
+	if err != nil {
+		say("%v", err)
+		return 1
+	}
+	err = process.Run(ctx, process.Config{State: d.State, Sockets: sockets, Start: ownStart(say), Build: "a build", Program: self,
 		Databases: steppingOpener{databases: all, at: o.at}, Machine: "box",
 		Upkeep: keeper.Order, Keep: keeper.Keep, Footprints: keeper.Footprints,
-		Installed: installedEngine(say),
+		Installed: installedEngine(self),
 		Waiting:   func() (int, error) { o.at(""); return 0, nil }, // every answer passes here
 		Step:      o.at, Say: say})
 	if err != nil {
