@@ -47,20 +47,3 @@ func Databases(d paths.Dirs) ([]string, error) {
 	}
 	return out, add(spec.MachineDatabaseName, path)
 }
-
-// HasDatabase is whether d's state folder holds fleet's database. It opens
-// nothing.
-func HasDatabase(d paths.Dirs, fleet string) (bool, error) {
-	path, err := d.FleetDatabase(fleet)
-	if err != nil {
-		return false, err
-	}
-	_, err = os.Stat(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("whether there is a database at %s can't be read: %w", path, err)
-	}
-	return true, nil
-}

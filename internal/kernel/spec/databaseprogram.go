@@ -66,6 +66,9 @@ const (
 	DatabaseSettledPath = "/settled"
 	// DatabaseFootprintsPath answers a DatabaseFootprints.
 	DatabaseFootprintsPath = "/footprints"
+	// DatabaseQuestionPath takes a Question and answers a QuestionAnswer.
+	// Anyone of the same user may ask.
+	DatabaseQuestionPath = "/question"
 	// DatabaseStreamPath streams its commits, one JSON line each: first a
 	// DatabaseStreamOpen, then a Moved for each, from after the cursor the
 	// query's run and seq name. Anyone of the same user may follow it.
