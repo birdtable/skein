@@ -24,7 +24,7 @@ const (
 )
 
 // engineTable prints how many entries the table of addresses of the Linux
-// program at engine, skein-engine or skein-database, holds, and how many places in libs, the static
+// program at engine, skein-database in a release, holds, and how many places in libs, the static
 // libraries it is linked from, reach only the table's start. With any such
 // place, an engine past 80% of that reach is red: one entry too many and the
 // release's link fails, or fails only for the symbols that fall behind it. An

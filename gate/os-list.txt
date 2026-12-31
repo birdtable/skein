@@ -7,7 +7,7 @@
 # A count of 0 is a place a person found and the check can't see: it allows nothing, and goes with it.
 # "asked of platform" is a call one of birdtable's libraries was asked for, "answered" one that has it.
 # "stays" is a row the reader cannot tell from a real one, or another program's own documented words.
-Taskfile.yml build-exe 1 - stays: skein-engine is built for a release's system and never for Windows; skein-gtaselect takes {{exeExt}}
+Taskfile.yml build-exe 1 - stays: skein-database is built for a release's system and never for Windows; skein-gtaselect takes {{exeExt}}
 internal/adapters/daylog/daylog.go code-octal 1 - stays: a permission the log's writer is given
 internal/adapters/forge/github/github.go env-APPDATA 1 - stays: a variable gh itself reads, for where it keeps its login
 internal/adapters/forge/github/github.go env-XDG 1 - stays: a variable gh itself reads, for where it keeps its login

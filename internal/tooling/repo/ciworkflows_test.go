@@ -20,7 +20,7 @@ func ciWorkflows() []string {
 	return []string{"test.yml", "long-runs.yml", "public-text.yml", "module-live.yml", "flake-hunt.yml", "budget-run.yml", "windows-tests.yml"}
 }
 
-// ciRunners are the standard runners the workflows may name, free on a public repo. skein-engine
+// ciRunners are the standard runners the workflows may name, free on a public repo. skein-database
 // is built with cgo, for DuckDB's library, so its dry run builds on each system's own: ubuntu's arm runner, and
 // macOS 15, the release's own.
 func ciRunners() []string {
@@ -509,11 +509,11 @@ func TestTheHookGateIsPartOfTheVerdict(t *testing.T) {
 	}
 }
 
-// A drain links skein-engine and skein-database for Linux on arm64 as the release does: on that system's own runner, by
+// A drain links skein-database for Linux on arm64 as the release does: on that system's own runner, by
 // the script go-release runs an engine-command with, in the image release.yml names, and counts what
 // its table of addresses holds. It runs for a change to anything that program links, or that builds it.
 //
-// What it costs when this fails: an engine that links nowhere but on amd64 reaches the tag, and the
+// What it costs when this fails: a skein-database that links nowhere but on amd64 reaches the tag, and the
 // release can't be published, as v0.5.1 could not.
 func TestADrainLinksTheArmEngineAsTheReleaseDoes(t *testing.T) {
 	t.Parallel()
@@ -557,6 +557,9 @@ func TestADrainUpdatesFromTheLastReleaseOnEachSystem(t *testing.T) {
 			t.Errorf("Taskfile.yml's ci-update lacks %q", want)
 		}
 	}
+	if strings.Contains(task, "$(mktemp") {
+		t.Error("Taskfile.yml's ci-update asks go-task's shell for a temp file, which it can't make on Windows: the test never starts there")
+	}
 	test := readRepoFile(t, "internal/tooling/acceptance/update_test.go")
 	if !strings.HasPrefix(test, "//go:build cgo && update\n") || !strings.Contains(test, "\nfunc "+name+"(") {
 		t.Errorf("internal/tooling/acceptance/update_test.go holds no %s behind the tag update", name)
@@ -567,7 +570,7 @@ func TestADrainUpdatesFromTheLastReleaseOnEachSystem(t *testing.T) {
 // birdtable/ci's go-nightly runs go test on Linux and macOS (Intel report-only), race on every
 // package, fuzz and the vulnerabilities for each system, every night in full, each test three times
 // shuffled (count 3); skein's own checks are tasks it runs: the store's writer for five minutes, the
-// licences read at HEAD (go-nightly sets no CI_BASE), every commit's secrets. Beside the call, the release dry run, birdtable/ci's go-release.yml with dry-run: skein-engine built on each
+// licences read at HEAD (go-nightly sets no CI_BASE), every commit's secrets. Beside the call, the release dry run, birdtable/ci's go-release.yml with dry-run: skein-database built on each
 // system's runner and joined, twice, and the two passes compared; all of it reported on the standing issue.
 //
 // What it costs when this fails: what a pull request and a drain leave out is left out
@@ -959,8 +962,8 @@ func TestEveryPackageIsInOneDomain(t *testing.T) {
 	}
 }
 
-// The hook gate lists the C files of what cmd/skein, cmd/skein-plain and
-// cmd/skein-hook link outside the standard library, with cgo
+// The hook gate lists the C files of what cmd/skein, cmd/skein-plain,
+// cmd/skein-hook and cmd/skein-engine link outside the standard library, with cgo
 // on whatever the host's default, builds with it off, and reads back from the binary that it was
 // off. A failed step ends the command: a bare `;` would drop the C-file check's exit status. The
 // list's format is templated twice, in the call to member and in member, so it is escaped twice:
@@ -980,9 +983,9 @@ func TestTheHookGateListsCFilesWithCgoOn(t *testing.T) {
 		}
 	}
 	_, rest, found := strings.Cut(tasks, "c=$(CGO_ENABLED=1 go list -deps -f '")
-	format, _, closed := strings.Cut(rest, "' ./cmd/skein ./cmd/skein-plain ./cmd/skein-hook)")
+	format, _, closed := strings.Cut(rest, "' ./cmd/skein ./cmd/skein-plain ./cmd/skein-hook ./cmd/skein-engine)")
 	if !found || !closed {
-		t.Fatal("Taskfile.yml's hook-gate does not list the client's dependencies, cmd/skein's, cmd/skein-plain's and cmd/skein-hook's, with cgo on")
+		t.Fatal("Taskfile.yml's hook-gate does not list the dependencies of the client and the Engine, cmd/skein's, cmd/skein-plain's, cmd/skein-hook's and cmd/skein-engine's, with cgo on")
 	}
 	for pass := range 2 {
 		tmpl, err := template.New("format").Parse(format)
