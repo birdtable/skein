@@ -108,6 +108,13 @@ func (p *Program) Settled(ctx context.Context, databases []string) error {
 	return nil
 }
 
+// Footprints is what each database it has open takes, read now.
+func (p *Program) Footprints(ctx context.Context) ([]spec.EngineDatabase, error) {
+	var out spec.DatabaseFootprints
+	err := p.call(ctx, openWait, http.MethodGet, spec.DatabaseFootprintsPath, nil, &out)
+	return out.Databases, err
+}
+
 func (p *Program) call(ctx context.Context, limit time.Duration, method, path string, ask, into any) error {
 	next, err := p.transport()
 	if err != nil {
