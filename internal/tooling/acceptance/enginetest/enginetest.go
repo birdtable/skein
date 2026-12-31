@@ -30,6 +30,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest/reaper"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
@@ -47,6 +48,20 @@ func Warm() string { return Program.Path() }
 var beside struct { //nolint:gochecknoglobals // one link per process, as the build is
 	once sync.Once
 	err  error
+	reap func() error
+}
+
+// Reaped is a TestMain's code once m.Run returned it: what the run's tests
+// left running is ended, and the reaper, and a failure to is a red run.
+func Reaped(code int) int {
+	if beside.reap == nil {
+		return code
+	}
+	if err := beside.reap(); err != nil {
+		fmt.Fprintln(os.Stderr, "what the tests left running:", err) //nolint:forbidigo // a TestMain's last word, after the last test
+		return max(code, 1)
+	}
+	return code
 }
 
 // Beside puts skein-engine beside the skein t's runs start, as a release
@@ -71,9 +86,14 @@ func WarmBeside() error {
 	return link(engine.Beside(skein))
 }
 
-// link makes Beside's link at to, once for the process.
+// link makes Beside's link at to and starts the reaper, once for the
+// process: no Engine is beside skein before something will end it where the
+// test binary dies.
 func link(to string) error {
 	beside.once.Do(func() {
+		if beside.reap, beside.err = reaper.Start(); beside.err != nil {
+			return
+		}
 		p := Program.Path()
 		if p == "" {
 			beside.err = errors.New(Program.Run().Stderr)
@@ -294,6 +314,18 @@ func AsServiceOf(t *testing.T, program, dir string, env map[string]string) (stop
 		}
 	})
 	return func() { p.Stop() }
+}
+
+// Running is the process id of the Engine that answers on env's state folder.
+func Running(t *testing.T, env map[string]string) int {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	pid, err := answers(ctx, env)
+	if err != nil {
+		t.Fatalf("the Engine that answers: %v\n%s", err, Output(env))
+	}
+	return pid
 }
 
 // answers is the process id of the Engine that answers on env's state
