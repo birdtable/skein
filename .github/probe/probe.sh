@@ -1,6 +1,6 @@
 #!/bin/bash
 # What each process of a quiet fleet does at rest: its threads' switches and CPU
-# over two minutes, a CPU profile, then its system calls.
+# over two minutes with a CPU profile, then its system calls.
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 out=/tmp/skein-probe/out/$(cat /tmp/skein-probe/side); mkdir -p "$out"
 threads() { for d in /proc/$1/task/*; do
@@ -8,15 +8,16 @@ threads() { for d in /proc/$1/task/*; do
     -v ns="$(awk '{print $1}' $d/schedstat)" '/^voluntary/{print tid, comm, $2, ns, cpu}' $d/status; done; }
 sleep 20
 for w in "$@"; do threads "${w#*:}" >"$out/${w%:*}.t0"; done
-sleep 180
+for w in "$@"; do n=${w%:*}
+  sudo perf record -q -e cpu-clock -F 4000 -g -p "${w#*:}" -o "$out/$n.perf" -- sleep 120 >/dev/null 2>&1 &
+done
+sleep 120
 for w in "$@"; do threads "${w#*:}" >"$out/${w%:*}.t1"; done
+wait
 for w in "$@"; do n=${w%:*}
   echo "== $n: thread, name, wake-ups a second, CPU ms a minute"
-  awk 'NR==FNR{v[$1]=$3;c[$1]=$4;next}{dv=($3-v[$1])/180;dc=($4-c[$1])/3e6;tv+=dv;tc+=dc;if(dv>0.02||dc>0.05)printf "%s %s %.2f %.2f\n",$1,$2,dv,dc}END{printf "all %.2f a second, %.2f ms a minute (%.3f %% of a core), %d threads\n",tv,tc,tc/600,FNR}' "$out/$n.t0" "$out/$n.t1" | sort -k3 -nr
+  awk 'NR==FNR{v[$1]=$3;c[$1]=$4;next}{dv=($3-v[$1])/120;dc=($4-c[$1])/2e6;tv+=dv;tc+=dc;if(dv>0.02||dc>0.05)printf "%s %s %.2f %.2f\n",$1,$2,dv,dc}END{printf "all %.2f a second, %.2f ms a minute (%.3f %% of a core), %d threads\n",tv,tc,tc/600,FNR}' "$out/$n.t0" "$out/$n.t1" | sort -k3 -nr
 done
-for w in "$@"; do n=${w%:*}
-  sudo perf record -q -e cpu-clock -F 4000 -g -p "${w#*:}" -o "$out/$n.perf" -- sleep 180 >/dev/null 2>&1 &
-done; wait
 for w in "$@"; do n=${w%:*}
   echo "== $n: CPU by thread name"; sudo perf report -i "$out/$n.perf" --no-children -g none --sort comm --stdio 2>/dev/null | grep -v '^#' | grep . | head -12
   echo "== $n: CPU by symbol, its own"; sudo perf report -i "$out/$n.perf" --no-children -g none --sort sym --stdio 2>/dev/null | grep -v '^#' | grep . | head -45
