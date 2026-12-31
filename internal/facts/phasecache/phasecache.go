@@ -40,12 +40,16 @@ var kept fingerprint.Kept[string, Kept] //nolint:gochecknoglobals // one cache f
 // errNone is a cache file that is missing or holds no read.
 var errNone = errors.New("no phase cache")
 
+// readFile reads a kept file; a test removes it once read.
+var readFile = os.ReadFile //nolint:gochecknoglobals // the test's seam
+
 // Read is what the file at path keeps, false where it is missing or holds
 // no read.
 func Read(path string) (Kept, bool) {
 	c, err := kept.Get(path, func(began time.Time) (Kept, fingerprint.Print, error) {
-		take := func() fingerprint.Print { return fingerprint.Take(os.Stat, began, []string{path}) }
-		b, err := os.ReadFile(path) //nolint:gosec // skein's own state folder
+		before := fingerprint.Begin(os.Stat, began, []string{path})
+		take := func() fingerprint.Print { return before.Take(nil) }
+		b, err := readFile(path)
 		if err != nil {
 			return Kept{}, take(), errNone
 		}

@@ -88,6 +88,9 @@ func read(p Paths) (domainroster.Docs, error) {
 		return domainroster.Docs{}, err
 	}
 	r := reader{files}
+	// every path known before the read; the files it then finds in the listed
+	// folders move those folders when they go
+	before := fingerprint.Begin(files.Stat, began, watched(p, domainroster.Docs{Dir: filepath.Dir(p.Roster)}))
 	d := domainroster.Docs{Dir: filepath.Dir(p.Roster), Dirs: p.Dirs}
 	if p.Source != nil {
 		d.Roster, err = ParseRoster(p.Roster, p.Source)
@@ -113,10 +116,12 @@ func read(p Paths) (domainroster.Docs, error) {
 	d.Cards = map[string]domainroster.Card{}
 	for _, a := range d.Roster.Agents {
 		if a.Card != "" {
-			d.Cards[a.Name] = r.card(domainroster.LevelAgent, a.Card, filepath.Join(d.Dir, a.Card))
+			path := filepath.Join(d.Dir, a.Card)
+			before.Add(path) // its folder may be one the tree never lists
+			d.Cards[a.Name] = r.card(domainroster.LevelAgent, a.Card, path)
 		}
 	}
-	d.Print = fingerprint.Take(files.Stat, began, watched(p, d))
+	d.Print = before.Take(watched(p, d))
 	return d, nil
 }
 
