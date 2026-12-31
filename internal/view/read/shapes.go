@@ -475,12 +475,11 @@ func (p *project) resolveOutside(name string) api.Outside {
 	if title := p.w.terminalTitle(name); title != "" {
 		o.Description += " (Superset terminal " + strconv.Quote(title) + ")"
 	}
-	for _, rd := range p.w.records {
-		if rd.Err == nil && rd.Record.Name == name && p.w.alive(rd) == spec.Yes {
-			d := p.w.r.cfg.Observe.Session(rd, spec.Yes)
-			o.State = string(d.State)
-			if rd.Record.Cwd != "" {
-				o.Dir = ptr(p.w.r.tilde(rd.Record.Cwd))
+	for _, s := range p.w.r.cfg.Observe.Others(p.w.records, p.w.alive) {
+		if s.Err == nil && s.Name == name && s.Runs == spec.Yes {
+			o.State = string(s.State)
+			if s.Cwd != "" {
+				o.Dir = new(p.w.r.tilde(s.Cwd))
 			}
 		}
 	}
