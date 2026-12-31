@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: a push, or any other shell line, is refused 5 seconds before its hook gives up when `skein-database` hasn't confirmed the decision by then. It used to wait until the hook gave up, and the record could go on saying allow for a call that was refused; a deny now follows it.
+time: 2026-12-31T17:50:00Z

@@ -32,8 +32,12 @@ var ErrNoAnswer = spec.ErrDatabaseDown
 const (
 	healthWait = 3 * time.Second // answered from memory
 	openWait   = time.Minute     // a database that replays its log takes longer than one that doesn't
-	maxRecord  = 4 << 10
-	maxAnswer  = 64 << 20 // a long page of a ledger
+	// writeWait is one try of a write. It is short so that a second try, once
+	// the program runs again, fits in the time a guarded call waits. A write
+	// cut off is sent again and stored once, and its database opens meanwhile.
+	writeWait = 3 * time.Second
+	maxRecord = 4 << 10
+	maxAnswer = 64 << 20 // a long page of a ledger
 )
 
 // A Program asks the skein-database of one state folder about itself, and to
@@ -94,7 +98,7 @@ func (p *Program) To(name string) Send {
 		path, limit, call := spec.DatabaseAskPath, openWait, p.call
 		switch {
 		case slices.Contains(spec.DatabaseWrites(), m.Name):
-			path = spec.DatabaseWritePath
+			path, limit = spec.DatabaseWritePath, writeWait
 		case slices.Contains(spec.DatabaseUpkeep(), m.Name):
 			path, limit, call = spec.DatabaseUpkeepPath, 0, p.once
 			if err := p.up(ctx, nil); err != nil {
