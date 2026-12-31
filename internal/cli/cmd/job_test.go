@@ -24,10 +24,7 @@ import (
 // What it costs when this fails: a stop meant for a session reads as a
 // job's, or a session id is looked up and a session is touched.
 func TestJobStopRefusesASessionID(t *testing.T) {
-	state := t.TempDir()
-	t.Setenv("XDG_STATE_HOME", state)
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	state := isolate.Folders(t).State
 	for _, agent := range []string{"builder-2", ""} {
 		t.Setenv("SKEIN_FLEET", "acme")
 		t.Setenv("SKEIN_AGENT", agent)

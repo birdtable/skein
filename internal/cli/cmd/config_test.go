@@ -44,13 +44,11 @@ func golden(t *testing.T, name, got string) {
 func acmeTree(t *testing.T) string {
 	t.Helper()
 	xdg := fixtures.ConfigHome()
-	t.Setenv("XDG_CONFIG_HOME", xdg)
-	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t))                    // where Windows has them
-	if at := envDirs(t).Config; at != filepath.Join(xdg, "skein") { // no XDG layout: the machine's files go where skein reads them
-		if err := os.CopyFS(at, os.DirFS(filepath.Join(xdg, "skein"))); err != nil {
-			t.Fatal(err)
-		}
+	isolate.Folders(t)
+	if vars := isolate.FolderVars(); vars.Config != vars.State {
+		t.Setenv(vars.Config, xdg)
+	} else if err := os.CopyFS(envDirs(t).Config, os.DirFS(filepath.Join(xdg, "skein"))); err != nil { // one variable moves both: the machine's files go where skein reads them
+		t.Fatal(err)
 	}
 	return fixtures.Roster("acme")
 }

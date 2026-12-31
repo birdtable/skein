@@ -199,11 +199,8 @@ func TestStatusReadsClaudesOwnRecords(t *testing.T) {
 	// The list cannot be read here, so the records answer, next in R5's order.
 	t.Setenv("FAKE_CLAUDE_MODE", "fail")
 	home := t.TempDir()
-	data := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", home)
-	t.Setenv("XDG_DATA_HOME", data)
-	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	isolate.Folders(t)
 	sessions := filepath.Join(home, "sessions")
 	if err := os.MkdirAll(sessions, 0o700); err != nil {
 		t.Fatal(err)
@@ -303,8 +300,7 @@ func TestTheHookNeverStopsASession(t *testing.T) {
 // What it costs when this fails: a /clear's new session id is missed and
 // the agent is matched to nothing, or a broken payload stops a session.
 func TestSessionStartBindsTheSessionToItsAgent(t *testing.T) {
-	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	isolate.Folders(t)
 	swap(t, &hookNow, func() time.Time { return time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC) })
 	payload := `{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","transcript_path":"/h/.claude/projects/x/0f1e.jsonl","cwd":"/w/acme/hub","source":"clear"}`
 

@@ -16,16 +16,16 @@ import (
 // of the test's own, and two skein binaries, installed and candidate, each
 // an executable file. PATH holds neither until a test puts one on it.
 type pluginMachine struct {
-	data, conf, installed, candidate string
+	installed, candidate string
 }
 
 func newPluginMachine(t *testing.T) pluginMachine {
 	t.Helper()
-	m := pluginMachine{data: t.TempDir(), conf: t.TempDir()}
+	var m pluginMachine
 	for _, p := range []*string{&m.installed, &m.candidate} {
 		d := t.TempDir()
 		*p = skeinIn(t, d)
-		if err := os.WriteFile(*p, []byte("#!/bin/sh\n"), 0o700); err != nil { //nolint:gosec // an executable stand-in
+		if err := os.WriteFile(*p, []byte("a program no test runs"), 0o700); err != nil {
 			t.Fatal(err)
 		}
 		// skein compares binaries by their real paths, and a temp folder may
@@ -36,9 +36,7 @@ func newPluginMachine(t *testing.T) pluginMachine {
 		}
 		*p = r
 	}
-	t.Setenv("XDG_DATA_HOME", m.data)
-	t.Setenv("XDG_CONFIG_HOME", m.conf)
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	isolate.Folders(t)
 	t.Setenv("PATH", t.TempDir())
 	was, dry := skeinPath, con.DryRun()
 	t.Cleanup(func() { skeinPath = was; con.SetDryRun(dry) })

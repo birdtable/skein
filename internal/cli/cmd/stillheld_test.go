@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/inbox"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // send says a running agent's hook delivers its note only when the hook took
@@ -13,9 +14,7 @@ import (
 // What it costs when this fails: send reports a delivery that never happened,
 // and the agent sits on a note nobody knows it has not read.
 func TestSendSaysAHeldNoteIsStillHeldAndADeliveredOneIsNot(t *testing.T) {
-	for _, k := range []string{"XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME"} {
-		t.Setenv(k, t.TempDir())
-	}
+	isolate.Folders(t)
 	swap(t, &deliveredWithin, 300*time.Millisecond)
 	if err := inbox.Post(t.Context(), envDirs(t), "acme", "builder", inbox.Note{From: "hub", Text: "B-1 is yours"}); err != nil {
 		t.Fatal(err)

@@ -58,10 +58,7 @@ func TestAStartTakesTheMachinesStepsStillMissing(t *testing.T) { //nolint:parall
 // no fleet registered and no plugin, and is where its data goes.
 func freshMachine(t *testing.T) string {
 	t.Helper()
-	for _, v := range []string{"XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME"} {
-		t.Setenv(v, isolate.TempDir(t))
-	}
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	isolate.Folders(t)
 	return envDirs(t).Data
 }
 

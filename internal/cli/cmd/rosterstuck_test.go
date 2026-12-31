@@ -43,9 +43,8 @@ builder = { kind = "builder", reports_to = "hub", repo = "me/tidy" }
 // What it costs when this fails: a clone stays behind every round for
 // hours, only a line in status says so, and the day's roster changes never
 // reach the fleets that read the clone.
-func TestARosterCloneLeftBehindThreeRoundsIsToldToTheTopAgentsOnceACause(t *testing.T) {
-	t.Setenv("XDG_STATE_HOME", isolate.TempDir(t))
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+func TestARosterCloneLeftBehindThreeRoundsIsToldToTheTopAgentsOnceACause(t *testing.T) { //nolint:paralleltest // serial: isolate.Folders sets the environment
+	isolate.Folders(t)
 	swap(t, &GitWrite, workspace.GitWrite(gitwrite.Writer{}))
 	ctx := context.Background()
 	d := envDirs(t)

@@ -40,6 +40,7 @@ import (
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/eventbook"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/standin"
 	"github.com/birdtable/skein/internal/view/read"
 )
@@ -147,7 +148,7 @@ func TestMain(m *testing.M) {
 		// A doctor test that wants a real cache sets its own variable to a
 		// folder it made, with t.Setenv.
 		for k, v := range map[string]string{
-			"SKEIN_CLAUDE": claudeStandIn, "SKEIN_CSWAP_DIR": tmp + "/no-switcher", "XDG_CONFIG_HOME": tmp,
+			"SKEIN_CLAUDE": claudeStandIn, "SKEIN_CSWAP_DIR": tmp + "/no-switcher", isolate.FolderVars().Config: tmp,
 			"GOCACHE": tmp + "/no-gocache", "GOMODCACHE": tmp + "/no-modcache",
 			"GOLANGCI_LINT_CACHE": tmp + "/no-lint-cache",
 		} {

@@ -371,9 +371,7 @@ func TestFindSessionNeedsAnIDAndAFolder(t *testing.T) {
 // What it costs when this fails: remove takes out an agent whose session
 // runs, or whose work is not pushed, because a reading failed quietly.
 func TestTheMachinesLifecycleReadsAndRefusesToAct(t *testing.T) {
-	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("XDG_DATA_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	at := isolate.Folders(t)
 	f, err := rostertree.ParseRoster("skein.toml", []byte(soloRoster))
 	if err != nil {
 		t.Fatal(err)
@@ -450,7 +448,7 @@ func TestTheMachinesLifecycleReadsAndRefusesToAct(t *testing.T) {
 	if got := (machineLife{}).Settled(context.Background(), tg); got.Unread == "" {
 		t.Errorf("a process that could not be read: %+v", got)
 	}
-	if err := os.WriteFile(filepath.Join(os.Getenv("XDG_STATE_HOME"), "x"), nil, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(at.State, "x"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	bindings.Of(envDirs(t).State).Break(errors.New("the binding's row could not be read"))
