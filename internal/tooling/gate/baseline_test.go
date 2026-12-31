@@ -211,7 +211,7 @@ func TestACompareKeysARedOnItsSubtestAndItsFailureText(t *testing.T) {
 // keeps one digest, while a real change in its text still moves it.
 func TestAFailureKeepsItsDigestAcrossTheRunsTmpdirAndVersion(t *testing.T) {
 	t.Parallel()
-	const one, two = "/home/someone/scratch/one", "/home/someone/scratch/two/"
+	const one, two = "/box/someone/scratch/one", "/box/someone/scratch/two/"
 	say := func(tmp, stamp, what string) string {
 		return "    repo_test.go:12: skein " + stamp + ": " + tmp + "/TestRepo3141/001/out: " + what + "\n"
 	}
@@ -250,7 +250,7 @@ func TestAFailureKeepsItsDigestAcrossTheSystemsTempFolders(t *testing.T) {
 	if got := failText(in(one), "", ""); got != "    repo_test.go: <tmp>: ran with --dir=<tmp>:<tmp>:40: no golden\n" {
 		t.Errorf("the text round the folders: %q", got)
 	}
-	if failDigest(in("/home/someone/one"), "", "") == failDigest(in("/home/someone/two"), "", "") {
+	if failDigest(in("/box/someone/one"), "", "") == failDigest(in("/box/someone/two"), "", "") {
 		t.Error("two folders that are not temporary read as one")
 	}
 }
@@ -260,7 +260,7 @@ func TestAFailureKeepsItsDigestAcrossTheSystemsTempFolders(t *testing.T) {
 // while a change to the path below the root still moves it.
 func TestAFailureKeepsItsDigestAcrossTheClonesRoot(t *testing.T) {
 	t.Parallel()
-	const one, two, tmp = "/home/someone/agents/hub", "/Users/someone/clones/skein/", "/home/someone/tmp"
+	const one, two, tmp = "/box/someone/agents/hub", "/box/clones/skein/", "/box/someone/tmp"
 	panicAt := func(root, file string) string {
 		return "panic: boom\n\ngoroutine 7 [running]:\nexample.com/acme/internal/cli.Run()\n\t" +
 			root + "/internal/cli/" + file + ":40 +0x1c\n"

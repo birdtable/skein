@@ -309,14 +309,15 @@ func TestTheReleaseSaysBatchedOnlyAfterABatchThatWorked(t *testing.T) {
 				t.Parallel()
 				// a file named with a backslash, or one in a folder on Windows
 				changie := isolate.TempDir(t) + string(filepath.Separator) + `go\changie`
-				script := "#!/bin/sh\nexit " + exit + "\n"
-				if filepath.Separator == '\\' { // no shebang runs there; go-task finds a .bat
-					changie, script = changie+".bat", "@exit /b "+exit+"\r\n"
-				}
 				if err := os.MkdirAll(filepath.Dir(changie), 0o755); err != nil {
 					t.Fatal(err)
 				}
-				isolate.WriteProgram(t, changie, []byte(script), 0o755)
+				if filepath.Separator == '\\' { // no shebang runs there; go-task finds a .bat
+					changie += ".bat"
+					isolate.WriteProgram(t, changie, []byte("@exit /b "+exit+"\r\n"), 0o755)
+				} else {
+					isolate.Script(t, changie, "exit "+exit+"\n")
+				}
 				p := newPlant(t, spec{
 					files: map[string]string{"CHANGELOG.md": "# Changelog\n", ".changes/unreleased/a.yaml": "body: Words.\n"},
 					edit: func(s string) string {
