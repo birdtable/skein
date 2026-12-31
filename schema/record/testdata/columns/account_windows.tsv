@@ -1,0 +1,9 @@
+# name	type	nullable	key
+machine	text	no	1
+account	text	no	2
+limit_window	text	no	3
+used_pct	real	yes	0
+resets_at	time	yes	0
+since	time	no	0
+read_since	time	yes	0
+unread	text	yes	0

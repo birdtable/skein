@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/birdtable/skein/internal/database/answer"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -23,17 +22,19 @@ type Grant func(ctx context.Context, name string, db any, pid int) error
 
 type peerKey struct{}
 
-// WithPeer is ctx for a connection whose other end the system named as the
-// process pid.
+// WithPeer is ctx for a connection on a system that names the process at its
+// other end: pid, or 0 where it gave none.
 func WithPeer(ctx context.Context, pid int) context.Context {
 	return context.WithValue(ctx, peerKey{}, pid)
 }
 
-// writerOf is the process that asks: the one the system named, else the one
-// the request says it is, taken on its word until go-socket names the peer
-// outside Linux.
-func writerOf(r *http.Request) (int, error) {
+// WriterOf is the process that asks: the one the system named, and on a system
+// that names none the one the request says it is, taken on its word.
+func WriterOf(r *http.Request) (int, error) {
 	if pid, ok := r.Context().Value(peerKey{}).(int); ok {
+		if pid <= 0 {
+			return 0, fmt.Errorf("%w: the system names no process for this connection", ErrNotWriter)
+		}
 		return pid, nil
 	}
 	pid, err := strconv.Atoi(r.Header.Get(spec.DatabaseWriterHeader))
@@ -45,7 +46,10 @@ func writerOf(r *http.Request) (int, error) {
 
 // Writes stores one message of the database its path names, from a process
 // grant lets write, and answers once it is committed. A message that names
-// no run and number is refused: sent twice, it would be stored twice.
+// no run and number is refused: sent twice, it would be stored twice. So is
+// one that does not name the copy of the database that is open: it may have
+// been stored in the one a restore replaced. No restore begins until the
+// message is answered.
 func Writes(open Open, grant Grant) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var m spec.DatabaseMessage
@@ -64,7 +68,11 @@ func Writes(open Open, grant Grant) http.Handler {
 		if db, ok := granted(w, r, r.PathValue(spec.DatabaseAskName), open, grant); ok {
 			ctx, cancel := context.WithTimeout(r.Context(), questionWait)
 			defer cancel()
-			say(w, http.StatusOK, answer.Message(ctx, db, m))
+			if name := copyName(db); m.Copy != name {
+				say(w, http.StatusOK, spec.DatabaseAnswer{Copy: name, Refused: spec.RefusalOf(fmt.Errorf("%s: %w", m.Name, spec.ErrDatabaseReplaced))})
+				return
+			}
+			say(w, http.StatusOK, message(ctx, db, m))
 		}
 	})
 }
@@ -88,7 +96,7 @@ func Settled(open Open, grant Grant, tell func(databases []string)) http.Handler
 // granted is the database name, open, where grant lets the process that asks
 // write to it; where not, it has answered why.
 func granted(w http.ResponseWriter, r *http.Request, name string, open Open, grant Grant) (any, bool) {
-	pid, err := writerOf(r)
+	pid, err := WriterOf(r)
 	if err != nil {
 		refused(w, err.Error())
 		return nil, false

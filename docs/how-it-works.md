@@ -66,6 +66,10 @@ The unit runs the `skein-engine` in the folder `skein` is in, and never looks fo
 Each fleet's record is a DuckDB database in skein's state folder, written through one writer,
 and the machine has one of its own.
 
+skein is three programs and a hook. Beside `skein` and the Engine, `skein-database` is one per user
+too: it changes the databases' layout when an upgrade asks for it, and `skein engine stop` ends it.
+The hook Claude Code calls is `skein` itself, installed by the `.deb` and `.rpm` as `skein-hook` too.
+
 **When the Engine isn't running.** A person's `skein fleet start`, `skein agent start`, `skein agent run`, `skein agent pause` or `skein agent send` hands its round
 to the Engine, and starts the Engine where it does not answer: through its unit where one is
 installed, else the `skein-engine` beside `skein`, which then runs on its own and is not kept
@@ -396,7 +400,7 @@ by the line and not by the file's mtime.
 |---|---|
 | the machine's limits | `~/.config/skein/machine.toml` |
 | skein's state folder | `~/.local/state/skein` (`$XDG_STATE_HOME/skein` where that is set) |
-| the machine's database | `_machine/machine.duckdb` in the state folder; among its rows, one for each job queue and for each run that holds or waits for a slot, which the Engine writes as it changes, from the slots' own files: `skein job` reads those files itself, with an Engine or without |
+| the machine's database | `_machine/machine.duckdb` in the state folder; among its rows, one for each job queue and for each run that holds or waits for a slot, which the Engine writes as it changes, from the slots' own files: `skein job` reads those files itself, with an Engine or without. It also keeps a row for each account and each of its usage windows, with what was used and when it resets, under the account's label and never its email; an account it can't read keeps its last figures and says why |
 | a fleet's database | `<fleet>/fleet.duckdb` in the state folder, one per fleet |
 | an agent's scratch | `<fleet>/agents/<agent>/scratch` in the state folder |
 | what the Engine measures again on each pass | `<fleet>/` in skein's cache folder, `~/.cache/skein` (`$XDG_CACHE_HOME/skein` where that is set): the agents' folders' weight, `agents-disk.json`, and the world a round read, `observed.json`, with what the history answered that round of each agent, which send, start and a `skein fleet start` the Engine applies plan from while it is a few seconds old and the history has moved no further, asking the Engine only for the lines past it; and how far its history is taken in, `intake.json`, which `status --json` carries; a file lost there reads as not measured until the next pass writes it again |

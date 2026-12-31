@@ -12,8 +12,10 @@ its files sit.
 
 Open the distro's shell, not PowerShell, and follow the README's
 [Installation](../README.md#installation) with the Linux archive, `linux_amd64` in place of
-`darwin_arm64`, or `linux_arm64` on an Arm machine. Put `skein` and each `skein-*` program in
-`~/.local/bin` and check it:
+`darwin_arm64`, or `linux_arm64` on an Arm machine. The archive holds three programs, `skein`,
+the Engine `skein-engine` and, in a release after v0.7.0, `skein-database`, which keeps the
+databases. The hook is `skein` itself under another name, which the `.deb` and `.rpm` install as
+`skein-hook`. Put `skein` and each `skein-*` program in `~/.local/bin` and check it:
 
 ```bash
 skein version
@@ -79,7 +81,8 @@ Windows has no tmux. psmux is a tmux work-alike for Windows that installs a `tmu
 and skein's tmux launcher runs through it: with `tmux` on `PATH`, `launcher = "tmux"`
 starts, lists, types into and closes sessions as it does on a Mac. No release archive is built for Windows and no CI run tests it, so this is a build
 from source, checked by hand against psmux v3.4.0. We would rather say that here than
-have you find it out.
+have you find it out. Build all three programs, as the README's
+[Installation](../README.md#installation) does from source, into one folder.
 
 psmux differs from a Unix tmux in the ways below, and skein asks no question about the
 system to find them. It looks at what the tmux does.

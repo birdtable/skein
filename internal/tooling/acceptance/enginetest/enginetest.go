@@ -40,12 +40,26 @@ import (
 // Program is skein-engine as it is built, once for the process.
 var Program = testkit.Build("cmd/skein-engine") //nolint:gochecknoglobals // one build per process
 
-// Warm builds skein-engine, as Beside does on first use, and is its path,
-// empty when the build failed, which Beside then names. A TestMain calls it
-// before m.Run starts the tests' time limit.
-func Warm() string { return Program.Path() }
+// Database is skein-database as it is built, once for the process. It lies
+// beside skein-engine wherever a case puts one, as a release lays them out.
+var Database = testkit.Build("cmd/skein-database") //nolint:gochecknoglobals // one build per process
 
-// beside links skein-engine beside the skein at path, once for the process.
+// Warm builds skein-engine and skein-database, as Beside does on first use,
+// and is the Engine's path, empty when either build failed, which Beside then
+// names. A TestMain calls it before m.Run starts the tests' time limit.
+func Warm() string {
+	var wg sync.WaitGroup
+	var database string
+	wg.Go(func() { database = Database.Path() })
+	p := Program.Path()
+	wg.Wait()
+	if database == "" {
+		return ""
+	}
+	return p
+}
+
+// beside links skein-engine and skein-database beside the skein at path, once for the process.
 // A shard's child finds the link its sibling made.
 var beside struct { //nolint:gochecknoglobals // one link per process, as the build is
 	once sync.Once
@@ -66,8 +80,8 @@ func Reaped(code int) int {
 	return code
 }
 
-// Beside puts skein-engine beside the skein t's runs start, as a release
-// lays the two out, and is its path. A hard link in testkit's own folder, as
+// Beside puts skein-engine and skein-database beside the skein t's runs
+// start, as a release lays them out, and is the Engine's path. A hard link in testkit's own folder, as
 // clitest's skein is, so its restore removes it too.
 func Beside(t *testing.T) string {
 	t.Helper()
@@ -88,7 +102,7 @@ func WarmBeside() error {
 	return link(engine.Beside(skein))
 }
 
-// link makes Beside's link at to and starts the reaper, once for the
+// link makes Beside's links, the Engine's at to, and starts the reaper, once for the
 // process: no Engine is beside skein before something will end it where the
 // test binary dies.
 func link(to string) error {
@@ -96,13 +110,23 @@ func link(to string) error {
 		if beside.reap, beside.err = reaper.Start(); beside.err != nil {
 			return
 		}
-		p := Program.Path()
-		if p == "" {
-			beside.err = errors.New(Program.Run().Stderr)
-			return
-		}
-		if err := os.Link(p, to); !errors.Is(err, fs.ErrExist) {
-			beside.err = err
+		for _, l := range []struct {
+			path func() string
+			said func() string
+			at   string
+		}{
+			{Program.Path, func() string { return Program.Run().Stderr }, to},
+			{Database.Path, func() string { return Database.Run().Stderr }, engine.DatabaseBeside(to)},
+		} {
+			p := l.path()
+			if p == "" {
+				beside.err = errors.New(l.said())
+				return
+			}
+			if err := os.Link(p, l.at); err != nil && !errors.Is(err, fs.ErrExist) {
+				beside.err = err
+				return
+			}
 		}
 	})
 	return beside.err
@@ -313,6 +337,8 @@ func AsServiceOf(t *testing.T, program, dir string, env map[string]string) (stop
 	if err := End(t, env); err != nil {
 		t.Fatalf("the Engine that ran before the service's: %v\n%s", err, Output(env))
 	}
+	at := maps.Clone(env) // cleanups run last first: the database ends after its Engine
+	t.Cleanup(func() { endDatabase(t, stateOf(at)) })
 	p := clitest.StartOther(t, program, dir, env)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
@@ -331,9 +357,9 @@ func AsServiceOf(t *testing.T, program, dir string, env map[string]string) (stop
 	return func() { p.Stop() }
 }
 
-// Database is the process and the build of the skein-database that answers on
+// DatabaseUp is the process and the build of the skein-database that answers on
 // env's state folder, program started for t where none runs.
-func Database(ctx context.Context, t *testing.T, program, dir string, env map[string]string) (pid int, build string) {
+func DatabaseUp(ctx context.Context, t *testing.T, program, dir string, env map[string]string) (pid int, build string) {
 	t.Helper()
 	state := stateOf(env)
 	_, held, err := databaseclient.Held(state)

@@ -214,7 +214,7 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 	// databaseRuns is the process of the skein-database that answers, which is of's
 	databaseRuns := func(when string, of built) int {
 		t.Helper()
-		pid, build := enginetest.Database(ctx, t, installed.at("skein-database"), dir, env)
+		pid, build := enginetest.DatabaseUp(ctx, t, installed.at("skein-database"), dir, env)
 		if !strings.Contains(build, of.version) {
 			t.Errorf("%s, the skein-database that answers is %q, want %s", when, build, of.version)
 		}
@@ -468,7 +468,7 @@ func releases(ctx context.Context, t *testing.T) (release string, old, next, lat
 		skeinProgram.X("main.version", b.version).Install(t, b.dir, "skein")
 		enginetest.Program.X("main.version", b.version).Install(t, b.dir, "skein-engine")
 		testkit.Build("cmd/skein-hook").Install(t, b.dir, "skein-hook")
-		testkit.Build("cmd/skein-database").X("main.version", b.version).Install(t, b.dir, "skein-database")
+		enginetest.Database.X("main.version", b.version).Install(t, b.dir, "skein-database")
 		return b
 	}
 	return release, old, tree(n + 1), tree(n + 2)

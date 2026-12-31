@@ -2,6 +2,7 @@
 # statement in any other file is red: write it in the owner's. A table of * is one a statement is
 # given as it runs.
 * internal/database/store/sweep.go
+account_windows internal/database/store/accountwindows.go
 agent_configs internal/database/store/configs.go
 agent_shown internal/database/store/agentshown.go
 agent_state internal/database/store/agent_state.go
@@ -53,6 +54,7 @@ machine_room internal/database/store/room.go
 machines - no statement writes it yet
 messages internal/database/store/factwrite.go
 meta - no statement writes it yet
+migrate_version internal/database/store/stepback.go
 notices internal/database/store/notices.go
 now_lines internal/database/store/factrows.go
 now_work internal/database/store/factrows.go

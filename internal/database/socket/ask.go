@@ -45,8 +45,23 @@ func Asks(open Open) http.Handler {
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), questionWait)
 		defer cancel()
-		say(w, http.StatusOK, answer.Message(ctx, db, m))
+		say(w, http.StatusOK, message(ctx, db, m))
 	})
+}
+
+// message is what m comes to on db, with the name of the copy db is.
+func message(ctx context.Context, db any, m spec.DatabaseMessage) spec.DatabaseAnswer {
+	a := answer.Message(ctx, db, m)
+	a.Copy = copyName(db)
+	return a
+}
+
+// copyName names the copy db is, "" for one that has no name.
+func copyName(db any) string {
+	if named, ok := db.(interface{ CopyName() string }); ok {
+		return named.CopyName()
+	}
+	return ""
 }
 
 func say(w http.ResponseWriter, code int, v any) {

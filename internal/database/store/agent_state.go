@@ -26,6 +26,41 @@ func (w *Writer) PutAgentState(ctx context.Context, a spec.AgentState) error {
 	return w.changeState(ctx, a.Project, a.Agent, agentmarks.Sight(a))
 }
 
+// PutAgentRound is spec.RoundRows': each row of r.Rows as PutAgentState
+// writes it, and each of r.Seen as a sign of life, in one transaction.
+func (w *Writer) PutAgentRound(ctx context.Context, r spec.AgentRound) error {
+	var (
+		moves   []agentMove
+		refused []error
+	)
+	add := func(a spec.AgentState, sign bool) {
+		a.Project, a.Machine = r.Project, r.Machine
+		if err := checkAgentState(a); err != nil {
+			refused = append(refused, fmt.Errorf("%w: %w", spec.ErrRefusedRow, err))
+			return
+		}
+		m := agentMove{project: a.Project, agent: a.Agent, mark: agentmarks.Sight(a)}
+		if sign {
+			m.sign = &a
+		}
+		moves = append(moves, m)
+	}
+	for _, a := range r.Rows {
+		add(a, false)
+	}
+	for _, a := range r.Seen {
+		add(a, true)
+	}
+	err := w.changing(ctx, moves, func(states []spec.AgentStateChange, told func(error)) error {
+		if len(states) == 0 {
+			told(nil)
+			return nil
+		}
+		return w.queueTold(ctx, agentStateTable, changingStates(states, nil), told)
+	})
+	return errors.Join(append(refused, err)...)
+}
+
 // putStateRow writes a as its project and agent's agent_state row in tx,
 // replacing the one held.
 func putStateRow(ctx context.Context, tx *sql.Tx, a spec.AgentState) error {

@@ -20,7 +20,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
-	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest/reaper"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/standin"
@@ -28,9 +27,6 @@ import (
 
 // reapedUp opens the line the child prints once what it started answers.
 const reapedUp = "engine-up "
-
-// databaseProgram is skein-database, built once for the process.
-var databaseProgram = testkit.Build("cmd/skein-database") //nolint:gochecknoglobals // one build per process
 
 // databaseArg has the helper start a skein-database in the Engine's place.
 const databaseArg = "database"
@@ -57,16 +53,21 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) { //nolint:paralleltest // onl
 	select {}                                                        // until the kill
 }
 
-// databaseUp starts a skein-database as skein starts one, detached, once the
-// reaper watches this run, and is its process once it answers.
+// databaseUp starts a skein-database as skein starts one, detached, and is its
+// process once it answers. TestMain's reaper watches this run: a second one on
+// its folder would end it, and be ended by it, before either reached the
+// database.
 func databaseUp(t *testing.T) int {
 	t.Helper()
-	if _, err := reaper.Start(); err != nil {
-		t.Fatal(err)
+	if warm.beside != nil {
+		t.Fatalf("no reaper watches this run: %v", warm.beside)
 	}
-	program := databaseProgram.Path()
+	for _, k := range []string{clitest.VarState, clitest.VarRun} {
+		t.Setenv(k, testkit.ShortDir(t)) // its socket's path is held to its length
+	}
+	program := enginetest.Database.Path()
 	if program == "" {
-		t.Fatal(databaseProgram.Run().Stderr)
+		t.Fatal(enginetest.Database.Run().Stderr)
 	}
 	d, err := dirs.ReadHere(os.Getenv)
 	if err != nil {

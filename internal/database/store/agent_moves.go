@@ -76,6 +76,9 @@ func (h *agentHeld) give() { <-h.turn }
 type agentMove struct {
 	project, agent string
 	mark           agentmarks.Mark
+	// sign is set for a sign of life: where the agent's row is on sign's
+	// machine only its Seen moves, and elsewhere mark is added.
+	sign *spec.AgentState
 }
 
 // An agentTurn is one write's hold on the agents it moves, from before their
@@ -112,6 +115,21 @@ func (w *Writer) changing(ctx context.Context, moves []agentMove, send func(chan
 	}
 }
 
+// given takes m into d: its mark, or for a sign of life of an agent whose row
+// is on the sign's machine its seen time alone. It is whether a mark was added.
+func (d *agentDraft) given(m agentMove) bool {
+	if m.sign == nil || d.row == nil || d.row.Machine != m.sign.Machine {
+		return d.marks.Add(m.mark)
+	}
+	d.marks.Saw(m.sign.Seen)
+	if m.sign.Seen.After(d.row.Seen) {
+		row := *d.row
+		row.Seen = rowTime(m.sign.Seen)
+		d.row = &row
+	}
+	return false
+}
+
 // workOut takes the turns of the agents of moves, in one order for every
 // write, and works out the row each then has.
 func (w *Writer) workOut(ctx context.Context, moves []agentMove) (t *agentTurn, err error) {
@@ -144,18 +162,26 @@ func (w *Writer) workOut(ctx context.Context, moves []agentMove) (t *agentTurn, 
 		}
 		d := &t.agents[len(t.agents)-1]
 		d.marks, d.row = h.marks.Clone(), h.row
-		added := false
-		for _, m := range moves[:n] {
-			added = d.marks.Add(m.mark) || added
-		}
-		if row, ok := d.marks.Row(); ok && added {
-			row.Project, row.Agent = m.project, m.agent
-			d.row = &row
-			t.changes = append(t.changes, spec.AgentStateChange{To: row, Over: h.row})
+		d.apply(moves[:n])
+		if d.row != h.row {
+			t.changes = append(t.changes, spec.AgentStateChange{To: *d.row, Over: h.row})
 		}
 		moves = moves[n:]
 	}
 	return t, nil
+}
+
+// apply takes moves, all of d's agent, into d, its row made again where a
+// mark was added.
+func (d *agentDraft) apply(moves []agentMove) {
+	added := false
+	for _, m := range moves {
+		added = d.given(m) || added
+	}
+	if row, ok := d.marks.Row(); ok && added {
+		row.Project, row.Agent = d.project, d.agent
+		d.row = &row
+	}
 }
 
 // end is the write's end, err where it did not commit: the agents' marks are
@@ -234,7 +260,7 @@ func changingStates(states []spec.AgentStateChange, wr write) write {
 
 // changeState gives agent of project the mark m, which nothing kept brings.
 func (w *Writer) changeState(ctx context.Context, project, agent string, m agentmarks.Mark) error {
-	return w.changing(ctx, []agentMove{{project, agent, m}}, func(states []spec.AgentStateChange, told func(error)) error {
+	return w.changing(ctx, []agentMove{{project: project, agent: agent, mark: m}}, func(states []spec.AgentStateChange, told func(error)) error {
 		if len(states) == 0 {
 			told(nil)
 			return nil

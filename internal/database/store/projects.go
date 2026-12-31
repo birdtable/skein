@@ -116,12 +116,19 @@ func (w *Writer) PutProject(ctx context.Context, e spec.ProjectEntry) error {
 // ForgetProject is spec.ProjectRows's: the row of name dropped, and whether
 // it was there.
 func (w *Writer) ForgetProject(ctx context.Context, name string) (bool, error) {
-	var gone bool
 	defer w.projects.drop()
+	return w.queueDropped(ctx, `DELETE FROM projects WHERE name = ?`, name, "forget the fleet "+name)
+}
+
+// queueDropped removes the row of name by statement, and is whether there was
+// one; doing says what failed. A slow write is said as its caller's (caller).
+// With an error the write may still run, so gone is then not read.
+func (w *Writer) queueDropped(ctx context.Context, statement, name, doing string) (bool, error) {
+	var gone bool
 	err := w.queueAnswered(ctx, "", &gone, func(ctx context.Context, tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `DELETE FROM projects WHERE name = ?`, name)
+		res, err := tx.ExecContext(ctx, statement, name)
 		if err != nil {
-			return fmt.Errorf("forget the fleet %s: %w", name, err)
+			return fmt.Errorf("%s: %w", doing, err)
 		}
 		n, err := res.RowsAffected()
 		gone = n > 0
