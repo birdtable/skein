@@ -502,7 +502,8 @@ funny. The CLI can't.
                            and a NOW line appended through the forge's one write;
                            agentdir/, the agents' folders in skein's state: listed, weighed,
                            removed; selfprofile/, the Engine's profile of itself, asked for and
-                           answered by files in its folder
+                           answered by files in its folder;
+                           refused/, the writes skein-database refused, for doctor and status
     internal/watch/        waiting and stalled agents, told to the lead, and to the operator where
                            [notify] routes it, once each as the fleet's notice rows remember; it
                            reads no CI run (B-722)

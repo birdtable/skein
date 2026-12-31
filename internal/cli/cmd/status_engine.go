@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/nowline"
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
@@ -47,6 +48,10 @@ func (sr statusRead) markEngine(ctx context.Context, f *roster.Formation, channe
 		r.Unread = append(r.Unread, "the run-log lines held: "+lerr.Error())
 	}
 	r.ForgeLimit, _ = nowline.LimitSaid(sr.dirs.State, project, fleetNow())
+	var rerr error
+	if r.Refused, rerr = observe.RefusedWrites(sr.dirs.State, fleetNow(), project, spec.MachineDatabaseName); rerr != nil {
+		r.Unread = append(r.Unread, "the writes refused: "+rerr.Error())
+	}
 	handed, err := statusread.OnList(ctx, Engine.List, sr.dirs.State, project)
 	if err != nil {
 		return []string{"the Engine's list of fleets, so its rows: " + err.Error()}
