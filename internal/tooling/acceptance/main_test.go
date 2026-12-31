@@ -42,7 +42,7 @@ func (w warmed) Run() int {
 // warm is what TestMain built before the tests.
 var warm struct { //nolint:gochecknoglobals // set once by TestMain, before any test
 	skein, engine, standin bool
-	beside                 error // why skein-engine is not beside skein
+	beside                 error // why the programs are not beside skein
 }
 
 // skein, skein-engine and the stand-ins are built before the tests start, so

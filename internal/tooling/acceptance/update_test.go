@@ -312,6 +312,7 @@ func bothReleases(ctx context.Context, t *testing.T) (release, old, next string)
 	next = testkit.ShortDir(t)
 	skeinProgram.X("main.version", stamp).Install(t, next, "skein")
 	enginetest.Program.X("main.version", stamp).Install(t, next, "skein-engine")
+	enginetest.Database.X("main.version", stamp).Install(t, next, spec.DatabaseProgram)
 	testkit.Build("cmd/skein-hook").Install(t, next, "skein-hook")
 	return release, old, next
 }
@@ -319,7 +320,7 @@ func bothReleases(ctx context.Context, t *testing.T) (release, old, next string)
 // replacePrograms puts from's three programs where a person has them installed.
 func replacePrograms(t *testing.T, from, installed string) {
 	t.Helper()
-	for _, name := range []string{"skein", "skein-engine", "skein-hook"} {
+	for _, name := range []string{"skein", "skein-engine", "skein-database", "skein-hook"} {
 		b, err := os.ReadFile(filepath.Join(from, name))
 		if err != nil {
 			t.Fatal(err)
