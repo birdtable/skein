@@ -57,7 +57,8 @@ func (sr statusRead) gather(ctx context.Context, f *roster.Formation, reads []sp
 		Hooks: func(ctx context.Context, found map[string][]spec.SessionRead) (map[string]*contract.HookReading, error) {
 			return sr.hooks(ctx, f.Project, found)
 		},
-		Untrusted: func(dir string) string { return untrusted(ctx, sr.dirs, dir) },
+		Transcripts: transcriptsUnder(sr.dirs),
+		Untrusted:   func(dir string) string { return untrusted(ctx, sr.dirs, dir) },
 	}, observe.Roster{Dirs: sr.dirs, Project: f.Project, Members: rosterMembers(sr.dirs, f)})
 }
 
@@ -68,7 +69,7 @@ func (sr statusRead) report(ctx context.Context, f *roster.Formation, reads []sp
 		now := ledger.TakeNow(sr.dirs, f.Project)
 		taken = &now
 	}
-	in := statusread.Input{Gathered: sr.gather(ctx, f, reads, taken), Ledger: taken, Folders: projectFolders(sr.dirs, f), Limits: contextLimits(sr.dirs, f), Drift: statusread.StatusDrift(),
+	in := statusread.Input{Gathered: sr.gather(ctx, f, reads, taken), Ledger: taken, Folders: projectFolders(sr.dirs, f), Limits: contextLimits(sr.dirs, f),
 		Words: statusread.Words{AdoptedDown: plan.AdoptedDown, GuardsOff: plan.GuardsOff, GuardsOn: plan.GuardsOn,
 			Link: func(agent string, runs ledger.Runs, version, link string) string {
 				return plan.LinkNote(f.Project, agent, plan.Runs(runs), version, link)

@@ -39,9 +39,15 @@ type Config struct {
 	Start     string // when this process started, as the process table says it
 	Build     string // its build, for its health
 	Databases Opener
-	Waiting   func() (int, error) // how many files of events wait to be taken in
-	Rest      time.Duration       // how long it stays after its last connection, spec.DatabaseRest where 0
-	Step      func(step string)   // told each step of the start, once it is done
+	Machine   string // the machine's name, as a ledger line says it
+	// Installed is whether process pid runs the installed skein-engine; with
+	// none, nobody writes.
+	Installed func(ctx context.Context, pid int) (bool, error)
+	// Upkeep does the upkeep ordered of it; nil, every order is refused.
+	Upkeep  socket.Upkeep
+	Waiting func() (int, error) // how many files of events wait to be taken in
+	Rest    time.Duration       // how long it stays after its last connection, spec.DatabaseRest where 0
+	Step    func(step string)   // told each step of the start, once it is done
 }
 
 const (
@@ -105,7 +111,7 @@ func (c Config) serve(ctx context.Context, h *held, l *listen.Listener) error {
 	}
 	c.told(StepServing)
 	err := listen.Serve(ctx, []*listen.Listener{l}, listen.Same(c.answers(all)),
-		listen.Options{Idle: idle, Grace: grace, ReadHeaderTimeout: headerWait, KeepAlive: quietConnection})
+		listen.Options{Idle: idle, Grace: grace, ReadHeaderTimeout: headerWait, KeepAlive: quietConnection, ConnContext: peerContext})
 	stop()
 	return errors.Join(err, h.at(stepEnding), all.close(h.at))
 }
@@ -138,8 +144,15 @@ func (c Config) answers(all *databases) http.Handler {
 			answer(w, http.StatusOK, ask)
 		}
 	})
-	mux.Handle("POST "+spec.DatabaseAskPath+"{"+spec.DatabaseAskName+"}", socket.Asks(
-		func(w http.ResponseWriter, r *http.Request, name string) (any, bool) { return opened(all, w, r, name) }))
+	open := func(w http.ResponseWriter, r *http.Request, name string) (any, bool) { return opened(all, w, r, name) }
+	installed := c.Installed
+	if installed == nil {
+		installed = func(context.Context, int) (bool, error) { return false, nil }
+	}
+	writers := &grants{state: c.State, machine: c.Machine, installed: installed, given: map[string]string{}}
+	mux.Handle("POST "+spec.DatabaseAskPath+"{"+spec.DatabaseAskName+"}", socket.Asks(open))
+	mux.Handle("POST "+spec.DatabaseWritePath+"{"+spec.DatabaseAskName+"}", socket.Writes(open, writers.allow))
+	mux.Handle("POST "+spec.DatabaseUpkeepPath+"{"+spec.DatabaseAskName+"}", socket.Orders(c.Upkeep))
 	return mux
 }
 

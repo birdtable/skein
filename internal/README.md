@@ -17,8 +17,7 @@ If you're looking for something, start here.
                  Alive, whether a pid is still the process that started when a record says
     app/         the architecture design's L4: observe/, the one gathering of
                  what runs, matched to a roster and derived by one Derive, which status, the
-                 plan's world and the TUI each read through; its Drift names, by
-                 ticket, where status and the TUI still decide apart; lifecycle/, what a
+                 plan's world and the TUI each read through; lifecycle/, what a
                  start needs before it runs: its agent's folder, used, made or refused (G-605);
                  initfleet/, what skein fleet init writes for a new project, planned and checked
                  before it is written, and the one writer the command and the app's new

@@ -16,12 +16,14 @@ import (
 func dead(int, string) spec.Tri { return spec.No }
 func runs(int, string) spec.Tri { return spec.Yes }
 
-// Each Drift field turns its own branch on and no other: the same facts,
-// with and without it, give status's answer and the view's, and with every field off the shared tree decides.
+// Each set of facts gives its one state and reason, whichever surface asks.
+// An adopted agent that ended with no clean end is exited, its person's; one
+// skein started that ended so stopped unexpectedly.
 //
-// What it costs when this fails: deciding one question moves another
-// surface's answer with it, unseen.
-func TestEachDriftFieldTurnsOnlyItsBranch(t *testing.T) {
+// What it costs when this fails: every surface shows an agent in a state it
+// is not in.
+func TestEachReadingGivesItsState(t *testing.T) {
+	t.Parallel()
 	pid := 4101
 	bound := &state.Binding{SessionID: "0b6e9c1f-aaaa", PID: &pid}
 	record := spec.SessionRead{Record: spec.Session{PID: 4101, Status: spec.StatusIdle}}
@@ -30,30 +32,33 @@ func TestEachDriftFieldTurnsOnlyItsBranch(t *testing.T) {
 		a        observed.Agent
 		p        observed.Project
 		alive    spec.Liveness
-		d        observed.Drift
 		state    contract.State
 		why      string
 		answered func(observed.Answer) bool
 	}{
-		{"bound, may run", observed.Agent{Binding: bound, LedgerRead: true, Ran: spec.No}, observed.Project{}, runs, observed.Drift{}, contract.Unknown, "bound session 0b6e9c1f may still run as pid 4101", func(a observed.Answer) bool { return a.BoundRuns }},
-		{"bound, dead", observed.Agent{Binding: bound, LedgerRead: true, Ran: spec.No}, observed.Project{}, dead, observed.Drift{}, contract.NotStarted, "", nil},
-		{"a record unread", observed.Agent{}, observed.Project{Unreadable: 1}, nil, observed.Drift{}, contract.Unknown, "1 session record here", nil},
-		{"ledger ended", observed.Agent{Records: []spec.SessionRead{record}, Alive: spec.No, LedgerRead: true, Ran: spec.Yes, Clean: spec.Yes}, observed.Project{}, nil, observed.Drift{}, contract.Exited, "", func(a observed.Answer) bool { return !a.Unended }},
-		{"ledger unended", observed.Agent{Records: []spec.SessionRead{record}, Alive: spec.No, LedgerRead: true, Ran: spec.Yes, Clean: spec.No}, observed.Project{}, nil, observed.Drift{}, contract.StoppedUnexpectedly, "", func(a observed.Answer) bool { return a.Unended }},
-		{"ledger silent", observed.Agent{Records: []spec.SessionRead{record}, Alive: spec.No, LedgerRead: true, Ran: spec.No}, observed.Project{}, nil, observed.Drift{}, contract.Unknown, "its last session has ended", func(a observed.Answer) bool { return a.Gone }},
-		{"BindingRan off", observed.Agent{Binding: &state.Binding{}, LedgerRead: true, Ran: spec.No}, observed.Project{}, nil, observed.Drift{}, contract.NotStarted, "", nil},
-		{"BindingRan on", observed.Agent{Binding: &state.Binding{}, LedgerRead: true, Ran: spec.No}, observed.Project{}, nil, observed.Drift{BindingRan: true}, contract.Unknown, "", nil},
-		{"AdoptedDown off", observed.Agent{Binding: &state.Binding{Source: state.SourceAdopt}, LedgerRead: true, Ran: spec.Yes, Clean: spec.No}, observed.Project{}, nil, observed.Drift{}, contract.StoppedUnexpectedly, "", func(a observed.Answer) bool { return a.Unended }},
-		{"AdoptedDown on", observed.Agent{Binding: &state.Binding{Source: state.SourceAdopt}, LedgerRead: true, Ran: spec.Yes, Clean: spec.No}, observed.Project{}, nil, observed.Drift{AdoptedDown: true}, contract.Exited, "", func(a observed.Answer) bool { return a.AdoptedDown && a.Unended }},
-		{"several", observed.Agent{Records: []spec.SessionRead{record, record}}, observed.Project{}, nil, observed.Drift{}, contract.Unknown, "2 sessions match", func(a observed.Answer) bool { return a.Several }},
-		{"binding unread, the list says idle", observed.Agent{BindingErr: errors.New("skein is not up"), Records: []spec.SessionRead{record}, Alive: spec.Yes, HasTurn: spec.Yes}, observed.Project{}, nil, observed.Drift{}, contract.Idle, "", func(a observed.Answer) bool {
+		{"bound, may run", observed.Agent{Binding: bound, LedgerRead: true, Ran: spec.No}, observed.Project{}, runs, contract.Unknown, "bound session 0b6e9c1f may still run as pid 4101", func(a observed.Answer) bool { return a.BoundRuns }},
+		{"bound, dead", observed.Agent{Binding: bound, LedgerRead: true, Ran: spec.No}, observed.Project{}, dead, contract.Unknown, "no live session, and the fleet's history holds no start of it", func(a observed.Answer) bool { return a.Gone }},
+		{"a record unread", observed.Agent{}, observed.Project{Unreadable: 1}, nil, contract.Unknown, "1 session record here", nil},
+		{"ledger ended", observed.Agent{Records: []spec.SessionRead{record}, Alive: spec.No, LedgerRead: true, Ran: spec.Yes, Clean: spec.Yes}, observed.Project{}, nil, contract.Exited, "", func(a observed.Answer) bool { return !a.Unended }},
+		{"ledger unended", observed.Agent{Records: []spec.SessionRead{record}, Alive: spec.No, LedgerRead: true, Ran: spec.Yes, Clean: spec.No}, observed.Project{}, nil, contract.StoppedUnexpectedly, "", func(a observed.Answer) bool { return a.Unended }},
+		{"ledger silent", observed.Agent{Records: []spec.SessionRead{record}, Alive: spec.No, LedgerRead: true, Ran: spec.No}, observed.Project{}, nil, contract.Unknown, "its last session has ended", func(a observed.Answer) bool { return a.Gone }},
+		{"transcripts, no start in the ledger", observed.Agent{Transcripts: spec.Yes, LedgerRead: true, Ran: spec.No}, observed.Project{}, nil, contract.Unknown, "no live session, and the fleet's history holds no start of it", func(a observed.Answer) bool { return a.Gone && !a.Unended }},
+		{"transcripts, the ledger unread", observed.Agent{Transcripts: spec.Yes}, observed.Project{}, nil, contract.Unknown, "no live session, and the fleet's history, which says", func(a observed.Answer) bool { return a.Gone }},
+		{"transcripts unread, no start in the ledger", observed.Agent{TranscriptsWhy: "its transcripts could not be read", LedgerRead: true, Ran: spec.No}, observed.Project{}, nil, contract.NotStarted, "", nil},
+		{"transcripts and the ledger unread", observed.Agent{TranscriptsWhy: "its transcripts could not be read"}, observed.Project{}, nil, contract.Unknown, "its transcripts could not be read", func(a observed.Answer) bool { return !a.Gone }},
+		{"no transcript, the ledger unread", observed.Agent{Transcripts: spec.No}, observed.Project{}, nil, contract.NotStarted, "", nil},
+		{"transcripts, a clean end in the ledger", observed.Agent{Transcripts: spec.Yes, LedgerRead: true, Ran: spec.Yes, Clean: spec.Yes}, observed.Project{}, nil, contract.Exited, "", nil},
+		{"skein's own, ended with no clean end", observed.Agent{Binding: &state.Binding{}, LedgerRead: true, Ran: spec.Yes, Clean: spec.No}, observed.Project{}, nil, contract.StoppedUnexpectedly, "", func(a observed.Answer) bool { return a.Unended && !a.AdoptedDown }},
+		{"adopted, ended with no clean end", observed.Agent{Binding: &state.Binding{Source: state.SourceAdopt}, LedgerRead: true, Ran: spec.Yes, Clean: spec.No}, observed.Project{}, nil, contract.Exited, "", func(a observed.Answer) bool { return a.AdoptedDown && a.Unended }},
+		{"several", observed.Agent{Records: []spec.SessionRead{record, record}}, observed.Project{}, nil, contract.Unknown, "2 sessions match", func(a observed.Answer) bool { return a.Several }},
+		{"binding unread, the list says idle", observed.Agent{BindingErr: errors.New("skein is not up"), Records: []spec.SessionRead{record}, Alive: spec.Yes, HasTurn: spec.Yes}, observed.Project{}, nil, contract.Idle, "", func(a observed.Answer) bool {
 			return a.Note == "its binding could not be read, so its run, step and account are unread: skein is not up"
 		}},
-		{"binding unread, no record", observed.Agent{BindingErr: errors.New("skein is not up"), LedgerRead: true, Ran: spec.Yes, Clean: spec.Yes}, observed.Project{}, nil, observed.Drift{}, contract.Unknown, "its binding could not be read: skein is not up", nil},
-		{"live", observed.Agent{Records: []spec.SessionRead{record}, Alive: spec.Yes, HasTurn: spec.Yes}, observed.Project{}, nil, observed.Drift{}, contract.Idle, "", nil},
-		{"queued", observed.Agent{Queued: true, LedgerRead: true, Ran: spec.No}, observed.Project{}, nil, observed.Drift{}, contract.Queued, "", nil},
+		{"binding unread, no record", observed.Agent{BindingErr: errors.New("skein is not up"), LedgerRead: true, Ran: spec.Yes, Clean: spec.Yes}, observed.Project{}, nil, contract.Unknown, "its binding could not be read: skein is not up", nil},
+		{"live", observed.Agent{Records: []spec.SessionRead{record}, Alive: spec.Yes, HasTurn: spec.Yes}, observed.Project{}, nil, contract.Idle, "", nil},
+		{"queued", observed.Agent{Queued: true, LedgerRead: true, Ran: spec.No}, observed.Project{}, nil, contract.Queued, "", nil},
 	} {
-		got := Derive(c.a, c.p, c.alive, c.d)
+		got := Derive(c.a, c.p, c.alive)
 		if got.State != c.state || !strings.Contains(got.Why, c.why) || (c.answered != nil && !c.answered(got)) {
 			t.Errorf("%s: %+v", c.name, got)
 		}
@@ -65,11 +70,11 @@ func TestEachDriftFieldTurnsOnlyItsBranch(t *testing.T) {
 func TestUntrustedIsAskedOnlyOfAnUnendedRun(t *testing.T) {
 	asked := 0
 	a := observed.Agent{LedgerRead: true, Ran: spec.Yes, Clean: spec.Yes, Untrusted: func() string { asked++; return "/acme-home" }}
-	if Derive(a, observed.Project{}, nil, observed.Drift{}); asked != 0 {
+	if Derive(a, observed.Project{}, nil); asked != 0 {
 		t.Errorf("a clean end asked %d times", asked)
 	}
 	a.Clean = spec.No
-	if got := Derive(a, observed.Project{}, nil, observed.Drift{}); got.State != contract.WaitingOnYou || asked != 1 {
+	if got := Derive(a, observed.Project{}, nil); got.State != contract.WaitingOnYou || asked != 1 {
 		t.Errorf("%+v, asked %d", got, asked)
 	}
 	if d := Session(spec.SessionRead{Record: spec.Session{Status: spec.StatusBusy}}, spec.Yes); d.State != contract.Working {
@@ -142,7 +147,7 @@ func TestDeadRecord(t *testing.T) {
 	for clean, want := range map[spec.Tri]contract.State{spec.Yes: contract.Exited, spec.No: contract.StoppedUnexpectedly} {
 		a := deadRecord()
 		a.Ran, a.Clean = spec.Yes, clean
-		if got := Derive(a, observed.Project{}, dead, observed.Drift{}); got.State != want || got.Why != "" || got.Gone {
+		if got := Derive(a, observed.Project{}, dead); got.State != want || got.Why != "" || got.Gone {
 			t.Errorf("ended clean %v: %+v, want %s", clean, got, want)
 		}
 	}
@@ -172,7 +177,7 @@ func TestDeadRecordSilentLedger(t *testing.T) {
 	} {
 		a := deadRecord()
 		c.set(&a)
-		got := Derive(a, observed.Project{}, c.alive, observed.Drift{})
+		got := Derive(a, observed.Project{}, c.alive)
 		if got.State != contract.Unknown || !strings.HasPrefix(got.Why, "its last session has ended, and the fleet's history") || !strings.Contains(got.Why, c.why) || got.Gone != c.gone {
 			t.Errorf("%s: %+v, want unknown, %q, gone %v", c.name, got, c.why, c.gone)
 		}

@@ -174,7 +174,7 @@ func blind(r *StatusReport, noList []string) {
 		return
 	}
 	r.NoList = "claude's session list is unread: " + strings.Join(noList, "; ")
-	nothing := observe.Derive(observed.Agent{}, observed.Project{}, nil, statusread.StatusDrift())
+	nothing := observe.Derive(observed.Agent{}, observed.Project{}, nil)
 	for i := range r.Agents {
 		a := &r.Agents[i]
 		switch {

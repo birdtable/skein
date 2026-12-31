@@ -3,6 +3,7 @@ package observe
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	observed "github.com/birdtable/skein/internal/app/observe/contract"
@@ -112,7 +113,7 @@ func TestGather(t *testing.T) {
 			if !c.unread(g) {
 				t.Errorf("not marked unread: %+v", g)
 			}
-			if got := Derive(g.Agents["builder-3"], g.Project, s.Alive, observed.Drift{}); got.State != c.state {
+			if got := Derive(g.Agents["builder-3"], g.Project, s.Alive); got.State != c.state {
 				t.Errorf("builder-3 reads %s (%s), want %s", got.State, got.Why, c.state)
 			}
 		})
@@ -152,5 +153,56 @@ func everySourceRead(t *testing.T) {
 	}
 	if len(g.Agents) != 3 || len(g.Candidates) != 3 || g.Candidates[2].Agent != "builder-3" {
 		t.Errorf("the members: %+v %+v", g.Agents, g.Candidates)
+	}
+}
+
+// Gather lists the transcripts of an agent alone they decide: one with no
+// record, no binding and no start in the ledger. A transcript of a session
+// no agent has is not the agent's, and one in a folder two agents work in is
+// neither's.
+//
+// What it costs when this fails: an agent that ran before the ledger did
+// reads as one that never ran, or every status lists every agent's folder.
+func TestGatherListsTranscriptsWhereTheyDecide(t *testing.T) { // B-617
+	t.Parallel()
+	for _, c := range []struct {
+		name     string
+		sessions []string
+		err      error
+		spoil    func(*Sources, *Roster)
+		asked    []string
+		state    contract.State
+	}{
+		{name: "one listed", sessions: []string{"s-old"}, asked: []string{"/acme/builder-3"}, state: contract.Unknown},
+		{name: "none listed", asked: []string{"/acme/builder-3"}, state: contract.NotStarted},
+		{name: "a session no agent has", sessions: []string{"s-other"}, asked: []string{"/acme/builder-3"}, state: contract.NotStarted},
+		{name: "not read", err: errors.New("permission denied"), asked: []string{"/acme/builder-3"}, state: contract.NotStarted},
+		{name: "a folder two agents work in", sessions: []string{"s-old"}, asked: []string{"/acme/hub"}, state: contract.NotStarted,
+			spoil: func(_ *Sources, r *Roster) { r.Members[2].Dir = "/acme/hub" }},
+		{name: "its binding unread", sessions: []string{"s-old"}, state: contract.Unknown, spoil: func(s *Sources, _ *Roster) {
+			s.Binding = func(context.Context, paths.Dirs, string, string) (spec.Binding, error) {
+				return spec.Binding{}, errors.New("skein is not up")
+			}
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			s, r := made()
+			var asked []string
+			s.Transcripts = func(_ context.Context, dir string) ([]string, error) {
+				asked = append(asked, dir)
+				return slices.Clone(c.sessions), c.err
+			}
+			if c.spoil != nil {
+				c.spoil(&s, &r)
+			}
+			g := Gather(t.Context(), s, r)
+			if !slices.Equal(asked, c.asked) {
+				t.Errorf("listed %v, want %v", asked, c.asked)
+			}
+			if got := Derive(g.Agents["builder-3"], g.Project, s.Alive); got.State != c.state {
+				t.Errorf("builder-3 reads %s (%s), want %s", got.State, got.Why, c.state)
+			}
+		})
 	}
 }

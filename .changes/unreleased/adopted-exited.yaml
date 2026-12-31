@@ -1,0 +1,3 @@
+body: |-
+  - Fixed: the app says exited for an imported agent whose session its person ended, with the same note as `skein agent`, and no longer stopped unexpectedly.
+time: 2026-12-31T06:24:27Z

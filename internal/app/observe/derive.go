@@ -16,7 +16,7 @@ import (
 // read, as with the Engine down, leaves the state to the one record its
 // folder matched, the note saying the binding's fields are unread; with no
 // such record it is Unknown.
-func Derive(a observed.Agent, p observed.Project, alive spec.Liveness, d observed.Drift) observed.Answer {
+func Derive(a observed.Agent, p observed.Project, alive spec.Liveness) observed.Answer {
 	var ans observed.Answer
 	switch n := len(a.Records); {
 	case a.BindingErr != nil && n != 1:
@@ -56,9 +56,9 @@ func Derive(a observed.Agent, p observed.Project, alive spec.Liveness, d observe
 			ans.Note = joinNote(ans.Note, "its binding could not be read, so its run, step and account are unread: "+a.BindingErr.Error())
 		}
 	default:
-		ans.Derived, ans.Unended = noRecord(a, d)
+		ans = noRecord(a)
 	}
-	if d.AdoptedDown && ans.State == contract.StoppedUnexpectedly && a.Binding != nil && a.Binding.Source == state.SourceAdopt {
+	if ans.State == contract.StoppedUnexpectedly && a.Binding != nil && a.Binding.Source == state.SourceAdopt {
 		// Its person ended it, or it ended where they ran it: either way
 		// it is theirs, and the surface says so in the plan's words.
 		ans.Derived = contract.Derived{State: contract.Exited}
@@ -70,10 +70,11 @@ func Derive(a observed.Agent, p observed.Project, alive spec.Liveness, d observe
 // noRecord is the state of an agent no record speaks for: the ledger
 // decides, a start never closed stopped unexpectedly and a close
 // exited, unless the binding or the transcripts say it ran before the
-// ledger did. Unread, the ledger decides nothing.
-func noRecord(a observed.Agent, d observed.Drift) (contract.Derived, bool) {
+// ledger did. Unread, the ledger decides nothing. Only a start the ledger
+// holds open may wait at the trust dialog.
+func noRecord(a observed.Agent) observed.Answer {
 	ever := a.Transcripts
-	if d.BindingRan && a.Binding != nil {
+	if a.Binding != nil {
 		ever = spec.Yes
 	}
 	f := state.Facts{EverRan: ever, Held: a.Held, Queued: a.Queued}
@@ -85,10 +86,21 @@ func noRecord(a observed.Agent, d observed.Drift) (contract.Derived, bool) {
 			f.EverRan = spec.No
 		}
 	}
-	if f.EverRan == spec.Yes && f.EndedClean != spec.Yes && a.Untrusted != nil {
+	ans := observed.Answer{Unended: a.LedgerRead && a.Ran == spec.Yes && a.Clean != spec.Yes}
+	if ans.Unended && a.Untrusted != nil {
 		f.Untrusted = a.Untrusted()
 	}
-	return state.Derive(f), a.LedgerRead && a.Ran == spec.Yes && a.Clean != spec.Yes
+	ans.Derived = state.Derive(f)
+	if ans.State != contract.Unknown || ans.Why != state.NoWord {
+		return ans
+	}
+	switch {
+	case ever == spec.Yes:
+		ans.Why, ans.Gone = "no live session, and "+words.EndUnread(a.LedgerRead, a.LedgerErr), true
+	case a.TranscriptsWhy != "":
+		ans.Why = a.TranscriptsWhy
+	}
+	return ans
 }
 
 // Session is the state of a session no agent claims, by its record alone.

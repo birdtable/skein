@@ -62,6 +62,8 @@ const (
 	// Missed is the audit's line for an event the Engine was never told of,
 	// the agent's it was, its kind the reason's.
 	Missed = spec.LedgerMissed
+	// WriteGranted is skein-database's line for a process it lets write.
+	WriteGranted = spec.LedgerWriteGranted
 )
 
 // KindOK is the check an action must pass before Append writes its line:

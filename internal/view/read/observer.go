@@ -20,7 +20,7 @@ type Observer interface {
 	// Match is reads assigned to cands.
 	Match(reads []spec.SessionRead, cands []contract.Candidate) observed.Project
 	// Derive is a's state among p's records.
-	Derive(a observed.Agent, p observed.Project, alive spec.Liveness, d observed.Drift) observed.Answer
+	Derive(a observed.Agent, p observed.Project, alive spec.Liveness) observed.Answer
 	// Others are reads as sessions no agent claims, those that run or may.
 	Others(reads []spec.SessionRead, alive func(spec.SessionRead) spec.Tri) []observed.Other
 	// HookOf is the reading of rds' one session in hooks, nil where there

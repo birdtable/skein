@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/readtest"
 	"github.com/birdtable/skein/internal/view/read"
 )
@@ -44,10 +46,6 @@ func init() { //nolint:gochecknoinits // registry: wired once, as cmd/skein wire
 	spec.RegisterSessionFiles(runclaude.SessionFiles{})
 }
 
-// statusDrift is status's side of observed.Drift, as internal/cli/cmd sets
-// it; that package's own same-answer test runs the command.
-var statusDrift = observed.Drift{AdoptedDown: true} //nolint:gochecknoglobals // a fixed value the tests read
-
 type answer struct {
 	state contract.State
 	why   string
@@ -66,9 +64,9 @@ type situation struct {
 	source string
 	// ledger is the actions the run ledger holds, in order.
 	ledger []string
-	// pin names the Drift field the two answers differ by, "" for none.
-	pin          string
-	status, view answer
+	want   answer
+	// note is what is said beside the state, "" for nothing.
+	note string
 }
 
 func record(pid int, status string) string {
@@ -77,56 +75,47 @@ func record(pid int, status string) string {
 }
 
 // TestStatusAndTheViewAgree holds status's and the view's state and reason
-// for each situation an agent can be in, both as they are today. Where
-// they differ the row names the observed.Drift field that makes them, so
-// settling one turns its row to one answer. A row with no pin must give
-// one answer.
+// for each situation an agent can be in to one answer.
 //
-// What it costs when this fails: status and the page say different things
-// of one agent and nothing records that anyone chose it.
+// What it costs when this fails: status and the app say different things
+// of one agent, and neither can be trusted.
 func TestStatusAndTheViewAgree(t *testing.T) { //nolint:paralleltest // serial: left as main has it, its cases share what init wires
 	for _, s := range []situation{ //nolint:paralleltest // serial: as its test
 		{name: "live",
 			files: map[string]string{"4400.json": record(livePID, "busy")}, ledger: []string{ledger.Started},
-			status: answer{contract.Working, ""}, view: answer{contract.Working, ""}},
+			want: answer{contract.Working, ""}},
 		{name: "idle",
 			files: map[string]string{"4400.json": record(livePID, "idle")}, ledger: []string{ledger.Started},
-			status: answer{contract.Idle, ""}, view: answer{contract.Idle, ""}},
+			want: answer{contract.Idle, ""}},
 		{name: "dead record",
-			files:  map[string]string{"4999.json": record(deadPID, "busy")},
-			status: answer{contract.Unknown, "its last session has ended, and " + noStart},
-			view:   answer{contract.Unknown, "its last session has ended, and " + noStart}},
+			files: map[string]string{"4999.json": record(deadPID, "busy")},
+			want:  answer{contract.Unknown, "its last session has ended, and " + noStart}},
 		{name: "dead record, its run ended clean", // B-616
 			files: map[string]string{"4999.json": record(deadPID, "busy")}, ledger: []string{ledger.Started, ledger.Closed},
-			status: answer{contract.Exited, ""}, view: answer{contract.Exited, ""}},
+			want: answer{contract.Exited, ""}},
 		{name: "dead record, its run never closed",
 			files: map[string]string{"4999.json": record(deadPID, "busy")}, ledger: []string{ledger.Started},
-			status: answer{contract.StoppedUnexpectedly, ""}, view: answer{contract.StoppedUnexpectedly, ""}},
+			want: answer{contract.StoppedUnexpectedly, ""}},
 		{name: "bound with no record, running",
-			pid:    livePID,
-			status: answer{contract.Unknown, "no session record was read, and its bound session 55555555 may still run as pid 4400"},
-			view:   answer{contract.Unknown, "no session record was read, and its bound session 55555555 may still run as pid 4400"}},
+			pid:  livePID,
+			want: answer{contract.Unknown, "no session record was read, and its bound session 55555555 may still run as pid 4400"}},
 		{name: "bound with no record, running, its last run ended clean", // the ledger's last word is not the running session's (B-614)
 			pid: livePID, ledger: []string{ledger.Started, ledger.Closed},
-			status: answer{contract.Unknown, "no session record was read, and its bound session 55555555 may still run as pid 4400"},
-			view:   answer{contract.Unknown, "no session record was read, and its bound session 55555555 may still run as pid 4400"}},
+			want: answer{contract.Unknown, "no session record was read, and its bound session 55555555 may still run as pid 4400"}},
 		{name: "bound with no record, gone",
-			pid: deadPID, pin: "BindingRan",
-			status: answer{contract.NotStarted, ""},
-			view:   answer{contract.Unknown, "no live session, and " + noStart}},
+			pid:  deadPID, // B-617
+			want: answer{contract.Unknown, "no live session, and " + noStart}},
 		{name: "no record",
-			status: answer{contract.NotStarted, ""}, view: answer{contract.NotStarted, ""}},
+			want: answer{contract.NotStarted, ""}},
 		{name: "adopted down",
-			pid: deadPID, source: bound.SourceAdopt, ledger: []string{ledger.Adopted}, pin: "AdoptedDown",
-			status: answer{contract.Exited, ""},
-			view:   answer{contract.StoppedUnexpectedly, ""}},
+			pid: deadPID, source: bound.SourceAdopt, ledger: []string{ledger.Adopted}, note: plan.AdoptedDown,
+			want: answer{contract.Exited, ""}},
 		{name: "several records",
-			files:  map[string]string{"4400.json": record(livePID, "busy"), "4401.json": record(otherPID, "idle")},
-			status: answer{contract.Unknown, "2 sessions match this agent"}, view: answer{contract.Unknown, "2 sessions match this agent"}},
+			files: map[string]string{"4400.json": record(livePID, "busy"), "4401.json": record(otherPID, "idle")},
+			want:  answer{contract.Unknown, "2 sessions match this agent"}},
 		{name: "unreadable record",
-			files:  map[string]string{"4400.json": "not a record"},
-			status: answer{contract.Unknown, "1 session record here could not be read, and may be this agent's"},
-			view:   answer{contract.Unknown, "1 session record here could not be read, and may be this agent's"}},
+			files: map[string]string{"4400.json": "not a record"},
+			want:  answer{contract.Unknown, "1 session record here could not be read, and may be this agent's"}},
 	} {
 		t.Run(s.name, func(t *testing.T) {
 			cfg := readtest.Config(t)
@@ -161,15 +150,15 @@ func TestStatusAndTheViewAgree(t *testing.T) { //nolint:paralleltest // serial: 
 				return spec.No
 			}
 			status := statusSays(t, d, sessions, alive)
-			view := viewSays(t, cfg)
-			if status != s.status {
-				t.Errorf("status says %+v, held as %+v", status, s.status)
+			view, notes := viewSays(t, cfg)
+			if status != s.want {
+				t.Errorf("status says %+v, want %+v", status, s.want)
 			}
-			if view != s.view {
-				t.Errorf("the view says %+v, held as %+v", view, s.view)
+			if view != s.want {
+				t.Errorf("the view says %+v, want %+v", view, s.want)
 			}
-			if (s.pin == "") != (s.status == s.view) {
-				t.Errorf("held as %+v and %+v with the pin %q: a pin names the Drift field of answers that differ, and only of those", s.status, s.view, s.pin)
+			if got := strings.Join(notes, "; "); got != s.note {
+				t.Errorf("the view notes %q, want %q", got, s.note)
 			}
 		})
 	}
@@ -194,12 +183,13 @@ func statusSays(t *testing.T, d paths.Dirs, sessions string, alive spec.Liveness
 	if len(mine) == 1 {
 		in.Alive = observe.Alive(mine[0], alive)
 	}
-	ans := observe.Derive(in, p, alive, statusDrift)
+	ans := observe.Derive(in, p, alive)
 	return answer{ans.State, ans.Why}
 }
 
-// viewSays is the subject's state and reason in the view's live snapshot.
-func viewSays(t *testing.T, cfg read.Config) answer {
+// viewSays is the subject's state and reason in the view's live snapshot,
+// and its notes.
+func viewSays(t *testing.T, cfg read.Config) (answer, []string) {
 	t.Helper()
 	s, err := read.New(cfg).Snapshot(context.Background(), "acme", time.Time{})
 	if err != nil {
@@ -207,9 +197,9 @@ func viewSays(t *testing.T, cfg read.Config) answer {
 	}
 	for _, a := range s.Agents {
 		if a.Name == subject {
-			return answer{contract.State(a.State), a.Why}
+			return answer{contract.State(a.State), a.Why}, a.Annotate
 		}
 	}
 	t.Fatalf("the view's snapshot has no %s", subject)
-	return answer{}
+	return answer{}, nil
 }

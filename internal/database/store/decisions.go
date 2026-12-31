@@ -174,15 +174,3 @@ func (w *Writer) TurnToDeny(ctx context.Context, d spec.Decision) error {
 			Action: spec.LedgerDecision, Reason: spec.DecisionDeny + " " + d.ID, Agent: d.Agent})
 	})
 }
-
-// hookSource is the id of the source row of d's machine's hook decisions,
-// made where there is none.
-func hookSource(ctx context.Context, tx *sql.Tx, d spec.Decision) (id int64, err error) {
-	err = tx.QueryRowContext(ctx, hookSourceRead, d.Machine, sourceHook).Scan(&id)
-	if !errors.Is(err, sql.ErrNoRows) {
-		return id, err
-	}
-	err = tx.QueryRowContext(ctx, `INSERT INTO sources (machine, kind, first_read_at, last_read_at) VALUES (?, ?, ?, ?) RETURNING id`,
-		d.Machine, sourceHook, d.Asked.UTC(), d.Asked.UTC()).Scan(&id)
-	return id, err
-}

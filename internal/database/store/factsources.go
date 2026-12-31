@@ -241,6 +241,18 @@ func source(ctx context.Context, tx *sql.Tx, n spec.FactNote, now time.Time) (he
 	return src, err
 }
 
+// hookSource is the id of the source row of d's machine's hook decisions,
+// made where there is none.
+func hookSource(ctx context.Context, tx *sql.Tx, d spec.Decision) (id int64, err error) {
+	err = tx.QueryRowContext(ctx, hookSourceRead, d.Machine, sourceHook).Scan(&id)
+	if !errors.Is(err, sql.ErrNoRows) {
+		return id, err
+	}
+	err = tx.QueryRowContext(ctx, `INSERT INTO sources (machine, kind, first_read_at, last_read_at) VALUES (?, ?, ?, ?) RETURNING id`,
+		d.Machine, sourceHook, d.Asked.UTC(), d.Asked.UTC()).Scan(&id)
+	return id, err
+}
+
 // checkpoint keeps the parser's state at n.To, written only when it
 // changed. None, or one over stateMax, drops the one kept, so the file is
 // read again from its start.
@@ -299,6 +311,13 @@ func retire(ctx context.Context, tx *sql.Tx, source int64, at time.Time) error {
 	}
 	_, err := tx.ExecContext(ctx, `DELETE FROM checkpoints WHERE source_id = ?`, source)
 	return err
+}
+
+// dropCheckpoints drops the checkpoint of each source gone, or not read
+// since cutoff, and says how many went.
+func dropCheckpoints(ctx context.Context, tx *sql.Tx, cutoff time.Time) (int64, error) {
+	return affected(tx.ExecContext(ctx, `DELETE FROM checkpoints WHERE source_id IN
+		(SELECT id FROM sources WHERE gone_at IS NOT NULL OR last_read_at < $1)`, cutoff))
 }
 
 // within is whether path is under one of folders, each compared as the
