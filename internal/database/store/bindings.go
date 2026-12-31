@@ -167,14 +167,14 @@ func scanBinding(row interface{ Scan(dest ...any) error }, project string, agent
 
 // MoveBinding is spec.BindingRows': from's row becomes to's, in one
 // transaction. A from with no row is nothing to do; a to with one is
-// refused, and nothing moves.
+// refused with a *spec.BindingTaken, and nothing moves.
 func (w *Writer) MoveBinding(ctx context.Context, project, from, to string) error {
 	if project == "" || from == "" || to == "" {
 		return fmt.Errorf("%w: a binding's move names its fleet and both agents", spec.ErrRefusedRow)
 	}
 	return w.queueTo(ctx, "bindings", func(ctx context.Context, tx *sql.Tx) error {
-		if _, err := bindingOf(ctx, tx, project, to); err == nil {
-			return fmt.Errorf("%w: %s has a binding already", spec.ErrRefusedRow, to)
+		if held, err := bindingOf(ctx, tx, project, to); err == nil {
+			return &spec.BindingTaken{Held: held}
 		} else if !errors.Is(err, spec.ErrNoBinding) {
 			return err
 		}
