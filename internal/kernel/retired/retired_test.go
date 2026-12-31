@@ -200,7 +200,7 @@ func TestTypedFindsTheLongestRow(t *testing.T) {
 	}{
 		{[]string{"up", "--apply"}, "up"},
 		{[]string{"projects"}, "projects"},
-		{[]string{"projects", "add", "/tmp/acme/skein.toml"}, "projects add"},
+		{[]string{"projects", "add", "/box/acme/skein.toml"}, "projects add"},
 		{[]string{"projects", "forget", "acme"}, "projects forget"},
 		{[]string{"status", "--json"}, "status"},
 		{[]string{"status", "--others"}, "status --others"},
