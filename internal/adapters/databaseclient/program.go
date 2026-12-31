@@ -10,7 +10,11 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/url"
+	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -29,7 +33,7 @@ const (
 	healthWait = 3 * time.Second // answered from memory
 	openWait   = time.Minute     // a database that replays its log takes longer than one that doesn't
 	maxRecord  = 4 << 10
-	maxAnswer  = 1 << 20
+	maxAnswer  = 64 << 20 // a long page of a ledger
 )
 
 // A Program asks the skein-database of one state folder about itself, and to
@@ -70,6 +74,23 @@ func (p *Program) Open(ctx context.Context, name string) error {
 	return p.call(ctx, openWait, http.MethodPost, spec.DatabaseOpenPath, spec.DatabaseOpen{Database: name}, &spec.DatabaseOpen{})
 }
 
+// To sends messages, a write as this process and upkeep as whoever runs it, to the database name, "machine" or "fleet-<name>": what a
+// Client asks with.
+func (p *Program) To(name string) Send {
+	return func(ctx context.Context, m spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
+		var a spec.DatabaseAnswer
+		path, limit := spec.DatabaseAskPath, openWait
+		switch {
+		case slices.Contains(spec.DatabaseWrites(), m.Name):
+			path = spec.DatabaseWritePath
+		case slices.Contains(spec.DatabaseUpkeep(), m.Name):
+			path, limit = spec.DatabaseUpkeepPath, 0
+		}
+		err := p.call(ctx, limit, http.MethodPost, path+url.PathEscape(name), m, &a)
+		return a, err
+	}
+}
+
 func (p *Program) call(ctx context.Context, limit time.Duration, method, path string, ask, into any) error {
 	next, err := p.transport()
 	if err != nil {
@@ -83,11 +104,19 @@ func (p *Program) call(ctx context.Context, limit time.Duration, method, path st
 		}
 		body = bytes.NewReader(b)
 	}
-	limited, cancel := context.WithTimeout(ctx, limit)
+	limited, cancel := ctx, context.CancelFunc(func() {})
+	if limit > 0 { // 0: as long as the caller waits
+		limited, cancel = context.WithTimeout(ctx, limit)
+	}
 	defer cancel()
 	req, err := http.NewRequestWithContext(limited, method, "http://"+spec.DatabaseProgram+path, body)
 	if err != nil {
 		return err
+	}
+	req.Header.Set(spec.DatabaseWriterHeader, strconv.Itoa(os.Getpid()))
+	// skein sets SKEIN_AGENT in every session it starts.
+	if agent := os.Getenv("SKEIN_AGENT"); agent != "" { //nolint:forbidigo // who sends the message
+		req.Header.Set(spec.DatabaseAgentHeader, agent)
 	}
 	resp, err := next.RoundTrip(req)
 	if err != nil {

@@ -93,6 +93,9 @@ const (
 	// LedgerMissed is an event the Engine was never told of, its agent's, as
 	// the audit found it. No plan reads it.
 	LedgerMissed = "event missed"
+	// LedgerWriteGranted is skein-database letting a process write to a
+	// database, once for that process.
+	LedgerWriteGranted = "write granted"
 )
 
 // LedgerHoldingAt is where the hold on agent the log says still stands is:

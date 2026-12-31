@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/go-socket/listen"
 
+	"github.com/birdtable/skein/internal/database/socket"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -38,9 +39,15 @@ type Config struct {
 	Start     string // when this process started, as the process table says it
 	Build     string // its build, for its health
 	Databases Opener
-	Waiting   func() (int, error) // how many files of events wait to be taken in
-	Rest      time.Duration       // how long it stays after its last connection, spec.DatabaseRest where 0
-	Step      func(step string)   // told each step of the start, once it is done
+	Machine   string // the machine's name, as a ledger line says it
+	// Installed is whether process pid runs the installed skein-engine; with
+	// none, nobody writes.
+	Installed func(ctx context.Context, pid int) (bool, error)
+	// Upkeep does the upkeep ordered of it; nil, every order is refused.
+	Upkeep  socket.Upkeep
+	Waiting func() (int, error) // how many files of events wait to be taken in
+	Rest    time.Duration       // how long it stays after its last connection, spec.DatabaseRest where 0
+	Step    func(step string)   // told each step of the start, once it is done
 }
 
 const (
@@ -104,7 +111,7 @@ func (c Config) serve(ctx context.Context, h *held, l *listen.Listener) error {
 	}
 	c.told(StepServing)
 	err := listen.Serve(ctx, []*listen.Listener{l}, listen.Same(c.answers(all)),
-		listen.Options{Idle: idle, Grace: grace, ReadHeaderTimeout: headerWait, KeepAlive: quietConnection})
+		listen.Options{Idle: idle, Grace: grace, ReadHeaderTimeout: headerWait, KeepAlive: quietConnection, ConnContext: peerContext})
 	stop()
 	return errors.Join(err, h.at(stepEnding), all.close(h.at))
 }
@@ -133,20 +140,39 @@ func (c Config) answers(all *databases) http.Handler {
 			refuse(w, http.StatusBadRequest, fmt.Errorf("this ask can't be read: %w", err))
 			return
 		}
-		if fleet, ok := strings.CutPrefix(ask.Database, "fleet-"); ask.Database != "machine" && (!ok || fleet == "") {
-			refuse(w, http.StatusBadRequest, fmt.Errorf("%q names no database: machine, or fleet-<name>", ask.Database))
-			return
-		}
-		switch err := all.open(r.Context(), ask.Database); {
-		case errors.Is(err, ErrNoDatabase):
-			refuse(w, http.StatusNotFound, err)
-		case err != nil:
-			refuse(w, http.StatusServiceUnavailable, err)
-		default:
+		if _, ok := opened(all, w, r, ask.Database); ok {
 			answer(w, http.StatusOK, ask)
 		}
 	})
+	open := func(w http.ResponseWriter, r *http.Request, name string) (any, bool) { return opened(all, w, r, name) }
+	installed := c.Installed
+	if installed == nil {
+		installed = func(context.Context, int) (bool, error) { return false, nil }
+	}
+	writers := &grants{state: c.State, machine: c.Machine, installed: installed, given: map[string]string{}}
+	mux.Handle("POST "+spec.DatabaseAskPath+"{"+spec.DatabaseAskName+"}", socket.Asks(open))
+	mux.Handle("POST "+spec.DatabaseWritePath+"{"+spec.DatabaseAskName+"}", socket.Writes(open, writers.allow))
+	mux.Handle("POST "+spec.DatabaseUpkeepPath+"{"+spec.DatabaseAskName+"}", socket.Orders(c.Upkeep))
 	return mux
+}
+
+// opened is name's database, open. Where there is none to give, the request
+// is refused with why.
+func opened(all *databases, w http.ResponseWriter, r *http.Request, name string) (any, bool) {
+	if fleet, ok := strings.CutPrefix(name, "fleet-"); name != "machine" && (!ok || fleet == "") {
+		refuse(w, http.StatusBadRequest, fmt.Errorf("%q names no database: machine, or fleet-<name>", name))
+		return nil, false
+	}
+	db, err := all.database(r.Context(), name)
+	switch {
+	case errors.Is(err, ErrNoDatabase):
+		refuse(w, http.StatusNotFound, err)
+	case err != nil:
+		refuse(w, http.StatusServiceUnavailable, err)
+	default:
+		return db, true
+	}
+	return nil, false
 }
 
 func refuse(w http.ResponseWriter, code int, err error) {

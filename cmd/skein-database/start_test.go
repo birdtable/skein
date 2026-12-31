@@ -279,3 +279,40 @@ func TestTheSharesAreItsFlags(t *testing.T) {
 		}
 	}
 }
+
+// A question asked over the socket is answered from the database its path
+// names, and a message that writes is refused and writes nothing.
+//
+// What it costs when this fails: whoever looks gets no rows, or anyone who
+// reaches the socket changes them.
+func TestTheSocketAnswersQuestionsAndWritesNothing(t *testing.T) {
+	t.Parallel()
+	h := newHome(t)
+	p, _ := up(t, h.starter(t))
+	machine := databaseclient.New(p.To("machine"), "run")
+	err := machine.PutProject(t.Context(), spec.ProjectEntry{Name: "acme"})
+	if refused := (*spec.DatabaseRefusal)(nil); !errors.As(err, &refused) {
+		t.Errorf("a write came to %v, want it refused", err)
+	}
+	if got, err := machine.Projects(t.Context()); err != nil || len(got) != 0 {
+		t.Errorf("the projects are %v, %v, want none", got, err)
+	}
+	if _, err := databaseclient.New(p.To("fleet-tidy"), "run").Jobs(t.Context()); err == nil || !strings.Contains(err.Error(), "no such database") {
+		t.Errorf("a fleet with no database: %v", err)
+	}
+}
+
+// A restore ordered out of an agent's session is refused by the running
+// program, which is told the agent by the client.
+//
+// What it costs when this fails: the refusal holds only where the sender
+// says it is an agent, and no sender does.
+func TestARestoreOutOfAnAgentsSessionIsRefused(t *testing.T) { // it sets SKEIN_AGENT, so it runs alone
+	h := newHome(t)
+	p, _ := up(t, h.starter(t))
+	t.Setenv("SKEIN_AGENT", "builder-2")
+	a, err := p.To("machine")(t.Context(), spec.DatabaseMessage{Version: spec.DatabaseMessagesVersion, Name: "Restore"})
+	if err != nil || a.Refused == nil || !strings.Contains(a.Refused.Text, "builder-2") {
+		t.Errorf("an agent's restore came to %+v, %v, want it refused, naming the agent", a.Refused, err)
+	}
+}
