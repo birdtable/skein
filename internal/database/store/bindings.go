@@ -31,18 +31,23 @@ func (w *Writer) PutBinding(ctx context.Context, b spec.Binding) error {
 	return w.queueTo(ctx, spec.MovedBindings, func(ctx context.Context, tx *sql.Tx) error { return keepBinding(ctx, tx, b) })
 }
 
+// bindingPut puts an agent's binding, as each turn's start and end does.
+//
+//nolint:gochecknoglobals // a statement's text, hot (hot.go)
+var bindingPut = hot(`INSERT INTO bindings (project, agent, ` + bindingColumns + `)
+	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	ON CONFLICT (project, agent) DO UPDATE SET session_id = excluded.session_id, transcript = excluded.transcript,
+	cwd = excluded.cwd, pid = excluded.pid, pid_start = excluded.pid_start, source = excluded.source,
+	config = excluded.config, home = excluded.home, account = excluded.account, account_by = excluded.account_by,
+	run_id = excluded.run_id, "at" = excluded."at", step = excluded.step, in_turn = excluded.in_turn`)
+
 // keepBinding puts b's row in tx in place of its agent's.
 func keepBinding(ctx context.Context, tx *sql.Tx, b spec.Binding) error {
 	var pid sql.NullInt64
 	if b.PID != nil {
 		pid = sql.NullInt64{Int64: int64(*b.PID), Valid: true}
 	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO bindings (project, agent, `+bindingColumns+`)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT (project, agent) DO UPDATE SET session_id = excluded.session_id, transcript = excluded.transcript,
-		cwd = excluded.cwd, pid = excluded.pid, pid_start = excluded.pid_start, source = excluded.source,
-		config = excluded.config, home = excluded.home, account = excluded.account, account_by = excluded.account_by,
-		run_id = excluded.run_id, "at" = excluded."at", step = excluded.step, in_turn = excluded.in_turn`,
+	_, err := tx.ExecContext(ctx, bindingPut,
 		b.Project, b.Agent, b.SessionID, null(b.Transcript), null(b.Cwd), pid, null(b.PIDStart), null(b.Source),
 		null(b.Config), null(b.Home), null(b.Account), null(b.AccountBy), null(b.RunID), b.At.UTC(), b.Step, b.InTurn)
 	if err != nil {

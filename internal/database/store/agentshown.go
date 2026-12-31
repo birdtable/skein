@@ -22,9 +22,15 @@ const shownColumns = `agent, state, state_why, state_note, state_asks, state_sou
 	context_used, context_limit, context_why, context_at, dirty, unpushed, work_why, work_at, need, need_why, need_at,
 	pane, pane_exit, pane_why, pane_started, pane_at`
 
-const shownRead = `SELECT ` + shownColumns + ` FROM agent_shown WHERE project = ? ORDER BY agent`
+// shownRead is a fleet's rows, read at each write of them.
+//
+//nolint:gochecknoglobals // a statement's text, hot (hot.go)
+var shownRead = hot(`SELECT ` + shownColumns + ` FROM agent_shown WHERE project = ? ORDER BY agent`)
 
-const shownPut = `INSERT INTO agent_shown (project, ` + shownColumns + `)
+// shownPut puts one agent's row.
+//
+//nolint:gochecknoglobals // a statement's text, hot (hot.go)
+var shownPut = hot(`INSERT INTO agent_shown (project, ` + shownColumns + `)
 	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	ON CONFLICT (project, agent) DO UPDATE SET state = excluded.state, state_why = excluded.state_why,
 	state_note = excluded.state_note, state_asks = excluded.state_asks, state_source = excluded.state_source,
@@ -33,7 +39,7 @@ const shownPut = `INSERT INTO agent_shown (project, ` + shownColumns + `)
 	dirty = excluded.dirty, unpushed = excluded.unpushed, work_why = excluded.work_why, work_at = excluded.work_at,
 	need = excluded.need, need_why = excluded.need_why, need_at = excluded.need_at,
 	pane = excluded.pane, pane_exit = excluded.pane_exit, pane_why = excluded.pane_why,
-	pane_started = excluded.pane_started, pane_at = excluded.pane_at`
+	pane_started = excluded.pane_started, pane_at = excluded.pane_at`)
 
 // ShowAgents is spec.ShownAgents's, one transaction for all of shown. Each
 // agent whose row it wrote is announced by name, and no other.

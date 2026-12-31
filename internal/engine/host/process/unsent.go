@@ -110,8 +110,22 @@ func (f *Fleets) takeOf(ctx context.Context, fleet string, later bool) {
 
 // putUnsent writes e's row, and the content it names, in its fleet's
 // database: below the writer's requests where later, else as one, so a
-// call that waits for it is not held while the writer has others.
+// call that waits for it is not held while the writer has others. A notice of
+// e's file and the hook call that left it each start a take-in at the same
+// moment: both wait on the one write. A call that waits makes its own, which
+// ends at its own time and no other's.
 func (f *Fleets) putUnsent(ctx context.Context, e spec.SpoolEvent, payload []byte, later bool) error {
+	if !later {
+		return f.putOnce(ctx, e, payload, false)
+	}
+	_, err, _ := f.puts.Do(fmt.Sprintf("%q %q", e.Project, e.ID), func() (any, error) {
+		return nil, f.putOnce(ctx, e, payload, true)
+	})
+	return err
+}
+
+// putOnce is putUnsent's one write.
+func (f *Fleets) putOnce(ctx context.Context, e spec.SpoolEvent, payload []byte, later bool) error {
 	// A take-in is the Engine's own work, not a use of the fleet, so it never keeps its
 	// database open.
 	rows, err := f.Ledger(door.WithAsker(ctx, door.OwnWork), e.Project, true)

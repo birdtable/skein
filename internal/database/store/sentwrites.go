@@ -29,6 +29,12 @@ const (
 	sentPruned = time.Hour
 )
 
+// What each write a message asks for runs besides its own, hot (hot.go).
+var (
+	sentKeep   = hot(`INSERT INTO sent_writes (run, number, stored_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`) //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+	sentAnswer = hot(`UPDATE sent_writes SET answer = ? WHERE run = ? AND number = ?`)                           //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+)
+
 // once is wr, made only where the message that asked for it has not had its
 // write stored: the message's row goes in wr's own transaction, so both are
 // there or neither is. A write no message asked for is wr itself, and so is
@@ -45,8 +51,7 @@ func (w *Writer) answering(ctx context.Context, into any, wr write) write {
 	}
 	return func(ctx context.Context, tx *sql.Tx) error {
 		now := time.Now().UTC()
-		res, err := tx.ExecContext(ctx, `INSERT INTO sent_writes (run, number, stored_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`,
-			sent.Run, sent.Number, now)
+		res, err := tx.ExecContext(ctx, sentKeep, sent.Run, sent.Number, now)
 		if err != nil {
 			return fmt.Errorf("keep message %d of run %s: %w", sent.Number, sent.Run, err)
 		}
@@ -76,8 +81,7 @@ func (w *Writer) answering(ctx context.Context, into any, wr write) write {
 func keepAnswer(ctx context.Context, tx *sql.Tx, sent spec.SentWrite, answer any) error {
 	raw, err := spec.WriteDatabaseValue(answer)
 	if err == nil {
-		_, err = tx.ExecContext(ctx, `UPDATE sent_writes SET answer = ? WHERE run = ? AND number = ?`,
-			string(raw), sent.Run, sent.Number)
+		_, err = tx.ExecContext(ctx, sentAnswer, string(raw), sent.Run, sent.Number)
 	}
 	if err != nil {
 		return fmt.Errorf("keep the answer to message %d of run %s: %w", sent.Number, sent.Run, err)

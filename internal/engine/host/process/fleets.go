@@ -15,6 +15,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"golang.org/x/sync/singleflight"
+
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -73,6 +75,9 @@ type Fleets struct {
 	// where one more pass is wanted.
 	soonMu sync.Mutex
 	soon   map[string]bool
+	// puts are the unsent events being written, each once however many
+	// take-ins read its file (putUnsent).
+	puts singleflight.Group
 	// registered is Config's Registered, and jobKeep its JobHistoryKeep,
 	// set as decide is.
 	registered func(fleet string) (bool, error)

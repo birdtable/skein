@@ -147,11 +147,16 @@ func openQueued(ctx context.Context, tx *sql.Tx, q spec.Queued) (spec.Queued, bo
 	return was, true, nil
 }
 
+// queueOpen is a fleet's queue, read whole.
+//
+//nolint:gochecknoglobals // a statement's text, hot (hot.go)
+var queueOpen = hot(`SELECT seq, action, agent, work_item, machine, not_before, state, attempts, created_at
+	FROM queue WHERE project = ? AND state <> 'done' ORDER BY seq`)
+
 // Queued is what the fleet still has to do: its queue's rows not done, in
 // Seq order.
 func (w *Writer) Queued(ctx context.Context, project string) (out []spec.Queued, err error) {
-	rs, err := w.s.db.QueryContext(ctx, `SELECT seq, action, agent, work_item, machine, not_before, state, attempts, created_at
-		FROM queue WHERE project = ? AND state <> 'done' ORDER BY seq`, project)
+	rs, err := w.s.db.QueryContext(ctx, queueOpen, project)
 	if err != nil {
 		return nil, fmt.Errorf("read %s's queue: %w", project, err)
 	}
