@@ -3,6 +3,7 @@ package proc
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"time"
@@ -14,8 +15,8 @@ import (
 )
 
 // StartDatabase starts program, skein-database's, with args, detached: in a
-// session of its own, out of every Windows job its starter sits in, with
-// its output added to log. It is given none of its starter's environment but
+// session of its own, out of every Windows job and, under systemd, the unit
+// its starter sits in, with its output added to log. It is given none of its starter's environment but
 // what names its account's folders, and the system's ordinary priority where
 // its starter runs lower, so it gets the processor before builds and tests.
 // Its own lock keeps it to one per user.
@@ -29,7 +30,7 @@ func StartDatabase(program, log string, args []string) (spec.EngineStarted, erro
 		return spec.EngineStarted{}, fmt.Errorf("skein-database's log: %w", err)
 	}
 	defer out.Close() //nolint:errcheck // the program holds its own copy
-	tree, err := startRaised(databaseDetached(program, args, out))
+	tree, err := startLeavingUnit(startRaised, databaseDetached(program, args, out), out)
 	if errors.Is(err, gp.ErrNoBreakaway) {
 		return spec.EngineStarted{}, fmt.Errorf(NoWayOut+", and skein-database could end with it (%w)", err)
 	}
@@ -48,8 +49,21 @@ func databaseDetached(program string, args []string, out *os.File) gp.Detached {
 	return gp.Detached{
 		Path: program, Args: args, Output: out,
 		Env:       append(gp.Bare(appdirs.Vars()...), spec.DatabaseDayLogEnv+"=1"),
-		Breakaway: true, AllowBreakaway: true, Priority: gp.PriorityReset,
+		Breakaway: true, AllowBreakaway: true, LeaveUnit: true, Priority: gp.PriorityReset,
 	}
+}
+
+// startLeavingUnit starts d, and where it cannot leave its starter's systemd
+// unit (no systemd-run, no manager that answers) starts it inside it, saying
+// why in log: it then ends when the unit does.
+func startLeavingUnit(start func(gp.Detached) (gp.Tree, error), d gp.Detached, log io.Writer) (gp.Tree, error) {
+	tree, err := start(d)
+	if !errors.Is(err, gp.ErrNoLeaveUnit) {
+		return tree, err
+	}
+	fmt.Fprintf(log, "skein-database stays in its starter's systemd unit, and ends with it: %v\n", err) //nolint:errcheck // a log that takes no line stops no start
+	d.LeaveUnit = false
+	return start(d)
 }
 
 // databaseGrace is how long a skein-database that hangs, and is ended for it,
