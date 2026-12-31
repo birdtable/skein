@@ -47,6 +47,7 @@ type project struct {
 	hooks    map[string]*contract.HookReading
 	hooksErr error
 	past     pastHooks // a past moment's, read once for every agent
+	shown    shownRows // the agents' rows, read once for every agent
 	msgs     []message // joined, oldest first
 	since    time.Time // transcripts last written before this are not read
 	// rows is whether the view reads the hook events: skein-engine's rows,
