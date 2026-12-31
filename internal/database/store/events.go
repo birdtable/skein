@@ -52,7 +52,7 @@ func (w *Writer) putEvent(ctx context.Context, q chan job, l *lane, e spec.Spool
 	if binder := w.startsBy(e); binder != nil {
 		return w.putStart(ctx, q, l, binder, e, payload)
 	}
-	wr, err := w.eventWrite(e, payload)
+	wr, err := eventWrite(e, payload)
 	if err != nil {
 		return err
 	}
@@ -78,15 +78,18 @@ func checkEvent(e spec.SpoolEvent, payload []byte) (sql.NullString, error) {
 	return fields, nil
 }
 
-// eventWrite is the write of e and its payload, or why PutEvent refuses
-// them before the transaction.
-func (w *Writer) eventWrite(e spec.SpoolEvent, payload []byte) (write, error) {
+// eventWrite is the write of e and its payload, stamped where e is to be
+// (StampEvent), or why PutEvent refuses them before the transaction.
+func eventWrite(e spec.SpoolEvent, payload []byte) (write, error) {
+	if e.ToStamp() {
+		return stampWrite(spec.EventToStamp{Event: e, Payload: payload})
+	}
 	fields, err := checkEvent(e, payload)
 	if err != nil {
 		return nil, err
 	}
 	return func(ctx context.Context, tx *sql.Tx) error {
-		return putEventRow(ctx, tx, stamp(ctx, tx, e), fields, payload)
+		return putEventRow(ctx, tx, e, fields, payload)
 	}, nil
 }
 

@@ -64,55 +64,21 @@ func (w *Writer) BindStarts(b StartBinder) { w.starts.Store(&b) }
 // eventKept is whether an event of id is in the events. Only a start asks:
 // it writes the binding, which a start already kept must not write again; a
 // stamp is not written where its row is kept, as the insert keeps the first
-// row of an id.
+// row of an id (StampEvent).
 func eventKept(ctx context.Context, tx *sql.Tx, id string) (bool, error) {
 	var n int
 	err := tx.QueryRowContext(ctx, `SELECT count(*) FROM events WHERE id = ?`, id).Scan(&n)
 	return n > 0, err
 }
 
-// stamped is e with the run, config and step of binding b, where b is
-// e's session.
-func stamped(e spec.SpoolEvent, b spec.Binding) spec.SpoolEvent {
-	if b.SessionID != e.Session {
-		return e
-	}
-	e.RunID, e.ConfigVer = b.RunID, b.Config
-	if b.InTurn {
-		e.Step = spec.StepID(e.Session, b.Step)
-	}
-	return e
-}
-
 // startsBy is the StartBinder that says what e makes of its agent's binding,
 // nil where e is no session's start of an agent, or none was handed in.
 func (w *Writer) startsBy(e spec.SpoolEvent) StartBinder {
 	b := w.starts.Load()
-	if b == nil || e.Kind != spec.SpoolSessionStart || !ofAgent(e) {
+	if b == nil || e.Kind != spec.SpoolSessionStart || !e.OfAgent() {
 		return nil
 	}
 	return *b
-}
-
-// ofAgent is whether e is a hook's event of a named agent's session.
-func ofAgent(e spec.SpoolEvent) bool {
-	return e.Src == sourceHook && e.Agent != "" && e.Session != "" && e.InstanceOf == ""
-}
-
-// stamp is a hook's event e as it is taken in: one its hook stamped with no
-// run, config or step, as the hook's own process sends them, is stamped from
-// the agent's binding where that is e's session, in the transaction that
-// writes it, so the hook made no second call to read it. An event that is no
-// agent's is unchanged, and one kept already is stamped again and the insert
-// keeps its first row.
-func stamp(ctx context.Context, tx *sql.Tx, e spec.SpoolEvent) spec.SpoolEvent {
-	if !ofAgent(e) || e.Step != "" || e.RunID != "" || e.ConfigVer != "" {
-		return e
-	}
-	if b, err := bindingOf(ctx, tx, e.Project, e.Agent); err == nil {
-		return stamped(e, b)
-	}
-	return e
 }
 
 // Binding is spec.BindingRows', read from the database directly:
