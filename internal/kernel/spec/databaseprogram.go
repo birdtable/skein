@@ -85,6 +85,25 @@ type DatabaseHealth struct {
 	Broken        []BrokenDatabase `json:"broken,omitempty"`
 	Waiting       int              `json:"waiting"`
 	WaitingUnread string           `json:"waiting_unread,omitempty"`
+	// EngineAwaySince is nil while the Engine is connected.
+	EngineAwaySince *time.Time `json:"engine_away_since,omitempty"`
+}
+
+// Every answer of skein-database carries these. DatabaseEngineAwayHeader, an
+// RFC 3339 time, says the Engine is not connected since then, and is absent
+// while it is. DatabaseEventsHeader is how many events wait to be taken in, or
+// DatabaseEventsUnread.
+const (
+	DatabaseEngineAwayHeader = "Skein-Engine-Away-Since"
+	DatabaseEventsHeader     = "Skein-Events-Waiting"
+	DatabaseEventsUnread     = "unread"
+)
+
+// DatabaseStanding is how good an answer is, read from those headers.
+type DatabaseStanding struct {
+	EngineAwaySince time.Time // zero while the Engine is connected
+	EventsWaiting   int
+	EventsUnread    bool // EventsWaiting is then no count
 }
 
 // BrokenDatabase is a database that did not open, the last time it was asked

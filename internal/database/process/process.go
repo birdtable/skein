@@ -102,7 +102,8 @@ func (c Config) serve(ctx context.Context, h *held, l *listen.Listener) error {
 		rest = spec.DatabaseRest
 	}
 	idle := listen.NewIdle(rest, grace)
-	l.Listener = connections{Listener: l.Listener, hold: idle.Hold}
+	eng := &engine{away: time.Now().UTC()} // away until its first granted write
+	l.Listener = connections{Listener: l.Listener, hold: idle.Hold, engine: eng}
 	opens, stop := context.WithCancel(ctx)
 	defer stop()
 	var all *databases
@@ -113,7 +114,7 @@ func (c Config) serve(ctx context.Context, h *held, l *listen.Listener) error {
 		return err
 	}
 	c.told(StepServing)
-	err := listen.Serve(ctx, []*listen.Listener{l}, listen.Same(c.answers(all, stream)),
+	err := listen.Serve(ctx, []*listen.Listener{l}, listen.Same(eng.says(c.Waiting, c.answers(all, stream, eng))),
 		listen.Options{Idle: idle, Grace: grace, ReadHeaderTimeout: headerWait, KeepAlive: quietConnection, ConnContext: peerContext})
 	stop()
 	return errors.Join(err, h.at(stepEnding), all.close(h.at))
@@ -126,11 +127,14 @@ func (c Config) told(step string) {
 }
 
 // answers is what the socket serves. The health waits for no database.
-func (c Config) answers(all *databases, stream spec.EngineStream) http.Handler {
+func (c Config) answers(all *databases, stream spec.EngineStream, eng *engine) http.Handler {
 	since := time.Now().UTC()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+spec.DatabaseHealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		out := spec.DatabaseHealth{PID: os.Getpid(), Build: c.Build, Since: since, Broken: all.broken()}
+		if away := eng.awaySince(); !away.IsZero() {
+			out.EngineAwaySince = &away
+		}
 		n, err := c.Waiting()
 		if out.Waiting = n; err != nil {
 			out.Waiting, out.WaitingUnread = 0, err.Error()
@@ -155,7 +159,13 @@ func (c Config) answers(all *databases, stream spec.EngineStream) http.Handler {
 	writers := &grants{state: c.State, machine: c.Machine, installed: installed, given: map[string]string{}}
 	mux.Handle("GET "+spec.DatabaseStreamPath, socket.Streams(stream))
 	mux.Handle("POST "+spec.DatabaseAskPath+"{"+spec.DatabaseAskName+"}", socket.Asks(open))
-	mux.Handle("POST "+spec.DatabaseWritePath+"{"+spec.DatabaseAskName+"}", socket.Writes(open, writers.allow))
+	mux.Handle("POST "+spec.DatabaseWritePath+"{"+spec.DatabaseAskName+"}", socket.Writes(open, func(ctx context.Context, name string, db any, pid int) error {
+		err := writers.allow(ctx, name, db, pid)
+		if err == nil {
+			eng.wrote(ctx)
+		}
+		return err
+	}))
 	mux.Handle("POST "+spec.DatabaseUpkeepPath+"{"+spec.DatabaseAskName+"}", socket.Orders(c.Upkeep))
 	return mux
 }
