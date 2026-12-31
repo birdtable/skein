@@ -42,24 +42,15 @@ func (c *chains) Fleet(_ context.Context, name string) (FleetDatabase, error) {
 	return chainDB{closer: closer{o: c.opened, name: name}, all: c, name: name}, nil
 }
 
-func (d chainDB) Head(context.Context, string) (spec.Head, error) {
-	d.all.mu.Lock()
-	defer d.all.mu.Unlock()
-	if l := d.all.lines[d.name]; len(l) > 0 {
-		return spec.Head{Seq: uint64(len(l)), Hash: l[len(l)-1].Hash}, nil
-	}
-	return spec.Head{}, nil
-}
-
-func (d chainDB) Append(_ context.Context, b []byte) (spec.Head, error) {
+func (d chainDB) RecordLine(_ context.Context, _ string, b []byte) error {
 	var l ledger.Line
 	if err := json.Unmarshal(b, &l); err != nil {
-		return spec.Head{}, err
+		return err
 	}
 	d.all.mu.Lock()
 	defer d.all.mu.Unlock()
 	d.all.lines[d.name] = append(d.all.lines[d.name], l)
-	return spec.Head{}, nil
+	return nil
 }
 
 // An engine started again says in each owned fleet's ledger how long it was

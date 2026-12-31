@@ -17,7 +17,8 @@ import (
 // agent's binding, read in the transaction that writes it, where that is the
 // event's session: else as it came. One kept already keeps its first row. An
 // event that is no agent's, or was stamped by its hook, is
-// spec.ErrRefusedRow.
+// spec.ErrRefusedRow. The agent's state stays as it is: a start or an end
+// that moves it goes through ChangeAgent.
 func (w *Writer) StampEvent(ctx context.Context, m spec.EventToStamp) error {
 	wr, err := stampWrite(m)
 	if err != nil {

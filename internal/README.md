@@ -76,6 +76,8 @@ If you're looking for something, start here.
                  skein.toml's check and the launcher share (G-618)
     kernel/fact/ the facts a reader hands on, and the file they came from: a leaf (L0) the parser imports; the file's dev and ino come from its
                  caller, read through go-files' fileid
+    kernel/agentmarks/ an agent's agent_state row as the fold of what the Engine is told of it,
+                 worked out before the row is sent to the database
     kernel/lines/ whole lines from an offset: a torn last line waits, one past the cap is
                  passed over and counted, for the ledger, the spool and the rounds
     view/read/   what fills app/query/shape for status, capacity and the TUI
@@ -211,6 +213,12 @@ same session.
     adapters/filenotice/   the system's notice that a file or a folder's entries moved, through
                  fsnotify, its one importer; skein-engine waits on it for an unsent event and for
                  its own program replaced, and looks on its own once a minute too
+    adapters/databaseclient/   what the Engine asks of skein-database, one method a message
+                 (spec.DatabaseMessage), over a send it is handed; nothing calls it yet. Program
+                 is the program itself (cmd/skein-database): its health, an open, and Starter.Up,
+                 which starts it where none runs, never for an agent, waits where one ends, and
+                 ends one that hangs through adapters/proc's EndDatabase
+    database/answer/   the database's side of those messages: it calls the method one names
     adapters/engineclient/   spec.EngineDoor, spec.EngineRows and spec.EngineReads: a client of
                  skein-engine's socket, one request a call (Up, Own, LetGo, Await, the wait
                  after a start, PutOrchestrator, PutAgentState, SeeAgent and AgentStates), each
@@ -239,6 +247,9 @@ same session.
                  file stopped: turns, tokens, steps, messages, MCP, background work;
                  facts.go, the facts it emits;
                  where.go, the one place a transcript's path is made
+    database/process/   skein-database's life: the user's one database lock, its socket through
+                 go-socket's listen, an open of each database once for all who ask, a broken one
+                 named with its reason, and its end once its rest has passed with no connection
     engine/host/   skein-engine's (cmd/skein-engine): door/, its socket, engine.sock in
                  the engine/ folder of skein's sockets folder (adapters/dirs' Sockets: the run
                  folder, else the Engine's own temp folder for skein, short enough for a

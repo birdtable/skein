@@ -31,5 +31,5 @@ func (f *Fleets) Export(ctx context.Context, fleet, name string) (spec.EngineExp
 	case db == nil || f.upkeep == nil:
 		return spec.EngineExported{}, errors.New("this engine holds no database to export")
 	}
-	return f.upkeep.Export(ctx, db, name)
+	return f.upkeep.Export(ctx, db, fleet, name)
 }
