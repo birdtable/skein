@@ -18,6 +18,9 @@ type SessionBind struct {
 	// OverUnread is that the Engine could not read it: a binding the database
 	// can't read either is then written over, and one it can is in the way.
 	OverUnread bool
+	// State is the agent's row as the start leaves it, nil where it moves
+	// none: refused with an *AgentStateInTheWay.
+	State *AgentStateChange
 }
 
 // A BindingInTheWay is the refusal of a SessionBind: Agent's binding is not

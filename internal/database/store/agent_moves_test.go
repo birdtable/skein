@@ -151,8 +151,7 @@ func TestAgentStateIsTheFoldOfWhatTheEngineWasTold(t *testing.T) {
 				t.Errorf("given shuffled with repeats:\n%+v\nwant, as given once in order:\n%+v", got, want)
 			}
 			for _, row := range got {
-				marks := kept.moves.fleets["acme"][row.Agent]
-				folded, ok := foldMarks(marks.marks, marks.seen)
+				folded, ok := kept.moves.of("acme", row.Agent).marks.Row()
 				folded.Project, folded.Agent = row.Project, row.Agent
 				if !ok || !same(folded, row) {
 					t.Errorf("%s's marks fold to %+v %v, and its row is %+v", row.Agent, folded, ok, row)
@@ -283,9 +282,15 @@ func TestARolledBackMoveIsMadeAgain(t *testing.T) {
 	}
 	refused := errors.New("refused")
 	parked := func(agent string, then error) job {
-		m := agentMark{at: at.Add(time.Minute), id: "park of " + agent, kind: markParked}
+		over := spec.AgentState{Project: "acme", Agent: agent, Machine: "box", State: spec.AgentRunning, Session: "s1", Launcher: "tmux", Since: at, Seen: at}
+		to := over
+		to.State, to.Since = spec.AgentParked, at.Add(time.Minute)
+		wr, _, err := w.changeWrite(spec.AgentChange{State: spec.AgentStateChange{To: to, Over: &over}})
+		if err != nil {
+			t.Fatal(err)
+		}
 		return job{err: make(chan error, 1), w: func(ctx context.Context, tx *sql.Tx) error {
-			return errors.Join(w.move(ctx, tx, "acme", agent, m), then)
+			return errors.Join(wr(ctx, tx), then)
 		}}
 	}
 	batch := []job{parked("builder-1", nil), parked("builder-2", refused)}

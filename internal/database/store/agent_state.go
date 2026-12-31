@@ -10,23 +10,20 @@ import (
 	"slices"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/agentmarks"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // PutAgentState is the round's sight of an agent, a: its row whole, as of
 // the later of a's Since and Seen. It writes the row the agent's marks then
-// say (agent_moves.go), a itself where nothing later was told of the agent.
+// say (kernel/agentmarks), a itself where nothing later was told of the agent.
 // A row with no project, agent, machine or launcher, a state the record
 // does not list, or no Since or Seen is refused before the transaction.
 func (w *Writer) PutAgentState(ctx context.Context, a spec.AgentState) error {
 	if err := checkAgentState(a); err != nil {
 		return err
 	}
-	m := sightOf(a, fmt.Sprintf("sight:%s/%s/%s/%s/%s", a.State, a.Session, a.Launcher, a.Machine,
-		a.Since.UTC().Format(time.RFC3339Nano)+"/"+a.Seen.UTC().Format(time.RFC3339Nano)+"/"+a.Wake.UTC().Format(time.RFC3339Nano)))
-	return w.queueTo(ctx, agentStateTable, func(ctx context.Context, tx *sql.Tx) error {
-		return w.move(ctx, tx, a.Project, a.Agent, m)
-	})
+	return w.changeState(ctx, a.Project, a.Agent, agentmarks.Sight(a))
 }
 
 // putStateRow writes a as its project and agent's agent_state row in tx,
@@ -55,7 +52,17 @@ func (w *Writer) SeeAgent(ctx context.Context, project, machine, agent string, a
 	if at.IsZero() {
 		return fmt.Errorf("a sign of life of %s has no time", agent)
 	}
-	return w.queueTo(ctx, agentStateTable, func(ctx context.Context, tx *sql.Tx) error {
+	h := w.moves.of(project, agent)
+	if err := h.take(ctx); err != nil {
+		return err
+	}
+	told := func(err error) {
+		if err == nil {
+			h.seen(at)
+		}
+		h.give()
+	}
+	return w.queueTold(ctx, agentStateTable, func(ctx context.Context, tx *sql.Tx) error {
 		r, err := tx.ExecContext(ctx, `UPDATE agent_state SET seen_at = greatest(seen_at, ?)
 			WHERE project = ? AND agent = ? AND machine = ?`, at.UTC(), project, agent, machine)
 		if err != nil {
@@ -68,25 +75,20 @@ func (w *Writer) SeeAgent(ctx context.Context, project, machine, agent string, a
 		case n == 0:
 			return fmt.Errorf("see %s on %s: %w", agent, machine, spec.ErrNoAgentState)
 		}
-		w.saw(project, agent, at)
 		return nil
-	})
+	}, told)
 }
 
 // EndSession is the end of the process that session of agent of project ran
 // in, seen at at: a crash, a kill or a clean end. It is a mark as a hook's
-// session end is (agent_moves.go): an agent that ran in session stopped, a
+// session end is (kernel/agentmarks): an agent that ran in session stopped, a
 // parked one stays parked, and one in another session is as it was. One that
 // names no fleet, agent, session or time is refused before the transaction.
 func (w *Writer) EndSession(ctx context.Context, project, agent, session string, at time.Time) error {
 	if project == "" || agent == "" || session == "" || at.IsZero() {
 		return fmt.Errorf("%w: a session's end names its fleet, agent, session and when it was seen: %q %q %q %s", spec.ErrRefusedRow, project, agent, session, at)
 	}
-	m := agentMark{at: rowTime(at), kind: markEnded, session: session}
-	m.id = "exit:" + session + "/" + m.at.Format(time.RFC3339Nano)
-	return w.queueTo(ctx, agentStateTable, func(ctx context.Context, tx *sql.Tx) error {
-		return w.move(ctx, tx, project, agent, m)
-	})
+	return w.changeState(ctx, project, agent, agentmarks.Exit(session, at))
 }
 
 // AgentStates are project's agent_state rows, by agent, read from the
