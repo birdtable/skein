@@ -1,6 +1,7 @@
 package spec_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -22,7 +23,7 @@ func TestAnUnknownDatabaseMessageIsRefusedWithBothVersions(t *testing.T) {
 	if err == nil {
 		t.Fatal("an unknown name was accepted")
 	}
-	for _, want := range []string{`"Forecast"`, "version 7", "version 1"} {
+	for _, want := range []string{`"Forecast"`, "version 7", fmt.Sprintf("version %d", spec.DatabaseMessagesVersion)} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("the refusal %q does not say %s", err, want)
 		}
