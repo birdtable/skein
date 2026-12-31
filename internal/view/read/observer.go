@@ -21,6 +21,10 @@ type Observer interface {
 	Match(reads []spec.SessionRead, cands []contract.Candidate) observed.Project
 	// Derive is a's state among p's records.
 	Derive(a observed.Agent, p observed.Project, alive spec.Liveness) observed.Answer
+	// ByPane is d as its agent's stored pane leaves it, of the unclosed run
+	// begun at started, zero for none: row is asked only where the pane
+	// alone can say the state.
+	ByPane(d contract.Derived, started time.Time, row func() observed.PaneRow) contract.Derived
 	// Others are reads as sessions no agent claims, those that run or may.
 	Others(reads []spec.SessionRead, alive func(spec.SessionRead) spec.Tri) []observed.Other
 	// HookOf is the reading of rds' one session in hooks, nil where there

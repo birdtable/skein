@@ -331,13 +331,7 @@ func adoptedOutside(cands []contract.Candidate, agent string, rd spec.SessionRea
 
 // LastStart is when the ledger last started, resumed or adopted agent.
 func LastStart(lines []ledger.Line, agent string) time.Time {
-	var at time.Time
-	for _, l := range lines {
-		if l.Agent == agent && (l.Action == ledger.Started || l.Action == ledger.Resumed || l.Action == ledger.Adopted) {
-			at = l.At
-		}
-	}
-	return at
+	return spec.LedgerLastStart(lines, agent)
 }
 
 // folds is the fleet's index where in carries the round's ledger and the

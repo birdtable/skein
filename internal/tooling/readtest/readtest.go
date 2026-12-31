@@ -26,6 +26,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/observe"
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
 
 	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/app/rostertree"
@@ -238,9 +239,29 @@ func Config(t testing.TB) read.Config {
 		Machine:      Machine,
 		Phase:        Phase,
 		Shown:        Shown,
+		LastRound:    LastRound,
 		ProcTTL:      time.Second,
 		GitTTL:       time.Second,
 		HomeGitTTL:   time.Second,
+	}
+}
+
+// LastRound is the made-up fleets' last round, half a minute ago.
+func LastRound(*formation.Formation) (observed.Round, error) {
+	return observed.Round{Ended: Now.Add(-30 * time.Second), Late: 2 * time.Minute}, nil
+}
+
+// Paned is Shown with agent's pane in its row.
+func Paned(agent string, pane *spec.ShownPane) func(context.Context, string) ([]spec.AgentShown, error) {
+	return func(ctx context.Context, project string) ([]spec.AgentShown, error) {
+		rows, err := Shown(ctx, project)
+		for i := range rows {
+			if rows[i].Agent == agent {
+				rows[i].Pane = pane
+				return rows, err
+			}
+		}
+		return append(rows, spec.AgentShown{Agent: agent, Pane: pane}), err
 	}
 }
 

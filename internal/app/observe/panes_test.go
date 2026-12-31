@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/launcher/fake"
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -107,18 +108,18 @@ func TestAPaneIsReadBackFromItsRow(t *testing.T) {
 	started := time.Date(2026, 12, 6, 3, 0, 0, 123456789, time.UTC)
 	now, one, noAnswer := started.Add(time.Hour), 1, errors.New("no answer")
 	held, gone := spec.Holding{Is: spec.HoldHeld}, spec.Holding{Is: spec.HoldGone, Exit: &one}
-	on := Round{Ended: now.Add(-2 * time.Minute), Late: 2 * time.Minute}
-	off := Round{Ended: now.Add(-2*time.Minute - time.Second), Late: 2 * time.Minute}
+	on := observed.Round{Ended: now.Add(-2 * time.Minute), Late: 2 * time.Minute}
+	off := observed.Round{Ended: now.Add(-2*time.Minute - time.Second), Late: 2 * time.Minute}
 	for _, c := range []struct {
 		name  string
 		hold  spec.Holding
 		run   time.Time
-		round Round
+		round observed.Round
 		want  Pane
 	}{
 		{"held, rounds going on", held, started, on, Pane{Hold: held}},
 		{"held, the rounds late", held, started, off, Pane{Err: ErrPaneRow}},
-		{"held, no round known", held, started, Round{Late: time.Hour}, Pane{Err: ErrPaneRow}},
+		{"held, no round known", held, started, observed.Round{Late: time.Hour}, Pane{Err: ErrPaneRow}},
 		{"gone, the rounds late", gone, started, off, Pane{Hold: gone}},
 		{"held in the run before", held, started.Add(time.Minute), on, Pane{Err: ErrNoRound}},
 		{"gone in the run before", gone, started.Add(time.Minute), on, Pane{Err: ErrNoRound}},
@@ -142,7 +143,7 @@ func TestAPaneIsReadBackFromItsRow(t *testing.T) {
 		}
 	}
 	row, _ := spec.AgentShown{Agent: "hub"}.With(spec.AgentShown{Agent: "hub", Pane: ShownPane(held, nil, started)}, now)
-	if got := StoredPane(row.Pane, started, Round{}, now); got.Err == nil || !strings.Contains(got.Err.Error(), "no round is known to have ended") {
+	if got := StoredPane(row.Pane, started, observed.Round{}, now); got.Err == nil || !strings.Contains(got.Err.Error(), "no round is known to have ended") {
 		t.Errorf("a pane held, with no round known, reads %+v, and a year 1 in its words helps nobody", got)
 	}
 }

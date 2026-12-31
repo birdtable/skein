@@ -156,3 +156,28 @@ type AtQuery struct {
 // from from to to, of sessions, every session when none are given, with why
 // none could be read.
 type HookRows func(ctx context.Context, sessions []string, from, to time.Time) ([]spec.LastHook, error)
+
+// BootGrace is how long a started agent's running pane with no session
+// record reads as starting before it reads as waiting at a dialog.
+const BootGrace = 30 * time.Second
+
+// A Round is when a fleet's last round ended, and how long ago that may be
+// before a pane it read as running is not known to run.
+type Round struct {
+	Ended time.Time
+	Late  time.Duration
+}
+
+// A PaneRow is what an agent's pane is read from: its stored row, and when
+// its fleet's last round ended.
+type PaneRow struct {
+	// Pane is the row's word, nil for none, and Unread why no row was read.
+	Pane   *spec.ShownPane
+	Unread error
+	// Last is the fleet's last round, and LastUnread why it was not read.
+	Last       Round
+	LastUnread error
+	// Now is the moment of the reading, and Grace BootGrace, or a test's own.
+	Now   time.Time
+	Grace time.Duration
+}
