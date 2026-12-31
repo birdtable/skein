@@ -58,16 +58,16 @@ var summary = os.Getenv("GITHUB_STEP_SUMMARY") //nolint:gochecknoglobals // read
 // session that was running, or reports a version fault that stays.
 func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 	t.Parallel()
+	if proc.Elevated() {
+		replacedAlone(t)
+		return
+	}
 	ctx, cancel := context.WithTimeout(t.Context(), 9*time.Minute) // under the 10 the check has
 	defer cancel()
 
 	release, old, next, later := releases(ctx, t)
 	installed := &programs{dir: testkit.ShortDir(t)}
 	installed.put(t, old.dir)
-	if proc.Elevated() {
-		replacedAlone(ctx, t, installed, next, later)
-		return
-	}
 
 	dir, env := doorMachine(t)
 	env[clitest.VarRun] = testkit.ShortDir(t)
@@ -255,9 +255,20 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 // replaced in place while skein-database runs, which serves on as it was, and
 // the one that answers after it is ended and stepped the databases, as an
 // Engine's restart has it do, is the new one.
-func replacedAlone(ctx context.Context, t *testing.T, installed *programs, next, later built) {
+//
+// It goes on outside the runner's job, as a person's terminal is: that job
+// lets no program leave it, and skein-database outlives what starts it.
+func replacedAlone(t *testing.T) {
 	t.Helper()
 	show(t, "This run is elevated, and skein never runs as root (R6): the programs were replaced while skein-database ran, and no fleet was updated, nor a session's tool call answered, nor a way back taken.")
+	if !testkit.OutsideJobs(t) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 9*time.Minute) // under the 10 the check has
+	defer cancel()
+	_, old, next, later := releases(ctx, t)
+	installed := &programs{dir: testkit.ShortDir(t)}
+	installed.put(t, old.dir)
 	d, err := dirs.ReadHere(os.Getenv)
 	if err != nil {
 		t.Fatal(err)
