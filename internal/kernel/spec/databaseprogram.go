@@ -132,9 +132,12 @@ type BrokenDatabase struct {
 	Reason string `json:"reason"`
 }
 
-// DatabaseOpen names a database to open: "machine", or "fleet-<name>".
+// DatabaseOpen names a database to open: "machine", or "fleet-<name>". Make
+// has a fleet's made where there is none, which the program that may write
+// alone may ask.
 type DatabaseOpen struct {
 	Database string `json:"database"`
+	Make     bool   `json:"make,omitempty"`
 }
 
 // DatabaseSettled is the Engine's word on the upkeep settings: Databases are

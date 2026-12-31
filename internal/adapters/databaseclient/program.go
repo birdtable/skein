@@ -74,6 +74,12 @@ func (p *Program) Open(ctx context.Context, name string) error {
 	return p.call(ctx, openWait, http.MethodPost, spec.DatabaseOpenPath, spec.DatabaseOpen{Database: name}, &spec.DatabaseOpen{})
 }
 
+// Make is Open, with a fleet's database made where there is none: the Engine
+// alone may ask it.
+func (p *Program) Make(ctx context.Context, name string) error {
+	return p.call(ctx, openWait, http.MethodPost, spec.DatabaseOpenPath, spec.DatabaseOpen{Database: name, Make: true}, &spec.DatabaseOpen{})
+}
+
 // To sends messages, a write as this process and upkeep as whoever runs it, to the database name, "machine" or "fleet-<name>": what a
 // Client asks with.
 func (p *Program) To(name string) Send {

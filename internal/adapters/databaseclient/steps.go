@@ -4,9 +4,28 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
+
+// Has is whether d's state folder holds fleet's database. It opens nothing.
+func Has(d paths.Dirs, fleet string) (bool, error) {
+	path, err := d.FleetDatabase(fleet)
+	if err != nil {
+		return false, err
+	}
+	_, err = os.Stat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("whether there is a database at %s can't be read: %w", path, err)
+	}
+	return true, nil
+}
 
 // Step has s's program open each of names, which steps it to the program's own
 // layout, while no Engine has them open. One that runs already is ended first

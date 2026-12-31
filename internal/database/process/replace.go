@@ -145,18 +145,26 @@ func letGo(next http.Handler) http.Handler {
 
 // use is name, open, which no restore closes until ctx's call is answered.
 func (d *databases) use(ctx context.Context, name string) (io.Closer, error) {
+	if err := d.keep(ctx, name); err != nil {
+		return nil, err
+	}
+	return d.database(ctx, name)
+}
+
+// keep has no restore close name until ctx's call is answered.
+func (d *databases) keep(ctx context.Context, name string) error {
 	u, ok := ctx.Value(usedKey{}).(used)
 	if !ok {
-		return nil, errors.New("a call uses a database that nothing lets go of")
+		return errors.New("a call uses a database that nothing lets go of")
 	}
 	if u[name] == nil { // a second share would wait for a restore that waits for the first
 		calls := d.gate(name).calls
 		if err := calls.Acquire(ctx, 1); err != nil {
-			return nil, err
+			return err
 		}
 		u[name] = func() { calls.Release(1) }
 	}
-	return d.database(ctx, name)
+	return nil
 }
 
 // whileOpen hands do those of held that no restore has or waits for, and none

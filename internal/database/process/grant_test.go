@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/birdtable/go-files/lock"
@@ -114,5 +115,58 @@ func TestOnlyTheEngineWrites(t *testing.T) {
 	}
 	if line := <-said; !strings.HasPrefix(line, "machine: skein-engine, process ") {
 		t.Errorf("the log says %q of the machine's grant", line)
+	}
+}
+
+// a maker is a home of databases where fleet-acme's is not made yet.
+type maker struct {
+	*written
+	made atomic.Bool
+}
+
+func (m *maker) Open(_ context.Context, name string) (io.Closer, error) {
+	if name != "machine" && !m.made.Load() {
+		return nil, process.ErrNoDatabase
+	}
+	return m.written, nil
+}
+
+func (m *maker) Make(context.Context, string) (io.Closer, error) {
+	m.made.Store(true)
+	return m.written, nil
+}
+
+// A fleet's database is made on the Engine's order alone: anyone else's makes
+// nothing, and an open never does.
+//
+// What it costs when this fails: a mistyped fleet leaves a database behind,
+// or a new fleet never gets one and every agent of it is refused.
+func TestTheEngineAloneMakesAFleetsDatabase(t *testing.T) {
+	t.Parallel()
+	all := &maker{written: &written{}}
+	p := serve(t, process.Config{Databases: all, Waiting: func() (int, error) { return 0, nil }, Machine: "box",
+		Installed: func(context.Context, int) (bool, error) { return true, nil }})
+	if err := p.Make(t.Context(), "fleet-acme"); err == nil || !strings.Contains(err.Error(), "no skein-engine holds its lock") || all.made.Load() {
+		t.Errorf("with no Engine the order came to %v, made %t, want it refused and nothing made", err, all.made.Load())
+	}
+	path := filepath.Join(p.config.State, spec.EngineLockName)
+	l, err := lock.Wait(t.Context(), path, path+".note")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = l.Release() })
+	if err := l.Note("the test's"); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Open(t.Context(), "fleet-acme"); err == nil || all.made.Load() {
+		t.Errorf("the Engine's open came to %v, made %t, want nothing made", err, all.made.Load())
+	}
+	for range 2 {
+		if err := p.Make(t.Context(), "fleet-acme"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := p.Open(t.Context(), "fleet-acme"); err != nil || !all.made.Load() {
+		t.Errorf("once made, the open came to %v", err)
 	}
 }
