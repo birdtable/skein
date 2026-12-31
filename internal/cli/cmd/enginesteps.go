@@ -57,7 +57,7 @@ func stepDatabases(ctx context.Context, d paths.Dirs) int {
 		con.Info("%s", con.Note(program+" is missing, so the Engine steps the databases itself: a release carries it beside skein"))
 		return 0
 	}
-	broken, err := Database.Step(ctx, d.State, program, todo)
+	broken, err := Database.Step(ctx, d.State, program, todo, "")
 	for _, b := range broken {
 		con.Info("%s", con.Note(b.Name+" does not open: "+b.Reason))
 	}
