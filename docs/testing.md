@@ -200,6 +200,12 @@ first use, so build it in `TestMain` before `m.Run` starts the time limit (`clit
 clock. A case that waits on a fleet's rounds through the binary sets `SKEIN_WATCH_POLL` (a duration,
 10 ms at least) in its env, so its loop reads for a change that often and not every 2 s.
 
+No test's Engine outlives its run. `enginetest.Start` stops it as the case ends, which a panic off the
+test's goroutine and go test's time limit never reach. So before `enginetest` puts skein-engine beside
+skein it starts a reaper (`enginetest/reaper`) in a session of its own, which waits for the test binary
+to end and then ends every process whose program is in the run's temp folder. A `TestMain` that uses
+`enginetest` returns `enginetest.Reaped(m.Run())`, which does the same before the folder is removed.
+
 The packages that read the machine (the adapters, the binary's runners, and the lists
 `tooling/repo` keeps) run uncached in `tests-machine`. The rest run in `tests`, where go's
 cache holds a package nothing changed.
