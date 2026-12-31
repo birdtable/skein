@@ -112,6 +112,7 @@ func newerFleetDatabase(t *testing.T, dir string, env map[string]string) string 
 	at[clitest.VarState], at[clitest.VarConfig] = testkit.ShortDir(t), testkit.ShortDir(t)
 	release := isolate.TempDir(t) // the newer Engine, with its worker beside it
 	engine := enginetest.Program.X(stepsBuilt, newerVersion).Install(t, release, "skein-engine")
+	enginetest.Database.X(stepsBuilt, newerVersion).Install(t, release, spec.DatabaseProgram)
 	skeinProgram.Install(t, release, "skein")
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()

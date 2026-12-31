@@ -152,6 +152,8 @@ func TestAPersonsRestartEndsAnEngineOfAnotherDoor(t *testing.T) {
 			release, installed := isolate.TempDir(t), isolate.TempDir(t)
 			engine := other.Install(t, release, "skein-engine")
 			otherWorker.Install(t, release, "skein")
+			enginetest.Database.Install(t, release, spec.DatabaseProgram)
+			enginetest.Database.Install(t, installed, spec.DatabaseProgram)
 			oursEngine.Install(t, installed, "skein-engine")
 			skein := ours.Install(t, installed, "skein")
 

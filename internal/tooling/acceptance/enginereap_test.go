@@ -29,9 +29,6 @@ import (
 // reapedUp opens the line the child prints once what it started answers.
 const reapedUp = "engine-up "
 
-// databaseProgram is skein-database, built once for the process.
-var databaseProgram = testkit.Build("cmd/skein-database") //nolint:gochecknoglobals // one build per process
-
 // databaseArg has the helper start a skein-database in the Engine's place.
 const databaseArg = "database"
 
@@ -64,9 +61,9 @@ func databaseUp(t *testing.T) int {
 	if _, err := reaper.Start(); err != nil {
 		t.Fatal(err)
 	}
-	program := databaseProgram.Path()
+	program := enginetest.Database.Path()
 	if program == "" {
-		t.Fatal(databaseProgram.Run().Stderr)
+		t.Fatal(enginetest.Database.Run().Stderr)
 	}
 	d, err := dirs.ReadHere(os.Getenv)
 	if err != nil {
