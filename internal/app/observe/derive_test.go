@@ -51,11 +51,11 @@ func TestEachReadingGivesItsState(t *testing.T) {
 		{"skein's own, ended with no clean end", observed.Agent{Binding: &state.Binding{}, LedgerRead: true, Ran: spec.Yes, Clean: spec.No}, observed.Project{}, nil, contract.StoppedUnexpectedly, "", func(a observed.Answer) bool { return a.Unended && !a.AdoptedDown }},
 		{"adopted, ended with no clean end", observed.Agent{Binding: &state.Binding{Source: state.SourceAdopt}, LedgerRead: true, Ran: spec.Yes, Clean: spec.No}, observed.Project{}, nil, contract.Exited, "", func(a observed.Answer) bool { return a.AdoptedDown && a.Unended }},
 		{"several", observed.Agent{Records: []spec.SessionRead{record, record}}, observed.Project{}, nil, contract.Unknown, "2 sessions match", func(a observed.Answer) bool { return a.Several }},
-		{"binding unread, the list says idle", observed.Agent{BindingErr: errors.New("skein is not up"), Records: []spec.SessionRead{record}, Alive: spec.Yes, HasTurn: spec.Yes}, observed.Project{}, nil, contract.Idle, "", func(a observed.Answer) bool {
+		{"binding unread, the list says idle", observed.Agent{BindingErr: errors.New("skein is not up"), Records: []spec.SessionRead{record}, Alive: spec.Yes}, observed.Project{}, nil, contract.Idle, "", func(a observed.Answer) bool {
 			return a.Note == "its binding could not be read, so its run, step and account are unread: skein is not up"
 		}},
 		{"binding unread, no record", observed.Agent{BindingErr: errors.New("skein is not up"), LedgerRead: true, Ran: spec.Yes, Clean: spec.Yes}, observed.Project{}, nil, contract.Unknown, "its binding could not be read: skein is not up", nil},
-		{"live", observed.Agent{Records: []spec.SessionRead{record}, Alive: spec.Yes, HasTurn: spec.Yes}, observed.Project{}, nil, contract.Idle, "", nil},
+		{"live", observed.Agent{Records: []spec.SessionRead{record}, Alive: spec.Yes}, observed.Project{}, nil, contract.Idle, "", nil},
 		{"queued", observed.Agent{Queued: true, LedgerRead: true, Ran: spec.No}, observed.Project{}, nil, contract.Queued, "", nil},
 	} {
 		got := Derive(c.a, c.p, c.alive)

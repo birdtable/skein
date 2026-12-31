@@ -51,8 +51,8 @@ func TestAWaitOlderThanTheSessionsLastToolEventIsNotWaiting(t *testing.T) {
 		{"a wait that does not say when", Facts{Record: untimed, Alive: spec.Yes, Hook: tools("s1", set.Add(time.Minute))}, waits},
 		{"a hook event that says nothing, a tool since", Facts{Record: waiting(false), Alive: spec.Yes,
 			Hook: &contract.HookReading{Session: "s1", Kind: contract.HookSessionEnd, At: set.Add(-time.Hour), Tool: set.Add(time.Minute)}}, worked},
-		{"a background session at a prompt", Facts{Record: waiting(true), Alive: spec.No, HasTurn: spec.Yes}, waits},
-		{"a background session at a prompt, a tool since", Facts{Record: waiting(true), Alive: spec.No, HasTurn: spec.Yes, Hook: tools("s1", set.Add(time.Minute))}, worked},
+		{"a background session at a prompt", Facts{Record: waiting(true), Alive: spec.No}, waits},
+		{"a background session at a prompt, a tool since", Facts{Record: waiting(true), Alive: spec.No, Hook: tools("s1", set.Add(time.Minute))}, worked},
 	}
 	for _, c := range cases {
 		if got := Derive(c.f); got != c.want {
