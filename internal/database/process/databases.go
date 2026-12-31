@@ -63,6 +63,19 @@ func (d *databases) open(ctx context.Context, name string) error {
 	return one.err
 }
 
+// database is name, open.
+func (d *databases) database(ctx context.Context, name string) (io.Closer, error) {
+	if err := d.open(ctx, name); err != nil {
+		return nil, err
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if one := d.all[name]; one != nil && one.db != nil && !d.ending {
+		return one.db, nil
+	}
+	return nil, errEnding
+}
+
 // opening is name's database, its open begun where it is not open and none
 // is under way.
 func (d *databases) opening(name string) (*database, error) {
