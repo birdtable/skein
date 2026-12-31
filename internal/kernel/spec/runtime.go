@@ -107,7 +107,7 @@ type Sizer interface {
 
 // A Noter is a runtime that says what it is not known to do whole: a note for
 // each capability it declares partial or off, and each gap no capability
-// names, with its register row. The plan prints them for an agent of it.
+// names, with its register row. doctor prints them.
 type Noter interface { //nolint:iface // a runtime's ability, asked of it by type, as TrustNamer is
 	Notes() []string
 }

@@ -3,8 +3,8 @@ package claude
 import "github.com/birdtable/skein/internal/kernel/spec"
 
 // A Gap is something Claude is not known to do whole, with the register row
-// that names what is not known: a declared state and its reason, so plan and
-// doctor say it as a note and the brief assumes nothing.
+// that names what is not known: a declared state and its reason, so doctor
+// says it as a note and the brief assumes nothing.
 type Gap struct {
 	// What is the thing, in the words of a note.
 	What  string
@@ -28,7 +28,7 @@ func Gaps() []Gap {
 	}
 }
 
-// Notes are Gaps as the lines plan prints for a Claude agent (spec.Noter).
+// Notes are Gaps as the lines doctor prints for Claude (spec.Noter).
 func (*Claude) Notes() []string {
 	var out []string
 	for _, g := range Gaps() {
