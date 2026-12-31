@@ -1,4 +1,0 @@
-kind: Fixed
-body: |-
-  - Fixed: a round of a fleet where nothing changed asks `skein-database` nothing, however many agents the fleet has: it only writes its own line in the ledger. skein-engine adds each line it writes to the end of the ledger it already holds, where before it asked for that line again at the next round.
-time: 2026-12-31T22:30:00Z
