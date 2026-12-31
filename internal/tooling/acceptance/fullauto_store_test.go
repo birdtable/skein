@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // fullAutoStore is the store part of the full-auto case: a fleet's database keeps a day's detail
@@ -23,12 +24,12 @@ func fullAutoStore(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
+	pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	keptByTheEngine(t, dir, env, run)
-	client := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
+	client := engineclient.AtSocket(filepath.Join(env[clitest.VarState], "skein"))
 	ctx := t.Context()
 	put := func(at time.Time) {
 		t.Helper()
@@ -53,7 +54,7 @@ func fullAutoStore(t *testing.T) {
 		t.Fatalf("before any sweep the database holds %d tool calls, want the 2 put there", got)
 	}
 	// a day's keep, and the Engine again: it sweeps each fleet it owns as it starts
-	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
+	mt := filepath.Join(env[clitest.VarConfig], "skein", "machine.toml")
 	was, err := os.ReadFile(mt)
 	if err != nil {
 		t.Fatal(err)

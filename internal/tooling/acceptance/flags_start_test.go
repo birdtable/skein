@@ -26,7 +26,7 @@ func setUpTidy(t *testing.T, env map[string]string, run func(args ...string) cli
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
+	agents := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "builder-1"))
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
@@ -144,10 +144,10 @@ func TestAQueuedStartSaysItsPlaceAndAnUnreadListRefusesIt(t *testing.T) {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(agents, "hub"))
-	if err := os.MkdirAll(filepath.Join(env["XDG_CONFIG_HOME"], "skein"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(env[clitest.VarConfig], "skein"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml"), enginetest.Machine("cap = 1\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(env[clitest.VarConfig], "skein", "machine.toml"), enginetest.Machine("cap = 1\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if r := run("agent", "start", "hub"); r.Code != 0 || !strings.Contains(r.Out(), "hub   queued: tidy's share of this computer is 1 agent, and 1 is running") {

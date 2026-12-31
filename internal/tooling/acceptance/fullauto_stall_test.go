@@ -15,6 +15,7 @@ import (
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // fullAutoStall is the stall part of the full-auto case. An agent idle at its prompt for
@@ -28,7 +29,7 @@ func fullAutoStall(t *testing.T) {
 	enginetest.Start(t, dir, env)
 	roster, body, agents := leadFleet(t, dir, env, run, `helper  = { kind = "builder", start = "on-demand", repo = "me/tidy" }`,
 		"every = \"10s\"\nrestart_after = \"1s\"\n")
-	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
+	mt := filepath.Join(env[clitest.VarConfig], "skein", "machine.toml")
 	if err := os.WriteFile(mt, []byte(readFile(mt)+"\n[notify]\nquiet_after = \"1s\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +75,7 @@ func fullAutoStall(t *testing.T) {
 		return true
 	})
 	keptByTheEngine(t, dir, env, run)
-	engine := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
+	engine := engineclient.AtSocket(filepath.Join(env[clitest.VarState], "skein"))
 	if noticesWhere(t, engine, quiet+2*time.Minute, func(n spec.Notice) bool {
 		return n.Agent == "builder-1" && n.To == "lead" && strings.Contains(n.Ask, "quiet on live work")
 	}) == 0 {

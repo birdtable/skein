@@ -58,14 +58,14 @@ func TestPlanOfASettledFleetExitsZeroAndWritesNothing(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
+	pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1"))
 	for _, args := range [][]string{{"fleet", "init"}, {"fleet", "start"}} {
 		if r := run(args...); r.Code != 0 {
 			t.Fatalf("%v: exit %d:\n%s", args, r.Code, r.Out())
 		}
 	}
 	enginetest.Settled(t, env)
-	watched := []string{dir, env["XDG_DATA_HOME"], env["XDG_STATE_HOME"], env["XDG_CONFIG_HOME"], env["CLAUDE_CONFIG_DIR"]}
+	watched := []string{dir, env[clitest.VarData], env[clitest.VarState], env[clitest.VarConfig], env["CLAUDE_CONFIG_DIR"]}
 	before := make([]map[string]string, len(watched))
 	for i, w := range watched {
 		before[i] = tree(t, w)
@@ -85,7 +85,7 @@ func TestPlanOfASettledFleetExitsZeroAndWritesNothing(t *testing.T) {
 	}
 	for i, w := range watched {
 		after := tree(t, w)
-		if w == env["XDG_STATE_HOME"] {
+		if w == env[clitest.VarState] {
 			dropRounds(before[i])
 			dropRounds(after)
 		}
@@ -142,7 +142,7 @@ func lastRoundTemp(base string) bool {
 func TestPlanCapacityNeedsASampleOfEveryRole(t *testing.T) {
 	t.Parallel()
 	_, env, _ := fleetMachine(t)
-	cfg := filepath.Join(env["XDG_CONFIG_HOME"], "skein")
+	cfg := filepath.Join(env[clitest.VarConfig], "skein")
 	if err := os.MkdirAll(cfg, 0o750); err != nil {
 		t.Fatal(err)
 	}

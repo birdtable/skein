@@ -8,6 +8,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // fullAutoPrune is the daily half of the prune part of the full-auto case: the Engine that owns
@@ -21,7 +22,7 @@ func fullAutoPrune(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
+	mt := filepath.Join(env[clitest.VarConfig], "skein", "machine.toml")
 	body := readFile(mt) + "disk.prune_every = \"2s\"\n"
 	if err := os.WriteFile(mt, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
@@ -31,7 +32,7 @@ func fullAutoPrune(t *testing.T) {
 		t.Fatal(err)
 	}
 	every, _ := m.PruneTimes()
-	agents := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents")
+	agents := filepath.Join(env[clitest.VarState], "skein", "tidy", "agents")
 	orphan := func(name string) string {
 		t.Helper()
 		writeFile(t, filepath.Join(agents, name, "scratch", "notes.md"), "x")
@@ -44,7 +45,7 @@ func fullAutoPrune(t *testing.T) {
 				return
 			}
 			if time.Now().After(end) {
-				log, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "watch.log"))
+				log, _ := os.ReadFile(filepath.Join(env[clitest.VarState], "skein", "tidy", "watch.log"))
 				t.Fatalf("%s: %s is still there after %s; the worker's log:\n%s", what, folder, within, log)
 			}
 			select {

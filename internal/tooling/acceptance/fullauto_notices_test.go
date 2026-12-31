@@ -40,8 +40,8 @@ func fullAutoNotices(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeFile(t, filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "cache", "phase.json"), string(cache))
-	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
+	writeFile(t, filepath.Join(env[clitest.VarState], "skein", "tidy", "cache", "phase.json"), string(cache))
+	agents := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "builder-1"))
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
@@ -50,7 +50,7 @@ func fullAutoNotices(t *testing.T) {
 		t.Fatalf("start: exit %d:\n%s", r.Code, r.Out())
 	}
 	// The started agent has no hook event, which the fleet's round tells the operator.
-	engine := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
+	engine := engineclient.AtSocket(filepath.Join(env[clitest.VarState], "skein"))
 	keptByTheEngine(t, dir, env, run)
 	toOperator := func(state string) []spec.Notice {
 		t.Helper()
