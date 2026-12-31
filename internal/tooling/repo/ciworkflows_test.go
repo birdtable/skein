@@ -512,7 +512,7 @@ func TestTheHookGateIsPartOfTheVerdict(t *testing.T) {
 	}
 }
 
-// A drain links skein-engine for Linux on arm64 as the release does: on that system's own runner, by
+// A drain links skein-engine and skein-database for Linux on arm64 as the release does: on that system's own runner, by
 // the script go-release runs an engine-command with, in the image release.yml names, and counts what
 // its table of addresses holds. It runs for a change to anything that program links, or that builds it.
 //

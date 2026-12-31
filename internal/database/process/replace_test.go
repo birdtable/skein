@@ -201,6 +201,44 @@ func TestAsksGoOnUntilARestoreHasItsTurn(t *testing.T) {
 	})
 }
 
+// While a restore waits for the machine's database, which holds the settings,
+// a sweep is handed no database, and a backup still each other one.
+//
+// What it costs when this fails: a sweep asks for settings that are not
+// there, and says each fleet is not swept, with nothing wrong.
+func TestASweepHasNothingWhileTheMachinesIsToBeRestored(t *testing.T) {
+	t.Parallel()
+	all, _ := replacing(t, &files{})
+	for _, name := range []string{spec.MachineDatabaseName, "fleet-acme"} {
+		if err := all.open(t.Context(), name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e := &engine{settled: map[string]bool{spec.MachineDatabaseName: true, "fleet-acme": true}}
+	handed := func(backup bool) (names []string) {
+		settled{all: all, engine: e, any: backup}.WhileOpen(func(open []spec.HeldDatabase) {
+			for _, h := range open {
+				names = append(names, h.Name)
+			}
+		})
+		return names
+	}
+	if got := handed(false); len(got) != 2 {
+		t.Fatalf("with no restore a sweep is handed %q, want both", got)
+	}
+	up := all.gate(spec.MachineDatabaseName).upkeep
+	if !up.TryAcquire(everyone) {
+		t.Fatal("something still has the machine's database")
+	}
+	defer up.Release(everyone)
+	if got := handed(false); len(got) != 0 {
+		t.Errorf("a sweep is handed %q, want none", got)
+	}
+	if got := handed(true); !slices.Equal(got, []string{"fleet-acme"}) {
+		t.Errorf("a backup is handed %q, want acme's alone", got)
+	}
+}
+
 // A database that does not open is replaced all the same, and then opens.
 //
 // What it costs when this fails: a person with a damaged file can't restore

@@ -112,7 +112,7 @@ type Fleets struct {
 
 	// The machine's database, and what keeps it and each fleet's in shape;
 	// copying is held, for reading, while a backup or an export reads a
-	// database whole, and a let-go or the stop takes it, so no database
+	// database whole or a sweep deletes from one, and a let-go or the stop takes it, so no database
 	// closes under either.
 	machine io.Closer
 	procs   func() []spec.EngineProcess

@@ -34,7 +34,7 @@ func TestTheNoticesHoldEachLicenceOnceAndTheFilesBesideIt(t *testing.T) {
 		t.Fatalf("notices: exit %d\n%s", got, said.String())
 	}
 	text := textOf(t, out)
-	want := "The modules skein and skein-engine link on linux/amd64 darwin/arm64, each with its licence, as go-licenses read them at the release.\n" +
+	want := "The modules skein, skein-engine and skein-database link on linux/amd64 darwin/arm64, each with its licence, as go-licenses read them at the release.\n" +
 		"skein's own licence is LICENSE, and its notice NOTICE.\n\n" +
 		"== example.com/a (Apache-2.0)\n\nthe a licence\n\n== example.com/b (MIT)\n\nthe b licence\n\n" +
 		"\n== example.com/a (also NOTICE)\n\nthe a notice\n" +

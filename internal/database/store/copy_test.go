@@ -107,10 +107,11 @@ func TestACompactionOfAKeyPastTheBoundCompletes(t *testing.T) {
 	}
 }
 
-// A copy of wide rows is written out in what a fleet's database is given by
-// default, while the writes beside it go on: 44,000 rows of 2 KiB, 14,000 of
-// them deleted. The rows keep their order, shown on 400,000 narrow ones, which the
-// two threads machine.toml may give it write out side by side.
+// A copy of wide rows, and an export of them, is written out in what a
+// fleet's database is given by default, while the writes beside it go on:
+// 44,000 rows of 2 KiB, 14,000 of them deleted. The rows keep their order,
+// shown on 400,000 narrow ones, which the two threads machine.toml may give
+// it write out side by side.
 //
 // What it costs when this fails: a fleet whose events carry a lot is never
 // backed up nor made smaller, and a write beside the copy is lost for want
@@ -143,6 +144,9 @@ func TestACopyOfWideRowsFitsTheDefaultBoundAndKeepsTheirOrder(t *testing.T) {
 	beside := writeOn(t, w)
 	if err := w.Backup(ctx, filepath.Join(isolate.TempDir(t), "acme.bak")); err != nil {
 		t.Errorf("back up wide rows: %v", err)
+	}
+	if _, _, err := w.Export(ctx, "all"); err != nil {
+		t.Errorf("export wide rows: %v", err)
 	}
 	rule := compactRule()
 	rule.MinFree = 0.1

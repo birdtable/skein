@@ -85,9 +85,9 @@ func TestTheEnginesTableIsHeldToWhatItsLibrariesReach(t *testing.T) {
 		code    int
 		says    string
 	}{
-		{"a libc.a that reaches every entry has no limit", 9000, []elf.R_AARCH64{long}, 0, "9000 entries; none of the 3 libraries reaches only the first 4096"},
-		{"a short reach with room left", 3276, []elf.R_AARCH64{long, short}, 0, "3276 entries of the 4096 its libraries reach, room for 820 more"},
-		{"a short reach past 80%", 3277, []elf.R_AARCH64{short}, 1, "3277 entries, past 3276"},
+		{"a libc.a that reaches every entry has no limit", 9000, []elf.R_AARCH64{long}, 0, "skein-engine: 9000 entries; none of the 3 libraries reaches only the first 4096"},
+		{"a short reach with room left", 3276, []elf.R_AARCH64{long, short}, 0, "skein-engine: 3276 entries of the 4096 its libraries reach, room for 820 more"},
+		{"a short reach past 80%", 3277, []elf.R_AARCH64{short}, 1, "skein-engine: 3277 entries, past 3276"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

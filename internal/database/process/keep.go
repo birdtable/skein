@@ -84,8 +84,16 @@ func (s settled) Held() []spec.HeldDatabase {
 
 // WhileOpen is spec.HeldDatabases'. The process closes them after whoever is
 // handed them, an order of the databases, and a restore waits for do; Held's
-// may be closed by one, and then answer that they are.
-func (s settled) WhileOpen(do func([]spec.HeldDatabase)) { s.all.whileOpen(s.Held, do) }
+// may be closed by one, and then answer that they are. While a restore has or
+// waits for the machine's, do gets none, but with any.
+func (s settled) WhileOpen(do func([]spec.HeldDatabase)) {
+	s.all.whileOpen(s.Held, func(open []spec.HeldDatabase) {
+		if !s.any && !slices.ContainsFunc(open, func(h spec.HeldDatabase) bool { return h.Name == spec.MachineDatabaseName }) {
+			open = nil
+		}
+		do(open)
+	})
+}
 
 // held are the open databases, the machine's first and then each fleet's by
 // name.

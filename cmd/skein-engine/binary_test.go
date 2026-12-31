@@ -26,6 +26,8 @@ import (
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // program is the program as it is built, compiled once for the package.
@@ -117,6 +119,16 @@ func built(t *testing.T) (*testkit.Binary, string) {
 	t.Helper()
 	home := testkit.ShortDir(t)
 	return program.Env(placedPairs(t, home)...), home
+}
+
+// builtForRounds is built for a case whose Engine makes real rounds: its
+// machine.toml turns the disk floor off, or the free disk of the machine the
+// tests run on decides whether an agent starts.
+func builtForRounds(t *testing.T) (*testkit.Binary, string) {
+	t.Helper()
+	b, home := built(t)
+	enginetest.MachineOfItsOwn(t, map[string]string{clitest.VarConfig: filepath.Dir(foldersIn(t, envIn(t, home)).Config)})
+	return b, home
 }
 
 // The Engine alone chooses its socket's folder, from its own environment,

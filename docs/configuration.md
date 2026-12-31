@@ -687,7 +687,8 @@ fresh copy of the file takes its place once a quarter or more of its blocks are 
 the disk holds the copy twice over. The copy is made while the database goes on taking writes: the
 database writes what it holds to a folder beside its file, and a second DuckDB reads it into the copy
 with up to 1 GiB of memory of its own, only while the copy is made, so a primary key's index, which
-DuckDB builds in memory, never takes the database's own memory limit. A backup is made the same way, and
+DuckDB builds in memory, never takes the database's own memory limit. A table with values over 4 KiB is
+written to that folder about 8 MiB of its rows at a time, so it fits that limit too. A backup is made the same way, and
 one backup or compaction runs at a time, so together they never take more than that 1 GiB. Then,
 for at most 150 ms, writes and reads wait while what was written during the copy is added to it, the
 two are checked table by table, and the copy is put in the file's place. A compaction that would take

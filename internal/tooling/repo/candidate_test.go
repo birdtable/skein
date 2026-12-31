@@ -5,15 +5,15 @@ import (
 	"testing"
 )
 
-// The candidate build docs/releasing.md names is one task that builds both
-// programs a release carries, from any clone, stamped with the version given
-// on the command line: skein, skein-engine with cgo, into one
-// folder, each then saying its version. The stamp's VERSION is a template,
+// The candidate build docs/releasing.md names is one task that builds the
+// three programs a release carries, from any clone, stamped with the version
+// given on the command line: skein, and skein-engine and skein-database with
+// cgo, into one folder, each then saying its version. The stamp's VERSION is a template,
 // so the command line's wins over git's.
 //
 // What it costs when this fails: a person types the documented command and
 // gets nothing built, a build stamped with git's version and not theirs, or
-// a skein-engine that can't say which build it is.
+// a skein-engine or skein-database that can't say which build it is.
 func TestTheCandidateBuildIsTheCommandTheDocsName(t *testing.T) {
 	t.Parallel()
 	const typed = "    task candidate VERSION=v0.4.1-rc.1\n"
@@ -34,10 +34,12 @@ func TestTheCandidateBuildIsTheCommandTheDocsName(t *testing.T) {
 		"vars: *build", // the stamp's VERSION and COMMIT
 		`-X main.version={{.VERSION}} -X main.commit={{.COMMIT}}`,
 		"CGO_ENABLED=1 ",                 // skein-engine's databases are DuckDB's
-		"/skein{{exeExt}} ./cmd/skein\n", // both programs, into one folder
+		"/skein{{exeExt}} ./cmd/skein\n", // the three programs, into one folder
 		"/skein-engine{{exeExt}} ./cmd/skein-engine\n",
+		"/skein-database{{exeExt}} ./cmd/skein-database\n",
 		"/skein{{exeExt}} version'", // each says what it was stamped
 		"/skein-engine{{exeExt}} --version'",
+		"/skein-database{{exeExt}} --version'",
 	} {
 		if !strings.Contains(task, want) {
 			t.Errorf("the candidate task lacks %q:\n%s", want, task)

@@ -5,11 +5,11 @@
 # main, with .changes/<version>.md the latest notes; a test tag is vX.Y.Z-ci-test, published as a
 # draft); verdict refuses a tag whose
 # tree no green drain proved (test.yml's proved-tree-<tree>, through validate-sha and tree-proof);
-# engine builds skein-engine, with cgo for DuckDB's library, on each system's own runner, twice,
+# engine builds skein-engine and skein-database, with cgo for DuckDB's library, on each system's own runner, twice,
 # once for build and once for rebuild; build and rebuild each have GoReleaser build skein, join
-# that pass's four engines, and make the four archives, four Linux packages and checksums.txt;
+# that pass's two for each target, and make the four archives, four Linux packages and checksums.txt;
 # build holds them to it, runs the Linux archive's binary and holds every archive and package to
-# carrying skein-engine; install unpacks the archive for its runner, on Linux and on macOS, into a
+# carrying both; install unpacks the archive for its runner, on Linux and on macOS, into a
 # home of its own and runs it; os is skipped, since this call names no system for it: go test on
 # macOS, arm and Intel, is the nightly's, which holds no release; and check holds the two builds to the
 # same bytes and hands back the assets and the version's notes as one artifact; publish, the call's
@@ -86,7 +86,7 @@ jobs:
       build-command: .tools/bin/goreleaser release --clean --skip=publish
       # Every archive held to checksums.txt, entry by entry, every package held to its line, then
       # the Linux archive's skein, unpacked alone, runs `skein version` and prints this tag (hatch
-      # release check --run); every archive and package carries skein-engine, and each Linux one is
+      # release check --run); every archive and package carries skein-engine and skein-database, and each Linux one is
       # statically linked (task release-carries).
       check-command: |
         v=${TAG#v}

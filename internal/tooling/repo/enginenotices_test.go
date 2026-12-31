@@ -8,7 +8,7 @@ import (
 
 // duckdbNoticesFault is what is wrong with tools/notices-duckdb.txt for a go.mod: it must name, on
 // its first line, the version of DuckDB's Go bindings go.mod requires, which fixes the DuckDB
-// library skein-engine links; "" when it does.
+// library skein-engine and skein-database link; "" when it does.
 func duckdbNoticesFault(notices, mod string) string {
 	m := regexp.MustCompile(`(?m)^\s*github\.com/duckdb/duckdb-go-bindings (v\S+)`).FindStringSubmatch(mod)
 	if m == nil {
@@ -22,13 +22,13 @@ func duckdbNoticesFault(notices, mod string) string {
 	return ""
 }
 
-// skein-engine links DuckDB's ready-built library, and what that library holds of other projects
+// skein-engine and skein-database link DuckDB's ready-built library, and what that library holds of other projects
 // no module's files show, so tools/notices-duckdb.txt carries DuckDB's own licence files, and
 // THIRD_PARTY_NOTICES ends with it. It is for one version of the library: its first line names
 // the bindings version go.mod requires, so a new version is red here until the files are read
 // again. The plant: go.mod moved on to another version.
 //
-// What it costs when this fails: a release's skein-engine links a DuckDB whose bundled projects'
+// What it costs when this fails: a release's programs link a DuckDB whose bundled projects'
 // licences are not the ones its archive carries.
 func TestTheDuckDBNoticesAreForTheVersionGoModLinks(t *testing.T) {
 	t.Parallel()

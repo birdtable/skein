@@ -1,0 +1,5 @@
+kind: Fixed
+body: |-
+  - A database whose rows hold more than 4 KiB each is backed up and made smaller within its default memory. The copy could run out of memory, and fail a write made beside it.
+  - An export of a database whose rows hold about 2 KiB each no longer runs out of its default memory.
+time: 2026-12-31T11:15:00Z
