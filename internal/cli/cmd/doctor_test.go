@@ -540,3 +540,33 @@ func TestDoctorNamesARemoteLinkASwitchLeftUnmade(t *testing.T) { //nolint:parall
 		}
 	}
 }
+
+type schemasStub struct{ err error }
+
+func (s schemasStub) DatabaseSchemas(context.Context) ([]spec.HeldSchema, error) {
+	return []spec.HeldSchema{{Database: "fleet-acme", Open: true, Schema: spec.DatabaseSchema{Version: 5, Tables: 31}}}, s.err
+}
+
+// Doctor's disk lines say each database's record version, tables and views,
+// and where the Engine can't be read, or none is wired, that they are
+// unread and why.
+//
+// What it costs when this fails: a person can't tell which layout a
+// database has, or an Engine that is down reads as no database at all.
+func TestDoctorSaysEachDatabasesRecordVersion(t *testing.T) { //nolint:paralleltest // serial: it sets the binary's wiring
+	d := paths.Dirs{State: isolate.TempDir(t), Config: isolate.TempDir(t)}
+	said := func(read func(string) spec.DatabaseSchemasReader, want string) {
+		t.Helper()
+		swap(t, &EngineSchemas, read)
+		var r DoctorReport
+		if readDisk(d, "", "", &r); !slices.Contains(r.Disk, want) {
+			t.Errorf("doctor's disk lines %q, want %q among them", r.Disk, want)
+		}
+	}
+	reads := func(err error) func(string) spec.DatabaseSchemasReader {
+		return func(string) spec.DatabaseSchemasReader { return schemasStub{err} }
+	}
+	said(reads(nil), "database fleet-acme: record version 5, 31 tables, 0 views")
+	said(reads(spec.ErrEngineDown), "databases: record versions unread: "+spec.ErrEngineDown.Error())
+	said(nil, "databases: record versions unread: "+errNoEngineHere.Error())
+}

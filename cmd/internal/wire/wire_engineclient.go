@@ -143,6 +143,9 @@ func wireEngineclient() {
 			return r.DatabaseSizes(ctx, event.LocalMachine(), since)
 		}
 	}
+	cmd.EngineSchemas = func(state string) spec.DatabaseSchemasReader {
+		return linked(edges.WrapDatabaseSchemasReader(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
 	cmd.EngineJobHistory = func(state string) spec.JobHistory {
 		return linked(edges.WrapJobHistory(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
