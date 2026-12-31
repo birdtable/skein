@@ -37,6 +37,8 @@ type DatabaseRefusal struct {
 	Notice  *Notice    `json:",omitempty"`
 	Binding *Binding   `json:",omitempty"`
 	Configs *ConfigRow `json:",omitempty"`
+	// Bound is a start's, which is decided again over it.
+	Bound *BindingInTheWay `json:",omitempty"`
 }
 
 // databaseErrorKinds are the errors an asker tells apart.
@@ -69,6 +71,9 @@ func RefusalOf(err error) *DatabaseRefusal {
 	if e, ok := errors.AsType[*ConfigsTaken](err); ok {
 		r.Configs = &e.Held
 	}
+	if e, ok := errors.AsType[*BindingInTheWay](err); ok {
+		r.Bound = e
+	}
 	return r
 }
 
@@ -84,6 +89,8 @@ func (r *DatabaseRefusal) Unwrap() error {
 		return &BindingTaken{Held: *r.Binding}
 	case r.Configs != nil:
 		return &ConfigsTaken{Held: *r.Configs}
+	case r.Bound != nil:
+		return r.Bound
 	}
 	return databaseErrorKinds()[r.Kind]
 }

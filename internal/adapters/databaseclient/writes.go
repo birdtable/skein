@@ -12,6 +12,12 @@ func (c *Client) AddNotice(ctx context.Context, n spec.Notice) error {
 	return c.write(ctx, "AddNotice", n)
 }
 
+// BindSession is the message of its name: a *spec.BindingInTheWay comes back
+// as the one the database refused with.
+func (c *Client) BindSession(ctx context.Context, s spec.SessionBind) error {
+	return c.write(ctx, "BindSession", s)
+}
+
 // CountSend is the message of its name.
 func (c *Client) CountSend(ctx context.Context, s spec.SendCount) (int, error) {
 	return one[int](ctx, c, "CountSend", s)

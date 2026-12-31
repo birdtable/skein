@@ -36,7 +36,7 @@ func DatabaseReads() []string {
 func DatabaseWrites() []string {
 	return []string{
 		// a fleet's database
-		"AddNotice", "DenyDecision", "DoneQueued", "DropHostTimer", "DropNotes", "DropShown",
+		"AddNotice", "BindSession", "DenyDecision", "DoneQueued", "DropHostTimer", "DropNotes", "DropShown",
 		"DropStart", "HandNotes", "HoldMessage", "HoldNote", "HoldQueued", "HoldStart", "MoveBinding",
 		"MoveConfigs", "PutAgentState", "PutAnchor", "PutAppLook", "PutBinding", "PutConfig", "PutDecision",
 		"PutEvent", "PutEventLater", "PutFacts", "PutGiven", "PutHolds", "PutHostTimer", "PutInstance",

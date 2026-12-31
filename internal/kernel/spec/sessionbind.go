@@ -7,7 +7,8 @@ import "fmt"
 // and the binding it makes, on the condition that the agent's binding is
 // still the one the Engine decided over. The database checks the condition
 // and writes both in one transaction, or refuses with a *BindingInTheWay and
-// writes neither. A start whose event is kept already changes nothing.
+// writes neither. The agent's row of agent_state moves with them, as with
+// any event. A start whose event is kept already changes nothing.
 type SessionBind struct {
 	Event   SpoolEvent
 	Payload []byte
@@ -18,11 +19,6 @@ type SessionBind struct {
 	// OverUnread is that the Engine could not read it: a binding the database
 	// can't read either is then written over, and one it can is in the way.
 	OverUnread bool
-	// State is the agent's row as the start leaves it, refused with an
-	// *AgentStateInTheWay. Nil says the Engine worked it out and the start
-	// moves none: the database can't tell that from a row left out, which
-	// leaves the agent's row behind.
-	State *AgentStateChange
 }
 
 // A BindingInTheWay is the refusal of a SessionBind: Agent's binding is not

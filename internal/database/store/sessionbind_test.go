@@ -61,43 +61,6 @@ func TestOfTwoStartsRacingForOneBindingOneWinsAndTheOtherIsToldWho(t *testing.T)
 	}
 }
 
-// A binding that comes between a start's reading and its write is decided
-// over again: the start's rule is asked a second time, with that binding,
-// and its second answer is what is kept.
-//
-// What it costs when this fails: a late start, decided over what was there
-// a moment before, takes the agent from the session that is running it.
-func TestAStartIsDecidedAgainOverTheBindingThatCameBetween(t *testing.T) {
-	t.Parallel()
-	w, ctx, at := fleetWriter(t), t.Context(), at0(t)
-	_, newer := startOf("", "s-new", at)
-	var asked []string
-	w.BindStarts(func(e spec.SpoolEvent, old spec.Binding, err error) (spec.Binding, bool, string) {
-		asked = append(asked, old.SessionID)
-		if errors.Is(err, spec.ErrNoBinding) {
-			if err := w.PutBinding(ctx, newer); err != nil { // the rule runs outside the writer, or this never returns
-				t.Error(err)
-			}
-			_, b := startOf("", e.Session, e.TS)
-			return b, true, ""
-		}
-		return spec.Binding{}, false, "kept: " + old.SessionID
-	})
-	late, _ := startOf("e-late", "s-late", at.Add(-time.Minute))
-	if err := w.PutEvent(ctx, late, nil); err != nil {
-		t.Fatal(err)
-	}
-	if len(asked) != 2 || asked[0] != "" || asked[1] != "s-new" {
-		t.Errorf("the rule was asked over %q, want over none and then over s-new", asked)
-	}
-	if b, err := w.Binding(ctx, "acme", "hub"); err != nil || b.SessionID != "s-new" {
-		t.Errorf("the agent is bound to %+v %v, want s-new kept", b, err)
-	}
-	if n := eventRows(t, w, "e-late"); n != 1 {
-		t.Errorf("the late start has %d rows, want its one", n)
-	}
-}
-
 // A start whose event is kept already changes nothing, whatever binding is
 // there now, and is not refused.
 //

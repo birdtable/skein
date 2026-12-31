@@ -5,8 +5,6 @@ package main
 import (
 	"context"
 
-	"github.com/birdtable/skein/internal/adapters/proc"
-	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/database/store"
 	"github.com/birdtable/skein/internal/database/upkeep"
@@ -33,19 +31,15 @@ func (b databases) Machine(ctx context.Context) (process.MachineDatabase, error)
 	return store.OpenMachineWriterOn(ctx, b.dirs, share)
 }
 
-// Fleet opens name's database through its one writer, which keeps each
-// session's start as its agent's binding as it takes the start's event in,
-// by the hook's rules and the process table's reading of liveness.
+// Fleet opens name's database through its one writer, each session's start
+// put into it with the binding it makes (startsBound).
 func (b databases) Fleet(ctx context.Context, name string) (process.FleetDatabase, error) {
 	share, _ := shares(b.dirs, name)
 	w, err := store.OpenFleetWriterOn(ctx, b.dirs, name, share)
 	if err != nil {
 		return nil, err
 	}
-	w.BindStarts(func(e spec.SpoolEvent, old spec.Binding, err error) (spec.Binding, bool, string) {
-		return hooks.BindAtStart(e, old, err, proc.Alive)
-	})
-	return w, nil
+	return startsBound{w}, nil
 }
 
 // shares is [store]'s threads, memory and machine_memory as the machine
