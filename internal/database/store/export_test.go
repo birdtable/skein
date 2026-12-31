@@ -43,7 +43,7 @@ func exported(t *testing.T) (*Writer, string, Manifest) {
 	return w, dir, m
 }
 
-// An export holds every table, and read_parquet reads each file back with
+// An export holds every table but the name of the copy it was made from, and read_parquet reads each file back with
 // the rows the manifest counts.
 //
 // What it costs when this fails: a person is handed files that are not the
@@ -62,6 +62,9 @@ func TestAnExportReadsBack(t *testing.T) {
 		if n != tb.Rows {
 			t.Errorf("%s holds %d rows, the manifest says %d", tb.File, n, tb.Rows)
 		}
+	}
+	if _, ok := got[copyTable]; ok {
+		t.Errorf("the export holds %s, and what is made from it is another copy", copyTable)
 	}
 	seeded := map[string]int64{"facts": 2, "claims": 1, "cursors": 1}
 	for name, n := range seeded {

@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"math/rand/v2"
 	"os"
 	"time"
@@ -78,8 +77,9 @@ type DBCounts struct {
 // follows the record's schema as the Engine writes it: each agent's day of
 // events in one PutEvents, then its ledger lines, each sealed onto the one
 // before it, in one AppendLines. The writes go one at a time, in one
-// order, so one seed writes one file: the same bytes past DuckDB's main
-// header (DBDigest). Nothing here reads the clock but Took.
+// order, so one seed writes the same rows in the same order; the name each
+// new database is given for itself differs. Nothing here reads the clock but
+// Took.
 func WriteFleetDB(ctx context.Context, state string, s FleetDB) (DBCounts, error) {
 	if s.Agents < 1 || s.Days < 1 || s.Events < 1 || s.PayloadEvery < 1 || s.PayloadBytes < 1 {
 		return DBCounts{}, fmt.Errorf("perf: %+v asks for no agent, day, event or payload", s)
@@ -216,30 +216,6 @@ func text(r *rand.Rand, n int) []byte {
 		b[i] = letters[r.IntN(len(letters))]
 	}
 	return b
-}
-
-// mainHeader is the size of DuckDB's main header, the file's first block:
-// it holds an identifier DuckDB draws at random for each new file, and a
-// checksum over it, so two files of the same rows differ there and
-// nowhere else.
-const mainHeader = 4096
-
-// DBDigest is the sha256 of the database file at path past DuckDB's main
-// header: two files written from one seed have the same DBDigest.
-func DBDigest(path string) (string, error) {
-	f, err := os.Open(path) //nolint:gosec // a database this package wrote
-	if err != nil {
-		return "", err
-	}
-	defer f.Close() //nolint:errcheck // only read
-	if _, err := f.Seek(mainHeader, io.SeekStart); err != nil {
-		return "", err
-	}
-	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
 // AppendFleetLedger appends s's ledger lines to the fleet's database at
