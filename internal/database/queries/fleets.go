@@ -11,21 +11,6 @@ import (
 // unreadState counts an agent whose row has no state.
 const unreadState = "unread"
 
-// FleetCounts is one fleet's agents, counted.
-type FleetCounts struct {
-	Fleet  string         `json:"fleet"`
-	Agents int            `json:"agents"`
-	States map[string]int `json:"states"` // by domain/state's word; unread where none was read
-	Needs  int            `json:"needs"`  // those that need a person
-}
-
-// A Need is one agent that needs a person.
-type Need struct {
-	Fleet string         `json:"fleet"`
-	Agent string         `json:"agent"`
-	Need  spec.ShownNeed `json:"need"`
-}
-
 // everyFleet hands each listed fleet's rows to read. One that can't be read
 // is named in what out covers, and the others are read all the same.
 func everyFleet(ctx context.Context, db Databases, out *Answer, read func(name string, rows []spec.AgentShown)) error {
@@ -36,7 +21,7 @@ func everyFleet(ctx context.Context, db Databases, out *Answer, read func(name s
 	for _, p := range listed {
 		rows, err := shown(ctx, db, p.Name)
 		if err != nil {
-			out.Covers.Unread = append(out.Covers.Unread, Unread{Fleet: p.Name, Why: err.Error()})
+			out.Covers.Unread = append(out.Covers.Unread, spec.QuestionUnread{Fleet: p.Name, Why: err.Error()})
 			continue
 		}
 		out.Covers.Fleets = append(out.Covers.Fleets, p.Name)
@@ -69,7 +54,7 @@ func listed(ctx context.Context, db Databases, fleet string, out *Answer) (Fleet
 
 func fleetCounts(ctx context.Context, db Databases, _ Ask, out *Answer) error {
 	return everyFleet(ctx, db, out, func(name string, rows []spec.AgentShown) {
-		c := FleetCounts{Fleet: name, Agents: len(rows), States: map[string]int{}}
+		c := spec.FleetCounts{Fleet: name, Agents: len(rows), States: map[string]int{}}
 		for _, r := range rows {
 			word := unreadState
 			if r.State != nil && r.State.State != "" {
@@ -88,7 +73,7 @@ func needs(ctx context.Context, db Databases, _ Ask, out *Answer) error {
 	return everyFleet(ctx, db, out, func(name string, rows []spec.AgentShown) {
 		for _, r := range rows {
 			if r.Need != nil && r.Need.Need != "" {
-				out.Needs = append(out.Needs, Need{Fleet: name, Agent: r.Agent, Need: *r.Need})
+				out.Needs = append(out.Needs, spec.FleetNeed{Fleet: name, Agent: r.Agent, Need: *r.Need})
 			}
 		}
 	})
