@@ -22,7 +22,7 @@ func DatabaseReads() []string {
 		"LedgerAfter", "LedgerLines", "LedgerPicked", "NoteNeeded", "OpenNotices", "Probes", "Query", "Queued", "Report",
 		"StartedConfig", "Usage", "Waits",
 		// the machine's
-		"DatabaseSizes", "FleetList", "JobRuns", "MachineEventSums", "Projects", "RoomHeld", "RunsOfEngine",
+		"AccountWindows", "DatabaseSizes", "FleetList", "JobRuns", "MachineEventSums", "Projects", "RoomHeld", "RunsOfEngine",
 		"UpkeepSettings",
 		// either's
 		"DatabaseSchema",
@@ -44,7 +44,7 @@ func DatabaseWrites() []string {
 		"RecordLine", "ReleaseHolds", "RemoveWait", "SeeAgent", "ShowAgents",
 		// the machine's
 		"CountSend", "ForgetProject", "HandFleet", "HoldRoom", "KeepJobRun", "PutEngineRun", "PutMachineEvents", "PutProject",
-		"PutUpkeepSettings", "ReleaseRoom", "ShowSlots", "TakeFleet",
+		"PutUpkeepSettings", "ReleaseRoom", "ShowAccountWindows", "ShowSlots", "TakeFleet",
 	}
 }
 

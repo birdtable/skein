@@ -1,3 +1,5 @@
+-- account_windows(machine) -> machines(machine)
+SELECT count(*) FROM "account_windows" AS c WHERE c."machine" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "machines" AS p WHERE p."machine" = c."machine");
 -- agent_state(machine) -> machines(machine)
 SELECT count(*) FROM "agent_state" AS c WHERE c."machine" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "machines" AS p WHERE p."machine" = c."machine");
 -- agent_state(session_id) -> sessions(id)

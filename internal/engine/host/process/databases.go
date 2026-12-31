@@ -24,6 +24,7 @@ type MachineDatabase interface {
 	spec.SendLog
 	spec.MachineRoom
 	spec.MachineSlots
+	spec.MachineAccounts
 	spec.MachineEvents
 	spec.EngineRuns
 	spec.JobHistory

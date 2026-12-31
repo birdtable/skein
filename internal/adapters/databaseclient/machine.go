@@ -73,6 +73,16 @@ func (c *Client) ShowSlots(ctx context.Context, machine string, rows []spec.Room
 	return c.write(ctx, "ShowSlots", machine, rows)
 }
 
+// AccountWindows is the message of its name.
+func (c *Client) AccountWindows(ctx context.Context, machine string) ([]spec.AccountWindow, error) {
+	return one[[]spec.AccountWindow](ctx, c, "AccountWindows", machine)
+}
+
+// ShowAccountWindows is the message of its name.
+func (c *Client) ShowAccountWindows(ctx context.Context, machine string, rows []spec.AccountWindow) error {
+	return c.write(ctx, "ShowAccountWindows", machine, rows)
+}
+
 // ReleaseRoom is the message of its name.
 func (c *Client) ReleaseRoom(ctx context.Context, machine string, resource string, holder string) error {
 	return c.write(ctx, "ReleaseRoom", machine, resource, holder)

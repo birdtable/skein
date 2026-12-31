@@ -144,7 +144,7 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.tick(msg)
 	case rosterMsg:
 		m.seeRoster(msg.roster)
-	case macMsg, slowMsg, macTickMsg:
+	case macMsg, slowMsg, ranMsg, macTickMsg:
 		return m.macSaid(msg)
 	case stopReadMsg, stoppedMsg:
 		return m.stopSaid(msg)
@@ -232,6 +232,8 @@ func (m *Model) macSaid(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case macMsg:
 		return m.seeMac(msg)
+	case ranMsg:
+		return m.ranOnPage(msg)
 	case slowMsg:
 		m.macSlow[msg.page] = slowRead{lines: msg.lines}
 	case macTickMsg:
@@ -447,6 +449,13 @@ func (m *Model) openOnMac() tea.Cmd {
 	}
 	if m.onPick(pickLogin) {
 		return m.changeLogin()
+	}
+	if m.onPick(pickKeep) {
+		m.macPage, m.macTop, m.macPick = "", 0, ""
+		return nil
+	}
+	if line := m.runsOn(); line != nil {
+		return m.runOnPage(line)
 	}
 	if to := m.macOpensOn(); to != "" {
 		m.openSub(to)
