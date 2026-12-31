@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/go-socket/listen"
 
 	"github.com/birdtable/skein/internal/database/socket"
+	"github.com/birdtable/skein/internal/kernel/commitstream"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -120,7 +121,7 @@ func (c Config) serve(ctx context.Context, h *held, l *listen.Listener) error {
 	opens, stop := context.WithCancel(ctx)
 	defer stop()
 	var all *databases
-	stream := socket.NewStream(spec.DatabaseProgram, func() []string { return all.projects() })
+	stream := commitstream.New(spec.DatabaseProgram, func() []string { return all.projects() })
 	all = newDatabases(opens, c.Databases, idle.Hold, stream.Moved)
 	go func() { <-opens.Done(); stream.Stop() }() // a follower's stream ends as it stops, never holding it open
 	if err := h.at(StepServing); err != nil {

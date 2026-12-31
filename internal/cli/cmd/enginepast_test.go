@@ -117,7 +117,7 @@ func TestAnActingCommandSaysTheEngineStarted(t *testing.T) { //nolint:parallelte
 	engineHere(t, &fakeDoor{}, unit)
 	dryRun(t, false)
 	out, _ := capture(t, func() int {
-		_, _, down := wakeEngine(t.Context(), paths.Dirs{State: isolate.TempDir(t)}, "acme", ownRound)
+		_, _, down := wakeEngine(t.Context(), paths.Dirs{State: isolate.TempDir(t)}, "acme")
 		if down != nil {
 			t.Error(down)
 		}

@@ -15,19 +15,8 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// wakeBackups, wakeExports and wakeLedger are the Engine down until its
-// unit is started.
-type (
-	wakeBackups struct {
-		*fakeBackups
-		unit *fakeEngineUnit
-	}
-	wakeExports struct {
-		*fakeExports
-		unit *fakeEngineUnit
-	}
-	wakeLedger struct{ unit *fakeEngineUnit }
-)
+// wakeLedger is the Engine down until its unit is started.
+type wakeLedger struct{ unit *fakeEngineUnit }
 
 // saysStart is the start's one line, by its verb: its words are wakeEngine's.
 var saysStart = regexp.MustCompile(`(?m)^\s*start\s`)
@@ -39,18 +28,6 @@ func downUntil(u *fakeEngineUnit) error {
 	return nil
 }
 
-func (w wakeBackups) Held(ctx context.Context) (spec.EngineFleets, error) {
-	h, _ := w.fakeBackups.Held(ctx) // the fake's held is unset here: down is the unit's
-	return h, downUntil(w.unit)
-}
-
-func (w wakeExports) Export(ctx context.Context, fleet, name string) (spec.EngineExported, error) {
-	if err := downUntil(w.unit); err != nil {
-		return spec.EngineExported{}, err
-	}
-	return w.fakeExports.Export(ctx, fleet, name)
-}
-
 func (w wakeLedger) Ledger(context.Context, string, string, io.Writer) error {
 	return downUntil(w.unit)
 }
@@ -59,15 +36,12 @@ func (w wakeLedger) LedgerAfter(context.Context, string, string, uint64, io.Writ
 	return downUntil(w.unit)
 }
 
-// backup, export and verify, run by a person while the Engine is down,
-// have its unit started, say so, and go on, except verify,
-// which changes nothing and starts nothing; an agent's run and
-// a dry run start nothing, and end as the Engine down ends.
+// verify, whoever runs it while the Engine is down, starts nothing and says
+// which command does.
 //
-// What it costs when this fails: a person told a command can't run while
-// the Engine it needs could have been started, or an agent's command
-// starting the Engine, which only a person does.
-func TestAPersonsBackupExportAndVerifyStartTheEngine(t *testing.T) {
+// What it costs when this fails: a check that changes nothing starts the
+// Engine and every fleet it keeps.
+func TestVerifyStartsNoEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineLedger and the Engine's door
 	swap(t, &loginServiceHere, true) // the unit is the fake's, whatever system this is
 	root := isolate.TempDir(t)
 	d := paths.Dirs{Home: root, State: root, Config: root}
@@ -75,47 +49,14 @@ func TestAPersonsBackupExportAndVerifyStartTheEngine(t *testing.T) {
 	if err := os.WriteFile(roster, []byte("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range []struct {
-		name string
-		run  func(*fakeEngineUnit) int
-	}{
-		{"backup", func(u *fakeEngineUnit) int {
-			swap(t, &EngineBackups, func(string) spec.EngineBackups { return wakeBackups{&fakeBackups{}, u} })
-			return Backup(t.Context(), d, BackupOptions{To: filepath.Join(root, "backups"), Keep: 1})
-		}},
-		{"export", func(u *fakeEngineUnit) int {
-			swap(t, &EngineExports, func(string) spec.EngineExports { return wakeExports{&fakeExports{}, u} })
-			return Export(t.Context(), d, ExportOptions{Fleet: "acme"})
-		}},
-		{"verify", func(u *fakeEngineUnit) int {
-			swap(t, &EngineLedger, func(string) spec.EngineLedger { return wakeLedger{u} })
-			return Verify(t.Context(), d, VerifyOptions{File: roster})
-		}},
-	} {
-		for _, who := range []string{"person", "agent", "dry run"} {
-			t.Run(c.name+" by "+who, func(t *testing.T) {
-				unit := &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseStopped}}
-				engineHere(t, &fakeDoor{}, unit)
-				dryRun(t, who == "dry run")
-				if who == "agent" {
-					t.Setenv("SKEIN_AGENT", "hub")
-				}
-				out, code := capture(t, func() int { return c.run(unit) })
-				switch {
-				case c.name == "verify": // it has no, so it never starts the Engine, and says which command does
-					if unit.starts != 0 || code != 4 || saysStart.MatchString(out) || !strings.Contains(out, "skein engine start starts it") {
-						t.Errorf("verify: exit %d, %d starts, want 4 and none, naming skein engine start:\n%s", code, unit.starts, out)
-					}
-				case who == "person" && c.name == "export": // a read of the past: its start is one line (wakeForPast)
-					if code != 0 || unit.starts != 1 || !strings.Contains(out, "Engine started to read the records (") {
-						t.Errorf("exit %d, %d starts, want 0 and one, said:\n%s", code, unit.starts, out)
-					}
-				case who == "person" && (code != 0 || unit.starts != 1 || !saysStart.MatchString(out)):
-					t.Errorf("exit %d, %d starts, want 0 and one, said:\n%s", code, unit.starts, out)
-				case who != "person" && unit.starts != 0:
-					t.Errorf("%d starts, want none, said:\n%s", unit.starts, out)
-				}
-			})
+	for _, agent := range []string{"", "hub"} {
+		unit := &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseStopped}}
+		engineHere(t, &fakeDoor{}, unit)
+		swap(t, &EngineLedger, func(string) spec.EngineLedger { return wakeLedger{unit} })
+		t.Setenv("SKEIN_AGENT", agent)
+		out, code := capture(t, func() int { return Verify(t.Context(), d, VerifyOptions{File: roster}) })
+		if unit.starts != 0 || code != 4 || saysStart.MatchString(out) || !strings.Contains(out, "skein engine start starts it") {
+			t.Errorf("by %q: exit %d, %d starts, want 4 and none, naming skein engine start:\n%s", agent, code, unit.starts, out)
 		}
 	}
 }

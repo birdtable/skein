@@ -2,14 +2,11 @@ package wire
 
 // skein-engine's socket, as a person's up, start and stop ask it, as the
 // Engine's worker sends its fleet's rows and takes its Commands, as its
-// watch keeps its notices, as status reads them, as a person's backup and
-// export ask it, as a hook asks it, and as a send is counted and a wait
-// kept, each request but the hook's
-// recorded.
+// watch keeps its notices, as status reads them, as a hook asks it, and as a
+// send is counted and a wait kept, each request but the hook's recorded.
 
 import (
 	"context"
-	"time"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/app/doctor"
@@ -92,15 +89,6 @@ func wireEngineclient() {
 	anchoring.Door = func(state string) spec.EngineAnchors {
 		return linked(edges.WrapEngineAnchors(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
-	cmd.EngineBackups = func(state string) spec.EngineBackups {
-		return linked(edges.WrapEngineBackups(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
-	}
-	cmd.EngineRestores = func(state string) spec.EngineRestores {
-		return linked(edges.WrapEngineRestores(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
-	}
-	cmd.EngineExports = func(state string) spec.EngineExports {
-		return linked(edges.WrapEngineExports(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
-	}
 	cmd.EngineGiven = func(state string) spec.GivenCopies {
 		return linked(edges.WrapGivenCopies(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
@@ -136,12 +124,6 @@ func wireEngineclient() {
 	}
 	cmd.EngineRoom = func(state string) spec.MachineRoom {
 		return linked(edges.WrapMachineRoom(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
-	}
-	cmd.EngineSizes = func(state string) func(context.Context, time.Time) ([]spec.DatabaseSize, error) {
-		r := linked(edges.WrapDatabaseSizeReader(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
-		return func(ctx context.Context, since time.Time) ([]spec.DatabaseSize, error) {
-			return r.DatabaseSizes(ctx, event.LocalMachine(), since)
-		}
 	}
 	cmd.EngineSchemas = func(state string) spec.DatabaseSchemasReader {
 		return linked(edges.WrapDatabaseSchemasReader(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))

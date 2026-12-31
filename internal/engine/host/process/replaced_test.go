@@ -128,9 +128,8 @@ func TestAReplacedDatabaseIsReopenedOnceWhatWasReadIsLetGo(t *testing.T) {
 func TestTheMachinesDatabaseReplacedHasItsListAndSettingsReadAgain(t *testing.T) {
 	t.Parallel()
 	f := NewFleets(time.Now)
-	f.settled = map[string]bool{spec.MachineDatabaseName: true}
 	f.replaced("", false)
-	if len(f.listed) != 1 || f.settled != nil {
-		t.Errorf("the list was told %d times, settled is %v", len(f.listed), f.settled)
+	if len(f.listed) != 1 || len(f.resettle) != 1 {
+		t.Errorf("the list was told %d times, the settings %d", len(f.listed), len(f.resettle))
 	}
 }

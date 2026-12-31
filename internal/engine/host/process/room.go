@@ -15,7 +15,7 @@ type Machine interface {
 	Room() (spec.MachineRoom, error)
 	JobHistory() (spec.JobHistory, error)
 	MachineEvents() (spec.MachineEvents, error)
-	Sizes() (spec.DatabaseSizes, error)
+	Sizes() (spec.DatabaseSizeReader, error)
 }
 
 var _ Machine = (*Fleets)(nil)

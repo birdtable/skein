@@ -431,25 +431,27 @@ funny. The CLI can't.
                            asks skein-engine and writes its answer out; anything else, and an ask
                            the Engine did not answer, it hands to skein beside it (app/hookask)
     cmd/skein-engine/      a second program, one per user by its lock (engine.lock in skein's
-                           state folder): opens the machine's database, listens on a
+                           state folder): has skein-database run, starting it
+                           where none answers and again where one ended, and opens
+                           no database itself, listens on a
                            socket in skein's sockets folder (the run folder, else its own
                            temp folder for skein), to this account alone, records the
                            socket's path in the state folder's engine/socket, where every
                            client reads it, answers "are you up" with the
                            door's number, owns and lets go the fleets it is told to, each
-                           with its database open through its one writer and a loop of
-                           its own in this process, kept in the
+                           with one queue of its writes to skein-database and a loop
+                           of its own in this process, kept in the
                            machine's database so a restart owns them again, and says which,
                            stops on a signal, or by itself once nothing has needed it for
                            [engine] rest_after with no login unit installed, every loop
-                           ended and every database closed
+                           ended and every write confirmed or counted
     cmd/skein-database/    the databases' own program, one per user by its lock (database.lock),
                            on a local socket, no port: opens the machine's database and a
                            fleet's as it is asked, names one that won't open and serves the
                            rest, and ends 5 minutes after its last connection closed. A
                            person's command or the Engine starts it, never an agent's; it
-                           never calls nor starts the Engine. Nothing starts it yet, and
-                           skein-engine still opens the databases itself
+                           never calls nor starts the Engine, and takes writes from
+                           the installed skein-engine that holds the engine lock alone
     internal/engine/host/  skein-engine's process (process/) and its socket (door/)
     internal/database/process/  skein-database's life: its lock, its socket, its databases, its rest
     internal/surfaces/cli/root/  the command tree, on cobra, run by go-console's Execute
@@ -523,7 +525,8 @@ funny. The CLI can't.
                            roster needs; forgelimit, until when the forge's shared limit is
                            used up; layout, the words for how a Superset
                            workspace is laid out, shared by skein.toml's check and the
-                           launcher
+                           launcher; commitstream, a program's commits as one stream,
+                           skein-database's and the Engine's to its clients
     internal/adapters/     L1: runtime/claude/,
                            runtime #1 (R8): exec.go is the one place claude runs, and only
                            to read; runtime/claude/read/, Claude's session records,

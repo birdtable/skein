@@ -94,14 +94,14 @@ func TestAStopNobodyReadsStillEnds(t *testing.T) {
 	}
 }
 
-func (k *keeper) Sizes() (spec.DatabaseSizes, error) { return &k.rows, nil }
+func (k *keeper) Sizes() (spec.DatabaseSizeReader, error) { return &k.rows, nil }
 
 func (k *keeper) DatabaseSchemas(context.Context) ([]spec.HeldSchema, error) { return nil, k.fail }
 
 // sizeless is a keeper whose engine opened no machine's database.
 type sizeless struct{ keeper }
 
-func (*sizeless) Sizes() (spec.DatabaseSizes, error) {
+func (*sizeless) Sizes() (spec.DatabaseSizeReader, error) {
 	return nil, errors.New("this engine has no machine's database open")
 }
 

@@ -63,11 +63,14 @@ paused for anything else stays off until its own start or a note.
 
 The unit runs the `skein-engine` in the folder `skein` is in, and never looks for it on
 `PATH`; where it is not there, `skein fleet init` and `skein fleet start` say so by name.
-Each fleet's record is a DuckDB database in skein's state folder, written through one writer,
-and the machine has one of its own.
+Each fleet's record is a DuckDB database in skein's state folder, and the machine has one of its own.
+`skein-database` alone opens them, and writes each through one writer.
 
 skein is three programs and a hook. Beside `skein` and the Engine, `skein-database` is one per user
-too: it changes the databases' layout when an upgrade asks for it, and `skein engine stop` ends it.
+too: it holds the databases, takes writes from the Engine alone, changes their layout when an
+upgrade asks for it, and `skein engine stop` ends it. The Engine starts it, and starts it again where it
+ends. What it had not confirmed is sent again, each write kept once. After three starts in a row the Engine
+waits ten seconds before each further one, and its log says why.
 The hook Claude Code calls is `skein` itself, installed by the `.deb` and `.rpm` as `skein-hook` too.
 
 **When the Engine isn't running.** A person's `skein fleet start`, `skein agent start`, `skein agent run`, `skein agent pause` or `skein agent send` hands its round
@@ -97,8 +100,8 @@ login or `skein engine start`. Command by command:
 | Command | With the Engine not running |
 |---|---|
 | `skein fleet start`, `skein agent start`, `skein agent run`, `skein agent pause`, `skein agent send` | starts the Engine, then hands it the round; a dry run says it would start it |
-| `skein data backup` | starts the Engine, which alone opens the databases; with `--dry-run` it says so and ends failed (exit 1) |
-| `skein fleet report`, `skein fleet usage`, `job history`, `skein data export`, `data`, `data restore` | a person's starts the Engine, since only it opens the databases that hold the past, and says so in one line on stderr, which `--json` leaves out: `Engine started to read usage (0.8 s)`. Where it can't be started, `skein fleet report` and `skein fleet usage` say why on stderr, print the rest with the Engine's part unread and exit 0; `job history`, `export` and `data` have nothing else to print and exit 4 |
+| `skein data`, `skein data backup`, `skein data export`, `skein data restore` | need no Engine: `skein-database` keeps the databases, and a person's starts it where it isn't running and says so in one line on stderr, `skein-database started to read the data (0.4 s)`, which `--json` leaves out for all but a backup and an export. Where it can't be started they exit 4. An agent's `skein data` starts nothing, says the data is unread and exits 4 |
+| `skein fleet report`, `skein fleet usage`, `job history` | a person's starts the Engine, which answers for the past, and says so in one line on stderr, which `--json` leaves out: `Engine started to read usage (0.8 s)`. Where it can't be started, `skein fleet report` and `skein fleet usage` say why on stderr, print the rest with the Engine's part unread and exit 0; `job history` has nothing else to print and exits 4 |
 | `skein agent stop` | starts no Engine: it asks for the stand-down itself, ends the session once the tree is clean and pushed, and says its lines are not recorded |
 | `skein fleet stop` | as `skein agent stop`, for every agent; the fleet stays on the Engine's list, and it says to run it again once the Engine is up |
 | `skein agent send --held` | refuses (exit 1): the agent's held notes are in the Engine's inbox, which can't be read |
@@ -106,7 +109,7 @@ login or `skein engine start`. Command by command:
 | `skein agent` | starts no Engine: it reads Claude's list and records, and says the Engine is down and what is unread only while something needs it: an agent runs, is queued, fell or can't be read. One line says how it last stopped, where it has run here. An agent with no session reads exited or not started by its transcripts: a hold or a waiting start is in the Engine's databases alone |
 | `skein fleet start -n`, `doctor` | start no Engine: they read Claude's list and records, and say the hook events are unread; `doctor` names the stopped Engine, and a person's `skein fleet start -n` says it would start it, with each agent's start checked once it answers |
 | `skein engine start` | starts it; `--dry-run` shows what it would start |
-| an agent's own command, `skein engine logs` | never starts it; an agent's `skein fleet report`, `skein fleet usage`, `job history`, `data` or `skein data export` says the past is unread and ends not ready (exit 4) |
+| an agent's own command, `skein engine logs` | never starts it; an agent's `skein fleet report`, `skein fleet usage` or `job history` says the past is unread and ends not ready (exit 4); its `skein data backup`, `skein data export` and `skein data restore` are refused (exit 5) |
 | a tool call in a session skein started | refused: `skein-hook: refused (engine_down).`, then that skein's Engine isn't running and how a person starts it; a prompt and a stop are never refused |
 
 **When the Engine is up but slow.** A slow Engine is not a down one. "Up" is read from the

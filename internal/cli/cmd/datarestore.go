@@ -26,13 +26,13 @@ type restorePlan struct {
 }
 
 // askedRestore restores t from a backup in folder, a person's to ask for:
-// Restore has refused an agent. The plan is read from the Engine, which is
-// started where it is stopped.
+// Restore has refused an agent. The plan is read from skein-database,
+// which is started where none runs.
 func askedRestore(ctx context.Context, d paths.Dirs, t restoreTarget, folder string, o RestoreOptions) int {
 	if o.JSON && o.Yes {
 		return jsonActs("drop --yes")
 	}
-	if code := wakeForPast(ctx, d, "to read the backups", o.JSON); code != 0 {
+	if code := wakeDatabase(ctx, d, "to read the backups", o.JSON); code != 0 {
 		return code
 	}
 	found, err := ledgercheck.Named(ctx, EngineBackups(d.State), t.database, t.of, folder, o.Backup)

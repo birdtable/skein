@@ -21,9 +21,8 @@ func (f *Fleets) replaced(project string, again bool) {
 	db, say := any(f.dbs[project]), f.say
 	if project == "" {
 		db = f.sends
-		f.settled = nil
 	} else if m := f.memories[project]; m != nil {
-		m.moved([]spec.Moved{{Table: spec.MovedBindings}, {Table: spec.MovedAgentStates}, {Table: spec.MovedAgentShown}})
+		m.dropAll()
 	}
 	f.mu.Unlock()
 	if r, ok := db.(reopener); ok {
@@ -35,6 +34,7 @@ func (f *Fleets) replaced(project string, again bool) {
 	}
 	f.stream.Moved(project, []spec.Moved{told})
 	if project == "" {
+		f.settleAgain()
 		f.listMoved()
 	}
 	f.timersMoved()

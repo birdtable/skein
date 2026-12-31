@@ -2,10 +2,10 @@ package process
 
 // A fleet's bindings and agents' rows, which decisions read again and again,
 // and what a screen shows of its agents, which each screen asks for, held by
-// the engine from their first read: a commit that moves one drops it, before
-// the write's caller hears of the commit, so the next read is made after it.
-// A database that tells no commits is read every time. The memory is the open
-// database's: a close, so a restore too, drops it.
+// the engine from their first read. A write of the Engine's own drops what it
+// may move before its caller is answered (confirmed), so the next read is made
+// after it, and skein-database's stream drops what any commit moved (heard.go).
+// The memory is the open database's: a close drops it, and a restore too.
 
 import (
 	"context"
@@ -36,6 +36,23 @@ func (m *memory) moved(moved []spec.Moved) {
 			m.shown.drop()
 		}
 	}
+}
+
+// confirmed drops what the write named write may have moved: an event's moves
+// an agent's row and no binding, and every other may move any of them.
+func (m *memory) confirmed(write string) {
+	switch write {
+	case "PutEvent", "PutEventLater":
+		m.agents.drop()
+	default:
+		m.dropAll()
+	}
+}
+
+func (m *memory) dropAll() {
+	m.bindings.drop()
+	m.agents.drop()
+	m.shown.drop()
 }
 
 // Bindings is from's Bindings of project.

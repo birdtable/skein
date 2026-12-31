@@ -96,6 +96,15 @@ func (r *ownRows) PutAgentState(ctx context.Context, a spec.AgentState) error {
 	return rows.PutAgentState(ctx, a)
 }
 
+// PutAgentRound is spec.EngineRows'.
+func (r *ownRows) PutAgentRound(ctx context.Context, a spec.AgentRound) error {
+	rows, err := r.owned(ctx, a.Project)
+	if err != nil {
+		return err
+	}
+	return rows.PutAgentRound(ctx, a)
+}
+
 // SeeAgent is spec.EngineRows'.
 func (r *ownRows) SeeAgent(ctx context.Context, project, machine, agent string, at time.Time) error {
 	rows, err := r.owned(ctx, project)

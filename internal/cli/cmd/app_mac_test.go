@@ -265,7 +265,7 @@ func TestDataSaysItsSizeAndItsOldestBackup(t *testing.T) {
 	}
 }
 
-// Only a Data row unread for want of an Engine is one that a start of it
+// Only a Data row unread for want of an Engine or of skein-database is one that a start of it
 // reads: any other error is said and offers no start.
 //
 // What it costs when this fails: ↵ on Data opens nothing with the Engine down,
@@ -276,7 +276,7 @@ func TestDataIsStartedForOnlyWhereTheEngineIsDown(t *testing.T) { //nolint:paral
 	for _, c := range []struct {
 		err    error
 		starts bool
-	}{{fmt.Errorf("sizes: %w", spec.ErrEngineDown), true}, {errors.New("its database is locked"), false}} {
+	}{{fmt.Errorf("sizes: %w", spec.ErrEngineDown), true}, {fmt.Errorf("sizes: %w", spec.ErrDatabaseDown), true}, {errors.New("its database is locked"), false}} {
 		EngineSizes = func(string) func(context.Context, time.Time) ([]spec.DatabaseSize, error) {
 			return func(context.Context, time.Time) ([]spec.DatabaseSize, error) { return nil, c.err }
 		}

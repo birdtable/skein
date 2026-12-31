@@ -28,13 +28,13 @@ func TestTheEnginesLookupsReadTheRegistryInProcess(t *testing.T) { //nolint:para
 	t.Cleanup(spec.RegisterProjectRows(func(state string) spec.ProjectRows { return engineclient.AtSocket(state) }))
 	root := isolate.TempDir(t)
 	d := paths.Dirs{Home: root, State: root, Config: root}
-	held := inProcess{dirs: d}
+	held := databases{dirs: d}
 	m, err := held.Machine(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = m.Close() })
-	t.Cleanup(held.letGo)
+	t.Cleanup(func() { spec.LetGoProjectRows(root) })
 	acme := spec.ProjectEntry{Name: "acme", File: "/box/acme/skein.toml", Registered: time.Date(2026, 12, 9, 5, 0, 0, 0, time.UTC)}
 	if err := m.PutProject(t.Context(), acme); err != nil {
 		t.Fatal(err)
@@ -47,7 +47,7 @@ func TestTheEnginesLookupsReadTheRegistryInProcess(t *testing.T) { //nolint:para
 	if e, ok, err := registry.Lookup(other, "acme"); ok {
 		t.Errorf("a lookup under another state folder, whose Engine is not up: %+v, %v, %v; want the door's answer, never this Engine's registry", e, ok, err)
 	}
-	held.letGo()
+	spec.LetGoProjectRows(root)
 	if e, ok, err := registry.Lookup(d, "acme"); ok {
 		t.Errorf("a lookup once the Engine let its registry go, with no socket recorded: %+v, %v, %v; want the door's answer, not the writer's", e, ok, err)
 	}

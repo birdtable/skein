@@ -111,10 +111,10 @@ command does while the Engine isn't running is in [How skein works](how-it-works
 | `skein engine restart` | stop the Engine and start it again, through the service manager or, with no unit installed, as `skein engine start` does, then say once for each fleet how many agents run, naming only those that ran before it and do not now (`--json` names every agent; `--dry-run` counts them as they are); agents are not stopped, and their tool calls and sends wait up to 10 s for it to answer; it ends an Engine of another release too, after an upgrade or going back, and says which it ended and which runs now; between the two it has the new `skein-database` bring each database on disk to its layout, a copy kept first ("Before an update changes a database", below), and where one can't be it starts no Engine, names the database and why, and exits 1; where the old one has still not ended after the stop's wait it starts nothing and says so, exit 4, safe to try again: `skein engine` shows when it has ended, and `skein engine start` starts the new one |
 | `skein engine logs` | the last 50 lines of the Engine's log, and with `-f` each new one until interrupted (`log` is its older name): asked of the Engine while it is up, read from its day files while it is down, and the panic file named when it holds anything; it starts nothing, and an agent is refused |
 | `skein engine profile` | have the running Engine write what it spends its CPU on over 30 s, and what it allocated before and after, to files in a new folder under `engine/profiles` in its state folder, without a restart; prints the folder and the `go tool pprof` line that reads each; the newest five are kept. An agent may ask too. The Engine writes one at a time: a second ask meanwhile is refused, exit 5, naming the one being written and until when. The files hold function names, source lines, sizes, counts and times, and one path, the Engine's own program: no rule, prompt, message, config text or credential, and no fleet's folder; only your account can read them |
-| `skein data` | each database the Engine holds, its size and how old its newest backup is; exit 1 where a part can't be read. It asks nothing; a person's starts a stopped Engine, and an agent's then says the data is unread and exits 4 |
+| `skein data` | each database on this machine, its size and how old its newest backup is; exit 1 where a part can't be read. It asks nothing and needs no Engine: a person's starts `skein-database` where it isn't running, and an agent's then says the data is unread and exits 4 |
 | `skein data restore` | name the newest backup of the fleet's database, its age and how many lines of history were written since, then ask for the backup's name and put it in the database's place; `--backup` names another in the folder, `--from` the folder, and `--machine-db` the machine's own database. An agent is refused |
-| `skein data export` | write every table of the fleet's database to Parquet; `--fleet` names the fleet, and `--to` the folder the export's own folder goes in |
-| `skein data backup` | copy each database the Engine holds, the machine's and each fleet's, into one file while agents run; `--dry-run` lists them |
+| `skein data export` | write every table of the fleet's database to Parquet; `--fleet` names the fleet, and `--to` the folder the export's own folder goes in. An agent is refused |
+| `skein data backup` | copy each database on this machine, the machine's and each fleet's, into one file while agents run; `--dry-run` lists them. An agent is refused, but for `--dry-run` |
 
 **Backing up.** The folder is `--to`, or `to` under `[backup]` in machine.toml; the newest
 `keep` copies of each database stay (7 when unset). With `every = "24h"` there (a duration of
@@ -156,11 +156,11 @@ step that brought its tables to their layout, and how many tables and views it h
 from the database while the Engine holds it open. The Engine closes a quiet fleet's database, and
 doctor doesn't open it to look: it says that one is not open.
 
-**Exporting.** `skein data export --fleet <fleet>` has `skein-engine` write each table to a Parquet
+**Exporting.** `skein data export --fleet <fleet>` has `skein-database` write each table to a Parquet
 file of its own, in a new folder under `exports` beside the database, with a manifest of the
-rows and a sum of the files. The Engine checks the folder against its sum before it answers. The
+rows and a sum of the files. It checks the folder against its sum before it answers. The
 fleet's history then gets one `exported` line with the tables, the rows and the folder, or what failed.
-`--to <folder>` puts it in that folder instead, named for the fleet and the time: the Engine writes
+`--to <folder>` puts it in that folder instead, named for the fleet and the time: `skein-database` writes
 it beside the database, copies it there, checks the copy and removes the first.
 
 **Restoring.** `skein data restore` asks for the backup's name, typed in full, before anything
@@ -168,7 +168,7 @@ moves. `--yes` answers in advance; where lines of history were written after the
 counted, it is refused unless `--backup` names that backup too. With no terminal and no `--yes` it
 exits 2. `--dry-run` and `--json` give the plan alone.
 
-A restore has the Engine put the newest backup in the fleet
+A restore has `skein-database` put the newest backup in the fleet
 database's place, keep the replaced one beside it, write one `gap` line in the restored history
 naming the backup's time, and check the history's chain. An agent kept from starting in either of the two
 databases, by a person's stop or by skein, is so in the restored one, and the `gap` line names
@@ -181,7 +181,8 @@ that waited in the replaced database: one taken since the backup is not delivere
 Where the replaced database can't be read, none of the backup's is delivered, and the `gap` line names each by its
 id, who sent it, to whom and when, never its text. `skein data restore --machine-db` does the same
 for the machine's own database, which holds no history and no holds, so there is no `gap` line and no
-chain to check. Only a person applies a restore.
+chain to check. Only a person applies a restore. It needs no Engine; one that runs reads everything again, and
+a finished session's transcripts are read into the restored database again.
 
 **Before an update changes a database.** A newer skein may add tables and columns to the databases an older one
 wrote. Before the first such change it copies the whole database beside itself, as `<database>.before-step-<version>`,

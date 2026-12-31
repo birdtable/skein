@@ -7,94 +7,94 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// restores is an Upkeep that restores by saying so, failing with err.
+// restores is an Upkeep that restores by saying so, failing with err and
+// answering kept.
 type restores struct {
 	Upkeep
-	o   *opened
-	err error
+	o    *opened
+	kept string
+	err  error
 }
 
 func (r restores) Restore(_ context.Context, name, _ string) (string, error) {
 	r.o.say("restore " + name)
-	if r.err != nil {
-		return "", r.err
-	}
-	return "/kept/" + name, nil
+	return r.kept, r.err
 }
 
-// A restore has the database closed while the backup is put in its place, and
-// open again after, whether or not that worked.
+// A restore is skein-database's to make: the engine closes nothing, keeps the
+// fleet, and has dropped what it held of the one before by the time its caller
+// is answered. One that replaced nothing leaves what it held.
 //
-// What it costs when this fails: a database replaced under its writer, or a
-// fleet the engine says it owns with no database behind it.
-func TestARestoreClosesTheDatabaseAndOpensItAgain(t *testing.T) {
+// What it costs when this fails: a person who restored a fleet is told it is
+// done, and the next tool call is judged by a row of the database before.
+func TestARestoreDropsWhatWasHeldBeforeItsCallerIsAnswered(t *testing.T) {
 	t.Parallel()
-	for _, failed := range []error{nil, errors.New("no room")} {
+	failed := errors.New("no room")
+	for name, tc := range map[string]struct {
+		restores
+		reads int
+	}{
+		"done":                         {restores{kept: "/kept/acme"}, 2},
+		"done, with none before":       {restores{}, 2},
+		"replaced, and it won't open":  {restores{kept: "/kept/acme", err: failed}, 2},
+		"failed with nothing replaced": {restores{err: failed}, 1},
+	} {
 		o := &opened{}
-		f := backed(t, o, restores{o: o, err: failed}, "acme")
+		tc.o = o
+		db := &countedDB{asked: map[string]int{}}
+		db.closer = closer{o: o, name: "acme"}
+		db.bindings = []spec.Binding{{Project: "acme", Agent: "hub", SessionID: "s-1"}}
+		f := backed(t, o, tc.restores, "acme")
+		f.Opens(t.Context(), counted{opened: o, db: db})
+		f.dbs["acme"], f.memories["acme"] = db, &memory{}
+		read := func() {
+			t.Helper()
+			if _, err := f.bindingsFor("acme", db).Binding(t.Context(), "acme", "hub"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		read()
 		before := len(o.said())
-		kept, err := f.Restore(t.Context(), "acme", "/b/fleet-acme")
-		if !errors.Is(err, failed) || (failed == nil) != (kept == "/kept/acme") {
-			t.Errorf("Restore with %v: %q, %v", failed, kept, err)
+		if kept, err := f.Restore(t.Context(), "acme", "/b/fleet-acme"); kept != tc.kept || !errors.Is(err, tc.err) {
+			t.Errorf("%s: %q, %v", name, kept, err)
 		}
-		if got := o.said()[before:]; !slices.Equal(got, []string{"close acme", "restore acme", "open acme"}) {
-			t.Errorf("Restore with %v did %v", failed, got)
+		if got := o.said()[before:]; !slices.Equal(got, []string{"restore acme"}) {
+			t.Errorf("%s: it did %v, want the restore alone", name, got)
 		}
-		if _, err := f.Rows(context.Background(), "acme"); err != nil {
-			t.Errorf("after Restore with %v: %v", failed, err)
+		read()
+		if got := db.times("bindings"); got != tc.reads {
+			t.Errorf("%s: the bindings were read %d times, want %d", name, got, tc.reads)
+		}
+		if got, err := f.Workers(); err != nil || len(got) != 1 {
+			t.Errorf("%s: the fleets that have a worker: %v, %v", name, got, err)
 		}
 	}
 }
 
-func TestARestoreOfAFleetNotOwnedOrNotOpeningAgain(t *testing.T) {
-	t.Parallel()
-	o := &opened{refuse: map[string]error{}}
-	f := backed(t, o, restores{o: o}, "acme")
-	if _, err := f.Restore(t.Context(), "tidy", "/b/fleet-tidy"); !errors.Is(err, door.ErrNotOwned) {
-		t.Errorf("a fleet not owned: %v", err)
-	}
-	broken := errors.New("not a database")
-	o.refuse["acme"] = broken
-	if _, err := f.Restore(t.Context(), "acme", "/b/fleet-acme"); !errors.Is(err, broken) {
-		t.Errorf("a database that does not open again: %v", err)
-	}
-	if got, err := f.Workers(); err != nil || len(got) != 0 {
-		t.Errorf("still owned: %v, %v", got, err)
-	}
-}
-
-// The machine's database is closed for its restore and open again after, and
-// a send is counted by the one opened after.
+// A fleet not owned is not restored, and a restore of the machine's database
+// has its settings rows checked and the list of fleets read at once.
 //
-// What it costs when this fails: a database replaced under its writer, or
-// sends counted into a closed one.
-func TestTheMachinesDatabaseIsClosedForItsRestore(t *testing.T) {
+// What it costs when this fails: a fleet another engine owns is replaced under
+// it, or the days a backup brought back delete what the files keep now.
+func TestARestoreOfAFleetNotOwnedAndOfTheMachines(t *testing.T) {
 	t.Parallel()
-	for _, failed := range []error{nil, errors.New("no room")} {
-		o := &opened{}
-		f := backed(t, o, restores{o: o, err: failed})
-		f.openMachine = func() (MachineDatabase, error) { return o.Machine(t.Context()) }
-		before := len(o.said())
-		if _, err := f.Restore(t.Context(), "", "/b/machine"); !errors.Is(err, failed) {
-			t.Errorf("Restore with %v: %v", failed, err)
-		}
-		if got := o.said()[before:]; !slices.Equal(got, []string{"close machine", "restore ", "open machine"}) {
-			t.Errorf("Restore with %v did %v", failed, got)
-		}
-		if sends, err := f.Sends(); err != nil || sends == nil {
-			t.Errorf("no send is counted after Restore with %v: %v", failed, err)
-		}
-	}
 	o := &opened{}
-	f := backed(t, o, restores{o: o})
-	broken := errors.New("not a database")
-	f.openMachine = func() (MachineDatabase, error) { return nil, broken }
-	if _, err := f.Restore(t.Context(), "", "/b/machine"); !errors.Is(err, broken) {
-		t.Errorf("a machine's database that does not open again: %v", err)
+	f := backed(t, o, restores{o: o}, "acme")
+	before := len(o.said())
+	if _, err := f.Restore(t.Context(), "tidy", "/b/fleet-tidy"); !errors.Is(err, door.ErrNotOwned) || len(o.said()) != before {
+		t.Errorf("a fleet not owned: %v, and it did %v", err, o.said()[before:])
 	}
-	if _, err := f.Sends(); err == nil {
-		t.Error("a send is counted with no database open")
+	select {
+	case <-f.listed: // owning acme told it
+	default:
+	}
+	if _, err := f.Restore(t.Context(), "", "/b/machine"); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.resettle) != 1 || len(f.listed) != 1 {
+		t.Errorf("after the machine's: %d rounds of the settings asked, %d readings of the list, want one of each", len(f.resettle), len(f.listed))
 	}
 }

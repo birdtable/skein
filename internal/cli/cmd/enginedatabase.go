@@ -27,6 +27,9 @@ type DatabaseProgram struct {
 	Stop func(ctx context.Context, state string) (int, error)
 	// Health is what one that runs says of itself.
 	Health func(ctx context.Context, state string) (spec.DatabaseHealth, error)
+	// Start starts program, a skein-database, on state where none runs, and
+	// returns once it answers.
+	Start func(ctx context.Context, state, program string) error
 	// OnDisk names the databases the state folder holds.
 	OnDisk func(d paths.Dirs) ([]string, error)
 	// Step has program, a skein-database, bring each of names in state to its
@@ -94,6 +97,9 @@ func programWarnings(ctx context.Context, d paths.Dirs) []string {
 	return append(append(missingPrograms(), oldPrograms(ctx, d.State)...), foreignPrograms(ctx, d)...)
 }
 
+// programMissing is what is said of a program that is not beside skein.
+const programMissing = "%s is missing: a release carries it beside skein, and go install gives skein alone"
+
 // missingPrograms is a line for each program that is not beside this skein,
 // where a release puts it and a start looks for it.
 func missingPrograms() []string {
@@ -104,7 +110,7 @@ func missingPrograms() []string {
 	var out []string
 	for _, p := range []string{own, engine.DatabaseBeside(own)} {
 		if !Runnable(p) {
-			out = append(out, fmt.Sprintf("%s is missing: a release carries it beside skein, and go install gives skein alone", p))
+			out = append(out, fmt.Sprintf(programMissing, p))
 		}
 	}
 	return out
