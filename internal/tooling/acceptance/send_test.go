@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // #158, through the binary against the fake tmux: a note over the limit is
@@ -27,7 +29,7 @@ func TestALongNoteIsSentAsAPointerToItsFile(t *testing.T) {
 	if err := os.WriteFile(roster, []byte(strings.Replace(string(b), `repo = "me/tidy" }`, `repo = "me/tidy", start = "on-demand" }`, 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
+	pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -41,7 +43,7 @@ func TestALongNoteIsSentAsAPointerToItsFile(t *testing.T) {
 			t.Errorf("%v: exit %d:\n--- stdout\n%s--- stderr\n%s", args[len(args)-1], r.Code, r.Stdout, r.Stderr)
 		}
 	}
-	notes := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", "builder-1", "notes")
+	notes := filepath.Join(env[clitest.VarState], "skein", "tidy", "agents", "builder-1", "notes")
 	if c := calls(t, env); strings.Contains(c, "new-session") {
 		t.Fatalf("a refused send started something:\n%s", c)
 	}

@@ -211,7 +211,7 @@ func TestAMovedCommandsJSONNamesWhatItsTextPrints(t *testing.T) {
 		}},
 		{"refused", func(t *testing.T) jsonFixture {
 			return declared(t, func(_ string, env map[string]string) {
-				if err := os.RemoveAll(filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "hub")); err != nil {
+				if err := os.RemoveAll(filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "hub")); err != nil {
 					t.Fatal(err)
 				}
 			})

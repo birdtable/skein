@@ -23,7 +23,7 @@ import (
 func TestAJobWithShellRunsTheCallersShellFunctions(t *testing.T) {
 	t.Parallel()
 	_, env, _ := grown(t)
-	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
+	mt := filepath.Join(env[clitest.VarConfig], "skein", "machine.toml")
 	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
 	_ = os.WriteFile(mt, enginetest.Machine("[jobs.build]\nslots = 1\nshell = true\n\n[jobs.plain]\nslots = 1\n"), 0o600)
 	rc := filepath.Join(isolate.TempDir(t), "rc")

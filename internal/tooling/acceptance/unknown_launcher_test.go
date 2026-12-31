@@ -32,7 +32,7 @@ func launcherMachine(t *testing.T, files map[string]string) func(args ...string)
 	for name, text := range files {
 		path := filepath.Join(dir, name)
 		if name == "machine.toml" {
-			path = filepath.Join(env["XDG_CONFIG_HOME"], "skein", name)
+			path = filepath.Join(env[clitest.VarConfig], "skein", name)
 		}
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			t.Fatal(err)
