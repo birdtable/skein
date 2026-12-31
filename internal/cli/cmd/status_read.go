@@ -40,7 +40,7 @@ func (sr statusRead) readStatus(ctx context.Context, f *roster.Formation) (Statu
 	r.Sync = slices.Concat(fetchFailuresOf(cloneDirs(sr.dirs, f)), bareclone.Lines(ctx, GitWrite, cloneDirs(sr.dirs, f)))
 	r.Tiers = f.NoTiers()
 	var unreadLag string
-	if r.Roster, unreadLag = rosterStated(ctx, sr.dirs, f); unreadLag != "" {
+	if r.Roster, unreadLag = StatedRoster(ctx, sr.dirs, f); unreadLag != "" {
 		r.Unread = append(r.Unread, rosterUnread(unreadLag))
 	}
 	blind(&r, l.NoList)

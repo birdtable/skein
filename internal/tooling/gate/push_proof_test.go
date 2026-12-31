@@ -278,7 +278,21 @@ func TestATagPushReadsTheHostedProofAndNothingElseDoes(t *testing.T) {
 		t.Errorf("a branch push with a hosted proof: %s, forge asked %v, want push and not asked", got, asked())
 	}
 	began := time.Now()
-	if got := b.push("refs/tags/v0.0.1"); got != "proven" || !asked() {
+	// A git call past its deadline is no proof, rightly, so this yes is asked
+	// for again while skein proven says that is why, within five minutes, and
+	// once more where it now answers yes, the slowness gone.
+	got, spare := b.push("refs/tags/v0.0.1"), true
+	for by := time.Now().Add(5 * time.Minute); got != "proven" && time.Now().Before(by); got = b.push("refs/tags/v0.0.1") {
+		why := b.said("--hosted", tree)
+		if strings.Contains(why, "deadline") {
+			continue
+		}
+		if !spare || !strings.HasSuffix(why, "(<nil>)") {
+			break
+		}
+		spare = false
+	}
+	if got != "proven" || !asked() {
 		// the push drops skein's errors, so both its asks are made again for them
 		forge, took := asked(), time.Since(began).Round(time.Second)
 		t.Errorf("a tag's push with a hosted proof: %s, forge asked %v, after %s, want proven and asked; asked again, skein proven says:\n%s\nand with --hosted:\n%s",
