@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/birdtable/go-socket/listen"
@@ -45,10 +46,14 @@ type Config struct {
 	// none, nobody writes.
 	Installed func(ctx context.Context, pid int) (bool, error)
 	// Upkeep does the upkeep ordered of it; nil, every order is refused.
-	Upkeep  Upkeep
+	Upkeep Upkeep
+	// Keep does the upkeep on a schedule; nil, there is none.
+	Keep    Keep
 	Waiting func() (int, error) // how many files of events wait to be taken in
 	Rest    time.Duration       // how long it stays after its last connection, spec.DatabaseRest where 0
 	Step    func(step string)   // told each step of the start, once it is done
+	// Say takes a line for the program's log; nil says nothing.
+	Say func(format string, a ...any)
 }
 
 // An Upkeep does what one message of spec.DatabaseUpkeep orders for the
@@ -121,7 +126,8 @@ func (c Config) serve(ctx context.Context, h *held, l *listen.Listener) error {
 		return err
 	}
 	c.told(StepServing)
-	err := listen.Serve(ctx, []*listen.Listener{l}, listen.Same(eng.says(c.Waiting, c.answers(all, stream, eng))),
+	keep := sync.OnceFunc(func() { c.keeping(opens, all, eng) })
+	err := listen.Serve(ctx, []*listen.Listener{l}, listen.Same(eng.says(c.Waiting, c.answers(all, stream, eng, keep))),
 		listen.Options{Idle: idle, Grace: grace, ReadHeaderTimeout: headerWait, KeepAlive: quietConnection, ConnContext: peerContext})
 	stop()
 	return errors.Join(err, h.at(stepEnding), all.close(h.at))
@@ -133,8 +139,9 @@ func (c Config) told(step string) {
 	}
 }
 
-// answers is what the socket serves. The health waits for no database.
-func (c Config) answers(all *databases, stream spec.EngineStream, eng *engine) http.Handler {
+// answers is what the socket serves. The health waits for no database. keep
+// is called at each word that the machine's settings are right.
+func (c Config) answers(all *databases, stream spec.EngineStream, eng *engine, keep func()) http.Handler {
 	since := time.Now().UTC()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+spec.DatabaseHealthPath, func(w http.ResponseWriter, _ *http.Request) {
@@ -163,15 +170,25 @@ func (c Config) answers(all *databases, stream spec.EngineStream, eng *engine) h
 	if installed == nil {
 		installed = func(context.Context, int) (bool, error) { return false, nil }
 	}
-	writers := &grants{state: c.State, machine: c.Machine, installed: installed, given: map[string]string{}}
+	say := c.Say
+	if say == nil {
+		say = func(string, ...any) {}
+	}
+	writers := &grants{state: c.State, machine: c.Machine, installed: installed, say: say, given: map[string]string{}}
 	mux.Handle("GET "+spec.DatabaseStreamPath, socket.Streams(stream))
 	mux.Handle("POST "+spec.DatabaseAskPath+"{"+spec.DatabaseAskName+"}", socket.Asks(open))
-	mux.Handle("POST "+spec.DatabaseWritePath+"{"+spec.DatabaseAskName+"}", socket.Writes(open, func(ctx context.Context, name string, db any, pid int) error {
+	grant := func(ctx context.Context, name string, db any, pid int) error {
 		err := writers.allow(ctx, name, db, pid)
 		if err == nil {
 			eng.wrote(ctx)
 		}
 		return err
+	}
+	mux.Handle("POST "+spec.DatabaseWritePath+"{"+spec.DatabaseAskName+"}", socket.Writes(open, grant))
+	mux.Handle("POST "+spec.DatabaseSettledPath, socket.Settled(open, grant, func(names []string) {
+		if eng.settle(names) {
+			keep()
+		}
 	}))
 	mux.Handle("POST "+spec.DatabaseUpkeepPath+"{"+spec.DatabaseAskName+"}", socket.Orders(c.orders(all)))
 	return mux

@@ -4,6 +4,7 @@ package upkeep
 // doctor and the morning report read each one's growth from these rows.
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -18,22 +19,27 @@ const measureEvery = time.Hour
 
 // Measure writes the size of the machine's database in held and of each
 // fleet's into the machine's database, now and every measureEvery until ctx
-// ends. Without k.Disk or k.Host it measures nothing. A measure that fails
+// ends. Without k.Disk or k.Host it measures nothing, nor while held holds
+// none, and it looks again each k.Tick (a minute when 0). A measure that fails
 // is said once until it changes, and the loop goes on (R9).
 func (k *Keeper) Measure(ctx context.Context, held spec.HeldDatabases) {
 	if k.Disk == nil || k.Host == "" {
 		return
 	}
-	tick := time.NewTicker(measureEvery)
+	tick := time.NewTicker(cmp.Or(max(k.Tick, 0), time.Minute))
 	defer tick.Stop()
 	last := ""
+	var at time.Time // of the last measure
 	for {
-		err := k.measure(ctx, held.Held(), k.now())
-		if err != nil && err.Error() != last {
-			k.say("the databases' sizes are not kept: %v", err)
-		}
-		if last = ""; err != nil {
-			last = err.Error()
+		if all, now := held.Held(), k.now(); len(all) > 0 && (at.IsZero() || now.Sub(at) >= measureEvery) {
+			at = now
+			err := k.measure(ctx, all, now)
+			if err != nil && err.Error() != last {
+				k.say("the databases' sizes are not kept: %v", err)
+			}
+			if last = ""; err != nil {
+				last = err.Error()
+			}
 		}
 		select {
 		case <-ctx.Done():
@@ -48,11 +54,11 @@ func (k *Keeper) Measure(ctx context.Context, held spec.HeldDatabases) {
 func (k *Keeper) measure(ctx context.Context, all []spec.HeldDatabase, at time.Time) error {
 	i := slices.IndexFunc(all, func(h spec.HeldDatabase) bool { return h.Fleet == machineKey })
 	if i < 0 {
-		return errors.New("this engine has no machine's database open")
+		return errors.New("there is no machine's database open")
 	}
 	db, ok := all[i].DB.(spec.DatabaseSizes)
 	if !ok {
-		return errors.New("this engine has no machine's database open")
+		return errors.New("there is no machine's database open")
 	}
 	var errs []error
 	for _, h := range all {
