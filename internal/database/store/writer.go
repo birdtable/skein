@@ -323,13 +323,13 @@ func (w *Writer) queueTold(ctx context.Context, table string, wr write, told fun
 	return w.send(ctx, w.in, w.requests, job{w: wr, table: table, what: caller(), err: make(chan error, 1), told: told})
 }
 
-// alone hands do to the writer's queue of requests, to run alone and in no
-// transaction once the writes before it have committed, and waits for its
-// end; what names it in the Engine's account of the writer's jobs. Once
-// queued it is waited for even after ctx ends: a job run alone holds what
-// its caller then lets go (compact.go), and ends itself on ctx.
+// alone hands do to the writer's queue below the requests, to run alone and in
+// no transaction once no request waits, and waits for its end; what names it
+// in the Engine's account of the writer's jobs. Once queued it is waited for
+// even after ctx ends: a job run alone holds what its caller then lets go
+// (compact.go), and ends itself on ctx.
 func (w *Writer) alone(ctx context.Context, what string, do func(ctx context.Context) error) error {
-	return w.send(ctx, w.in, w.requests, job{do: do, what: what, err: make(chan error, 1)})
+	return w.send(ctx, w.low, w.below, job{do: do, what: what, err: make(chan error, 1)})
 }
 
 // send hands j to the writer's queue q, counted in l, and waits for its

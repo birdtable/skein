@@ -6,11 +6,12 @@ package store
 // the file smaller, so a database whose sweep deleted rows gives the space
 // back only when a fresh copy takes its place. The copy is read from one
 // snapshot while the writer goes on, recording what it commits (record.go);
-// then, in one job of the writer's own queue, those statements are run
-// again on the copy, the two are compared table by table, and the copy is
-// put in the file's place under the same *sql.DB (swap.go). Requests wait
-// only for that one job, which gives up past the rule's hold. Anything that
-// fails before the swap removes the copy and leaves the file as it was.
+// then, in one job the writer runs once no request waits, those statements are
+// run again on the copy, the two are compared table by table, and the copy is
+// put in the file's place under the same *sql.DB (swap.go). A request that
+// comes meanwhile waits for that one job, which gives up past the rule's
+// hold. Anything that fails before the swap removes the copy and leaves the
+// file as it was.
 
 import (
 	"context"

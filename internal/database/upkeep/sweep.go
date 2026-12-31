@@ -102,7 +102,7 @@ func (k *Keeper) sweep(ctx context.Context, name string, db io.Closer, rule spec
 		deleted += k.ledgerSwept(ctx, name, db, swept, at, rule)
 	}
 	if deleted > 0 || over {
-		k.compact(ctx, k.compactRule(over), name, db)
+		_, _ = k.compact(ctx, k.compactRule(over), name, db) //nolint:errcheck // it said a failure itself, and the loop goes on (R9)
 	}
 }
 
@@ -176,7 +176,7 @@ func (k *Keeper) sweepMachine(ctx context.Context, all []spec.HeldDatabase, db i
 			steps: trimStep(es)})
 	}
 	if deleted > 0 || over {
-		k.compactMachine(ctx, k.compactRule(over), db)
+		_, _ = k.compact(ctx, k.compactRule(over), machineKey, db) //nolint:errcheck // it said a failure itself, and the loop goes on (R9)
 	}
 }
 

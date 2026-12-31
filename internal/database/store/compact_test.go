@@ -433,3 +433,60 @@ func TestASequenceUnusedAtTheSnapshotStartsTheCopyWhereItWas(t *testing.T) {
 		t.Errorf("the compacted file's facts have seq %s, want 1,2,3,4 as the database gave them", seqs)
 	}
 }
+
+// A compaction holds the writer only once no request waits: those that come
+// while its copy waits to be swapped in are written first.
+//
+// What it costs when this fails: a hook's event or a tool call's write that
+// was already waiting waits out a compaction's hold as well.
+func TestACompactionWaitsForTheRequestsThatWait(t *testing.T) {
+	t.Parallel()
+	w, _ := sweptDB(t)
+	waiting := func(n int) {
+		for end := time.Now().Add(readHang); ; time.Sleep(time.Millisecond) {
+			got := *w.requests.state(time.Now()).Waiting + *w.below.state(time.Now()).Waiting
+			if got >= n {
+				return
+			}
+			if time.Now().After(end) {
+				t.Errorf("%d jobs wait after %s, want %d", got, readHang, n)
+				return
+			}
+		}
+	}
+	const requests = 5
+	var before atomic.Int64 // the requests written before the swap
+	var all sync.WaitGroup
+	w.copied = func() {
+		taken, goOn := make(chan struct{}), make(chan struct{})
+		request := func(do func()) {
+			all.Go(func() {
+				if err := w.queue(context.Background(), func(context.Context, *sql.Tx) error { do(); return nil }); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		request(func() { close(taken); <-goOn }) // the writer is busy as the swap is asked for
+		<-taken
+		go func() {
+			defer close(goOn)
+			waiting(1) // the swap
+			for range requests {
+				request(func() {
+					if w.s.hot.rec.Load() != nil { // the swap has not begun
+						before.Add(1)
+					}
+				})
+			}
+			waiting(1 + requests)
+		}()
+	}
+	got, err := w.Compact(t.Context(), compactRule())
+	if err != nil || got.Skipped != "" {
+		t.Fatalf("the compaction came to %+v, %v", got, err)
+	}
+	all.Wait()
+	if before.Load() != requests {
+		t.Errorf("%d of the %d requests that waited were written before the swap, want each", before.Load(), requests)
+	}
+}
