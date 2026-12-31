@@ -9,6 +9,7 @@ package cmd
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -118,27 +119,48 @@ func (r *StatusReport) settleEngineless(everRan func(agent string) spec.Tri) {
 // everRan is whether an agent of r has a transcript in its folder under any
 // config home, Unread where that can't be read.
 func (r *StatusReport) everRan(ctx context.Context, d paths.Dirs) func(agent string) spec.Tri {
+	list := transcriptsUnder(d)
 	return func(agent string) spec.Tri {
-		rd, err := spec.WiredTranscripts()
-		if err != nil {
-			return spec.Unread
-		}
-		_, homes, _, err := machineHomesIn(ctx, d)
-		if err != nil {
-			return spec.Unread
-		}
 		at := slices.IndexFunc(r.cands, func(c contract.Candidate) bool { return c.Agent == agent && c.Dir != "" })
 		if at < 0 {
 			return spec.Unread
 		}
-		main, _, err := rd.List(rd.Folders(statusread.HomeDirs(homes), r.cands[at].Dir, ""))
+		sessions, err := list(ctx, r.cands[at].Dir)
 		switch {
-		case len(main) > 0:
+		case len(sessions) > 0:
 			return spec.Yes
 		case err != nil:
 			return spec.Unread
 		}
 		return spec.No
+	}
+}
+
+// transcriptsUnder is observe.Sources.Transcripts over the machine's config
+// homes, which are found once, at the first ask: most reads ask of no agent.
+func transcriptsUnder(d paths.Dirs) func(ctx context.Context, dir string) ([]string, error) {
+	var homes, unread []string
+	return func(ctx context.Context, dir string) ([]string, error) {
+		rd, err := spec.WiredTranscripts()
+		if err != nil {
+			return nil, err
+		}
+		if homes == nil {
+			_, found, notRead, err := machineHomesIn(ctx, d)
+			if err != nil {
+				return nil, err
+			}
+			homes, unread = statusread.HomeDirs(found), notRead
+		}
+		main, _, err := rd.List(rd.Folders(homes, dir, ""))
+		sessions := make([]string, 0, len(main))
+		for _, f := range main {
+			sessions = append(sessions, strings.TrimSuffix(filepath.Base(f.Path), ".jsonl"))
+		}
+		if len(unread) > 0 {
+			err = errors.Join(err, errors.New(strings.Join(unread, "; "))) // a home not read may hold one
+		}
+		return sessions, err
 	}
 }
 

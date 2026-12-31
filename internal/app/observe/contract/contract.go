@@ -37,13 +37,42 @@ type Agent struct {
 	// Hook is its session's last hook event (Hooks, HookOf), nil where
 	// none was read.
 	Hook *statecontract.HookReading
-	// Transcripts is whether its transcripts say it ran: Yes for one
-	// listed, No for none where they were read.
-	Transcripts spec.Tri
+	// Transcripts is whether its transcripts say it ran, and TranscriptsWhy
+	// why that is unread (Listed), "" where nothing asked.
+	Transcripts    spec.Tri
+	TranscriptsWhy string
 	// Untrusted is the repository root no config home trusts of its
-	// folder, asked only of an agent that ran and did not end cleanly;
-	// nil asks nothing.
+	// folder, asked only of an agent whose start the ledger holds with no
+	// clean end; nil asks nothing.
 	Untrusted func() string
+}
+
+// A Listing is what listing the transcripts of an agent's folder gave.
+type Listing struct {
+	// Sessions is how many it holds, those of a session no agent has left
+	// out, and Err why a part of it could not be read.
+	Sessions int
+	Err      error
+	// Shared is another agent of the roster working in the same folder:
+	// whose a transcript there is, is not known.
+	Shared bool
+}
+
+// Listed gives a what l says of whether it ran. None in a folder read whole
+// is an agent that never ran: a session that sends a hook event writes a
+// transcript too.
+func (a *Agent) Listed(l Listing) {
+	a.Transcripts, a.TranscriptsWhy = spec.Unread, ""
+	switch {
+	case l.Sessions > 0 && l.Shared:
+		a.TranscriptsWhy = "another agent works in its folder, so whose the transcripts there are is not known"
+	case l.Sessions > 0:
+		a.Transcripts = spec.Yes
+	case l.Err != nil:
+		a.TranscriptsWhy = "its transcripts could not be read: " + l.Err.Error()
+	default:
+		a.Transcripts = spec.No
+	}
 }
 
 // Drift is where status and the view decide apart on the same facts today.
@@ -51,9 +80,6 @@ type Agent struct {
 // with the gathering, and the same-answer test pins each. Each field goes
 // once its question is decided, and both surfaces answer alike.
 type Drift struct {
-	// BindingRan (the view): with no record, a binding says the
-	// agent ran. Status takes the ledger's word alone.
-	BindingRan bool
 	// AdoptedDown (status): an adopted agent stopped unexpectedly
 	// is its person's, exited. The view does not say so.
 	AdoptedDown bool
@@ -66,9 +92,9 @@ type Answer struct {
 	// Several more than one record matching, and AdoptedDown the branch of
 	// Drift's field of that name.
 	BoundRuns, Several, AdoptedDown bool
-	// Gone is an unknown agent whose one record's process is gone, with no
-	// other its binding names: how its session ended is what is not known,
-	// and nothing of it runs.
+	// Gone is an unknown agent that ran and runs no more: its one record's
+	// process is gone, or it has no record, and its binding names none that
+	// may run. How its session ended is what is not known.
 	Gone bool
 	// Unended is an agent with no live record whose ledger holds a start
 	// and no clean end.

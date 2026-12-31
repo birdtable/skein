@@ -111,8 +111,8 @@ func TestStatusAndTheViewAgree(t *testing.T) { //nolint:paralleltest // serial: 
 			status: answer{contract.Unknown, "no session record was read, and its bound session 55555555 may still run as pid 4400"},
 			view:   answer{contract.Unknown, "no session record was read, and its bound session 55555555 may still run as pid 4400"}},
 		{name: "bound with no record, gone",
-			pid: deadPID, pin: "BindingRan",
-			status: answer{contract.NotStarted, ""},
+			pid:    deadPID, // B-617
+			status: answer{contract.Unknown, "no live session, and " + noStart},
 			view:   answer{contract.Unknown, "no live session, and " + noStart}},
 		{name: "no record",
 			status: answer{contract.NotStarted, ""}, view: answer{contract.NotStarted, ""}},

@@ -19,7 +19,6 @@ import (
 	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
 	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/domain/words"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -387,32 +386,16 @@ func (p *project) pickCurrent(ag *agent) {
 	}
 }
 
-// heard is whether the hook events may say an agent of the project ran:
-// the rows hold an event of its sessions. With none, or with rows that
-// could not be read, an agent whose transcripts hold nothing never ran: a
-// session that sends a hook event writes a transcript too.
-func (p *project) heard() bool {
-	return p.rows && len(p.hooks) > 0
-}
-
 // viewDrift is the view's side of each question it and status decide
 // apart today (observed.Drift): each is a ticket.
-func viewDrift() observed.Drift { return observed.Drift{BindingRan: true} }
-
-// asDerived is whether ans is ag's state as Derive gave it, with no hold
-// or word of the view's over it: several sessions, a bound session that may
-// still run with no record, a binding unread with no session to read the
-// state from, or no record where some were unread.
-func (p *project) asDerived(ans observed.Answer, ag *agent) bool {
-	return ans.Several || ans.BoundRuns || ag.bindErr != nil && ans.State == contract.Unknown || len(ag.records) == 0 && p.matched.Unreadable > 0
-}
+func viewDrift() observed.Drift { return observed.Drift{} }
 
 // derive is the agent's state now, by the Observer's Derive's order as far as skein reads it:
 // the record and the process table, then the transcripts and the binding
-// for an agent that never ran (the Observer's Derive). Unknown says what it could
-// not read, in the view's words.
+// for an agent that never ran (the Observer's Derive), with the hold's own
+// words over a held or a queued one.
 func (p *project) derive(ag *agent) contract.Derived {
-	in := observed.Agent{Binding: ag.binding, BindingErr: ag.bindErr, Records: ag.records, Alive: ag.alive, HasTurn: spec.Unread, Transcripts: spec.Unread,
+	in := observed.Agent{Binding: ag.binding, BindingErr: ag.bindErr, Records: ag.records, Alive: ag.alive, HasTurn: spec.Unread,
 		Hook: p.w.r.cfg.Observe.HookOf(p.hooks, ag.records)}
 	in.LedgerRead, in.LedgerErr = p.ledgerErr == nil, p.ledgerErr
 	in.Ran, in.Clean = p.ended(ag)
@@ -427,36 +410,12 @@ func (p *project) derive(ag *agent) contract.Derived {
 			}
 		}
 	}
-	switch {
-	case ag.listed > 0:
-		in.Transcripts = spec.Yes
-	case ag.filesErr == nil && !p.heard():
-		in.Transcripts = spec.No
-	}
+	in.Listed(observed.Listing{Sessions: ag.listed, Err: ag.filesErr,
+		Shared: slices.ContainsFunc(p.agents, func(o *agent) bool { return o != ag && o.dir != "" && o.dir == ag.dir })})
 	if p.w.r.cfg.Untrusted != nil {
 		in.Untrusted = func() string { return p.w.r.untrusted(p.w.ctx, ag.dir) }
 	}
-	ans := p.w.r.cfg.Observe.Derive(in, p.matched, p.w.runs, viewDrift())
-	if p.asDerived(ans, ag) {
-		return ans.Derived
-	}
-	d := p.held(ag, ans.Derived)
-	if d.State != contract.Unknown {
-		return d
-	}
-	switch {
-	case ag.rec != nil:
-	case ag.binding != nil || ag.listed > 0:
-		d.Why = "no live session, and " + p.noEnd()
-	default:
-		d.Why = "its transcripts could not be read"
-		if ag.filesErr != nil {
-			d.Why += ": " + ag.filesErr.Error()
-		} else if p.heard() {
-			d.Why = "its transcripts hold nothing, and whether the hook events say it ran is not read"
-		}
-	}
-	return d
+	return p.held(ag, p.w.r.cfg.Observe.Derive(in, p.matched, p.w.runs, viewDrift()).Derived)
 }
 
 // readStops is the project's stop holds, none when it holds none, and
@@ -554,11 +513,6 @@ func (p *project) ended(ag *agent) (ran, clean spec.Tri) {
 		return spec.Unread, spec.Unread
 	}
 	return spec.LedgerEnded(p.ledger, ag.a.Name)
-}
-
-// noEnd says why the ledger could not say how a session ended.
-func (p *project) noEnd() string {
-	return words.EndUnread(p.ledgerErr == nil, p.ledgerErr)
 }
 
 // tree is the agent's process tree now, nil when it has no live process.

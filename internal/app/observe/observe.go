@@ -40,6 +40,11 @@ type Sources struct {
 	Stopped func(ctx context.Context) (map[string]bool, error)
 	// Hooks is the last hook event of each session in found, by session.
 	Hooks func(ctx context.Context, found map[string][]spec.SessionRead) (map[string]*contract.HookReading, error)
+	// Transcripts are the sessions the runtime wrote a transcript of from
+	// dir, by id, under any config home, with why a part of them could not
+	// be read. Asked only of an agent no record, no binding and no ledger
+	// start speaks for, the one agent they decide.
+	Transcripts func(ctx context.Context, dir string) (sessions []string, err error)
 	// Untrusted is the root of dir's repository where the runtime does not
 	// trust it, "" otherwise; asked only as observed.Agent.Untrusted is.
 	Untrusted func(dir string) string
