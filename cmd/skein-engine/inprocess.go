@@ -39,6 +39,7 @@ type rowsOf = func(ctx context.Context, fleet string, write bool) (door.Rows, er
 type ownRows struct {
 	of     atomic.Pointer[rowsOf]
 	takeIn atomic.Pointer[func(context.Context, string)]
+	owns   atomic.Pointer[func(context.Context, string) (door.Rows, error)]
 }
 
 // hand gives r the way to the fleets' rows.

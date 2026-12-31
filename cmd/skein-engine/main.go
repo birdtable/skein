@@ -220,6 +220,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Stream:         commitStream,
 		HandRows:       rows.hand,
 		HandTakeIn:     rows.handTakeIn,
+		HandOwned:      rows.handOwned,
 		Processes:      func() []spec.EngineProcess { return append(processes(), rounds.loops(os.Getpid())...) },
 		OwnCPU:         proc.OwnCPU,
 		Exits:          proc.WatchExits,
