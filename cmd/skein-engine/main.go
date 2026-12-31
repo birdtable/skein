@@ -264,6 +264,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Lines:       nowline.Untold(d.State),
 		Jobs:        jobRuns(d),
 		Slots:       jobSlots(d, watching(ctx, say, "who holds a job slot is read")),
+		Accounts:    accountReads(ctx, watching(ctx, say, "the accounts' limits are read")),
 		Stopped:     func(s spec.EngineStop) error { return door.RecordStop(d.State, s) },
 		LastStop:    engineclient.TracesAt(d.State).LastStop,
 		Build:       versionLine(version, commit),

@@ -1,3 +1,14 @@
+CREATE TABLE IF NOT EXISTS account_windows (
+  machine VARCHAR NOT NULL,
+  account VARCHAR NOT NULL,
+  limit_window VARCHAR NOT NULL,
+  used_pct DOUBLE,
+  resets_at TIMESTAMPTZ,
+  since TIMESTAMPTZ NOT NULL,
+  read_since TIMESTAMPTZ,
+  unread VARCHAR,
+  PRIMARY KEY (machine, account, limit_window)
+);
 CREATE TABLE IF NOT EXISTS agent_configs (
   project VARCHAR NOT NULL,
   agent VARCHAR NOT NULL,

@@ -53,6 +53,14 @@ func TestTheDatabasesKeepTheSendRoomAndWaitContracts(t *testing.T) {
 			return closed(t, w, err)
 		})
 	})
+	t.Run("account windows", func(t *testing.T) {
+		t.Parallel()
+		contract.MachineAccounts(t, func(t *testing.T) spec.MachineAccounts {
+			t.Helper()
+			w, err := OpenMachineWriter(t.Context(), paths.Dirs{State: isolate.TempDir(t)})
+			return closed(t, w, err)
+		})
+	})
 	t.Run("job runs", func(t *testing.T) {
 		t.Parallel()
 		contract.JobHistory(t, func(t *testing.T) spec.JobHistory {
