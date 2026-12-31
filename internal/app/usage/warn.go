@@ -37,7 +37,7 @@ func Of(ctx context.Context, file string, d paths.Dirs, engine func(state string
 // month is not owed for them. A budget that could not be read is one set: it
 // is asked, and says why it is unread (R5).
 func WhereBudgeted(ctx context.Context, file string, d paths.Dirs, engine func(state string) spec.EngineUsage, now time.Time) (r Report, asked bool, err error) {
-	t, err := rostertree.Load(rostertree.Paths{Roster: file, Dirs: d})
+	t, err := rostertree.LoadJudged(rostertree.Paths{Roster: file, Dirs: d})
 	if err != nil {
 		return Report{}, false, err
 	}

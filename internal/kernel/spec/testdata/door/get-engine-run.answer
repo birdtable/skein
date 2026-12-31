@@ -53,6 +53,7 @@ processes[].rounds[].ledger_asks int64
 processes[].rounds[].ledger_lines int64
 processes[].rounds[].children int64
 processes[].rounds[].starts map[string]int64 omitempty
+processes[].rounds[].database map[string]int64 omitempty
 processes[].rounds[].unread []string omitempty
 processes[].rounds[].failed string omitempty
 processes[].rounds[].waits string omitempty
@@ -71,6 +72,7 @@ processes[].served[].ledger_asks int64
 processes[].served[].ledger_lines int64
 processes[].served[].children int64
 processes[].served[].starts map[string]int64 omitempty
+processes[].served[].database map[string]int64 omitempty
 processes[].served[].unread []string omitempty
 processes[].served[].failed string omitempty
 processes[].served[].waits string omitempty

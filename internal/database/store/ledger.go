@@ -212,7 +212,7 @@ func putRow(ctx context.Context, tx *sql.Tx, l sealedLine) error {
 	if _, err := tx.ExecContext(ctx, ledgerInsert, vals...); err != nil {
 		return fmt.Errorf("put %s's ledger line %d: %w", r.machine, r.seq, err)
 	}
-	mark(ctx, spec.Moved{Table: spec.MovedLedger, Agent: r.text[textAgent].String, What: r.action})
+	mark(ctx, spec.Moved{Table: spec.MovedLedger, Agent: r.text[textAgent].String, What: r.action, Machine: r.machine, Line: r.seq})
 	return nil
 }
 
@@ -436,6 +436,17 @@ func textColumnsOf(prefix string) []string {
 		out = append(out, prefix+`"`+c.column+`"`)
 	}
 	return out
+}
+
+// held is l as LedgerAfter writes it once it is stored: its row's time is the
+// microsecond the column keeps.
+func (l sealedLine) held() ([]byte, error) {
+	r := l.row
+	r.at = r.at.UTC().Truncate(time.Microsecond)
+	r.payload, r.digest, r.prev, r.hash = l.payload, unhex(l.digest), unhex(l.prev), unhex(l.hash)
+	var b bytes.Buffer
+	err := writeLine(&b, r)
+	return b.Bytes(), err
 }
 
 // writeLine writes r to w as a line of the file.

@@ -56,10 +56,18 @@ const (
 var (
 	ErrNotAllowed = errors.New("skein runs claude only to read: --version and agents --json")
 	ErrMissing    = fmt.Errorf("claude is %w", spec.ErrNotInstalled)
-	ErrTimeout    = errors.New("claude did not answer in time")
+	ErrTimeout    = error(timeoutError{})
 	ErrTooLarge   = errors.New("claude printed more than skein reads")
 	ErrInTest     = errors.New("a test never runs the machine's claude: set SKEIN_CLAUDE to a fake")
 )
+
+// timeoutError is ErrTimeout, which says it is a timeout, so an edge's record does too.
+type timeoutError struct{}
+
+func (timeoutError) Error() string { return "claude did not answer in time" }
+
+// Timeout is true, as a network error's is.
+func (timeoutError) Timeout() bool { return true }
 
 // readOnly is whether args is one of the calls that only read. The rest of
 // claude's commands are built as argv elsewhere and run by nobody here.

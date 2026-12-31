@@ -82,6 +82,13 @@ type InstanceLister interface { //nolint:iface // port: the store implements it 
 	Instances(ctx context.Context, project string) ([]Instance, error)
 }
 
+// LaunchLister is the rows that answer every agent's last launch at once,
+// where LaunchRows' Launch answers one. A list that cannot be read is an
+// error, never an empty list.
+type LaunchLister interface { //nolint:iface // port: the store implements it and the Engine calls it, outside this package
+	Launches(ctx context.Context, project string) ([]Launch, error)
+}
+
 // EngineInstanceListPath answers an EngineLaunchAsk of project (its Name
 // empty) with an EngineInstances: every instance the fleet kept.
 const EngineInstanceListPath = "/instance/list"

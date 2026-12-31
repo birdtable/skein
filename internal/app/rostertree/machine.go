@@ -31,10 +31,16 @@ var machines fingerprint.Kept[string, domainroster.Machine] //nolint:gochecknogl
 // is kept while the file and its folder stand, and handed back without a
 // second read; no caller may change it.
 func ReadMachine(path string) (domainroster.Machine, error) {
-	files, err := spec.WiredConfigFiles()
+	files, err := oneLoad()
 	if err != nil {
 		return domainroster.Machine{}, err
 	}
+	return readMachine(files, path)
+}
+
+// readMachine is ReadMachine through files, the reader of the load it is
+// part of.
+func readMachine(files spec.ConfigFiles, path string) (domainroster.Machine, error) {
 	return machines.Get(path, func(began time.Time) (domainroster.Machine, fingerprint.Print, error) {
 		var none fingerprint.Print
 		st, err := files.Stat(path)
@@ -77,16 +83,35 @@ func ReadMachineView(path string) (spec.MachineFileView, error) {
 	return c.ForView(), nil
 }
 
+// versions is the version of each machine.toml this process read, kept as
+// machines keeps what it says.
+var versions fingerprint.Kept[string, string] //nolint:gochecknoglobals // the process's memory of what it read, guarded inside
+
 // MachineVersion is the version of the machine.toml at path as it is now,
-// the one a sweep's ledger line names.
+// the one a sweep's ledger line names. The file is judged at each call, and
+// read again where it or its folder moved or where it is refused, so a
+// refusal is the read's own.
 func MachineVersion(path string) (string, error) {
-	files, err := spec.WiredConfigFiles()
+	files, err := oneLoad()
 	if err != nil {
 		return "", err
 	}
-	b, err := files.Read(path, maxMachine)
-	if err != nil {
-		return "", err
+	read := func() (string, error) {
+		b, err := files.Read(path, maxMachine)
+		if err != nil {
+			return "", err
+		}
+		return retain.Version(b), nil
 	}
-	return retain.Version(b), nil
+	fresh := false
+	v, err := versions.Get(path, func(began time.Time) (string, fingerprint.Print, error) {
+		fresh = true
+		seen := fingerprint.Take(files.Stat, began, []string{path, filepath.Dir(path)})
+		v, err := read()
+		return v, seen, err
+	})
+	if err != nil || fresh || files.Judge(path) == nil {
+		return v, err
+	}
+	return read()
 }

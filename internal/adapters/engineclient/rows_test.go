@@ -60,10 +60,6 @@ func (k *rowsKeeper) Ledger(ctx context.Context, fleet string, _ bool) (door.Row
 // TakeIn takes in nothing: these fleets' hooks keep no events unsent.
 func (*rowsKeeper) TakeIn(context.Context, string) {}
 
-func (*rowsKeeper) ShownOf(ctx context.Context, r door.Rows, project string) ([]spec.AgentShown, error) {
-	return r.AgentsShown(ctx, project)
-}
-
 // RecordLine keeps the line it was sent.
 func (k *rowsKeeper) RecordLine(_ context.Context, project string, line []byte) error {
 	k.mu.Lock()

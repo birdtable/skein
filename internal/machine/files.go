@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 
+	osmachine "github.com/birdtable/skein/internal/adapters/machine"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/starter"
 	"github.com/birdtable/skein/internal/kernel/tomllines"
@@ -20,6 +21,27 @@ type Files struct {
 
 // Read is ReadTrusted.
 func (Files) Read(path string, limit int64) ([]byte, error) { return ReadTrusted(path, limit) }
+
+// Judge is Read's refusal, by a lookup of its own.
+func (Files) Judge(path string) error { return osmachine.NewTrustedLoad().Judge(path) }
+
+// ForOneLoad is Files with one lookup of whom the load's files may belong to.
+func (f Files) ForOneLoad() spec.ConfigFiles { return loadFiles{f, osmachine.NewTrustedLoad()} }
+
+// loadFiles is Files for one load.
+type loadFiles struct {
+	Files
+	load osmachine.TrustedLoad
+}
+
+// Read is ReadTrusted, by the load's one lookup.
+func (l loadFiles) Read(path string, limit int64) ([]byte, error) { return l.load.Read(path, limit) }
+
+// Judge is Read's refusal, by the load's one lookup.
+func (l loadFiles) Judge(path string) error { return l.load.Judge(path) }
+
+// ForOneLoad is l: its load is this one.
+func (l loadFiles) ForOneLoad() spec.ConfigFiles { return l }
 
 // List is ConfigFiles.
 func (Files) List(dir string) ([]string, error) { return ConfigFiles(dir) }

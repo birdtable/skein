@@ -31,36 +31,57 @@ const (
 // another project, no machine, action or time, or already holds a seq or a
 // hash, is spec.ErrRefusedRow.
 func (s *Store) RecordLine(ctx context.Context, project string, line []byte) error {
-	return s.commit(ctx, []write{recordWrite(project, line)})[0]
+	return s.commit(ctx, []write{recordWrite(project, line, nil)})[0]
 }
 
 // RecordLine is Store's RecordLine, made by the writer: lines recorded at
 // once chain in the order their writes run.
+func (w *Writer) RecordLine(ctx context.Context, project string, line []byte) error {
+	_, err := w.SealLine(ctx, project, line)
+	return err
+}
+
+// SealLine is RecordLine, and answers with the line as the ledger holds it,
+// the bytes LedgerAfter writes for it. A line sent again that was stored the
+// first time answers none: the ledger holds it, so its answer is not kept a
+// second time beside the message's number.
 //
 // A start, resume, adoption, park or close moves its agent's agent_state row
 // in the same transaction, worked out before it (agent_moves.go).
-func (w *Writer) RecordLine(ctx context.Context, project string, line []byte) error {
+func (w *Writer) SealLine(ctx context.Context, project string, line []byte) ([]byte, error) {
 	members, err := unsealed(project, line)
 	if err != nil {
-		return fmt.Errorf("%w: %w", spec.ErrRefusedRow, err)
+		return nil, fmt.Errorf("%w: %w", spec.ErrRefusedRow, err)
 	}
-	wr := recordWrite(project, line)
-	m, agent, moves := agentmarks.OfLine(members)
-	if !moves {
-		return w.queue(ctx, wr)
+	var as []byte
+	wr := recordWrite(project, line, &as)
+	if m, agent, moves := agentmarks.OfLine(members); moves {
+		err = w.changing(ctx, []agentMove{{project: project, agent: agent, mark: m}}, func(states []spec.AgentStateChange, told func(error)) error {
+			return w.queueTold(ctx, "", changingStates(states, wr), told)
+		})
+	} else {
+		err = w.queue(ctx, wr)
 	}
-	return w.changing(ctx, []agentMove{{project: project, agent: agent, mark: m}}, func(states []spec.AgentStateChange, told func(error)) error {
-		return w.queueTold(ctx, "", changingStates(states, wr), told)
-	})
+	if err != nil {
+		return nil, err // the write may still run, so as is not read
+	}
+	return as, nil
 }
 
-func recordWrite(project string, line []byte) write {
+// recordWrite seals line and writes it, and leaves it in as as the ledger
+// holds it; nil keeps none.
+func recordWrite(project string, line []byte, as *[]byte) write {
 	return func(ctx context.Context, tx *sql.Tx) error {
 		members, err := unsealed(project, line)
 		if err != nil {
 			return fmt.Errorf("%w: %w", spec.ErrRefusedRow, err)
 		}
-		return chainMembers(ctx, tx, members)
+		l, err := chainMembers(ctx, tx, members)
+		if err != nil || as == nil {
+			return err
+		}
+		*as, err = l.held()
+		return err
 	}
 }
 

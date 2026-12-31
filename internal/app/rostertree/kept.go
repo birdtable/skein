@@ -27,7 +27,14 @@ func LoadKept(p Paths) (*domainroster.Tree, error) { return trees.load(p) }
 // is one whose next change may keep its size and its time, so a tree read
 // from one is handed back once and never kept.
 type keeper struct {
-	fingerprint.Kept[keptKey, *domainroster.Tree]
+	fingerprint.Kept[keptKey, keptTree]
+}
+
+// keptTree is a tree with what its load asked its reader for, which
+// LoadJudged judges again.
+type keptTree struct {
+	tree  *domainroster.Tree
+	asked *asked
 }
 
 // keptKey is what a load was asked: the same roster with another machine
@@ -41,16 +48,29 @@ func (k *keeper) load(p Paths) (*domainroster.Tree, error) {
 	if p.Source != nil {
 		return Load(p)
 	}
-	return k.Get(keptKey{roster: p.Roster, machine: p.Machine, dirs: p.Dirs}, func(time.Time) (*domainroster.Tree, fingerprint.Print, error) {
-		d, err := read(p)
+	t, _, err := k.get(p)
+	return t.tree, err
+}
+
+// get is p's tree, and whether it was read just now and not kept.
+func (k *keeper) get(p Paths) (t keptTree, fresh bool, err error) {
+	t, err = k.Get(keptKey{roster: p.Roster, machine: p.Machine, dirs: p.Dirs}, func(time.Time) (keptTree, fingerprint.Print, error) {
+		fresh = true
+		files, err := oneLoad()
 		if err != nil {
-			return nil, fingerprint.Print{}, err
+			return keptTree{}, fingerprint.Print{}, err
+		}
+		r := &asked{ConfigFiles: files, there: map[string]bool{}}
+		d, err := readThrough(r, p)
+		if err != nil {
+			return keptTree{}, fingerprint.Print{}, err
 		}
 		d.Kept = true
 		t, err := domainroster.BuildTree(d)
 		if err != nil {
-			return nil, fingerprint.Print{}, err
+			return keptTree{}, fingerprint.Print{}, err
 		}
-		return t, d.Print, nil
+		return keptTree{tree: t, asked: r}, d.Print, nil
 	})
+	return t, fresh, err
 }

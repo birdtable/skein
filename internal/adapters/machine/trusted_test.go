@@ -12,6 +12,9 @@ import (
 
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-files/trust"
+	"github.com/birdtable/go-files/trust/trusttest"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // put writes body to name in dir, at mode, whatever the umask.
@@ -96,6 +99,107 @@ func TestATrustedReadAdmitsOnlyTheAccountsOwnGroup(t *testing.T) {
 	var u *Untrusted
 	if _, err := readTrusted(p, 1<<20, trust.Who{}); !errors.As(err, &u) {
 		t.Errorf("a group not admitted was read: %v", err)
+	}
+}
+
+// One load over many files looks up whom they may belong to once, and still
+// judges each file at its own read: one made writable by others after the
+// first read is refused. The next load looks again, so an account whose
+// group is no longer its alone is refused what the last load read.
+//
+// What it costs when this fails: the lookup runs again for every config
+// file, a third of a quiet fleet's Engine; or, held too long, a group given
+// a second member still writes the roster skein runs on.
+func TestALoadLooksTheGroupUpOnceAndJudgesEachFile(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(isolate.TempDir(t), "acme")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	var files []string
+	for _, name := range []string{"skein.toml", "hub.toml", "builder.toml", "machine.toml"} {
+		files = append(files, put(t, dir, name, "x = 1\n", os.FileMode(0o664)))
+	}
+	gid := groupOf(t, files[0])
+	lookups, alone := 0, true
+	load := func() TrustedLoad {
+		return loadTrusting(func() trust.Who {
+			return trustingWith(func(context.Context) (uint32, bool, error) { lookups++; return gid, alone, nil }, noHome)
+		})
+	}
+	first := load()
+	for _, p := range files {
+		if _, err := first.Read(p, 1<<20); err != nil {
+			t.Errorf("%s, its group this account's own: %v", p, err)
+		}
+	}
+	if lookups != 1 {
+		t.Errorf("a load of %d files looked the group up %d times, want once", len(files), lookups)
+	}
+	if err := os.Chmod(files[1], 0o666); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := first.Read(files[1], 1<<20); !errors.Is(err, trust.ErrOthersWrite) {
+		t.Errorf("a file others can write since the load's first read: %v, want it refused", err)
+	}
+	alone = false
+	if _, err := load().Read(files[0], 1<<20); !errors.Is(err, trust.ErrOthersWrite) || lookups != 2 {
+		t.Errorf("the next load, the group no longer the account's alone: %v after %d lookups, want it refused after 2", err, lookups)
+	}
+}
+
+// Judge refuses what Read refuses, in its words, and reads nothing: a file
+// others can write, a folder above it others can write, a group no longer
+// this account's alone, a file that no longer opens and one that is gone.
+//
+// What it costs when this fails: a caller that judges the files of a config
+// it keeps goes on with one a load would refuse.
+func TestAJudgeRefusesWhatAReadRefuses(t *testing.T) { //nolint:paralleltest // serial: each case changes the one file and puts it back
+	above := filepath.Join(isolate.TempDir(t), "acme")
+	dir := filepath.Join(above, "roster")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	p := put(t, dir, "skein.toml", "x = 1\n", os.FileMode(0o664))
+	gid := groupOf(t, p)
+	alone := true
+	open := func(name string) func(*testing.T) {
+		return func(t *testing.T) { t.Helper(); trusttest.Loosen(t, name, trusttest.OthersWrite) }
+	}
+	for _, c := range []struct { //nolint:paralleltest // serial, as the test is
+		what   string
+		change func(*testing.T) // put back at its subtest's end
+		want   error
+	}{
+		{"nothing changed", func(*testing.T) {}, nil},
+		{"the file others can write", open(p), trust.ErrOthersWrite},
+		{"its folder others can write", open(dir), trust.ErrOthersWrite},
+		{"the folder above others can write", open(above), trust.ErrOthersWrite},
+		{"a group with a second member", func(t *testing.T) {
+			t.Helper()
+			alone = false
+			t.Cleanup(func() { alone = true })
+		}, trust.ErrOthersWrite},
+		{"a file that does not open", func(t *testing.T) { t.Helper(); trusttest.Deny(t, p) }, fs.ErrPermission},
+		{"nothing changed any more", func(*testing.T) {}, nil},
+		{"a file that is gone", func(t *testing.T) {
+			t.Helper()
+			if err := os.Remove(p); err != nil {
+				t.Fatal(err)
+			}
+		}, fs.ErrNotExist},
+	} {
+		t.Run(c.what, func(t *testing.T) {
+			c.change(t)
+			load := loadTrusting(func() trust.Who {
+				return trustingWith(func(context.Context) (uint32, bool, error) { return gid, alone, nil }, noHome)
+			})
+			_, read := load.Read(p, 1<<20)
+			judged := load.Judge(p)
+			if !errors.Is(judged, c.want) || (read == nil) != (judged == nil) || read != nil && judged.Error() != read.Error() {
+				t.Errorf("judged %v, read %v, want both %v", judged, read, c.want)
+			}
+		})
 	}
 }
 

@@ -95,7 +95,7 @@ func TestAWriterNamesTheAgentAndWhatEachLineAndEventMoved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := took(), [][]spec.Moved{{{Table: "ledger", Agent: "builder-2", What: "started"}}}; !slices.EqualFunc(got, want, slices.Equal) {
+	if got, want := took(), [][]spec.Moved{{{Table: "ledger", Agent: "builder-2", What: "started", Machine: "box", Line: 1}}}; !slices.EqualFunc(got, want, slices.Equal) {
 		t.Errorf("a ledger line: told %v, want %v", got, want)
 	}
 	if _, err := w.Append(ctx, sealed(t, "acme", 5, "parked", h.Hash)); err == nil {
@@ -126,8 +126,15 @@ func TestAWriterNamesTheAgentAndWhatEachLineAndEventMoved(t *testing.T) {
 	if err := <-batch[0].err; err != nil {
 		t.Fatalf("the line made again alone: %v", err)
 	}
-	if got, want := took(), [][]spec.Moved{{{Table: "ledger", Agent: "builder-2", What: "closed"}}}; !slices.EqualFunc(got, want, slices.Equal) {
+	if got, want := took(), [][]spec.Moved{{{Table: "ledger", Agent: "builder-2", What: "closed", Machine: "box", Line: 2}}}; !slices.EqualFunc(got, want, slices.Equal) {
 		t.Errorf("a line whose batch rolled back: told %v, want %v once", got, want)
+	}
+
+	line := []byte(`{"project":"acme","machine":"box","agent":"hub","action":"watch","at":"2026-12-07T09:00:00Z"}`)
+	batch = []job{{w: recordWrite("acme", line, nil), err: make(chan error, 1)}, {w: recordWrite("acme", line, nil), err: make(chan error, 1)}}
+	w.commitWrites(batch)
+	if got, want := took(), [][]spec.Moved{{{Table: "ledger", Agent: "hub", What: "watch", Machine: "box", Line: 4}}}; !slices.EqualFunc(got, want, slices.Equal) {
+		t.Errorf("two lines alike in one commit: told %v, want %v, the last one's place", got, want)
 	}
 }
 

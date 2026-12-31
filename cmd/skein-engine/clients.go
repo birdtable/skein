@@ -36,6 +36,7 @@ type clients struct {
 	say           func(string, ...any)
 	up            func(context.Context) error
 	writes, reads *databaseclient.Program
+	asks          askCounts
 
 	mu   sync.Mutex
 	open map[string]*database // by the database's name; one that closed with writes waiting stays
@@ -74,7 +75,7 @@ func (c *clients) Fleet(ctx context.Context, name string) (process.FleetDatabase
 	if err != nil {
 		return nil, err
 	}
-	return &fleetDatabase{database: db}, nil
+	return db.asFleet(), nil
 }
 
 // Has is whether the fleet name's database was made.
@@ -103,17 +104,19 @@ func (c *clients) opened(ctx context.Context, fleet string) (*database, error) {
 // database is a new client of the database name over both connections.
 func (c *clients) database(name string) *database {
 	return newDatabase(c.ctx, wiring{name: name, state: c.dirs.State, say: c.say,
-		write: c.writes.To(name), read: c.reads.To(name), letGo: func() { c.forget(name) }})
+		write: c.writes.To(name), read: c.reads.To(name), letGo: func() { c.forget(name) },
+		asked: func(message string) { c.asks.count(name, message) }})
 }
 
 // A wiring is what one database's client is made of: the ways its writes and
-// its reads are sent, the state folder a refused write is kept under, and
-// what its close lets go of.
+// its reads are sent, the state folder a refused write is kept under, what
+// its close lets go of, and who is told of each message asked, nil for nobody.
 type wiring struct {
 	name, state string
 	say         func(string, ...any)
 	write, read databaseclient.Send
 	letGo       func()
+	asked       func(message string)
 }
 
 // newDatabase is a client of w's database, its writes through a queue that
@@ -125,9 +128,10 @@ func newDatabase(ctx context.Context, w wiring) *database {
 			return w.read(ctx, m)
 		}
 		a, err := w.write(ctx, m)
-		if err == nil && a.Refused == nil {
-			db.stored(m.Name) // before the write's caller hears of it
+		if err != nil {
+			a = spec.DatabaseAnswer{}
 		}
+		db.tried(m.Name, a) // before the write's caller hears of it
 		return a, err
 	}, writesHeld)
 	db.q.Say = func(format string, args ...any) { w.say("%s: %s", w.name, fmt.Sprintf(format, args...)) }
@@ -138,7 +142,14 @@ func newDatabase(ctx context.Context, w wiring) *database {
 			w.say("%s refused a write, %s (%s), and it could not be kept to be shown: %v", w.name, r.Name, r.Why, err)
 		}
 	})
-	db.Client = databaseclient.New(db.q.Send, rand.Text())
+	send := db.q.Send
+	if w.asked != nil {
+		send = func(ctx context.Context, m spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
+			w.asked(m.Name)
+			return db.q.Send(ctx, m)
+		}
+	}
+	db.Client = databaseclient.New(send, rand.Text())
 	run, stop := context.WithCancel(ctx)
 	db.stop = stop
 	go db.q.Run(run)
@@ -160,25 +171,45 @@ type database struct {
 	stop  context.CancelFunc
 	letGo func()
 
-	mu        sync.Mutex
-	confirmed func(write string)
-	replaced  func()
+	mu       sync.Mutex
+	onWrite  func(write string, a spec.DatabaseAnswer)
+	replaced func()
+	fleet    *fleetDatabase // asFleet's, nil until asked for
+	held     heldTables     // what is held of it, nil until it is a fleet's or the machine's
 }
 
-// Confirmed has tell told the name of each write skein-database stored, before
-// the write's caller is answered.
-func (d *database) Confirmed(tell func(write string)) {
+// holds has d drop held, what is held of it, as its writes and its life say.
+func (d *database) holds(held heldTables, movedBy map[string][]string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.confirmed = tell
+	d.held = held
+	d.onWrite = func(write string, a spec.DatabaseAnswer) { held.tried(movedBy, write, a) }
 }
 
-func (d *database) stored(write string) {
+// dropHeld lets go of all that is held of d.
+func (d *database) dropHeld() {
 	d.mu.Lock()
-	tell := d.confirmed
+	held := d.held
+	d.mu.Unlock()
+	held.dropAll()
+}
+
+// OnWrite has tell told the name of each write and its answer a after every try
+// of it, before the write's caller is answered: also of one refused, and of one
+// not answered, whose a is empty. That one may be stored all the same: its
+// answer was lost, and sent again it is refused as there already.
+func (d *database) OnWrite(tell func(write string, a spec.DatabaseAnswer)) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.onWrite = tell
+}
+
+func (d *database) tried(write string, a spec.DatabaseAnswer) {
+	d.mu.Lock()
+	tell := d.onWrite
 	d.mu.Unlock()
 	if tell != nil {
-		tell(write)
+		tell(write, a)
 	}
 }
 
@@ -202,8 +233,12 @@ func (d *database) wasReplaced() {
 	d.Reopen()
 }
 
-// Reopen goes on with the restored database, once nothing read before is held.
-func (d *database) Reopen() { d.q.Reopen() }
+// Reopen goes on with the restored database, everything held of the one before
+// dropped first, so nothing read before a restore decides anything after it.
+func (d *database) Reopen() {
+	d.dropHeld()
+	d.q.Reopen()
+}
 
 // shownWait is how long skein-database has to answer what is only shown.
 const shownWait = 3 * time.Second
@@ -221,8 +256,10 @@ func (d *database) Jobs() []spec.JobState {
 
 // Close waits for the writes skein-database has not answered. Where some are
 // left the error counts them, and they are still sent for as long as the
-// Engine runs.
+// Engine runs. What is held of it goes first: a closed database is told of no
+// move.
 func (d *database) Close() error {
+	d.dropHeld()
 	for end := time.Now().Add(drainWait); d.q.Waiting() > 0; time.Sleep(drainLook) {
 		if time.Now().After(end) {
 			return fmt.Errorf("%d writes are not confirmed by skein-database", d.q.Waiting())

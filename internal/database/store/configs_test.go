@@ -99,3 +99,45 @@ func TestAFleetKeepsTheConfigsEachAgentWasStartedWith(t *testing.T) {
 		t.Errorf("a refused move moved %+v %v", got, err)
 	}
 }
+
+// The configs a fleet's agents were last started with are one list, each the
+// row StartedConfig gives its agent, by agent; a start whose config is not
+// kept is a row with no time, not one left out, and another fleet's are none
+// of them.
+//
+// What it costs when this fails: the plan reads no drift, or an agent's
+// missing config as an agent never started.
+func TestAFleetsStartedConfigsAreEachAgentsOwn(t *testing.T) {
+	t.Parallel()
+	w, ctx, at := fleetWriter(t), t.Context(), at0(t)
+	for i, c := range []spec.ConfigRow{
+		{Agent: "hub", Key: "aaaaaaaaaaa1", Flags: []string{"--model"}, Started: true},
+		{Agent: "builder-2", Key: "bbbbbbbbbbb2", Started: true},
+		{Agent: "builder-2", Key: "ccccccccccc3", Started: true},
+		{Agent: "builder-2", Key: "ddddddddddd4"},
+		{Agent: "gone", Key: "eeeeeeeeeee5", Started: true},
+	} {
+		c.Project, c.Kind, c.Body, c.At = "acme", spec.ConfigEffective, json.RawMessage(`{"schema":1}`), at.Add(time.Duration(i)*time.Minute)
+		if err := w.PutConfig(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := w.s.db.ExecContext(ctx, `DELETE FROM agent_configs WHERE agent = 'gone'`); err != nil {
+		t.Fatal(err)
+	}
+	all, err := w.StartedConfigs(ctx, "acme")
+	if err != nil || len(all) != 3 || all[0].Agent != "builder-2" || all[1].Agent != "gone" || all[2].Agent != "hub" {
+		t.Fatalf("the started configs: %+v %v, want builder-2's, gone's and hub's", all, err)
+	}
+	if !all[1].At.IsZero() {
+		t.Errorf("gone's config, not kept, reads %+v, want no time", all[1])
+	}
+	for _, got := range []spec.ConfigRow{all[0], all[2]} {
+		if want, err := w.StartedConfig(ctx, "acme", got.Agent); err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("%s's in the list %+v, alone %+v %v", got.Agent, got, want, err)
+		}
+	}
+	if other, err := w.StartedConfigs(ctx, "tidy"); err != nil || len(other) != 0 {
+		t.Errorf("tidy's: %+v %v, want none", other, err)
+	}
+}

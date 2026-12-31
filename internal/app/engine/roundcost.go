@@ -31,12 +31,15 @@ type Asked struct{ Asks, Lines int64 }
 
 // Rounds keeps a worker's last rounds' cost. CPU reads the process's own
 // CPU time, nil where the build reads none; Asked reads what it asked of
-// the ledger, nil for none; Now is the clock. Its zero value, with Now set,
+// the ledger, nil for none; Database is what was asked of the fleet's and
+// the machine's databases so far, by message, nil for none; Now is the clock. Its zero value, with Now set,
 // measures all but the CPU and the asks. A nil *Rounds measures nothing.
 type Rounds struct {
 	CPU   func() (time.Duration, error)
 	Asked func() Asked
 	Now   func() time.Time
+
+	Database func() map[string]int64
 
 	mu     sync.Mutex
 	kept   []spec.EngineRound
@@ -73,6 +76,7 @@ type Round struct {
 	start   time.Time
 	spent   runcost.Spent
 	asked   Asked
+	base    map[string]int64 // Database's as the round began
 	step    string
 	stepAt  time.Time
 	forked  int64 // the process's children when the step began
@@ -93,7 +97,7 @@ func (r *Rounds) Start(why string) *Round {
 		why = strings.ToValidUTF8(why[:whyKept], "")
 	}
 	now := r.Now()
-	return &Round{of: r, why: why, start: now, spent: runcost.Read(r.CPU), asked: r.asked(), stepAt: now, stepped: map[string]int{}}
+	return &Round{of: r, why: why, start: now, spent: runcost.Read(r.CPU), asked: r.asked(), base: r.database(), stepAt: now, stepped: map[string]int{}}
 }
 
 // Serve begins measuring a command the worker serves, named as its Command
@@ -159,7 +163,7 @@ func (rd *Round) End() {
 	rd.endStep(now)
 	spent, asked := runcost.Read(r.CPU).Since(rd.spent), r.asked()
 	out := spec.EngineRound{At: now.UTC(), Why: rd.why, WallMS: ms(now.Sub(rd.start)), AllocBytes: spent.AllocBytes, GCCPUMS: ms(spent.GCCPU),
-		Steps: rd.steps, LedgerAsks: asked.Asks - rd.asked.Asks, LedgerLines: asked.Lines - rd.asked.Lines, Failed: rd.failed, Waits: rd.waits, Children: spent.Children, Starts: spent.Starts}
+		Steps: rd.steps, LedgerAsks: asked.Asks - rd.asked.Asks, LedgerLines: asked.Lines - rd.asked.Lines, Failed: rd.failed, Waits: rd.waits, Children: spent.Children, Starts: spent.Starts, Database: since(rd.base, r.database())}
 	if spent.CPUErr != nil {
 		out.Unread = append(out.Unread, "cpu: "+spent.CPUErr.Error())
 	} else {
@@ -225,6 +229,29 @@ func (r *Rounds) asked() Asked {
 		return Asked{}
 	}
 	return r.Asked()
+}
+
+// database is what was asked of the databases so far, nothing where no
+// reader is set.
+func (r *Rounds) database() map[string]int64 {
+	if r.Database == nil {
+		return nil
+	}
+	return r.Database()
+}
+
+// since is what now counts over base, by name, nil where nothing does.
+func since(base, now map[string]int64) map[string]int64 {
+	var out map[string]int64
+	for name, n := range now {
+		if n -= base[name]; n > 0 {
+			if out == nil {
+				out = map[string]int64{}
+			}
+			out[name] = n
+		}
+	}
+	return out
 }
 
 // ms is d in milliseconds.

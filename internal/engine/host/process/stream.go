@@ -21,12 +21,6 @@ func (noStream) Follow(ctx context.Context, _ spec.StreamCursor) (<-chan spec.Mo
 	return moved, nil
 }
 
-// A confirmer is a database that says the name of each write of the Engine's
-// it confirmed, before the write's caller is answered.
-type confirmer interface {
-	Confirmed(tell func(write string))
-}
-
 // A replaceable is a database that says when an answer first came of another
 // copy of it than the one read before: a restore replaced it. It refuses until
 // it is reopened (reopener).

@@ -59,3 +59,33 @@ func TestAFleetKeepsWhatItsStartsLaunched(t *testing.T) {
 		t.Errorf("an instance of no kind: %v, want refused", err)
 	}
 }
+
+// Every agent's last launch is one list, by agent, each the one Launch gives,
+// and another fleet's are none of them.
+//
+// What it costs when this fails: a start resumes a session an agent left for
+// a later one, or none.
+func TestAFleetsLaunchesAreEachAgentsLast(t *testing.T) {
+	t.Parallel()
+	w, ctx, at := fleetWriter(t), t.Context(), at0(t)
+	for i, l := range []spec.Launch{
+		{Agent: "hub", Session: "s-1"}, {Agent: "builder-2", Session: "s-2"}, {Agent: "hub", Session: "s-3"},
+	} {
+		l.Project, l.At = "acme", at.Add(time.Duration(i)*time.Minute)
+		if err := w.PutLaunch(ctx, l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	all, err := w.Launches(ctx, "acme")
+	if err != nil || len(all) != 2 || all[0].Agent != "builder-2" || all[1].Agent != "hub" {
+		t.Fatalf("the launches: %+v %v, want builder-2's and hub's", all, err)
+	}
+	for _, got := range all {
+		if want, ok, err := w.Launch(ctx, "acme", got.Agent); err != nil || !ok || got != want {
+			t.Errorf("%s's in the list %+v, alone %+v %v %v", got.Agent, got, want, ok, err)
+		}
+	}
+	if other, err := w.Launches(ctx, "tidy"); err != nil || len(other) != 0 {
+		t.Errorf("tidy's: %+v %v, want none", other, err)
+	}
+}

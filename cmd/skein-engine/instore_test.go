@@ -48,7 +48,7 @@ func (b databases) Fleet(ctx context.Context, name string) (process.FleetDatabas
 	if err != nil {
 		return nil, err
 	}
-	return storeFleet{&fleetDatabase{database: b.over(ctx, name, w)}, w}, nil
+	return storeFleet{b.over(ctx, name, w).asFleet(), w}, nil
 }
 
 func (b databases) Has(name string) (bool, error) { return store.HasFleet(b.dirs, name) }

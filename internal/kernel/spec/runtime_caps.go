@@ -58,6 +58,9 @@ type SessionListing struct {
 	// in Unread. Its records stand in for state (R5), but a session missing
 	// from them may still run, so nothing starts while one is here (R4).
 	NoList []string
+	// NoListErrs are NoList's causes, in its order, so a list cut off by its
+	// limit or by its caller's end is told from one that could not be read.
+	NoListErrs []error
 }
 
 // A SettingsWriter writes a launch's settings file in the runtime's shape.
