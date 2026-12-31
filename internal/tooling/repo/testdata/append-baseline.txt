@@ -1,0 +1,14 @@
+# Statements that change or delete a fact (a table schema/record declares Fact) after it was
+# written, as: table verb package:declaration count reason. A table of * is one the statement
+# is given as it runs. The list only shrinks: write a new row and read the newest one, and take
+# a row off as its statement goes.
+* DELETE_FROM internal/database/store:ageOut.runChunk 1 the sweep of api_calls, events, steps and tool_calls past keep_days or the size limit
+api_calls DO_UPDATE internal/database/store:factWrite.callsOf 1 a call's tokens and stop reason come in more than one line of its transcript
+cost_lines DELETE_FROM internal/database/store:ageOut.runChunk 1 a step's cost lines go with the step the sweep deletes
+decisions UPDATE internal/database/store:Writer.DenyDecision 1 a decision that said allow is turned to deny, and the ledger says so in the same write
+events DELETE_FROM internal/database/store:Writer.TrimEdges 1 the size limit's delete of skein's outside calls
+events DELETE_FROM internal/database/store:Writer.sweepEdgeClass 1 the age limit's delete of skein's outside calls, after their day is rolled up
+messages DO_UPDATE internal/database/store:Writer.PutMessage 1 a held message is delivered later, on the row that said it was held
+messages DO_UPDATE internal/database/store:factWrite.messagesOf 1 a transcript says who took a message after it says it was sent
+sessions DO_UPDATE internal/database/store:sessionRow 1 a session's end, exit and agent are read after its start
+tool_calls DO_UPDATE internal/database/store:factWrite.actionsOf 1 a tool call's result comes in a later line than its call
