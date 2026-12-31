@@ -95,6 +95,19 @@ func (p *Program) To(name string) Send {
 	}
 }
 
+// Settled says, as the Engine, which databases' upkeep settings are as the
+// settings files say now: spec.DatabaseSettled.
+func (p *Program) Settled(ctx context.Context, databases []string) error {
+	var a spec.DatabaseAnswer
+	if err := p.call(ctx, openWait, http.MethodPost, spec.DatabaseSettledPath, spec.DatabaseSettled{Databases: databases}, &a); err != nil {
+		return err
+	}
+	if a.Refused != nil {
+		return a.Refused
+	}
+	return nil
+}
+
 func (p *Program) call(ctx context.Context, limit time.Duration, method, path string, ask, into any) error {
 	next, err := p.transport()
 	if err != nil {

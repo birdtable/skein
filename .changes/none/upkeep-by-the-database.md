@@ -1,0 +1,1 @@
+skein-database sweeps and backs up on its own schedule once the Engine says the settings are right, and the Engine may write to the machine's database; nothing starts it yet, so no one running skein would notice.

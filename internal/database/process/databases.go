@@ -31,10 +31,16 @@ type databases struct {
 	hold   func() (release func())                  // keeps the process while one opens
 	moved  func(project string, moved []spec.Moved) // told each database's commits
 
+	// replaced is told a database whose file a restore replaced, before
+	// anyone is handed the new one.
+	replaced func(name string)
+
 	mu     sync.Mutex
 	ending bool
 	all    map[string]*database
+	gates  map[string]gate
 	opens  sync.WaitGroup
+	orders sync.WaitGroup
 }
 
 type database struct {
@@ -45,7 +51,7 @@ type database struct {
 }
 
 func newDatabases(ctx context.Context, o Opener, hold func() func(), moved func(string, []spec.Moved)) *databases {
-	return &databases{ctx: ctx, opener: o, hold: hold, moved: moved, all: map[string]*database{}}
+	return &databases{ctx: ctx, opener: o, hold: hold, moved: moved, replaced: func(string) {}, all: map[string]*database{}, gates: map[string]gate{}}
 }
 
 // An announcer is a database whose writer tells which tables each commit
@@ -106,6 +112,24 @@ func (d *databases) database(ctx context.Context, name string) (io.Closer, error
 	return nil, errEnding
 }
 
+// order begins one order of upkeep, whose context also ends when the process
+// does. The process closes no database until done.
+func (d *databases) order(ctx context.Context) (_ context.Context, done func(), err error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.ending {
+		return nil, nil, errEnding
+	}
+	d.orders.Add(1)
+	ctx, cancel := context.WithCancel(ctx)
+	unhook := context.AfterFunc(d.ctx, cancel)
+	return ctx, func() {
+		unhook()
+		cancel()
+		d.orders.Done()
+	}, nil
+}
+
 // opening is name's database, its open begun where it is not open and none
 // is under way.
 func (d *databases) opening(name string) (*database, error) {
@@ -158,13 +182,14 @@ func (d *databases) broken() []spec.BrokenDatabase {
 	return out
 }
 
-// close waits for the opens under way, whose context has ended, and closes
-// each database, telling at which one it is at.
+// close waits for the opens and the orders under way, whose contexts have
+// ended, and closes each database, telling at which one it is at.
 func (d *databases) close(at func(step string) error) error {
 	d.mu.Lock()
 	d.ending = true
 	d.mu.Unlock()
 	d.opens.Wait()
+	d.orders.Wait()
 	var errs []error
 	for name, one := range d.all {
 		if one.db != nil {

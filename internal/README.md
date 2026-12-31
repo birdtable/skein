@@ -17,8 +17,7 @@ If you're looking for something, start here.
                  Alive, whether a pid is still the process that started when a record says
     app/         the architecture design's L4: observe/, the one gathering of
                  what runs, matched to a roster and derived by one Derive, which status, the
-                 plan's world and the TUI each read through; its Drift names, by
-                 ticket, where status and the TUI still decide apart; lifecycle/, what a
+                 plan's world and the TUI each read through; lifecycle/, what a
                  start needs before it runs: its agent's folder, used, made or refused (G-605);
                  initfleet/, what skein fleet init writes for a new project, planned and checked
                  before it is written, and the one writer the command and the app's new
@@ -72,8 +71,12 @@ If you're looking for something, start here.
     database/upkeep/ the care of the databases: a backup, a restore with its gap line in the
                  ledger, an export and the bytes each takes; and keeper.go's standing backup,
                  sweep of old rows, size limit, compaction and measures over the databases a
-                 program holds. It imports the store and the ledger's lines and nothing of the
-                 Engine, whose one port (engine/host/process Upkeep) its Keeper fills
+                 program holds; and order.go, a backup, the newest backup, a compaction, an
+                 export, a restore or a check (every table read whole) as
+                 skein-database is ordered one, each ledger line naming the program
+                 that did it; Keeper.Keep runs the sweep, the backup and the
+                 measures side by side for skein-database. It imports the store and the ledger's
+                 lines and nothing of the Engine, whose one port (engine/host/process Upkeep) its Keeper fills
     kernel/tickets/ a ticket state read through a seam the binary fills in (B-631)
     kernel/forgelimit/ until when the login's calls of the forge are used up, kept in the state
                  folder: the forge asks nothing before it, status and doctor say it (B-732)
@@ -220,7 +223,7 @@ same session.
                  its own program replaced, and looks on its own once a minute too
     adapters/databaseclient/   what the Engine asks of skein-database, one method a message
                  (spec.DatabaseMessage), over a send it is handed; nothing calls it yet. Program
-                 is the program itself (cmd/skein-database): its health, an open, and Starter.Up,
+                 is the program itself (cmd/skein-database): its health, an open, the Engine's word on the settings, and Starter.Up,
                  which starts it where none runs, never for an agent, waits where one ends, and
                  ends one that hangs through adapters/proc's EndDatabase
     database/answer/   the database's side of those messages: it calls the method one names
@@ -254,7 +257,12 @@ same session.
                  where.go, the one place a transcript's path is made
     database/process/   skein-database's life: the user's one database lock, its socket through
                  go-socket's listen, an open of each database once for all who ask, a broken one
-                 named with its reason, and its end once its rest has passed with no connection
+                 named with its reason, no database closed under an order of upkeep, a
+                 restore that waits for whoever uses its database, closes it, and opens
+                 the restored one, told on the stream as replaced (replace.go), the
+                 upkeep on its schedule over the databases whose settings the connected
+                 Engine said are right (spec.DatabaseSettled, keep.go), and its
+                 end once its rest has passed with no connection
     engine/host/   skein-engine's (cmd/skein-engine): door/, its socket, engine.sock in
                  the engine/ folder of skein's sockets folder (adapters/dirs' Sockets: the run
                  folder, else the Engine's own temp folder for skein, short enough for a

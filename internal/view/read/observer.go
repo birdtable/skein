@@ -20,7 +20,11 @@ type Observer interface {
 	// Match is reads assigned to cands.
 	Match(reads []spec.SessionRead, cands []contract.Candidate) observed.Project
 	// Derive is a's state among p's records.
-	Derive(a observed.Agent, p observed.Project, alive spec.Liveness, d observed.Drift) observed.Answer
+	Derive(a observed.Agent, p observed.Project, alive spec.Liveness) observed.Answer
+	// ByPane is d as its agent's stored pane leaves it, of the unclosed run
+	// begun at started, zero for none: row is asked only where the pane
+	// alone can say the state.
+	ByPane(d contract.Derived, started time.Time, row func() observed.PaneRow) contract.Derived
 	// Others are reads as sessions no agent claims, those that run or may.
 	Others(reads []spec.SessionRead, alive func(spec.SessionRead) spec.Tri) []observed.Other
 	// HookOf is the reading of rds' one session in hooks, nil where there
@@ -32,6 +36,7 @@ type Observer interface {
 	RowHooks(ctx context.Context, rows observed.HookRows, since time.Time, sessions []string) (map[string]*contract.HookReading, error)
 	// RowHooksAt is each of q's agents' last hook event in rows by q.At.
 	RowHooksAt(ctx context.Context, rows observed.HookRows, q observed.AtQuery) (map[string]*contract.HookReading, error)
-	// QueuedWhy is a queued agent's why, from the reason of its hold.
-	QueuedWhy(reason string) string
+	// ByHold is d, a state its pane was read for, as the hold on its agent's
+	// next start leaves it: held is asked only of an agent that is down.
+	ByHold(d contract.Derived, gone bool, held func() (reason string, ok bool)) contract.Derived
 }

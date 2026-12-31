@@ -43,6 +43,7 @@ func (k *Keeper) Sweep(ctx context.Context, held spec.HeldDatabases) {
 func (k *Keeper) sweepAll(ctx context.Context, all []spec.HeldDatabase, last map[string]time.Time) {
 	k.tidying.Store(true) // the program that holds them does not rest under it
 	defer k.tidying.Store(false)
+	defer k.working(len(all))()
 	for _, h := range all {
 		if h.Fleet == machineKey {
 			continue
@@ -102,7 +103,7 @@ func (k *Keeper) sweep(ctx context.Context, name string, db io.Closer, rule spec
 		deleted += k.ledgerSwept(ctx, name, db, swept, at, rule)
 	}
 	if deleted > 0 || over {
-		k.compact(ctx, k.compactRule(over), name, db)
+		_, _ = k.compact(ctx, k.compactRule(over), name, db) //nolint:errcheck // it said a failure itself, and the loop goes on (R9)
 	}
 }
 
@@ -126,7 +127,7 @@ func (k *Keeper) sweepDetail(ctx context.Context, name string, db io.Closer, rul
 func (k *Keeper) ledgerSwept(ctx context.Context, name string, db io.Closer, swept []spec.Swept, at time.Time, rule spec.SweepRule) (deleted int64) {
 	for _, s := range swept {
 		deleted += s.Deleted
-		line, err := ledger.SweptLine(k.Host, name, at, s, rule)
+		line, err := ledger.SweptLine(k.Host, name, k.By, at, s, rule)
 		if err == nil {
 			err = k.tell(ctx, name, db, line)
 		}
@@ -176,7 +177,7 @@ func (k *Keeper) sweepMachine(ctx context.Context, all []spec.HeldDatabase, db i
 			steps: trimStep(es)})
 	}
 	if deleted > 0 || over {
-		k.compactMachine(ctx, k.compactRule(over), db)
+		_, _ = k.compact(ctx, k.compactRule(over), machineKey, db) //nolint:errcheck // it said a failure itself, and the loop goes on (R9)
 	}
 }
 

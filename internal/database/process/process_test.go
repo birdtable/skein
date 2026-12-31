@@ -14,6 +14,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/databaseclient"
 	"github.com/birdtable/skein/internal/database/process"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -266,5 +267,36 @@ func TestANameThatIsNoDatabasesIsRefused(t *testing.T) {
 	}
 	if len(o.opened) != 0 {
 		t.Errorf("it opened %v", o.opened)
+	}
+}
+
+// An order of upkeep reaches the upkeep with the database its path names, and
+// one for a name that is no database's does not.
+//
+// What it costs when this fails: a backup is taken of another fleet than the
+// one asked for, or a made-up name reaches the disk.
+func TestAnOrderIsOfTheDatabaseItNames(t *testing.T) {
+	t.Parallel()
+	o := &opener{opened: map[string]int{}}
+	names := make(chan string, 10)
+	c := serve(t, process.Config{Databases: o, Waiting: func() (int, error) { return 0, nil },
+		Upkeep: func(ctx context.Context, name string, db spec.OrderedDatabase, _ spec.DatabaseMessage) spec.DatabaseAnswer {
+			names <- name
+			if _, err := db.Open(ctx); err != nil {
+				return spec.DatabaseAnswer{Refused: spec.RefusalOf(err)}
+			}
+			return spec.DatabaseAnswer{}
+		}})
+	compact := spec.DatabaseMessage{Version: spec.DatabaseMessagesVersion, Name: "Compact"}
+	for _, name := range []string{"fleet-", "acme", "../machine"} {
+		if a, err := c.To(name)(t.Context(), compact); err == nil && a.Refused == nil {
+			t.Errorf("an order for %q was taken", name)
+		}
+	}
+	if a, err := c.To("fleet-acme")(t.Context(), compact); err != nil || a.Refused != nil {
+		t.Fatalf("an order for fleet-acme: %+v, %v", a.Refused, err)
+	}
+	if got := <-names; got != "fleet-acme" || len(names) != 0 || o.opened["fleet-acme"] != 1 || len(o.opened) != 1 {
+		t.Errorf("the upkeep was asked of %q and %d more, and %v were opened, want fleet-acme alone", got, len(names), o.opened)
 	}
 }

@@ -30,10 +30,9 @@ type Agent struct {
 	LedgerRead bool
 	LedgerErr  error
 	Ran, Clean spec.Tri
-	// Held is a person's stop holding it down; Queued is the plan's hold.
-	Held, Queued bool
-	// HasTurn is whether its session's transcript holds a turn yet.
-	HasTurn spec.Tri
+	// Held is a person's stop holding it down. A hold on its start is no
+	// fact of the agent's: observe.ByHold reads it once its pane is read.
+	Held bool
 	// Hook is its session's last hook event (Hooks, HookOf), nil where
 	// none was read.
 	Hook *statecontract.HookReading
@@ -75,20 +74,12 @@ func (a *Agent) Listed(l Listing) {
 	}
 }
 
-// Drift is the branches of Derive a caller asks for. Status and the view ask
-// for the same, so they give one answer, which the same-answer test holds.
-type Drift struct {
-	// AdoptedDown is that an adopted agent stopped unexpectedly is its
-	// person's, exited.
-	AdoptedDown bool
-}
-
 // An Answer is an agent's state, and which of Derive's branches gave it.
 type Answer struct {
 	statecontract.Derived
 	// BoundRuns is no record read and a bound session that may still run,
-	// Several more than one record matching, and AdoptedDown the branch of
-	// Drift's field of that name.
+	// Several more than one record matching, and AdoptedDown an adopted
+	// agent that ended with no clean end: its person's, exited.
 	BoundRuns, Several, AdoptedDown bool
 	// Gone is an unknown agent that ran and runs no more: its one record's
 	// process is gone, or it has no record, and its binding names none that
@@ -166,3 +157,28 @@ type AtQuery struct {
 // from from to to, of sessions, every session when none are given, with why
 // none could be read.
 type HookRows func(ctx context.Context, sessions []string, from, to time.Time) ([]spec.LastHook, error)
+
+// BootGrace is how long a started agent's running pane with no session
+// record reads as starting before it reads as waiting at a dialog.
+const BootGrace = 30 * time.Second
+
+// A Round is when a fleet's last round ended, and how long ago that may be
+// before a pane it read as running is not known to run.
+type Round struct {
+	Ended time.Time
+	Late  time.Duration
+}
+
+// A PaneRow is what an agent's pane is read from: its stored row, and when
+// its fleet's last round ended.
+type PaneRow struct {
+	// Pane is the row's word, nil for none, and Unread why no row was read.
+	Pane   *spec.ShownPane
+	Unread error
+	// Last is the fleet's last round, and LastUnread why it was not read.
+	Last       Round
+	LastUnread error
+	// Now is the moment of the reading, and Grace BootGrace, or a test's own.
+	Now   time.Time
+	Grace time.Duration
+}

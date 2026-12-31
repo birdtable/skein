@@ -16,7 +16,7 @@ import (
 // read, as with the Engine down, leaves the state to the one record its
 // folder matched, the note saying the binding's fields are unread; with no
 // such record it is Unknown.
-func Derive(a observed.Agent, p observed.Project, alive spec.Liveness, d observed.Drift) observed.Answer {
+func Derive(a observed.Agent, p observed.Project, alive spec.Liveness) observed.Answer {
 	var ans observed.Answer
 	switch n := len(a.Records); {
 	case a.BindingErr != nil && n != 1:
@@ -35,7 +35,7 @@ func Derive(a observed.Agent, p observed.Project, alive spec.Liveness, d observe
 		ans.Derived = contract.Derived{State: contract.Unknown, Why: words.RecordsUnread(p.Unreadable)}
 	case n == 1:
 		rd := a.Records[0]
-		f := state.Facts{Record: &rd, Alive: a.Alive, HasTurn: a.HasTurn, EverRan: spec.Yes, Held: a.Held, Queued: a.Queued, Hook: a.Hook}
+		f := state.Facts{Record: &rd, Alive: a.Alive, EverRan: spec.Yes, Held: a.Held, Hook: a.Hook}
 		if a.Alive == spec.No && a.LedgerRead {
 			// The record outlived its process and says nothing now: the
 			// ledger does, as it does for an agent with no record, so a
@@ -58,7 +58,7 @@ func Derive(a observed.Agent, p observed.Project, alive spec.Liveness, d observe
 	default:
 		ans = noRecord(a)
 	}
-	if d.AdoptedDown && ans.State == contract.StoppedUnexpectedly && a.Binding != nil && a.Binding.Source == state.SourceAdopt {
+	if ans.State == contract.StoppedUnexpectedly && a.Binding != nil && a.Binding.Source == state.SourceAdopt {
 		// Its person ended it, or it ended where they ran it: either way
 		// it is theirs, and the surface says so in the plan's words.
 		ans.Derived = contract.Derived{State: contract.Exited}
@@ -77,7 +77,7 @@ func noRecord(a observed.Agent) observed.Answer {
 	if a.Binding != nil {
 		ever = spec.Yes
 	}
-	f := state.Facts{EverRan: ever, Held: a.Held, Queued: a.Queued}
+	f := state.Facts{EverRan: ever, Held: a.Held}
 	if a.LedgerRead {
 		switch {
 		case a.Ran == spec.Yes:

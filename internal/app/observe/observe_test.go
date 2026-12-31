@@ -1,6 +1,7 @@
 package observe_test
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -12,13 +13,16 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	runclaude "github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
+	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/observe"
 	observed "github.com/birdtable/skein/internal/app/observe/contract"
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/heldfake"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/readtest"
 	"github.com/birdtable/skein/internal/view/read"
@@ -46,10 +50,6 @@ func init() { //nolint:gochecknoinits // registry: wired once, as cmd/skein wire
 	spec.RegisterSessionFiles(runclaude.SessionFiles{})
 }
 
-// statusDrift is what status asks of Derive (statusread.StatusDrift);
-// internal/cli/cmd's own same-answer test runs the command.
-var statusDrift = observed.Drift{AdoptedDown: true} //nolint:gochecknoglobals // a fixed value the tests read
-
 type answer struct {
 	state contract.State
 	why   string
@@ -66,11 +66,36 @@ type situation struct {
 	// pid and source make a binding, none for pid 0.
 	pid    int
 	source string
-	// ledger is the actions the run ledger holds, in order.
+	// ledger is the actions the run ledger holds, in order, each for reason,
+	// "made up" for "".
 	ledger []string
-	want   answer
+	reason string
+	// held is why skein-engine holds its start on this machine, "" for no hold.
+	held string
+	// transcript is its session's transcript, "" for none.
+	transcript string
+	want       answer
 	// note is what is said beside the state, "" for nothing.
 	note string
+	// ago is how long ago the ledger's first line was, an hour for 0.
+	ago time.Duration
+	// pane is what the fleet's last round heard of its pane in the run the
+	// ledger's first line began, nil for none, and rowsDown why no row was read.
+	pane     *observe.Pane
+	rowsDown error
+	// untrusted is the root of its folder that no home trusts.
+	untrusted string
+}
+
+// begun is when the ledger's first line was written.
+func (s situation) begun() time.Time { return readtest.Now.Add(-cmp.Or(s.ago, time.Hour)) }
+
+// row is the subject's row as the round of s left it.
+func (s situation) row() *spec.ShownPane {
+	if s.pane == nil {
+		return nil
+	}
+	return observe.ShownPane(s.pane.Hold, s.pane.Err, s.begun())
 }
 
 func record(pid int, status string) string {
@@ -99,6 +124,7 @@ func TestStatusAndTheViewAgree(t *testing.T) { //nolint:paralleltest // serial: 
 			want: answer{contract.Exited, ""}},
 		{name: "dead record, its run never closed",
 			files: map[string]string{"4999.json": record(deadPID, "busy")}, ledger: []string{ledger.Started},
+			pane: &observe.Pane{Hold: spec.Holding{Is: spec.HoldGone, Exit: new(1)}},
 			want: answer{contract.StoppedUnexpectedly, ""}},
 		{name: "bound with no record, running",
 			pid:  livePID,
@@ -122,41 +148,9 @@ func TestStatusAndTheViewAgree(t *testing.T) { //nolint:paralleltest // serial: 
 			want:  answer{contract.Unknown, "1 session record here could not be read, and may be this agent's"}},
 	} {
 		t.Run(s.name, func(t *testing.T) {
-			cfg := readtest.Config(t)
-			d := paths.Dirs{State: cfg.Dirs.State}
-			sessions := filepath.Join(cfg.ClaudeDir, "sessions")
-			for name, body := range s.files {
-				if err := os.WriteFile(filepath.Join(sessions, name), []byte(body), 0o600); err != nil {
-					t.Fatal(err)
-				}
-			}
-			table := readtest.Table()
-			for _, pid := range []int{livePID, otherPID} {
-				table[pid] = proc.Proc{PID: pid, PPID: 1, Name: "claude", Start: started}
-			}
-			cfg.Procs = func() (proc.Table, error) { return table, nil }
-			if s.pid != 0 {
-				pid := s.pid
-				if err := bound.Write(t.Context(), d, bound.Binding{Schema: 1, Project: "acme", Agent: subject, SessionID: session, Cwd: folder, PID: &pid, PIDStart: started, Source: s.source}); err != nil {
-					t.Fatal(err)
-				}
-			}
-			for i, action := range s.ledger {
-				l := ledger.Line{Schema: 1, At: readtest.Now.Add(time.Duration(i-60) * time.Minute), Project: "acme", Agent: subject, Action: action, Reason: "made up"}
-				if err := ledger.Append(d, l); err != nil {
-					t.Fatal(err)
-				}
-			}
-			alive := func(pid int, start string) spec.Tri {
-				if table.Alive(pid, start) {
-					return spec.Yes
-				}
-				return spec.No
-			}
-			status := statusSays(t, d, sessions, alive)
-			view, notes := viewSays(t, cfg)
-			if status != s.want {
-				t.Errorf("status says %+v, want %+v", status, s.want)
+			status, view, notes := s.said(t)
+			if got := (answer{status.State, status.Why}); got != s.want {
+				t.Errorf("status says %+v, want %+v", got, s.want)
 			}
 			if view != s.want {
 				t.Errorf("the view says %+v, want %+v", view, s.want)
@@ -168,9 +162,85 @@ func TestStatusAndTheViewAgree(t *testing.T) { //nolint:paralleltest // serial: 
 	}
 }
 
-// statusSays gathers the subject as status's report does and derives it
-// with status's drift.
-func statusSays(t *testing.T, d paths.Dirs, sessions string, alive spec.Liveness) answer {
+// said is what status and the view say of the subject on a machine that holds
+// s, and the view's notes.
+func (s situation) said(t *testing.T) (status contract.Derived, view answer, notes []string) {
+	t.Helper()
+	cfg := readtest.Config(t)
+	d := paths.Dirs{State: cfg.Dirs.State}
+	sessions := filepath.Join(cfg.ClaudeDir, "sessions")
+	for name, body := range s.files {
+		if err := os.WriteFile(filepath.Join(sessions, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	table := readtest.Table()
+	for _, pid := range []int{livePID, otherPID} {
+		table[pid] = proc.Proc{PID: pid, PPID: 1, Name: "claude", Start: started}
+	}
+	cfg.Procs = func() (proc.Table, error) { return table, nil }
+	if s.pid != 0 {
+		pid := s.pid
+		if err := bound.Write(t.Context(), d, bound.Binding{Schema: 1, Project: "acme", Agent: subject, SessionID: session, Cwd: folder, PID: &pid, PIDStart: started, Source: s.source}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, action := range s.ledger {
+		l := ledger.Line{Schema: 1, At: s.begun().Add(time.Duration(i) * time.Minute), Project: "acme", Agent: subject, Action: action, Reason: cmp.Or(s.reason, "made up")}
+		if err := ledger.Append(d, l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	alive := func(pid int, start string) spec.Tri {
+		if table.Alive(pid, start) {
+			return spec.Yes
+		}
+		return spec.No
+	}
+	if s.transcript != "" {
+		dir := readtest.Transcripts(cfg.ClaudeDir, subject)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, session+".jsonl"), []byte(s.transcript), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg.HeldStarts = s.heldStarts(t).HeldStarts
+	cfg.Untrusted = func(context.Context, string) string { return s.untrusted }
+	cfg.Shown = func(ctx context.Context, project string) ([]spec.AgentShown, error) {
+		if s.rowsDown != nil {
+			return nil, s.rowsDown
+		}
+		return readtest.Paned(subject, s.row())(ctx, project)
+	}
+	view, notes = viewSays(t, cfg)
+	return s.statusSays(t, d, sessions, alive), view, notes
+}
+
+// heldStarts is skein-engine's held starts of s, asked as the app asks them.
+func (s situation) heldStarts(t *testing.T) engineHolds {
+	t.Helper()
+	q := &heldfake.Queue{}
+	if s.held != "" {
+		if err := q.HoldStart(t.Context(), spec.HostQueued{Project: "acme", Machine: agentrows.Machine(), Agent: subject, Reason: s.held}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return engineHolds{q}
+}
+
+type engineHolds struct{ q *heldfake.Queue }
+
+func (e engineHolds) open(string) spec.EngineHostQueue { return e.q }
+
+func (e engineHolds) HeldStarts(ctx context.Context, project string) ([]spec.HostQueued, error) {
+	return e.q.HeldStarts(ctx, project, agentrows.Machine())
+}
+
+// statusSays gathers the subject as status's report does, derives it, and
+// takes its pane from its row and then the hold on its start as status does.
+func (s situation) statusSays(t *testing.T, d paths.Dirs, sessions string, alive spec.Liveness) contract.Derived {
 	t.Helper()
 	reads, err := runclaude.Records{Dir: sessions}.Sessions(context.Background())
 	if err != nil {
@@ -180,15 +250,30 @@ func statusSays(t *testing.T, d paths.Dirs, sessions string, alive spec.Liveness
 	lines, _, ledgerErr := ledger.Read(d, "acme")
 	p := observe.Match(reads, cands).Living(func(rd spec.SessionRead) spec.Tri { return observe.Alive(rd, alive) })
 	mine := p.Found[subject]
-	in := observed.Agent{Binding: cands[0].Binding, BindingErr: unbound[subject], Records: mine, LedgerRead: ledgerErr == nil}
+	in := observed.Agent{Binding: cands[0].Binding, BindingErr: unbound[subject], Records: mine, LedgerRead: ledgerErr == nil,
+		Untrusted: func() string { return s.untrusted }}
 	if in.LedgerRead {
 		in.Ran, in.Clean = ledger.Ended(lines, subject)
 	}
 	if len(mine) == 1 {
 		in.Alive = observe.Alive(mine[0], alive)
 	}
-	ans := observe.Derive(in, p, alive, statusDrift)
-	return answer{ans.State, ans.Why}
+	ans := observe.Derive(in, p, alive)
+	var from time.Time
+	if ans.Unended {
+		from = spec.LedgerLastStart(lines, subject)
+	}
+	got := observe.ByPane(ans.Derived, from, func() observed.PaneRow {
+		last, err := readtest.LastRound(nil)
+		return observed.PaneRow{Pane: s.row(), Unread: s.rowsDown, Last: last, LastUnread: err, Now: readtest.Now, Grace: observed.BootGrace}
+	})
+	said := string(got.State)
+	statusread.ReadHeld(t.Context(), true, s.heldStarts(t).open, d.State, "acme").Mark(subject, ans.Gone, &said, &got.Why, &got.Note)
+	observe.MarkQueued(d, "acme", []string{subject}, func(name *string) (string, bool, *string, *string, *string) {
+		return *name, ans.Gone, &said, &got.Why, &got.Note
+	})
+	got.State = contract.State(said)
+	return got
 }
 
 // viewSays is the subject's state and reason in the view's live snapshot,

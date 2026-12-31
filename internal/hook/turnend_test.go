@@ -49,7 +49,7 @@ func TestATurnThatEndsWithNoEngineReadsIdleOnceTakenIn(t *testing.T) { //nolint:
 		}); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if d, ok := state.HookSays(last, spec.Yes); !ok || d.State != state.Idle {
+		if d, ok := state.HookSays(last); !ok || d.State != state.Idle {
 			t.Errorf("%s: the session reads %q from its %s, want idle", name, d.State, last.Kind)
 		}
 		if n, _, err := unsent.Waiting(x.d.Dirs.State); n != 0 || err != nil {

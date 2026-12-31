@@ -26,6 +26,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/observe"
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
 
 	"github.com/birdtable/skein/internal/app/projectscope"
 	"github.com/birdtable/skein/internal/app/rostertree"
@@ -237,10 +238,44 @@ func Config(t testing.TB) read.Config {
 		Git:          Git,
 		Machine:      Machine,
 		Phase:        Phase,
+		Shown:        Shown,
+		LastRound:    LastRound,
 		ProcTTL:      time.Second,
 		GitTTL:       time.Second,
 		HomeGitTTL:   time.Second,
 	}
+}
+
+// LastRound is the made-up fleets' last round, half a minute ago.
+func LastRound(*formation.Formation) (observed.Round, error) {
+	return observed.Round{Ended: Now.Add(-30 * time.Second), Late: 2 * time.Minute}, nil
+}
+
+// Paned is Shown with agent's pane in its row.
+func Paned(agent string, pane *spec.ShownPane) func(context.Context, string) ([]spec.AgentShown, error) {
+	return func(ctx context.Context, project string) ([]spec.AgentShown, error) {
+		rows, err := Shown(ctx, project)
+		for i := range rows {
+			if rows[i].Agent == agent {
+				rows[i].Pane = pane
+				return rows, err
+			}
+		}
+		return append(rows, spec.AgentShown{Agent: agent, Pane: pane}), err
+	}
+}
+
+// Shown is the made-up machine's rows of its agents: the contexts acme's
+// transcripts hold, as a round of its fleet reads them.
+func Shown(_ context.Context, project string) ([]spec.AgentShown, error) {
+	if project != "acme" {
+		return nil, nil
+	}
+	return []spec.AgentShown{
+		{Agent: "hub", Context: &spec.ShownContext{Used: new(161408), Limit: 400_000}},
+		{Agent: "shop-lead", Context: &spec.ShownContext{Used: new(31106), Limit: 300_000}},
+		{Agent: "builder-2", Context: &spec.ShownContext{Used: new(26009), Limit: 200_000}},
+	}, nil
 }
 
 // Exists is whether path is there: the fixtures must be, or a test reads

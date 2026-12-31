@@ -41,7 +41,7 @@ func TestTheShownStateSaysSinceWhenAndDoesNotAge(t *testing.T) {
 				a.Hook = &hook
 			}
 			p := observed.Project{Found: map[string][]spec.SessionRead{"a1": a.Records}}
-			d := observe.Derive(a, p, func(int, string) spec.Tri { return spec.Yes }, observed.Drift{}).Derived
+			d := observe.Derive(a, p, func(int, string) spec.Tri { return spec.Yes }).Derived
 			return shownState(d, a)
 		}
 		first := read(now)

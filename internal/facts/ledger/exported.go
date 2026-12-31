@@ -23,7 +23,8 @@ func ExportedReason(e spec.EngineExported, err error) string {
 }
 
 // ExportedLine is machine's line, with no place on its chain yet, that says
-// what an export of project's database wrote at at, or why it did not.
-func ExportedLine(machine, project string, at time.Time, e spec.EngineExported, err error) ([]byte, error) {
-	return engineLine(machine, project, at, Exported, ExportedReason(e, err))
+// what an export of project's database by the program by, the Engine for "",
+// wrote at at, or why it did not.
+func ExportedLine(machine, project, by string, at time.Time, e spec.EngineExported, err error) ([]byte, error) {
+	return programLine(machine, project, by, at, Exported, ExportedReason(e, err))
 }

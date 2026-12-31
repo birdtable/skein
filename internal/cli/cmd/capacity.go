@@ -5,16 +5,21 @@ package cmd
 // one model, read.Reader.Capacity, and two ways to show it.
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/birdtable/skein/internal/app/observe"
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	"github.com/birdtable/skein/internal/app/projectscope"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/app/rostertree"
+	"github.com/birdtable/skein/internal/app/statusread"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/view/read"
@@ -25,9 +30,18 @@ import (
 var capacityConfig = machineReaderConfig //nolint:gochecknoglobals // the seam the tests swap for their made-up machine
 
 // machineReaderConfig is the reader over this machine, under d: the reader's
-// defaults, with machine.toml's readers, the machine file's, handed in.
+// defaults, with machine.toml's readers, the machine file's, the agents' rows
+// in skein-engine, the starts it holds and the last round's end handed in.
 func machineReaderConfig(d paths.Dirs) (read.Config, error) {
-	return read.Default(d, read.MachineFiles{Path: machine.ConfigPath, Read: rostertree.ReadMachineView})
+	cfg, err := read.Default(d, read.MachineFiles{Path: machine.ConfigPath, Read: rostertree.ReadMachineView})
+	if err == nil && EngineShown != nil {
+		cfg.Shown = EngineShown(d.State).AgentsShown
+	}
+	cfg.HeldStarts = func(ctx context.Context, project string) ([]spec.HostQueued, error) {
+		return statusread.HeldStarts(ctx, Engine.List, EngineHostQueue, d.State, project)
+	}
+	cfg.LastRound = func(f *roster.Formation) (observed.Round, error) { return lastRoundOf(d, f) }
+	return cfg, err
 }
 
 // CapacityPlan prints the plan for one machine.toml profile over the

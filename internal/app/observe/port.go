@@ -26,8 +26,13 @@ func (Port) Match(reads []spec.SessionRead, cands []contract.Candidate) observed
 }
 
 // Derive is the package's Derive.
-func (Port) Derive(a observed.Agent, p observed.Project, alive spec.Liveness, d observed.Drift) observed.Answer {
-	return Derive(a, p, alive, d)
+func (Port) Derive(a observed.Agent, p observed.Project, alive spec.Liveness) observed.Answer {
+	return Derive(a, p, alive)
+}
+
+// ByPane is the package's ByPane.
+func (Port) ByPane(d contract.Derived, started time.Time, row func() observed.PaneRow) contract.Derived {
+	return ByPane(d, started, row)
 }
 
 // Others is the package's Others.
@@ -53,5 +58,7 @@ func (Port) RowHooksAt(ctx context.Context, rows observed.HookRows, q observed.A
 	return RowHooksAt(ctx, rows, q)
 }
 
-// QueuedWhy is the package's QueuedWhy.
-func (Port) QueuedWhy(reason string) string { return QueuedWhy(reason) }
+// ByHold is the package's ByHold.
+func (Port) ByHold(d contract.Derived, gone bool, held func() (reason string, ok bool)) contract.Derived {
+	return ByHold(d, gone, held)
+}

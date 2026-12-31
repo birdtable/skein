@@ -23,14 +23,10 @@ type Facts struct {
 	Alive spec.Tri
 	// LauncherLive is a launcher entry for the agent with a live process.
 	LauncherLive spec.Tri
-	// HasTurn is whether the session's transcript holds a turn yet.
-	HasTurn spec.Tri
 	// StanddownSent is the stand-down command in the transcript.
 	StanddownSent spec.Tri
 	// EndedClean is whether the transcript ends with a clean stand-down.
 	EndedClean spec.Tri
-	// Queued is the plan holding the agent back for a guardrail.
-	Queued bool
 	// Held is a person's stop holding the agent down (the holds table).
 	Held bool
 	// DoneLogged is a throwaway's stand-down in the reconcile's log.
@@ -124,8 +120,6 @@ func derive(f Facts) contract.Derived {
 		return contract.Derived{State: contract.Starting}
 	case f.Held:
 		return contract.Derived{State: contract.Held}
-	case f.Queued:
-		return contract.Derived{State: contract.Queued}
 	}
 	if f.Untrusted != "" && f.EverRan != spec.No && f.EndedClean != spec.Yes {
 		return contract.Derived{State: contract.WaitingOnYou, Note: NeedTrust + ": " + f.Untrusted}
@@ -157,7 +151,7 @@ func background(r spec.Session, f Facts) (contract.Derived, bool) {
 		// A session started with no prompt is blocked on its first one
 		// ("idle — send a prompt to start"): that is an idle agent with
 		// nothing to do yet, never one waiting on a person.
-		if f.HasTurn == spec.No || strings.Contains(r.WaitingFor, NoPromptYet) {
+		if strings.Contains(r.WaitingFor, NoPromptYet) {
 			return contract.Derived{State: contract.Idle, Note: NoPrompt}, true
 		}
 		return contract.Derived{State: contract.WaitingOnYou, Note: r.WaitingFor}, true
@@ -182,9 +176,6 @@ func live(r spec.Session, f Facts) contract.Derived {
 	case spec.StatusWaiting:
 		return contract.Derived{State: contract.WaitingOnYou, Note: r.WaitingFor}
 	case spec.StatusIdle:
-		if f.HasTurn == spec.No {
-			return contract.Derived{State: contract.Starting}
-		}
 		return contract.Derived{State: contract.Idle}
 	case "":
 		if r.BgState == BgWorking {

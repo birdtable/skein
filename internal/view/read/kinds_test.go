@@ -47,6 +47,7 @@ func TestTheViewReadsAKindsModelAndContext(t *testing.T) {
 	cfg.Projects = func() ([]projectscope.Project, error) {
 		return []projectscope.Project{{Name: "acme", File: file, Status: projectscope.OK, Formation: f}}, nil
 	}
+	cfg.Shown = nil // the limits are this roster's, not the made-up rows'
 	s, err := read.New(cfg).Snapshot(context.Background(), "acme", time.Time{})
 	if err != nil {
 		t.Fatal(err)

@@ -18,6 +18,9 @@ type engine struct {
 	mu   sync.Mutex
 	open int
 	away time.Time // since when none of its connections is open
+	// settled are the databases whose settings it last said are right
+	// (spec.DatabaseSettled), and none while it is away.
+	settled map[string]bool
 }
 
 type connectionKey struct{}
@@ -39,6 +42,7 @@ func (e *engine) wrote(ctx context.Context) {
 		defer e.mu.Unlock()
 		if e.open--; e.open == 0 {
 			e.away = time.Now().UTC()
+			e.settled = nil
 		}
 	}
 }

@@ -38,15 +38,15 @@ func contextsRoute(mux *http.ServeMux) {
 			refused(w, err)
 			return
 		}
-		answer(w, http.StatusOK, spec.EngineContextRows{Contract: spec.DoorVersion, Contexts: contextsOf(r.Context(), rd, m)})
+		answer(w, http.StatusOK, spec.EngineContextRows{Contract: spec.DoorVersion, Contexts: ContextsOf(r.Context(), rd, m)})
 	})
 }
 
-// contextsOf is m's agents' contexts through rd, in m's order, within
+// ContextsOf is m's agents' contexts through rd, in m's order, within
 // contextsWithin. An agent whose transcript is not read by then is unread,
 // saying so, and costs no other agent its own. A read can't be ended: one
 // left behind ends by itself, and begins no other.
-func contextsOf(ctx context.Context, rd spec.TranscriptReader, m spec.ContextsAsk) []spec.ContextReading {
+func ContextsOf(ctx context.Context, rd spec.TranscriptReader, m spec.ContextsAsk) []spec.ContextReading {
 	within := contextsWithin
 	ctx, cancel := context.WithTimeout(ctx, within)
 	defer cancel()

@@ -10,7 +10,9 @@ package store
 // reads them in and builds the copy's tables and keys. A primary key's
 // index is built in memory and can't be spilled: copied into a database
 // attached to the one it copies, it took that database's bound, and a
-// machine's database of 3.2 million events ran out of its 128 MiB.
+// machine's database of 3.2 million events ran out of its 128 MiB. One copy
+// is made at a time, whichever database and whoever asked (copyTurn), so
+// copyShare is the most that upkeep takes beside the databases.
 
 import (
 	"context"
@@ -36,16 +38,40 @@ func copyShare() spec.DatabaseShare {
 	return spec.DatabaseShare{Threads: 2, Memory: 1 << 30}
 }
 
+// copying holds the one copy under way in this process, of whichever
+// database. A part file found under its name is so one a stopped process left.
+var copying = make(chan struct{}, 1) //nolint:gochecknoglobals // one copy of one database at a time, whichever database
+
+// copyTurn waits until no other copy is made, or ctx ends, and answers what
+// gives the turn back. The caller holds nothing another copy or a close
+// waits for.
+func copyTurn(ctx context.Context) (func(), error) {
+	select {
+	case copying <- struct{}{}:
+		return func() { <-copying }, nil
+	case <-ctx.Done():
+		return nil, fmt.Errorf("wait for another backup or compaction to end: %w", ctx.Err())
+	}
+}
+
 // exportSuffix names the folder, after the copy's file, that the database
 // is written to on its way into the copy.
 const exportSuffix = ".export"
 
+// exportRows is the rows of one Parquet row group an export writes, one
+// vector of DuckDB's. Each thread holds the group it writes whole, and in
+// the rows' order more than one waits: at the 122,880 rows Parquet takes
+// when unsaid, a table of 512-byte rows ran a database out of 96 MiB. At
+// 2,048 one of 4 KiB rows fits it; one of 8 KiB rows still ran out of 118.
+const exportRows = 2048
+
 // exportDatabase writes what tx's snapshot of its database holds, its
 // tables, sequences and keys, to the folder dir as Parquet, in what the
-// database's own bound gives it.
+// database's own bound gives it. The rows keep their order, which reads that
+// settle a tie by rowid need (factpast.go), so PRESERVE_ORDER stays on.
 func exportDatabase(ctx context.Context, tx *sql.Tx, dir string) error {
 	// EXPORT takes no bound value: the path is quoted as a string literal.
-	if _, err := tx.ExecContext(ctx, "EXPORT DATABASE '"+strings.ReplaceAll(dir, "'", "''")+"' (FORMAT parquet)"); err != nil {
+	if _, err := tx.ExecContext(ctx, "EXPORT DATABASE '"+strings.ReplaceAll(dir, "'", "''")+"' (FORMAT parquet, ROW_GROUP_SIZE "+strconv.Itoa(exportRows)+")"); err != nil {
 		return fmt.Errorf("write the database out to %s: %w", dir, err)
 	}
 	return nil

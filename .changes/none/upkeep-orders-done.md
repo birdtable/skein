@@ -1,0 +1,1 @@
+skein-database backs a database up and compacts it when a person orders it, and nothing starts it yet; a compaction the Engine runs waits until no write waits, which no one running skein would notice.

@@ -16,7 +16,6 @@ import (
 
 	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	api "github.com/birdtable/skein/internal/app/query/shape"
-	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
 	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -43,11 +42,13 @@ type project struct {
 	matched observed.Project
 	// hooks are each matched session's last hook event, and hooksErr why
 	// none could be read: then the list and the records decide.
-	hooks    map[string]*contract.HookReading
-	hooksErr error
-	past     pastHooks // a past moment's, read once for every agent
-	msgs     []message // joined, oldest first
-	since    time.Time // transcripts last written before this are not read
+	hooks      map[string]*contract.HookReading
+	hooksErr   error
+	past       pastHooks  // a past moment's, read once for every agent
+	shown      shownRows  // the agents' rows, read once for every agent
+	heldStarts heldStarts // the starts skein-engine holds, read once for every agent
+	msgs       []message  // joined, oldest first
+	since      time.Time  // transcripts last written before this are not read
 	// rows is whether the view reads the hook events: skein-engine's rows,
 	// as the binary wires them.
 	rows bool
@@ -388,34 +389,32 @@ func (p *project) pickCurrent(ag *agent) {
 
 // derive is the agent's state now, by the Observer's Derive's order as far as skein reads it:
 // the record and the process table, then the transcripts and the binding
-// for an agent that never ran (the Observer's Derive), with the hold's own
-// words over a held or a queued one.
+// for an agent that never ran (the Observer's Derive), then its pane, then
+// the hold on its next start, as status takes them.
 func (p *project) derive(ag *agent) contract.Derived {
-	in := observed.Agent{Binding: ag.binding, BindingErr: ag.bindErr, Records: ag.records, Alive: ag.alive, HasTurn: spec.Unread,
+	in := observed.Agent{Binding: ag.binding, BindingErr: ag.bindErr, Records: ag.records, Alive: ag.alive,
 		Hook: p.w.r.cfg.Observe.HookOf(p.hooks, ag.records)}
 	in.LedgerRead, in.LedgerErr = p.ledgerErr == nil, p.ledgerErr
 	in.Ran, in.Clean = p.ended(ag)
-	_, in.Queued = p.holding(ag)
 	_, in.Held = p.stops[ag.a.Name]
-	if ag.current != nil {
-		in.HasTurn = spec.No
-		for _, m := range ag.current.Minutes {
-			if m.Turns > 0 {
-				in.HasTurn = spec.Yes
-				break
-			}
-		}
-	}
 	in.Listed(observed.Listing{Sessions: ag.listed, Err: ag.filesErr,
 		Shared: slices.ContainsFunc(p.agents, func(o *agent) bool { return o != ag && o.dir != "" && o.dir == ag.dir })})
 	if p.w.r.cfg.Untrusted != nil {
 		in.Untrusted = func() string { return p.w.r.untrusted(p.w.ctx, ag.dir) }
 	}
-	ans := p.w.r.cfg.Observe.Derive(in, p.matched, p.w.runs, observed.Drift{AdoptedDown: true})
+	ans := p.w.r.cfg.Observe.Derive(in, p.matched, p.w.runs)
 	if ans.AdoptedDown {
 		ans.Note = plan.AdoptedDown // its person's to end, in status's words
 	}
-	return p.held(ag, ans.Derived)
+	var started time.Time
+	if ans.Unended {
+		started = spec.LedgerLastStart(p.ledger, ag.a.Name)
+	}
+	d := p.w.r.cfg.Observe.ByPane(ans.Derived, started, func() observed.PaneRow { return p.paneRow(ag.a.Name) })
+	return p.held(ag, p.w.r.cfg.Observe.ByHold(d, ans.Gone, func() (string, bool) {
+		h, ok := p.holdOn(ag.a.Name)
+		return h.reason, ok
+	}))
 }
 
 // readStops is the project's stop holds, none when it holds none, and
@@ -437,33 +436,8 @@ func readStops(d paths.Dirs, project string) (map[string]plan.Stop, map[string]t
 	return holds, asleep, err
 }
 
-// holding is the ledger's hold on ag that still stands
-// (spec.LedgerHoldingAt), as the last plan logged it; none when the ledger
-// could not be read.
-func (p *project) holding(ag *agent) (spec.LedgerLine, bool) {
-	if p.ledgerErr != nil {
-		return spec.LedgerLine{}, false
-	}
-	if i, ok := spec.LedgerHoldingAt(p.ledger, ag.a.Name); ok {
-		return p.ledger[i], true
-	}
-	return spec.LedgerLine{}, false
-}
-
-// heldSince is when the hold on ag began (spec.LedgerHeldSince); none when the
-// ledger could not be read.
-func (p *project) heldSince(ag *agent) (time.Time, bool) {
-	if p.ledgerErr != nil {
-		return time.Time{}, false
-	}
-	return spec.LedgerHeldSince(p.ledger, ag.a.Name)
-}
-
-// held says why a held agent is down, and why a queued one waits, in the
-// plan's own words. An account's limit reads "queued until 14:40:
-// account-1 is at 100% of its 5-hour limit": the agent says what holds it,
-// and Needs you does not, since no one can lift a limit before its reset
-// (contract.NeedFor).
+// held says why an agent a person's stop holds is down, and that one asked to
+// stand down has not read it yet.
 func (p *project) held(ag *agent, d contract.Derived) contract.Derived {
 	if at, ok := p.asleep[ag.a.Name]; ok && d.State == contract.Idle {
 		// asked to stand down and still at its prompt: the hook has read
@@ -473,37 +447,8 @@ func (p *project) held(ag *agent, d contract.Derived) contract.Derived {
 	}
 	if h, ok := p.stops[ag.a.Name]; ok && d.State == contract.Held {
 		d.Why = fmt.Sprintf("stopped with skein %s; skein agent start %s or skein fleet start brings it back", names.FromVerb(h.By), ag.a.Name)
-		return d
-	}
-	l, ok := p.holding(ag)
-	if d.State != contract.Queued || !ok {
-		return d
-	}
-	if why := p.w.r.cfg.Observe.QueuedWhy(l.Reason); why != "" {
-		d.Why = why
 	}
 	return d
-}
-
-// heldByLimit is whether an account's limit is what holds ag back.
-func (p *project) heldByLimit(ag *agent) bool {
-	l, ok := p.holding(ag)
-	return ok && strings.HasPrefix(l.Reason, guardcontract.LimitMark)
-}
-
-// heldBy is the name of the guard whose refusal holds the named agent's
-// start, read from the hold's reason in the ledger, "" when none holds it
-// or the words are no guard's.
-func (p *project) heldBy(name string) string {
-	ag := p.byName[name]
-	if ag == nil {
-		return ""
-	}
-	l, ok := p.holding(ag)
-	if !ok {
-		return ""
-	}
-	return guardcontract.HoldGuard(l.Reason)
 }
 
 // ended is what the ledger says of ag's last session: both unread when the
