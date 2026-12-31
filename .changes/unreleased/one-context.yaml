@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: the app and `skein agent` say one figure for how full an agent's context is. The app takes it from what skein keeps of the agent, as the last round read it, and no longer counts it from the transcripts itself.
+time: 2026-12-31T06:51:21Z
