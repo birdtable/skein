@@ -20,8 +20,15 @@ func WriteProgram(t testing.TB, path string, body []byte, mode os.FileMode) {
 	}
 }
 
+// Program is WriteProgram for a program this account alone runs, so a test
+// that copies one names no mode.
+func Program(t testing.TB, path string, body []byte) {
+	t.Helper()
+	WriteProgram(t, path, body, os.FileMode(0o700))
+}
+
 // Script writes body to path, where nothing is yet, as a shell script this account
-// can run, through WriteProgram. Its first line names the sh PATH finds, so a test
+// can run, through Program. Its first line names the sh PATH finds, so a test
 // writes no system's path to a shell and no mode.
 func Script(t testing.TB, path, body string) {
 	t.Helper()
@@ -29,5 +36,5 @@ func Script(t testing.TB, path, body string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	WriteProgram(t, path, []byte("#!"+sh+"\n"+body), os.FileMode(0o700))
+	Program(t, path, []byte("#!"+sh+"\n"+body))
 }

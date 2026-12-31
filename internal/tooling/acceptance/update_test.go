@@ -1,4 +1,4 @@
-//go:build cgo
+//go:build cgo && update
 
 package acceptance
 
@@ -6,18 +6,26 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	filewrite "github.com/birdtable/go-files/write"
+	gp "github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/adapters/databaseclient"
+	"github.com/birdtable/skein/internal/adapters/dirs"
+	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
@@ -25,40 +33,46 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// hunted is whether this run is the flake-hunt workflow on a computer GitHub
-// hosts, read before TestMain takes the run's variables away.
-var hunted = os.Getenv("RUNNER_ENVIRONMENT") == "github-hosted" && os.Getenv("GITHUB_WORKFLOW") == "flake-hunt" //nolint:gochecknoglobals // read once, before any test
-
 // summary is the file a hosted job shows on its page, read before TestMain
-// takes the run's variables away: a passed hunt prints no test's log.
+// takes the run's variables away: a passed run prints no test's log.
 var summary = os.Getenv("GITHUB_STEP_SUMMARY") //nolint:gochecknoglobals // read once, before any test
 
-// A person on the release before replaces both programs with this tree's and
-// restarts the Engine, with three agents running, one paused and a note held
-// for a stopped one, goes back as our notes say, and updates again. What the fleet holds is read
+// A person on the release before replaces its programs in place with this
+// tree's and restarts the Engine, with three agents running, one paused and a
+// note held for a stopped one. The first try fails, its skein-database half a
+// file, so the programs kept beside the new ones go back. Then the update, one
+// more to the release after it while skein-database runs, back as our notes
+// say, and the update again. Each tool call is the command the session was
+// launched with, never one of a later release. What the fleet holds is read
 // through the installed programs or off the files, never through this tree's
 // client: the Engine of the release before speaks another door.
+//
+// It fetches and builds the release before, so it is built with the tag update
+// alone: ci-update runs it, on each system, in every drain.
+//
+// Run elevated, as a hosted Windows runner runs everything, every command of
+// skein refuses (R6), so it holds there what needs none: replacedAlone.
 //
 // What it costs when this fails: an update by our own notes starts an agent
 // twice or loses it, drops a pause or a held note, refuses the tool calls of a
 // session that was running, or reports a version fault that stays.
 func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 	t.Parallel()
-	if !hunted {
-		t.Skip("it fetches and builds the release before, so it runs only in the flake-hunt workflow") //nolint:forbidigo // tests.admission.5: needs the network and minutes of build
+	if proc.Elevated() {
+		replacedAlone(t)
+		return
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 12*time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), 9*time.Minute) // under the 10 the check has
 	defer cancel()
 
-	release, old, next := bothReleases(ctx, t)
-	installed := testkit.ShortDir(t)
-	replace := func(from string) { replacePrograms(t, from, installed) }
-	replace(old)
+	release, old, next, later := releases(ctx, t)
+	installed := &programs{dir: testkit.ShortDir(t)}
+	installed.put(t, old.dir)
 
 	dir, env := doorMachine(t)
 	env[clitest.VarRun] = testkit.ShortDir(t)
 	enginetest.MachineOfItsOwn(t, env)
-	skein := filepath.Join(installed, "skein")
+	skein := installed.at("skein")
 	person := func(args ...string) clitest.Result {
 		t.Helper()
 		r := clitest.RunAt(t, skein, dir, env, args...)
@@ -73,23 +87,11 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 	}
 
 	// under the release before
-	writtenFleet(t, dir, "tidy", "me/tidy")
-	roster := filepath.Join(dir, "skein.toml")
-	b, err := os.ReadFile(roster)
-	if err != nil {
-		t.Fatal(err)
-	}
-	more := strings.Replace(string(b), "cap      = 1\n", "cap      = 5\n", 1)
-	for _, n := range []string{"2", "3", "4", "5"} {
-		more += `builder-` + n + ` = { kind = "builder", repo = "me/tidy" }` + "\n"
-	}
-	if err := os.WriteFile(roster, []byte(more), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	agents := []string{"builder-1", "builder-2", "builder-3", "builder-4", "builder-5"}
+	fleetOf(t, dir, agents)
 	folder := func(agent string) string {
 		return filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", agent)
 	}
-	agents := []string{"builder-1", "builder-2", "builder-3", "builder-4", "builder-5"}
 	for _, a := range agents {
 		pushed(t, folder(a))
 	}
@@ -129,6 +131,7 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 		t.Fatal("the note is not held")
 	}
 	session := hosted(t, env, "tidy", "builder-1")
+	gate := bashHook(t, env, "tidy", "builder-1")
 
 	// shown is what a person reads of the fleet, and each agent's state in it
 	shown := func() map[string]string {
@@ -152,7 +155,7 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 		agent := map[string]string{"SKEIN_FLEET": "tidy", "SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1", "CLAUDE_PID": ""}
 		maps.Copy(agent, env)
 		tool := `{"session_id":"` + session + `","tool_name":"Bash","tool_input":{"command":"ls"}}`
-		return clitest.RunAtStdin(t, skein, folder("builder-1"), agent, tool, "hook", "claude", "PreToolUse")
+		return clitest.RunAtStdin(t, gate.Command, folder("builder-1"), agent, tool, gate.Args...)
 	}
 	hook := func(when string) {
 		t.Helper()
@@ -165,13 +168,12 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 	before, was := starts(), shown()
 	hook("under " + release)
 
-	check := func(when string) {
+	check := func(when, verb string) {
 		t.Helper()
-		if r := person("engine", "restart"); r.Code != 0 {
-			stopsTheEngines(t, r.Out())
-			t.Fatalf("%s, skein engine restart: exit %d:\n%s", when, r.Code, enginetest.Output(env))
-		} else {
-			stopsTheEngines(t, r.Out())
+		r := person("engine", verb)
+		stopsTheEngines(t, r.Out())
+		if r.Code != 0 {
+			t.Fatalf("%s, skein engine %s: exit %d:\n%s", when, verb, r.Code, enginetest.Output(env))
 		}
 		// long enough for the new Engine's worker to make its first rounds
 		for range 60 {
@@ -209,16 +211,133 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 		refusedDown(t, when, call())
 	}
 
-	replaced(ctx, t, env, func() { replace(next) })
+	// databaseRuns is the process of the skein-database that answers, which is of's
+	databaseRuns := func(when string, of built) int {
+		t.Helper()
+		pid, build := enginetest.DatabaseUp(ctx, t, installed.at("skein-database"), dir, env)
+		if !strings.Contains(build, of.version) {
+			t.Errorf("%s, the skein-database that answers is %q, want %s", when, build, of.version)
+		}
+		return pid
+	}
+
+	replaced(ctx, t, env, func() { installed.put(t, halfDatabase(t, next.dir)) })
+	if r := person("engine", "restart"); r.Code == 0 {
+		stopsTheEngines(t, r.Out())
+		t.Fatalf("skein engine restart went through with half a skein-database:\n%s", r.Out())
+	}
+	refusedDown(t, "after an update that failed", call())
+	installed.putBack(t)
+	check(release+" put back after an update that failed", "start")
+
+	replaced(ctx, t, env, func() { installed.put(t, next.dir) })
 	between("this tree's programs, the Engine not yet restarted")
-	check("after the update")
+	check("after the update", "restart")
+
+	ran := databaseRuns("after the update", next)
+	replaced(ctx, t, env, func() { installed.put(t, later.dir) })
+	between("the release after it, the Engine not yet restarted")
+	check("after an update while skein-database ran", "restart")
+	if now := databaseRuns("after an update while skein-database ran", later); now == ran {
+		t.Errorf("the skein-database of before the update still answers, process %d", now)
+	}
+
 	must("engine", "stop", "--back-to", release)
-	replace(old)
+	installed.put(t, old.dir)
 	between(release + " put back, the Engine not yet restarted")
-	check("after going back")
-	replaced(ctx, t, env, func() { replace(next) })
+	check("after going back", "restart")
+	replaced(ctx, t, env, func() { installed.put(t, next.dir) })
 	between("this tree's programs again, the Engine not yet restarted")
-	check("after the update again")
+	check("after the update again", "restart")
+}
+
+// replacedAlone is the update with no command of skein's: the programs are
+// replaced in place while skein-database runs, which serves on as it was, and
+// the one that answers after it is ended and stepped the databases, as an
+// Engine's restart has it do, is the new one.
+//
+// It goes on outside the runner's job, as a person's terminal is: that job
+// lets no program leave it, and skein-database outlives what starts it.
+func replacedAlone(t *testing.T) {
+	t.Helper()
+	show(t, "This run is elevated, and skein never runs as root (R6): the programs were replaced while skein-database ran, and no fleet was updated, nor a session's tool call answered, nor a way back taken.")
+	if !testkit.OutsideJobs(t) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 9*time.Minute) // under the 10 the check has
+	defer cancel()
+	_, old, next, later := releases(ctx, t)
+	installed := &programs{dir: isolate.TempDir(t)} // no socket is in it, and a second process has no short folder
+	installed.put(t, old.dir)
+	d, err := dirs.ReadHere(os.Getenv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// an updated machine ran skein before, so its state folder is there
+	if err := os.MkdirAll(d.State, os.FileMode(0o700)); err != nil {
+		t.Fatal(err)
+	}
+	s := databaseclient.Starter{State: d.State, End: proc.EndDatabase, Start: func() (spec.EngineStarted, error) {
+		return proc.StartDatabase(installed.at("skein-database"), filepath.Join(d.State, names.Engine, spec.DatabasePanicFile), nil)
+	}}
+	t.Cleanup(func() {
+		if _, err := databaseclient.Stop(context.WithoutCancel(ctx), d.State, proc.EndDatabase); err != nil {
+			t.Errorf("the case's skein-database: %v", err)
+		}
+	})
+	// answers is the process of the skein-database that answers, started where
+	// none runs, which is of's and has the machine's database open
+	answers := func(when string, of built) int {
+		t.Helper()
+		p, err := s.Up(ctx)
+		if err != nil {
+			t.Fatalf("%s: %v", when, err)
+		}
+		defer p.Close()
+		if err := p.Open(ctx, spec.MachineDatabaseName); err != nil {
+			t.Errorf("%s, the machine's database does not open: %v", when, err)
+		}
+		h, err := p.Health(ctx)
+		if err != nil {
+			t.Fatalf("%s: %v", when, err)
+		}
+		if !strings.Contains(h.Build, of.version) {
+			t.Errorf("%s, the skein-database that answers is %q, want %s", when, h.Build, of.version)
+		}
+		return h.PID
+	}
+
+	installed.put(t, next.dir)
+	ran := answers("after the update", next)
+	installed.put(t, later.dir)
+	if now := answers("replaced while it ran", next); now != ran {
+		t.Errorf("replaced while it ran, skein-database is process %d, %d before", now, ran)
+	}
+	broken, err := s.Step(ctx, []string{spec.MachineDatabaseName}, "", proc.StopDatabase)
+	if err != nil || len(broken) > 0 {
+		t.Fatalf("the new skein-database's step: %v, %v", broken, err)
+	}
+	if now := answers("after the restart", later); now == ran {
+		t.Errorf("the skein-database of before the update still answers, process %d", now)
+	}
+}
+
+// fleetOf writes the fleet tidy into dir, with room for agents, all builders.
+func fleetOf(t *testing.T, dir string, agents []string) {
+	t.Helper()
+	writtenFleet(t, dir, "tidy", "me/tidy")
+	roster := filepath.Join(dir, "skein.toml")
+	b, err := os.ReadFile(roster)
+	if err != nil {
+		t.Fatal(err)
+	}
+	more := strings.Replace(string(b), "cap      = 1\n", "cap      = "+strconv.Itoa(len(agents))+"\n", 1)
+	for _, a := range agents[1:] { // writtenFleet's own is the first
+		more += a + ` = { kind = "builder", repo = "me/tidy" }` + "\n"
+	}
+	if err := os.WriteFile(roster, []byte(more), 0o600); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // sessionGiven is the session id on a claude command line.
@@ -237,6 +356,50 @@ func hosted(t *testing.T, env map[string]string, project, agent string) string {
 		t.Fatalf("%s's command line names no session:\n%s", agent, argv)
 	}
 	return string(id[1])
+}
+
+// pluginGiven is the first plugin folder on a claude command line, skein's.
+var pluginGiven = regexp.MustCompile(`--plugin-dir[\s=]+(\S+)`)
+
+// A hookCommand is one command of a plugin's hooks.json, as Claude runs it.
+type hookCommand struct {
+	Command string   `json:"command"`
+	Args    []string `json:"args"`
+}
+
+// bashHook is the command agent's session runs before a Bash call, out of the
+// plugin its start launched it with. The session keeps it for as long as it
+// lives, whatever the file says after a later start.
+func bashHook(t *testing.T, env map[string]string, project, agent string) hookCommand {
+	t.Helper()
+	argv, err := os.ReadFile(filepath.Join(env["SKEIN_FAKE_TMUX_DIR"], "sessions", project+"_"+agent, "argv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := pluginGiven.FindSubmatch(argv)
+	if dir == nil {
+		t.Fatalf("%s's command line names no plugin:\n%s", agent, argv)
+	}
+	b, err := os.ReadFile(filepath.Join(strings.Trim(string(dir[1]), `'"`), "hooks", "hooks.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		Hooks map[string][]struct {
+			Matcher string        `json:"matcher"`
+			Hooks   []hookCommand `json:"hooks"`
+		} `json:"hooks"`
+	}
+	if err := json.Unmarshal(b, &file); err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range file.Hooks["PreToolUse"] {
+		if slices.Contains(strings.Split(g.Matcher, "|"), "Bash") && len(g.Hooks) == 1 {
+			return g.Hooks[0]
+		}
+	}
+	t.Fatalf("the plugin runs no one command before a Bash call:\n%s", b)
+	return hookCommand{}
 }
 
 // refusedDown holds r, a tool call made with no Engine, to being refused as
@@ -285,17 +448,19 @@ func show(t *testing.T, text string) {
 	}
 }
 
-// bothReleases is the release a person updates from, the latest the module
-// proxy serves, with a folder of its programs, and one of this tree's,
-// stamped as the patch after it.
-func bothReleases(ctx context.Context, t *testing.T) (release, old, next string) {
+// built is a release's programs in a folder of their own, and its version.
+type built struct{ version, dir string }
+
+// releases is the release a person updates from, the latest the module proxy
+// serves, and two of this tree's, stamped as the two patches after it.
+func releases(ctx context.Context, t *testing.T) (release string, old, next, later built) {
 	t.Helper()
-	old = testkit.ShortDir(t)
+	old.dir = isolate.TempDir(t)
 	proxied := func(args ...string) string {
 		t.Helper()
 		c := exec.CommandContext(ctx, "go", args...) //nolint:gosec // this test's own words and the proxy's version
-		c.Dir = old                                  // outside this tree's module
-		c.Env = append(testkit.Clean(os.Environ()), "GOBIN="+old, "GOPROXY=https://proxy.golang.org", "GOSUMDB=sum.golang.org", "GONOPROXY=", "GOFLAGS=")
+		c.Dir = old.dir                              // outside this tree's module
+		c.Env = append(testkit.Clean(os.Environ()), "GOBIN="+old.dir, "GOPROXY=https://proxy.golang.org", "GOSUMDB=sum.golang.org", "GONOPROXY=", "GOFLAGS=")
 		out, err := c.Output()
 		if err != nil {
 			if said, ok := errors.AsType[*exec.ExitError](err); ok {
@@ -307,42 +472,115 @@ func bothReleases(ctx context.Context, t *testing.T) (release, old, next string)
 	}
 	release = proxied("list", "-m", "-f", "{{.Version}}", "github.com/birdtable/skein@latest")
 	proxied("install", "github.com/birdtable/skein/cmd/...@"+release)
+	old.version = release
 	stem, patch, _ := strings.CutLast(release, ".")
 	n, err := strconv.Atoi(patch)
 	if err != nil {
 		t.Fatalf("the latest release is %q, not vX.Y.Z", release)
 	}
-	stamp := stem + "." + strconv.Itoa(n+1)
-	next = testkit.ShortDir(t)
-	skeinProgram.X("main.version", stamp).Install(t, next, "skein")
-	enginetest.Program.X("main.version", stamp).Install(t, next, "skein-engine")
-	testkit.Build("cmd/skein-hook").Install(t, next, "skein-hook")
-	enginetest.Database.X("main.version", stamp).Install(t, next, "skein-database")
-	return release, old, next
+	tree := func(patch int) built {
+		b := built{version: stem + "." + strconv.Itoa(patch), dir: isolate.TempDir(t)}
+		skeinProgram.X("main.version", b.version).Install(t, b.dir, "skein")
+		enginetest.Program.X("main.version", b.version).Install(t, b.dir, "skein-engine")
+		testkit.Build("cmd/skein-hook").Install(t, b.dir, "skein-hook")
+		enginetest.Database.X("main.version", b.version).Install(t, b.dir, "skein-database")
+		return b
+	}
+	return release, old, tree(n + 1), tree(n + 2)
 }
 
-// replacePrograms puts from's programs where a person has them installed, and
-// takes away the one a release before v0.8 has none of.
-func replacePrograms(t *testing.T, from, installed string) {
+// halfDatabase is a copy of from's programs whose skein-database is half a
+// file, which no system runs.
+func halfDatabase(t *testing.T, from string) string {
+	t.Helper()
+	dir := testkit.ShortDir(t)
+	if err := os.CopyFS(dir, os.DirFS(from)); err != nil {
+		t.Fatal(err)
+	}
+	half := filepath.Join(dir, gp.LocalFileName("skein-database"))
+	fi, err := os.Stat(half)
+	if err == nil {
+		err = os.Truncate(half, fi.Size()/2)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// programs is the folder a person's programs are installed in. Each is
+// replaced in place while it may run, and the one it replaced stays beside it
+// under a name of its own.
+type programs struct {
+	dir   string
+	moves int
+	// was is where the last put moved each program it replaced.
+	was map[string]string
+}
+
+func (p *programs) at(name string) string { return filepath.Join(p.dir, gp.LocalFileName(name)) }
+
+// aside is a name beside name's program that nothing has yet.
+func (p *programs) aside(name string) string {
+	p.moves++
+	return p.at(name) + "." + strconv.Itoa(p.moves)
+}
+
+// put installs from's programs, and moves aside the one a release before v0.8
+// has none of.
+func (p *programs) put(t *testing.T, from string) {
+	t.Helper()
+	p.was = map[string]string{}
+	for _, name := range []string{"skein", "skein-engine", "skein-hook", "skein-database"} {
+		file, aside := p.at(name), p.aside(name)
+		runs := there(t, file)
+		b, err := os.ReadFile(filepath.Join(from, gp.LocalFileName(name)))
+		switch {
+		case errors.Is(err, fs.ErrNotExist) && name == "skein-database":
+			if !runs {
+				continue
+			}
+			err = os.Rename(file, aside)
+		case err != nil:
+		case !runs:
+			isolate.Program(t, file, b)
+			continue
+		default:
+			isolate.Program(t, file+".new", b)
+			err = filewrite.Swap(file, file+".new", aside)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.was[name] = aside
+	}
+}
+
+// putBack puts back what the last put replaced, and moves aside what it added.
+func (p *programs) putBack(t *testing.T) {
 	t.Helper()
 	for _, name := range []string{"skein", "skein-engine", "skein-hook", "skein-database"} {
-		to := filepath.Join(installed, name)
-		if err := os.Remove(to); err != nil && !os.IsNotExist(err) {
-			t.Fatal(err)
-		}
-		b, err := os.ReadFile(filepath.Join(from, name))
-		if os.IsNotExist(err) && name == "skein-database" {
-			continue
+		file, aside := p.at(name), p.aside(name)
+		var err error
+		if was, ok := p.was[name]; ok {
+			err = filewrite.Swap(file, was, aside)
+		} else {
+			err = os.Rename(file, aside)
 		}
 		if err != nil {
 			t.Fatal(err)
 		}
-		fi, err := os.Stat(filepath.Join(from, name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		isolate.WriteProgram(t, to, b, fi.Mode())
 	}
+}
+
+// there is whether file is.
+func there(t *testing.T, file string) bool {
+	t.Helper()
+	_, err := os.Lstat(file)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal(err)
+	}
+	return err == nil
 }
 
 // statesIn puts into states the state of every agent's object in v, by name.

@@ -218,6 +218,7 @@ the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree'
 not of a whole tree runs the domains of the packages the change reaches (`task select`), vet and build only for OS code,
 the linked-TMPDIR run only for kernel, facts or adapters,
 and everything when a file or package can't be placed.
+Its `ci-update` updates a running fleet from the last release to this tree and back, on Linux and macOS, and on Windows, whose hosted runner is elevated (R6), replaces the programs alone: the one test of a drain that runs off Linux.
 A drain's proof is the whole tree with race, on Linux: `ci:full` carries `ci:race-all` (race on every reached package, a job a domain) with it, through the call's
 `label-implies`; `ci:os` (go test of every package on macOS, in one job) is a label of its own, and either label alone gives its part to a pull request. macOS and race on every package (a job a domain) are also in
 `long-runs.yml` every night, with the store's writer for five minutes, fuzz, vuln, licences, every commit's

@@ -1447,6 +1447,15 @@ tasks:
     cmds:
       - '{{.CHILD}} os-files os-words {{.PASS}} BASE={{shellQuote .CI_BASE}} FULL=1'
       - '{{.G}} judge os-files os-words'
+  ci-update:
+    desc: test.yml's update (a go-lib extra-check) - on Linux and macOS a running fleet from the last release to this tree and back, its programs replaced in place, and on Windows the replacement alone, the one test built with the tag update
+    cmds:
+      # go test exits 0 when -run matches nothing and when the test skips, so the log is held to the
+      # test's own PASS line.
+      - >-
+        log=$(mktemp) && go test ./internal/tooling/acceptance -tags update -run '^TestAnUpdateFromTheReleaseBeforeKeepsTheFleet$' -v -count=1 -timeout 570s | tee "$log" &&
+        grep -q -e '^--- PASS: TestAnUpdateFromTheReleaseBeforeKeepsTheFleet ' "$log" ||
+        { echo "ci-update: the log shows no PASS of TestAnUpdateFromTheReleaseBeforeKeepsTheFleet"; exit 1; }
   # The release's own link of the engine, in a drain: birdtable/ci's engine-check.sh, which builds an
   # engine target as go-release does (go-lib's checkout holds it), in release.yml's image, for the
   # runner's arch. GOPROXY is the tests' setting (.github/ci/prepare.sh), which the release doesn't set.
