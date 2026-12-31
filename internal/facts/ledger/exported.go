@@ -22,8 +22,8 @@ func ExportedReason(e spec.EngineExported, err error) string {
 	return fmt.Sprintf("%d tables, %d rows, to %s", len(e.Tables), rows, e.Folder)
 }
 
-// ExportedLine is the line after head on machine's chain that says what an
-// export of project's database wrote at at, or why it did not.
-func ExportedLine(head spec.Head, machine, project string, at time.Time, e spec.EngineExported, err error) ([]byte, error) {
-	return engineLine(head, machine, project, at, Exported, ExportedReason(e, err))
+// ExportedLine is machine's line, with no place on its chain yet, that says
+// what an export of project's database wrote at at, or why it did not.
+func ExportedLine(machine, project string, at time.Time, e spec.EngineExported, err error) ([]byte, error) {
+	return engineLine(machine, project, at, Exported, ExportedReason(e, err))
 }

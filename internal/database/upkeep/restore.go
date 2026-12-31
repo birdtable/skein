@@ -4,6 +4,7 @@ package upkeep
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -51,17 +52,12 @@ func writeGap(ctx context.Context, path, machine, project string, taken time.Tim
 		return err
 	}
 	defer func() { err = errors.Join(err, db.Close()) }()
-	head, err := db.Head(ctx, machine)
-	if err != nil {
-		return err
-	}
-	b, err := ledger.Next(head, ledger.Line{Machine: machine, At: time.Now().UTC(), Project: project, Action: ledger.Gap, By: "engine",
+	b, err := json.Marshal(ledger.Line{Machine: machine, At: time.Now().UTC(), Project: project, Action: ledger.Gap, By: "engine",
 		Reason: "restored from the backup of " + taken.UTC().Format(time.RFC3339) + ": what was written since is not in this record"})
 	if err != nil {
 		return err
 	}
-	_, err = db.Append(ctx, b)
-	return err
+	return db.RecordLine(ctx, project, b)
 }
 
 // restoreMachine is Restore of the machine's database.
