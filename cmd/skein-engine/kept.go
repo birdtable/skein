@@ -6,7 +6,7 @@ package main
 // starts. Each list is held here from its first read, and an ask about one
 // agent is answered from the fleet's list, so what a round asks does not grow
 // with its agents. The Engine is the database's only writer: a write of its
-// own drops what it may have moved before its caller is answered (stored),
+// own drops what it may have moved before its caller is answered (tried),
 // skein-database's stream drops what any commit moved (Moved), and a restore,
 // a close and an open drop all of it (database.dropHeld). A read that failed
 // is never held. What is asked with a time that moves each round, the ledger's
@@ -90,9 +90,9 @@ var movedBy = map[string][]string{
 // heldTables are lists held of one database, each by its table.
 type heldTables map[string]interface{ drop() }
 
-// stored drops what the write named write may have moved, as by says: all of
+// tried drops what the write named write may have moved, as by says: all of
 // it for a write by does not name.
-func (h heldTables) stored(by map[string][]string, write string) {
+func (h heldTables) tried(by map[string][]string, write string) {
 	moved, known := by[write]
 	if !known {
 		h.dropAll()
