@@ -53,7 +53,7 @@ func (f *Fleets) heard(m spec.Moved) {
 		return
 	}
 	if m.Project == "" {
-		return // the machine's: its readers ask each time
+		return // the machine's: the Engine's own writes alone move what is held of it
 	}
 	moved := []spec.Moved{m}
 	f.mu.Lock()

@@ -2,13 +2,14 @@ package main
 
 // What the Engine asks a fleet's database again and again, and few commits
 // move: its bindings, its agents' rows and what a screen shows of them, its
-// held notes, launches, started configs and holds. Each list is held here from
-// its first read, and an ask about one agent is answered from the fleet's
-// list, so what a round asks does not grow with its agents. The Engine is the
-// database's only writer: a write of its own drops what it may have moved
-// before its caller is answered (stored), skein-database's stream drops what
-// any commit moved (Moved), and a restore, a close and an open drop all of it
-// (database.dropHeld). A read that failed is never held.
+// held notes, launches, started configs, holds, open notices, queue and held
+// starts. Each list is held here from its first read, and an ask about one
+// agent is answered from the fleet's list, so what a round asks does not grow
+// with its agents. The Engine is the database's only writer: a write of its
+// own drops what it may have moved before its caller is answered (stored),
+// skein-database's stream drops what any commit moved (Moved), and a restore,
+// a close and an open drop all of it (database.dropHeld). A read that failed
+// is never held.
 
 import (
 	"context"
@@ -27,13 +28,25 @@ type kept struct {
 	launches heldRows[spec.Launch]
 	configs  heldRows[spec.ConfigRow]
 	holds    heldRows[spec.StopHold]
+	notices  heldRows[spec.Notice]
+	queue    heldRows[spec.Queued]
+	starts   heldRows[spec.HostQueued]
 }
+
+// The lists whose writes skein-database's stream does not tell of: the
+// Engine's own writes alone drop them.
+const (
+	noticesHeld = "notices"
+	queueHeld   = "queue"
+	startsHeld  = "host_queue"
+)
 
 // tables are the lists held, each by the table whose moves drop it.
 func (k *kept) tables() heldTables {
 	return heldTables{
 		spec.MovedBindings: &k.bindings, spec.MovedAgentStates: &k.agents, spec.MovedAgentShown: &k.shown,
 		spec.MovedInbox: &k.notes, spec.MovedLaunches: &k.launches, spec.MovedConfigs: &k.configs, spec.MovedHolds: &k.holds,
+		noticesHeld: &k.notices, queueHeld: &k.queue, startsHeld: &k.starts,
 	}
 }
 
@@ -51,6 +64,9 @@ var movedBy = map[string][]string{
 	"PutLaunch":   {spec.MovedLaunches},
 	"MoveConfigs": {spec.MovedConfigs}, "PutConfig": {spec.MovedConfigs},
 	"PutHolds": {spec.MovedHolds}, "ReleaseHolds": {spec.MovedHolds},
+	"AddNotice": {noticesHeld}, "PutNotice": {noticesHeld},
+	"DoneQueued": {queueHeld}, "HoldQueued": {queueHeld}, "PutQueued": {queueHeld},
+	"DropStart": {startsHeld}, "HoldStart": {startsHeld},
 }
 
 // heldTables are lists held of one database, each by its table.
@@ -177,6 +193,21 @@ func (f *fleetDatabase) StartedConfig(ctx context.Context, project, agent string
 // Holds is the client's, as held.
 func (f *fleetDatabase) Holds(ctx context.Context, project string) ([]spec.StopHold, error) {
 	return cloned(f.kept.holds.read(project, func() ([]spec.StopHold, error) { return f.Client.Holds(ctx, project) }))
+}
+
+// OpenNotices is the client's, as held.
+func (f *fleetDatabase) OpenNotices(ctx context.Context, project string) ([]spec.Notice, error) {
+	return cloned(f.kept.notices.read(project, func() ([]spec.Notice, error) { return f.Client.OpenNotices(ctx, project) }))
+}
+
+// Queued is the client's, as held.
+func (f *fleetDatabase) Queued(ctx context.Context, project string) ([]spec.Queued, error) {
+	return cloned(f.kept.queue.read(project, func() ([]spec.Queued, error) { return f.Client.Queued(ctx, project) }))
+}
+
+// HeldStarts is the client's, as held.
+func (f *fleetDatabase) HeldStarts(ctx context.Context, project, machine string) ([]spec.HostQueued, error) {
+	return cloned(f.kept.starts.read(project+"\x00"+machine, func() ([]spec.HostQueued, error) { return f.Client.HeldStarts(ctx, project, machine) }))
 }
 
 // cloned is rows for a caller to change.
