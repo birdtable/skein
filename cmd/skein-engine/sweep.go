@@ -31,7 +31,7 @@ func sweepRule(d paths.Dirs) func(fleet string) (spec.SweepRule, error) {
 		if err != nil || !ok {
 			return rule, err
 		}
-		f, err := rostertree.LoadRoster(d, e.File)
+		f, err := rostertree.LoadRosterJudged(d, e.File)
 		if err != nil {
 			return rule, fmt.Errorf("%s's skein.toml: %w", fleet, err)
 		}

@@ -71,6 +71,10 @@ func (l TrustedLoad) Read(path string, limit int64) ([]byte, error) {
 	return readTrusted(path, limit, l.who())
 }
 
+// Judge is Read's refusal of the file at path as it is now, by the load's
+// one lookup, with nothing read from it.
+func (l TrustedLoad) Judge(path string) error { return judgeTrusted(path, l.who()) }
+
 // ownGroupWait is how long trusting reads the records of this account's
 // group, systemd's userdb among them, before it trusts no group.
 const ownGroupWait = 2 * time.Second
@@ -120,18 +124,44 @@ func overflowAbove(home func() (string, error)) string {
 
 // readTrusted is ReadTrusted for who.
 func readTrusted(path string, limit int64, who trust.Who) ([]byte, error) {
-	abs, err := filepath.Abs(path)
-	if err != nil {
-		return nil, err
-	}
-	answered, err := trust.Path(abs, trust.File, who)
-	if u := (*trust.Unsafe)(nil); errors.As(err, &u) {
-		return nil, &Untrusted{Path: path, Unsafe: u}
-	}
+	answered, err := answeredFor(path, who)
 	if err != nil {
 		return nil, err
 	}
 	return readAnswered(path, answered, limit)
+}
+
+// judgeTrusted is readTrusted's refusal of path. The open is judged with the
+// walk: a file given to root still passes the walk, and may no longer open.
+func judgeTrusted(path string, who trust.Who) error {
+	answered, err := answeredFor(path, who)
+	if err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(filepath.Dir(answered))
+	if err != nil {
+		return err
+	}
+	defer root.Close() //nolint:errcheck // a read-only handle
+	f, err := confine.OpenNoWait(root, filepath.Base(answered), os.O_RDONLY, 0)
+	if err != nil {
+		return err
+	}
+	return f.Close()
+}
+
+// answeredFor is path with no link left in it, once every name on its way
+// passes for who; a refusal is an *Untrusted.
+func answeredFor(path string, who trust.Who) (string, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	answered, err := trust.Path(abs, trust.File, who)
+	if u := (*trust.Unsafe)(nil); errors.As(err, &u) {
+		return "", &Untrusted{Path: path, Unsafe: u}
+	}
+	return answered, err
 }
 
 // readAnswered reads the file at answered, the path the walk answered for

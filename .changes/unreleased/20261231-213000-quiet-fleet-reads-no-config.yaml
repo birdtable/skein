@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: a fleet at rest no longer reads its config files again every minute. skein still checks each file's owner and mode, and those of the folders above it, as often as before, and reads the files again when one changes.
+time: 2026-12-31T21:30:00Z
