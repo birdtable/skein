@@ -55,14 +55,15 @@ func claimWrite(entity, field, value, source string, confidence spec.Confidence)
 // every one nil once the transaction commits. When a write fails, the
 // transaction is rolled back and each write is made again in a transaction
 // of its own, so a write that fails fails alone and leaves nothing behind,
-// and the others land.
+// and the others land. A write alone is made again only where a new row of
+// it was refused (putNew).
 func (s *Store) commit(ctx context.Context, ws []write) []error {
 	errs := make([]error, len(ws))
-	err := s.inOne(ctx, ws)
+	err := s.inOne(firstTry(ctx), ws)
 	if err == nil {
 		return errs
 	}
-	if len(ws) == 1 || ctx.Err() != nil {
+	if len(ws) == 1 && !errors.Is(err, errNotNew) || ctx.Err() != nil {
 		for i := range errs {
 			errs[i] = err
 		}

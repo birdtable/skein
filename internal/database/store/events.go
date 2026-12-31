@@ -187,9 +187,10 @@ func (w *Writer) PutMachineEvents(ctx context.Context, events []spec.SpoolEvent)
 	})
 }
 
-// An event's row is eventHead, a tuple of eventWidth values (eventArgs) and
-// eventTail: a row whose id is held is left as it is. The machine's events
-// go in as one statement of many rows (PutMachineEvents).
+// An event's row is eventHead, a tuple of eventWidth values (eventArgs) and,
+// but for a write's first try (putNew), eventTail: a row whose id is held is
+// left as it is. The machine's events go in as one statement of many rows
+// (PutMachineEvents).
 const (
 	eventHead = `INSERT INTO events
 		(id, "at", session_id, step_id, run_id, project, agent, kind, native, src, fields,
@@ -200,13 +201,17 @@ const (
 	eventWidth = 22
 )
 
-// eventRow is one event's row: hot, as every hook puts some.
-var eventRow = hot(eventHead + "(" + strings.TrimSuffix(strings.Repeat("?, ", eventWidth), ", ") + ")" + eventTail) //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+// eventRow is one event's row, and eventAgain the same leaving a held one as
+// it is: hot, as every hook puts some.
+var (
+	eventRow   = hot(eventHead + "(" + strings.TrimSuffix(strings.Repeat("?, ", eventWidth), ", ") + ")") //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+	eventAgain = hot(eventRow + eventTail)                                                                //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+)
 
 // insertEvent puts e's row in tx, its data fields. A row with e's id is
 // left as it is.
 func insertEvent(ctx context.Context, tx *sql.Tx, e spec.SpoolEvent, fields sql.NullString) error {
-	_, err := tx.ExecContext(ctx, eventRow, eventArgs(e, fields)...)
+	_, err := putNew(ctx, tx, eventRow, eventAgain, eventArgs(e, fields)...)
 	if err != nil {
 		return fmt.Errorf("put the event %s: %w", e.ID, refusedRow(err))
 	}
