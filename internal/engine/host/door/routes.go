@@ -102,12 +102,13 @@ func Handler(k Keeper) http.Handler { return handler(k, nil) }
 // handler is Handler with stop, which ends the engine on a person's machine
 // Command (machine.go); nil takes none.
 func handler(k Keeper, stop func()) http.Handler {
-	return serving(k, newCommands(time.Now), newRouteStats(time.Now), stop)
+	return serving(newInside(k), newCommands(time.Now), newRouteStats(time.Now), stop)
 }
 
-// serving is handler with c, the Commands the door holds, which its Door
+// serving is handler over in, what the door holds in memory, with c, the Commands the door holds, which its Door
 // keeps so a worker's end reaches them (Door.Ended).
-func serving(k Keeper, c *commands, stats *routeStats, stop func()) http.Handler {
+func serving(in *Inside, c *commands, stats *routeStats, stop func()) http.Handler {
+	k := in.k
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+UpPath, func(w http.ResponseWriter, _ *http.Request) {
 		answer(w, http.StatusOK, spec.EngineUp{Contract: spec.DoorVersion})
@@ -148,11 +149,12 @@ func serving(k Keeper, c *commands, stats *routeStats, stop func()) http.Handler
 	logRoute(mux, k)
 	restoreRoute(mux, k)
 	messageRoute(mux, k)
-	inboxRoutes(mux, k)
+	inboxRoutes(mux, k, &in.nudged)
 	launchRoutes(mux, k)
 	bindingRoutes(mux, k)
 	configRoutes(mux, k)
-	c.tells(readingRoutes(mux, k, time.Now).change)
+	readingRoutes(mux, in.readings)
+	c.tells(in.readings.change)
 	holdRoutes(mux, k)
 	streamRoute(mux, k)
 	c.stop = stop

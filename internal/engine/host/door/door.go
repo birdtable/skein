@@ -94,6 +94,8 @@ type Door struct {
 	l *listen.Listener
 	k Keeper
 	c *commands
+	// in is what it holds in memory (inside.go).
+	in *Inside
 	// calls is who calls it (callers.go).
 	calls *callers
 	stats *routeStats
@@ -177,7 +179,7 @@ func open(ctx context.Context, folder string, k Keeper, me string, options ...Op
 		return nil, fmt.Errorf("skein-engine's socket in %s: %w", dir, err)
 	}
 	l.Listener = peer.Listener(l.Listener, peer.Principals(me), nil)
-	return &Door{l: l, k: k, c: newCommands(time.Now), calls: newCallers(time.Now), stats: newRouteStats(time.Now)}, nil
+	return &Door{l: l, k: k, c: newCommands(time.Now), in: newInside(k), calls: newCallers(time.Now), stats: newRouteStats(time.Now)}, nil
 }
 
 // Addr is the socket's path.
@@ -196,7 +198,7 @@ func (d *Door) Serve(ctx context.Context) error {
 		}
 		stop()
 	}
-	err := listen.Serve(ctx, []*listen.Listener{d.l}, listen.Same(d.calls.count(serving(d.k, d.c, d.stats, ends))), o)
+	err := listen.Serve(ctx, []*listen.Listener{d.l}, listen.Same(d.calls.count(serving(d.in, d.c, d.stats, ends))), o)
 	return errors.Join(err, d.l.Close())
 }
 

@@ -101,6 +101,7 @@ func wireOwn(rows *ownRows, state, machine string) {
 	wirePorts(rows, state)
 	wireFleetRows(rows, state)
 	wireMachine(rows, state)
+	wireReadings(rows, state)
 	useInbox(rows, state, machine)
 }
 

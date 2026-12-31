@@ -69,16 +69,9 @@ func (r *ownRows) ReleaseHolds(ctx context.Context, project string, agents []str
 	return h.ReleaseHolds(ctx, project, agents, scope)
 }
 
-// ownInbox is the fleets' inbox tables in this process. The reads the door
-// holds open until a note comes or goes, and the nudge that ends one, are
-// waits the door keeps and no row, so they stay its: waits.
-type ownInbox struct {
-	rows  *ownRows
-	waits interface {
-		spec.InboxWaiter
-		spec.InboxNoteWaiter
-	}
-}
+// ownInbox is the fleets' inbox tables in this process, and the reads the
+// door holds until a note comes or goes, which no row keeps (owndoor.go).
+type ownInbox struct{ rows *ownRows }
 
 // HoldNote is spec.InboxRows'.
 func (i *ownInbox) HoldNote(ctx context.Context, n spec.HeldNote) error {
@@ -127,15 +120,27 @@ func (i *ownInbox) FleetHeldNotes(ctx context.Context, project, machine string) 
 
 // HeldNotesWithin is spec.InboxWaiter's.
 func (i *ownInbox) HeldNotesWithin(ctx context.Context, project, machine, agent string, wait time.Duration) ([]spec.HeldNote, error) {
-	return i.waits.HeldNotesWithin(ctx, project, machine, agent, wait)
+	in, err := i.rows.doorHeld()
+	if err != nil {
+		return nil, err
+	}
+	return in.HeldNotesWithin(ctx, project, machine, agent, wait)
 }
 
 // NoteWithin is spec.InboxNoteWaiter's.
 func (i *ownInbox) NoteWithin(ctx context.Context, project, machine, agent string, after int64, wait time.Duration) ([]spec.HeldNote, error) {
-	return i.waits.NoteWithin(ctx, project, machine, agent, after, wait)
+	in, err := i.rows.doorHeld()
+	if err != nil {
+		return nil, err
+	}
+	return in.NoteWithin(ctx, project, machine, agent, after, wait)
 }
 
 // NudgeNotes is spec.InboxNoteWaiter's.
 func (i *ownInbox) NudgeNotes(ctx context.Context, project, machine, agent string, at time.Time) error {
-	return i.waits.NudgeNotes(ctx, project, machine, agent, at)
+	in, err := i.rows.doorHeld()
+	if err != nil {
+		return err
+	}
+	return in.NudgeNotes(ctx, project, machine, agent, at)
 }

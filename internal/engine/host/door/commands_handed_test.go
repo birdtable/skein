@@ -21,7 +21,7 @@ func TestACommandRightAfterAHandOverIsHeld(t *testing.T) {
 	now := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
 	k := &keeper{owned: []spec.EngineFleet{{Name: "acme", File: "/box/acme/skein.toml"}}}
-	s := httptest.NewServer(serving(k, newCommands(clock), newRouteStats(clock), nil))
+	s := httptest.NewServer(serving(newInside(k), newCommands(clock), newRouteStats(clock), nil))
 	t.Cleanup(s.Close)
 	served(t, s, http.MethodGet, PendingPath+"?fleet=acme", nil, nil) // the loop has asked
 	now = now.Add(workerGone + time.Minute)

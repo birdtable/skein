@@ -23,7 +23,7 @@ func TestACommandBeforeTheLoopsFirstAskIsHeldForIt(t *testing.T) {
 	now := taken.Add(time.Second)
 	clock := func() time.Time { return now }
 	k := &keeper{owned: []spec.EngineFleet{{Name: "acme", File: "/box/acme/skein.toml", Since: taken}}}
-	s := httptest.NewServer(serving(k, newCommands(clock), newRouteStats(clock), nil))
+	s := httptest.NewServer(serving(newInside(k), newCommands(clock), newRouteStats(clock), nil))
 	t.Cleanup(s.Close)
 
 	var q spec.EngineQueued
