@@ -175,7 +175,10 @@ those of the replaced one; where that one can't be read the line says so, and an
 since the backup may start again. The backup's copies of approvals are left out, since one may be
 spent by now, and the next line of the history says so. What the backup still had queued is set aside,
 so it is no longer shown or counted as waiting: the `gap` line names each, `skein data restore` prints that line, and
-a round queues again each start the fleet still needs. `skein data restore --machine-db` does the same
+a round queues again each start the fleet still needs. The notes that wait for an agent after a restore are those
+that waited in the replaced database: one taken since the backup is not delivered again, and one sent since still is.
+Where the replaced database can't be read, none of the backup's is delivered, and the `gap` line names each by its
+id, who sent it, to whom and when, never its text. `skein data restore --machine-db` does the same
 for the machine's own database, which holds no history and no holds, so there is no `gap` line and no
 chain to check. Only a person applies a restore.
 

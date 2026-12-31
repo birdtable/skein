@@ -148,6 +148,31 @@ func (w *Writer) HandNotes(ctx context.Context, project, machine, agent string, 
 		at.UTC(), project, machine, agent)
 }
 
+// dropNote marks one note still held taken, or dropped for a reason.
+const dropNote = `UPDATE inbox SET taken_at = ?, dropped_why = ?
+	WHERE project = ? AND machine = ? AND agent = ? AND id = ? AND taken_at IS NULL`
+
+// letNoteGo marks n as l says, where it is still held.
+func letNoteGo(ctx context.Context, tx *sql.Tx, n spec.HeldNote, l spec.LetGo) error {
+	if _, err := tx.ExecContext(ctx, dropNote, l.At.UTC(), null(l.Why), n.Project, n.Machine, n.Agent, n.ID); err != nil {
+		return fmt.Errorf("let %s of %s go: %w", n.ID, n.Agent, err)
+	}
+	return nil
+}
+
+// carryNote writes n, of another database of its fleet, as it stands there,
+// its mark kept. Where its row is here, only when it was handed out is new.
+func carryNote(ctx context.Context, tx *sql.Tx, n spec.HeldNote) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO inbox (project, machine, agent, id, from_agent, "text", quiet, ticket, seen, hold, seq, "at", handed_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (project, machine, agent, id) DO UPDATE SET handed_at = excluded.handed_at`,
+		n.Project, n.Machine, n.Agent, n.ID, n.From, n.Text, n.Quiet, null(n.Ticket), null(n.Seen), null(n.Hold), n.Seq, n.At.UTC(), nullTime(n.Handed))
+	if err != nil {
+		return fmt.Errorf("carry %s for %s: %w", n.ID, n.Agent, refusedRow(err))
+	}
+	return nil
+}
+
 // DropNotes is spec.InboxRows': each of l's notes still held for agent is
 // marked taken at l.At, and dropped for l.Why where it is given. Its row
 // stays, text and all; a note marked before keeps its first mark.
@@ -155,8 +180,7 @@ func (w *Writer) DropNotes(ctx context.Context, project, machine, agent string, 
 	if l.At.IsZero() {
 		return fmt.Errorf("%w: notes are taken or dropped at a time", spec.ErrRefusedRow)
 	}
-	return w.eachNote(ctx, l.IDs, "drop", `UPDATE inbox SET taken_at = ?, dropped_why = ?
-		WHERE project = ? AND machine = ? AND agent = ? AND id = ? AND taken_at IS NULL`,
+	return w.eachNote(ctx, l.IDs, "drop", dropNote,
 		l.At.UTC(), null(l.Why), project, machine, agent)
 }
 
