@@ -29,6 +29,8 @@ type StatusReport struct {
 	// dirs is the folders read under, for what reads more; hooksUnread is statusread's.
 	dirs        paths.Dirs
 	hooksUnread string
+	// held is the starts the Engine holds for this machine (markEngine).
+	held statusread.HeldReading
 	// cands is the candidates the report read, which the contexts ask takes
 	// again as they are, not found twice a round.
 	cands []contract.Candidate
@@ -321,6 +323,7 @@ func ReadStatus(ctx context.Context, d paths.Dirs, file string) (StatusReport, i
 		markDrift(ctx, f, &r)
 		markPanes(ctx, f, &r)
 		markOrca(ctx, d, f, &r)
+		markHeldStarts(&r)
 		observe.MarkQueued(d, f.Project, r.Agents, queuedRow)
 		markAsked(f, &r)
 		r.Unread = append(r.Unread, observe.MarkDenied(d, f.Project, fleetNow(), r.Agents, func(a *AgentStatus) (string, *[]observe.Denial) { return a.Name, &a.Denied })...)

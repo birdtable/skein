@@ -7,11 +7,10 @@ package statusread
 
 import (
 	"context"
-	"slices"
+	"fmt"
 
 	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/app/observe"
-	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -29,9 +28,8 @@ func ReadHeld(ctx context.Context, ask bool, open func(state string) spec.Engine
 	if !ask || open == nil {
 		return HeldReading{}
 	}
-	queue := open(state)
 	rows, err := inTime(ctx, func(ctx context.Context) ([]spec.HostQueued, error) {
-		return queue.HeldStarts(ctx, project, agentrows.Machine())
+		return open(state).HeldStarts(ctx, project, agentrows.Machine())
 	})
 	if err != nil {
 		return HeldReading{Unread: "skein-engine did not answer its held starts: " + err.Error()}
@@ -43,18 +41,33 @@ func ReadHeld(ctx context.Context, ask bool, open func(state string) spec.Engine
 	return out
 }
 
-// Mark says queued of agent where it has a held start and does not run: a
-// live session, a person's stop and an unread state are left as they are,
-// but an unknown one whose process is gone (observed.Answer.Gone).
+// HeldStarts are project's starts held on this machine, as the Engine whose
+// state folder is state answers through open: none where the fleet is not on
+// the Engine's list, which list gives, since it is then not asked. Each of
+// the two is waited for EngineDeadline at most.
+func HeldStarts(ctx context.Context, list func(state string) spec.FleetList, open func(state string) spec.EngineHostQueue, state, project string) ([]spec.HostQueued, error) {
+	if open == nil {
+		return nil, nil
+	}
+	handed, err := inTime(ctx, func(ctx context.Context) (bool, error) { return OnList(ctx, list, state, project) })
+	if err != nil {
+		return nil, fmt.Errorf("the Engine's list of fleets: %w", err)
+	}
+	if !handed {
+		return nil, nil
+	}
+	return inTime(ctx, func(ctx context.Context) ([]spec.HostQueued, error) {
+		return open(state).HeldStarts(ctx, project, agentrows.Machine())
+	})
+}
+
+// Mark says queued of agent where it has a held start and does not run, by
+// observe.ByHold's rule: its state is the one its pane was read for.
 func (h HeldReading) Mark(agent string, gone bool, state, why, note *string) {
-	reason, held := h.Reasons[agent]
-	if !held {
-		return
-	}
-	down := []contract.State{contract.StoppedUnexpectedly, contract.Exited, contract.NotStarted, contract.Queued}
-	if slices.Contains(down, contract.State(*state)) || gone && contract.State(*state) == contract.Unknown {
-		*state, *why, *note = string(contract.Queued), observe.StatusWhy(reason), ""
-	}
+	observe.MarkHold(gone, state, why, note, func() (string, bool) {
+		reason, held := h.Reasons[agent]
+		return reason, held
+	})
 }
 
 // Said is what status says it could not read of the Engine, the agents' rows

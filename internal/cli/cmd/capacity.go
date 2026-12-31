@@ -5,6 +5,7 @@ package cmd
 // one model, read.Reader.Capacity, and two ways to show it.
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -14,9 +15,11 @@ import (
 	"github.com/birdtable/skein/internal/app/projectscope"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/app/rostertree"
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/view/read"
@@ -28,11 +31,14 @@ var capacityConfig = machineReaderConfig //nolint:gochecknoglobals // the seam t
 
 // machineReaderConfig is the reader over this machine, under d: the reader's
 // defaults, with machine.toml's readers, the machine file's, the agents' rows
-// in skein-engine and the last round's end handed in.
+// in skein-engine, the starts it holds and the last round's end handed in.
 func machineReaderConfig(d paths.Dirs) (read.Config, error) {
 	cfg, err := read.Default(d, read.MachineFiles{Path: machine.ConfigPath, Read: rostertree.ReadMachineView})
 	if err == nil && EngineShown != nil {
 		cfg.Shown = EngineShown(d.State).AgentsShown
+	}
+	cfg.HeldStarts = func(ctx context.Context, project string) ([]spec.HostQueued, error) {
+		return statusread.HeldStarts(ctx, Engine.List, EngineHostQueue, d.State, project)
 	}
 	cfg.LastRound = func(f *roster.Formation) (observed.Round, error) { return lastRoundOf(d, f) }
 	return cfg, err

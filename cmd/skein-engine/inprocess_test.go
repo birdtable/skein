@@ -97,7 +97,7 @@ func TestASendMessageTheEngineHoldsLeavesItsLedgerLine(t *testing.T) { //nolint:
 	wireSeams(rows, d.State, t.Logf)
 	t.Cleanup(spec.RegisterHolds(func(string) spec.HoldRows { return held }))
 	inbox.Use(inbox.Rows{Open: func(string, string) (spec.InboxRows, error) { return notes, nil }, Machine: event.LocalMachine, Now: time.Now})
-	t.Cleanup(func() { useInbox(event.LocalMachine()) })
+	t.Cleanup(func() { useInbox(&ownRows{}, d.State, event.LocalMachine()) })
 
 	ask := spec.HookAsk{ID: "q1", Runtime: "claude", Event: "PreToolUse",
 		Caller:  spec.HookCaller{Project: "acme", Agent: "hub", LaunchContract: "2"},

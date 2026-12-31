@@ -27,8 +27,6 @@ type Facts struct {
 	StanddownSent spec.Tri
 	// EndedClean is whether the transcript ends with a clean stand-down.
 	EndedClean spec.Tri
-	// Queued is the plan holding the agent back for a guardrail.
-	Queued bool
 	// Held is a person's stop holding the agent down (the holds table).
 	Held bool
 	// DoneLogged is a throwaway's stand-down in the reconcile's log.
@@ -122,8 +120,6 @@ func derive(f Facts) contract.Derived {
 		return contract.Derived{State: contract.Starting}
 	case f.Held:
 		return contract.Derived{State: contract.Held}
-	case f.Queued:
-		return contract.Derived{State: contract.Queued}
 	}
 	if f.Untrusted != "" && f.EverRan != spec.No && f.EndedClean != spec.Yes {
 		return contract.Derived{State: contract.WaitingOnYou, Note: NeedTrust + ": " + f.Untrusted}

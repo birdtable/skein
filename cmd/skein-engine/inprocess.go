@@ -36,10 +36,24 @@ const elsewhereWait = 100 * time.Millisecond
 type rowsOf = func(ctx context.Context, fleet string, write bool) (door.Rows, error)
 
 // ownRows is the fleets' rows, once the Engine hands them over as it starts.
-type ownRows struct{ of atomic.Pointer[rowsOf] }
+type ownRows struct {
+	of     atomic.Pointer[rowsOf]
+	takeIn atomic.Pointer[func(context.Context, string)]
+	owns   atomic.Pointer[func(context.Context, string) (door.Rows, error)]
+}
 
 // hand gives r the way to the fleets' rows.
 func (r *ownRows) hand(of rowsOf) { r.of.Store(&of) }
+
+// handTakeIn gives r the take-in of a fleet's unsent events.
+func (r *ownRows) handTakeIn(takeIn func(context.Context, string)) { r.takeIn.Store(&takeIn) }
+
+// taken takes in what fleet's hooks kept unsent, where it was handed over.
+func (r *ownRows) taken(ctx context.Context, fleet string) {
+	if take := r.takeIn.Load(); take != nil {
+		(*take)(ctx, fleet)
+	}
+}
 
 // rows is fleet's rows; before they are handed over the Engine is not up yet.
 func (r *ownRows) rows(ctx context.Context, fleet string, write bool) (door.Rows, error) {

@@ -179,9 +179,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	go whenReplaced(ctx, watching(ctx, say, "an upgrade is noticed"), runs, end)
 	go selfprofile.Serve(ctx, d.State, selfprofile.Every, say)
 	machine := event.LocalMachine()
-	useInbox(machine)
-	wireHolds()
 	rows, own := &ownRows{}, withoutUnit(os.Environ())
+	useInbox(rows, d.State, machine)
+	wireHolds(rows, d.State)
 	wireSeams(rows, d.State, say)
 	logs, rounds := &loopLogs{state: d.State, errw: errw}, &loopRounds{}
 	defer func() { _ = logs.close() }() //nolint:errcheck // each line was written as it was said
@@ -219,6 +219,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Databases:      held,
 		Stream:         commitStream,
 		HandRows:       rows.hand,
+		HandTakeIn:     rows.handTakeIn,
+		HandOwned:      rows.handOwned,
 		Processes:      func() []spec.EngineProcess { return append(processes(), rounds.loops(os.Getpid())...) },
 		OwnCPU:         proc.OwnCPU,
 		Exits:          proc.WatchExits,
