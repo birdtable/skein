@@ -94,16 +94,23 @@ func startedLine(reads string, took time.Duration) string {
 // settleEngineless gives each agent the stopped Engine alone left unknown,
 // its session list read and holding no session of it, the state its own
 // transcripts say: exited where it ever ran, not started where it never
-// did. Whether a person holds it, or a start of it waits, only the Engine's
-// databases say, so neither is guessed. Status alone reads it so: the plan
-// starts nothing on a state it could not read.
+// did. One the gathering found never ran is not started already, and has no
+// context to read either. Whether a person holds it, or a start of it waits,
+// only the Engine's databases say, so neither is guessed. Status alone reads
+// it so: the plan starts nothing on a state it could not read.
 func (r *StatusReport) settleEngineless(everRan func(agent string) spec.Tri) {
 	if r.NoList != "" {
 		return
 	}
 	for i := range r.Agents {
 		a := &r.Agents[i]
-		if contract.State(a.State) != contract.Unknown || !a.noSession || !a.ledgerDown && !engineDownIn(a.Why) {
+		if !a.noSession || !a.ledgerDown && !engineDownIn(a.Why) {
+			continue
+		}
+		if contract.State(a.State) == contract.NotStarted {
+			a.rests = true
+		}
+		if contract.State(a.State) != contract.Unknown {
 			continue
 		}
 		switch everRan(a.Name) {
