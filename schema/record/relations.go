@@ -204,6 +204,7 @@ var PrimaryKeys = map[string][]string{
 	"machine_room":       {"machine", "resource", "holder"},
 	"engine_fleets":      {"name"},
 	"projects":           {"name"},
+	"upkeep_settings":    {"database"},
 	"engine_runs":        {"machine", "started_at"},
 	"database_sizes":     {"machine", "database", "day"},
 	"job_runs":           {"machine", "job", "slot", "started_at"},

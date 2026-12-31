@@ -52,6 +52,16 @@ func (c *Client) PutProject(ctx context.Context, e spec.ProjectEntry) error {
 	return c.write(ctx, "PutProject", e)
 }
 
+// UpkeepSettings is the message of its name.
+func (c *Client) UpkeepSettings(ctx context.Context) ([]spec.UpkeepSettings, error) {
+	return one[[]spec.UpkeepSettings](ctx, c, "UpkeepSettings")
+}
+
+// PutUpkeepSettings is the message of its name.
+func (c *Client) PutUpkeepSettings(ctx context.Context, s spec.UpkeepSettings) error {
+	return c.write(ctx, "PutUpkeepSettings", s)
+}
+
 // ReleaseRoom is the message of its name.
 func (c *Client) ReleaseRoom(ctx context.Context, machine string, resource string, holder string) error {
 	return c.write(ctx, "ReleaseRoom", machine, resource, holder)

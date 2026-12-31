@@ -58,7 +58,7 @@ func TestASweepThatDeletedRowsCompactsTheFile(t *testing.T) {
 				swept: []spec.Swept{{Table: "events", Deleted: tc.deleted}}, got: tc.got, err: tc.err, asked: &asked}
 			var said []string
 			k := &Keeper{Host: "box", Say: func(format string, a ...any) { said = append(said, format) },
-				Rule: func(string) (spec.SweepRule, error) {
+				Rule: func(context.Context, []spec.HeldDatabase, string) (spec.SweepRule, error) {
 					return spec.SweepRule{KeepDays: 30, From: "machine.toml [store] keep_days", Every: 24 * time.Hour}, nil
 				}}
 			sweepOnce(t, k, fleetOf(db))
@@ -131,7 +131,7 @@ func TestASweepOfTheMachinesCallsCompactsItsFile(t *testing.T) {
 			asked := 0
 			var said []string
 			k := &Keeper{Host: "box", Say: func(format string, a ...any) { said = append(said, format) },
-				Rule: func(string) (spec.SweepRule, error) {
+				Rule: func(context.Context, []spec.HeldDatabase, string) (spec.SweepRule, error) {
 					return spec.SweepRule{Every: 24 * time.Hour, EdgeOKDays: 30, EdgeFailedDays: 90}, nil
 				}}
 			sweepOnce(t, k, machineOf(machineEdges{deleted: tc.deleted, err: tc.err, asked: &asked}))

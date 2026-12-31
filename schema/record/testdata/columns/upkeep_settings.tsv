@@ -1,0 +1,14 @@
+# name	type	nullable	key
+database	text	no	1
+keep_days	integer	no	0
+keep_from	text	no	0
+keep_config	text	yes	0
+sweep_every_ms	integer	no	0
+edge_ok_days	integer	no	0
+edge_failed_days	integer	no	0
+max_bytes	integer	no	0
+backup_to	text	yes	0
+backup_every_ms	integer	yes	0
+backup_keep	integer	yes	0
+set_at	time	no	0
+unread	text	yes	0

@@ -47,12 +47,8 @@ func (k *Keeper) sweepAll(ctx context.Context, all []spec.HeldDatabase, last map
 		if h.Fleet == machineKey {
 			continue
 		}
-		rule, err := k.Rule(h.Fleet)
-		if err != nil {
-			if _, tried := last[h.Fleet]; !tried {
-				k.say("%s's database is not swept: its keep_days can't be read: %v", h.Fleet, err)
-			}
-			last[h.Fleet] = k.now()
+		rule, ok := k.ruleOf(ctx, all, h.Fleet, h.Fleet+"'s")
+		if !ok {
 			continue
 		}
 		if t, ok := last[h.Fleet]; ok && k.now().Sub(t) < rule.Every {
@@ -63,9 +59,28 @@ func (k *Keeper) sweepAll(ctx context.Context, all []spec.HeldDatabase, last map
 	}
 	for _, h := range all {
 		if h.Fleet == machineKey {
-			k.sweepMachine(ctx, h.DB, last)
+			k.sweepMachine(ctx, all, h.DB, last)
 		}
 	}
+}
+
+// ruleOf is k.Rule's answer for fleet, whose database is called whose, and
+// false where it has none: said once, until the reason is another, and asked
+// again at the next Tick, since its settings may be written by then.
+func (k *Keeper) ruleOf(ctx context.Context, all []spec.HeldDatabase, fleet, whose string) (spec.SweepRule, bool) {
+	rule, err := k.Rule(ctx, all, fleet)
+	if err == nil {
+		delete(k.unruled, fleet)
+		return rule, true
+	}
+	if why := err.Error(); k.unruled[fleet] != why {
+		k.say("%s database is not swept: %v", whose, err)
+		if k.unruled == nil {
+			k.unruled = map[string]string{}
+		}
+		k.unruled[fleet] = why
+	}
+	return rule, false
 }
 
 // sweep ages name's detail and its calls out under rule at at, adds a line
@@ -127,20 +142,16 @@ func (k *Keeper) ledgerSwept(ctx context.Context, name string, db io.Closer, swe
 const machineKey = ""
 
 // sweepMachine rolls up and deletes the machine's database's rows of skein's
-// outside calls under machine.toml's [store], once every Every, and compacts
-// its file where rows went or the file is past its size limit; its rule is
-// k.Rule's of no fleet. What fails is said, and the loop goes on (R9).
-func (k *Keeper) sweepMachine(ctx context.Context, db io.Closer, last map[string]time.Time) {
+// outside calls under its rule, once every Every, and compacts its file where
+// rows went or the file is past its size limit; its rule is k.Rule's of no
+// fleet. What fails is said, and the loop goes on (R9).
+func (k *Keeper) sweepMachine(ctx context.Context, all []spec.HeldDatabase, db io.Closer, last map[string]time.Time) {
 	es, ok := db.(spec.EdgeSweeper)
 	if !ok {
 		return
 	}
-	rule, err := k.Rule(machineKey)
-	if err != nil {
-		if _, tried := last[machineKey]; !tried {
-			k.say("the machine's database is not swept: its [store] can't be read: %v", err)
-		}
-		last[machineKey] = k.now()
+	rule, ok := k.ruleOf(ctx, all, machineKey, "the machine's")
+	if !ok {
 		return
 	}
 	if t, ok := last[machineKey]; ok && k.now().Sub(t) < rule.Every {
