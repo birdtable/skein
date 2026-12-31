@@ -118,7 +118,7 @@ func (w *Writer) PutProject(ctx context.Context, e spec.ProjectEntry) error {
 func (w *Writer) ForgetProject(ctx context.Context, name string) (bool, error) {
 	var gone bool
 	defer w.projects.drop()
-	err := w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
+	err := w.queueAnswered(ctx, "", &gone, func(ctx context.Context, tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `DELETE FROM projects WHERE name = ?`, name)
 		if err != nil {
 			return fmt.Errorf("forget the fleet %s: %w", name, err)

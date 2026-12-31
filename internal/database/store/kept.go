@@ -20,7 +20,7 @@ func (w *Writer) CountSend(ctx context.Context, c spec.SendCount) (n int, err er
 	}
 	at := c.At.UTC()
 	var sent int
-	err = w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
+	err = w.queueAnswered(ctx, "", &sent, func(ctx context.Context, tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM sends WHERE project = ? AND agent = ? AND (sent_at <= ? OR sent_at > ?)`,
 			c.Project, c.Agent, at.Add(-c.Window), at); err != nil {
 			return fmt.Errorf("drop %s's old sends: %w", c.Agent, err)
