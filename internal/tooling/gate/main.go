@@ -27,9 +27,9 @@
 //	linktmp                       a folder reached through a link, outside the tree; print the link
 //	linkdone <link>               remove the folder linktmp made for link, and nothing else
 //	notices <dir> <target>... [--after=<file>]...  THIRD_PARTY_NOTICES from go-licenses' reports in <dir>, each file after
-//	engine-table <engine> <lib>...  how many entries a Linux skein-engine's table of addresses holds, red near what a library it links reaches
+//	engine-table <engine> <lib>...  how many entries the table of addresses of a Linux skein-engine or skein-database holds, red near what a library it links reaches
 //	engine-image <workflow>       the image the workflow names as its engine-image; red on none or two
-//	carries <dist>                every archive and Linux package GoReleaser made carries skein-engine, Linux's static
+//	carries <dist>                every archive and Linux package GoReleaser made carries skein-engine and skein-database, Linux's static
 //	mtime <unix> <path>...        each file at path, or under it, at that time; a path not there is passed over
 //	head-check <agent> <pr> <head> <main> <tree>  the head check's line
 //	freeze-check <heads> <run log|->...  a drain's heads without a green head check line at their commit

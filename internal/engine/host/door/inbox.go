@@ -36,10 +36,9 @@ var errNoInbox = errors.New("this fleet's database keeps no inbox")
 
 // inboxRoutes adds the inbox's hold, read, hand and drop to mux, the fleets
 // k owns.
-func inboxRoutes(mux *http.ServeMux, k Keeper) {
+func inboxRoutes(mux *http.ServeMux, k Keeper, nudged *inboxNudges) {
 	into := func(ctx context.Context, fleet string) (Rows, error) { return k.Ledger(ctx, fleet, true) }
 	byName := func(ctx context.Context, fleet string) (Rows, error) { return k.Ledger(ctx, fleet, false) }
-	nudged := inboxNudges{by: map[string]*inboxWake{}}
 	writeInto(mux, into, InboxHoldPath, maxBody, noteHead, holdNote)
 	mux.HandleFunc("POST "+InboxHeldPath, func(w http.ResponseWriter, r *http.Request) {
 		var m spec.EngineInboxAsk

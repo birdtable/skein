@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -45,10 +46,12 @@ func keepWiring(t *testing.T) {
 	t.Helper()
 	up, runs, asks, traces := registry.Up, cmd.RunEngine, hook.Engine, hook.Traces
 	con, lines, ended := cmd.Console(), cmd.Lines, cmd.LoopRounds
+	door, stream := cmd.EngineDoor, cmd.EngineStream
 	t.Cleanup(func() {
 		registry.Up, cmd.RunEngine, hook.Engine, hook.Traces = up, runs, asks, traces
 		cmd.SetConsole(con)
 		cmd.Lines, cmd.LoopRounds = lines, ended
+		cmd.EngineDoor, cmd.EngineStream = door, stream
 		spec.RegisterProjectRows(projectfake.At) // as TestMain wires it
 		ledger.Use(&ledger.Memory{})
 	})
@@ -296,7 +299,7 @@ func TestTheLedgerAndEventsAreReachedInThisProcess(t *testing.T) {
 // are owned and nobody works for them.
 func TestTheEngineRunsAFleetsLoopInside(t *testing.T) {
 	t.Parallel()
-	b, home := built(t)
+	b, home := builtForRounds(t)
 	file := filepath.Join(home, "skein.toml")
 	if err := os.WriteFile(file, []byte(noAgents(home)), 0o600); err != nil {
 		t.Fatal(err)
@@ -350,7 +353,7 @@ func TestTheEngineRunsAFleetsLoopInside(t *testing.T) {
 // starts an agent at all.
 func TestALoopInTheEngineStartsAnAgentWithSkeinsHooks(t *testing.T) {
 	t.Parallel()
-	b, home := built(t)
+	b, home := builtForRounds(t)
 	file := filepath.Join(home, "skein.toml")
 	if err := os.WriteFile(file, []byte(noAgents(home)+"hub = { kind = \"lead\", repo = \"me/acme\" }\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -404,7 +407,7 @@ func TestALoopInTheEngineStartsAnAgentWithSkeinsHooks(t *testing.T) {
 		select {
 		case <-ctx.Done():
 			log, _ := os.ReadFile(filepath.Join(state, "acme", watchLog)) // none where no round was made
-			t.Fatalf("no line of hub's within a minute; acme's log:\n%s\nits ledger:\n%s", log, lines.String())
+			t.Fatalf("hub was not started within a minute; %s; acme's log:\n%s\nits ledger:\n%s", queuedWhy(lines.String(), "hub"), log, lines.String())
 		case <-time.After(50 * time.Millisecond):
 		}
 		lines.Reset()
@@ -414,8 +417,25 @@ func TestALoopInTheEngineStartsAnAgentWithSkeinsHooks(t *testing.T) {
 	}
 	if !strings.Contains(lines.String(), `"action":"started"`) {
 		log, _ := os.ReadFile(filepath.Join(state, "acme", watchLog))
-		t.Errorf("hub was not started; acme's ledger:\n%s\nits log:\n%s", lines.String(), log)
+		t.Errorf("hub was not started; %s; acme's ledger:\n%s\nits log:\n%s", queuedWhy(lines.String(), "hub"), lines.String(), log)
 	}
+	askedNothingOfItself(ctx, t, state, "acme")
+}
+
+// queuedWhy says, for a failure's first line, why the Engine last queued
+// agent's start, from lines, a fleet's ledger with a JSON line each.
+func queuedWhy(lines, agent string) string {
+	why := "the Engine queued no start of " + agent + "'s"
+	for line := range strings.Lines(lines) {
+		var l ledger.Line
+		if err := json.Unmarshal([]byte(line), &l); err != nil {
+			return "its ledger has a line that can't be read: " + err.Error()
+		}
+		if l.Agent == agent && l.Action == ledger.Queued {
+			why = "the Engine queued it: " + l.Reason
+		}
+	}
+	return why
 }
 
 // noAgents is a roster with no agent, its home under home, so a round of it

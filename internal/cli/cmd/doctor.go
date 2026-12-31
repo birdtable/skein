@@ -275,7 +275,7 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 	project, limit := loadedRoster(dirs, file).RunsWarn()
 	r.Runs = lifecycle.RunsGrowth(dirs, project, limit, now())
 	readDisk(dirs, file, project, &r)
-	r.Warnings = append(r.Warnings, foreignEngines(ctx, dirs)...)
+	r.Warnings = append(r.Warnings, programWarnings(ctx, dirs)...)
 	r.Floor, r.Launcher = rosterFloor(dirs, file), rosterLauncher(dirs, file)
 	ofSessions := statusRead{dirs: dirs}.sessionWarnings
 	r.Warnings = append(r.Warnings, slices.Concat(sessionsHeldTwice(ctx, homes), r.Runs.Warnings(), ofSessions(ctx, file), inboundHeld(ctx, dirs, file), guardFindings(dirs, file), watchWarnings(ctx, dirs, file), looseEngine(ctx, dirs), stoppedEngine(ctx, dirs), lateAnswers(dirs, project, now()), compactWarnings(ctx, dirs))...)

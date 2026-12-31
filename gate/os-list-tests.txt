@@ -68,7 +68,7 @@
 1 internal/tooling/acceptance/launchd_test.go stays: the cases of a machine whose login service is launchd
 1 internal/tooling/acceptance/silentbudget_test.go stays: cmd is this repo's folder, not Windows' shell
 2 internal/tooling/clitest/clitest_test.go stays: what a person's own variables may not change in a case's run is the subject
-15 internal/tooling/gate/carries_test.go stays: the names and paths of a release's archives and packages are the subject
+5 internal/tooling/gate/carries_test.go stays: the names and paths of a release's archives and packages are the subject
 2 internal/tooling/gate/gatefile/gatefile_test.go stays: a members file's list of systems is what is read
 3 internal/tooling/gate/lintdirs_test.go stays: which folders lint reads for each system is the subject
 2 internal/tooling/gate/main_test.go stays: the files a case plants are run as well as read
@@ -81,7 +81,7 @@
 6 internal/tooling/gate/taskfile_test.go stays: the systems the Taskfile builds for are the subject
 1 internal/tooling/isolate/tempdir_test.go stays: a TMPDIR that is a link is the subject
 3 internal/tooling/repo/ciworkflows_test.go stays: the text of a hosted script and of the workflows' labels
-22 internal/tooling/repo/deb_test.go stays: where the Linux packages put their files is the subject
+18 internal/tooling/repo/deb_test.go stays: where the Linux packages put their files is the subject
 3 internal/tooling/repo/exitcodes_test.go stays: cmd is this repo's folder, not Windows' shell
 11 internal/tooling/repo/gitleaksr7_test.go stays: a person's home folder on each system is what the secrets rule must find
 4 internal/tooling/repo/ledgerlock_test.go stays: the lock is read in the files each system builds

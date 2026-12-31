@@ -885,18 +885,18 @@ tasks:
           ID: secrets-history
           CMD: '{{.HATCH}} secrets --ref HEAD --config .gitleaks.toml --gitleaks {{.GITLEAKS}} && {{.HATCH}} secrets --tree --config .gitleaks.toml --gitleaks {{.GITLEAKS}}'
 
-  # Each of the two programs a release carries, on each target: skein as it is built, without cgo,
-  # and skein-engine with cgo, as task release-engine builds it, so go-licenses reads the files that
-  # link DuckDB's library once the engine reaches them. What that library holds of other projects
+  # Each of the three programs a release carries, on each target: skein as it is built, without cgo,
+  # and skein-engine and skein-database with cgo, as task release-engine builds them, so go-licenses
+  # reads the files that link DuckDB's library once a program reaches them. What that library holds of other projects
   # no module shows, so tools/notices-duckdb.txt, DuckDB's own licence files at the version go.mod
   # links, is appended.
   licences:
-    desc: The licences of every module skein and skein-engine link, on each target, against the list, and THIRD_PARTY_NOTICES
+    desc: The licences of every module skein, skein-engine and skein-database link, on each target, against the list, and THIRD_PARTY_NOTICES
     vars:
       GOLICENSES: {sh: 'go -C {{.ROOT}} tool -n -modfile=tools/go-licenses.mod go-licenses'}
       ALLOWED: '{{default "Apache-2.0,MIT,BSD-2-Clause,BSD-3-Clause,ISC" .LICENCES_ALLOWED}}'
       TARGETS: darwin/amd64 darwin/arm64 linux/amd64 linux/arm64
-      PROGRAMS: CGO_ENABLED=0:./cmd/skein CGO_ENABLED=1:./cmd/skein-engine
+      PROGRAMS: CGO_ENABLED=0:./cmd/skein CGO_ENABLED=1:./cmd/skein-engine CGO_ENABLED=1:./cmd/skein-database
     cmds:
       - task: member
         vars:
@@ -994,7 +994,7 @@ tasks:
         { {{range $d := splitArgs .DAYS}}git -C {{shellQuote $.RUNS}} show "origin/{{$.RUNS_BRANCH}}:{{$.RUNS_DIR}}/{{$d}}.md" 2>/dev/null || true; {{end}}}
         | {{.G}} freeze-check {{shellQuote .HEADS}} -
 
-  # skein-engine is built with cgo, for DuckDB's ready-built library, so each target is built on a runner
+  # skein-engine and skein-database are built with cgo, for DuckDB's ready-built library, so each target is built on a runner
   # of its own system: Linux on ubuntu for its arch, and both darwin targets on macOS, amd64 by clang's
   # -arch. GoReleaser builds skein alone and carries what this writes, .tools/engine/<os>_<arch>,
   # into each archive and package. Linux's is fully static, so the packages depend on no glibc or
@@ -1003,23 +1003,24 @@ tasks:
   # -trimpath, -s -w and the commit's own stamp make a build of the same tree the same bytes, which
   # the release's rebuild holds it to.
   release-engine:
-    desc: skein-engine for one release target (TARGET=linux_amd64), with cgo, on that system's runner, into .tools/engine
+    desc: skein-engine and skein-database for one release target (TARGET=linux_amd64), with cgo, on that system's runner, into .tools/engine
     requires: {vars: [TARGET]}
     dir: '{{.ROOT}}'
     vars:
       OS_: '{{index (splitList "_" .TARGET) 0}}'
       ARCH_: '{{index (splitList "_" .TARGET) 1}}'
     cmds:
-      - >-
-        CGO_ENABLED=1 GOOS={{.OS_}} GOARCH={{.ARCH_}}{{if eq .OS_ "darwin"}} MACOSX_DEPLOYMENT_TARGET=15.0
-        CC="clang -arch {{if eq .ARCH_ "amd64"}}x86_64{{else}}arm64{{end}}"{{end}}
-        go build -trimpath -ldflags "-s -w{{if eq .OS_ "linux"}} -linkmode external -extldflags -static{{end}}"
-        -o .tools/engine/{{.TARGET}}/skein-engine ./cmd/skein-engine
+      - for: [skein-engine, skein-database]
+        cmd: >-
+          CGO_ENABLED=1 GOOS={{.OS_}} GOARCH={{.ARCH_}}{{if eq .OS_ "darwin"}} MACOSX_DEPLOYMENT_TARGET=15.0
+          CC="clang -arch {{if eq .ARCH_ "amd64"}}x86_64{{else}}arm64{{end}}"{{end}}
+          go build -trimpath -ldflags "-s -w{{if eq .OS_ "linux"}} -linkmode external -extldflags -static{{end}}"
+          -o .tools/engine/{{.TARGET}}/{{.ITEM}} ./cmd/{{.ITEM}}
 
-  # What the engine's table of addresses (the GOT) holds, against what the libraries it was linked
+  # What each cgo program's table of addresses (the GOT) holds, against what the libraries it was linked
   # from reach: run where release-engine linked it, since it reads that C compiler's own libraries.
   engine-table:
-    desc: The entries of a Linux skein-engine's table of addresses (TARGET=linux_arm64), red at 80% of what a library it links reaches
+    desc: The entries of a Linux skein-engine's and skein-database's tables of addresses (TARGET=linux_arm64), red at 80% of what a library it links reaches
     requires: {vars: [TARGET]}
     deps: [gate-bin]
     dir: '{{.ROOT}}'
@@ -1028,17 +1029,18 @@ tasks:
       LIBC: {sh: 'dirname "$(gcc -print-file-name=libc.a)"'}
       LIBGCC: {sh: 'dirname "$(gcc -print-file-name=libgcc.a)"'}
     cmds:
-      - '.tools/engine/{{.TARGET}}/skein-engine --version'
-      - >-
-        {{.G}} engine-table .tools/engine/{{.TARGET}}/skein-engine {{.LIBC}}/libc.a {{.LIBC}}/libm*.a {{.LIBC}}/libresolv.a
-        {{.LIBGCC}}/libstdc++.a {{.LIBGCC}}/libgcc.a {{.LIBGCC}}/libgcc_eh.a {{.DUCKDB}}/*.a
+      - for: [skein-engine, skein-database]
+        cmd: >-
+          .tools/engine/{{.TARGET}}/{{.ITEM}} --version &&
+          {{.G}} engine-table .tools/engine/{{.TARGET}}/{{.ITEM}} {{.LIBC}}/libc.a {{.LIBC}}/libm*.a {{.LIBC}}/libresolv.a
+          {{.LIBGCC}}/libstdc++.a {{.LIBGCC}}/libgcc.a {{.LIBGCC}}/libgcc_eh.a {{.DUCKDB}}/*.a
 
-  # A candidate: the two programs a release carries, built from this clone and stamped, into one
+  # A candidate: the three programs a release carries, built from this clone and stamped, into one
   # folder (INTO), with no tier and no member, so a fresh clone on any branch builds them. VERSION
   # on the command line is the stamp, else git describe's. Not a release: it publishes nothing,
   # installs nothing and writes no folder outside the clone's .tools and INTO.
   candidate:
-    desc: 'Build skein and skein-engine (cgo), both stamped VERSION, into INTO: task candidate VERSION=vX.Y.Z-rc.N'
+    desc: 'Build skein, skein-engine and skein-database (cgo), each stamped VERSION, into INTO: task candidate VERSION=vX.Y.Z-rc.N'
     dir: '{{.ROOT}}'
     vars: *build
     cmds:
@@ -1048,12 +1050,16 @@ tasks:
       - >-
         CGO_ENABLED=1 {{.BUILDJOB}}go build -trimpath -ldflags "-s -w -X main.version={{.VERSION}} -X main.commit={{.COMMIT}}"
         -o {{shellQuote (default ".tools/candidate" .INTO)}}/skein-engine{{exeExt}} ./cmd/skein-engine
+      - >-
+        CGO_ENABLED=1 {{.BUILDJOB}}go build -trimpath -ldflags "-s -w -X main.version={{.VERSION}} -X main.commit={{.COMMIT}}"
+        -o {{shellQuote (default ".tools/candidate" .INTO)}}/skein-database{{exeExt}} ./cmd/skein-database
       - '{{shellQuote (default ".tools/candidate" .INTO)}}/skein{{exeExt}} version'
       - '{{shellQuote (default ".tools/candidate" .INTO)}}/skein-engine{{exeExt}} --version'
+      - '{{shellQuote (default ".tools/candidate" .INTO)}}/skein-database{{exeExt}} --version'
 
 
   # GoReleaser's before hook: nfpm puts each file's own time from disk into the .rpm, whatever
-  # .goreleaser.yaml's mtime says, so LICENSE as checked out and each skein-engine as downloaded are
+  # .goreleaser.yaml's mtime says, so LICENSE as checked out and each engine job's program as downloaded are
   # set to the commit's time, and the build's and the rebuild's .rpm are the same bytes.
   release-times:
     desc: LICENSE and every file under .tools/engine at the commit's time, for the .rpm GoReleaser packs
@@ -1064,10 +1070,10 @@ tasks:
     cmds: ['{{.G}} mtime {{.AT}} LICENSE .tools/engine']
 
   # What GoReleaser joined is what the engine jobs built: every archive in dist carries skein-engine
-  # beside skein, every .deb and .rpm puts it at /usr/bin/skein-engine, and each Linux engine is
+  # and skein-database beside skein, every .deb and .rpm puts them in /usr/bin, and each Linux one is
   # statically linked (gate carries, which reads the files and starts nothing).
   release-carries:
-    desc: Every archive and Linux package in dist carries skein-engine, and Linux's is statically linked
+    desc: Every archive and Linux package in dist carries skein-engine and skein-database, and Linux's are statically linked
     deps: [gate-bin]
     dir: '{{.ROOT}}'
     cmds: ['{{.G}} carries dist']
@@ -1446,7 +1452,7 @@ tasks:
   # runner's arch. GOPROXY is the tests' setting (.github/ci/prepare.sh), which the release doesn't set.
   # The script's line is the one the gate's no-script rule lets through (taskfile_test.go).
   ci-engine-link:
-    desc: test.yml's engine link (a go-lib extra-check, on Linux in CI only) - skein-engine for this runner's arch, linked as the release links it, in release.yml's engine-image, and the size of its table of addresses
+    desc: test.yml's engine link (a go-lib extra-check, on Linux in CI only) - skein-engine and skein-database for this runner's arch, linked as the release links them, in release.yml's engine-image, and the size of each one's table of addresses
     deps: [gate-bin]
     dir: '{{.ROOT}}'
     vars:
@@ -1458,7 +1464,7 @@ tasks:
         ENGINE_COMMAND='{{.TASK}} release-engine TARGET="$TARGET" && {{.TASK}} engine-table TARGET="$TARGET"'
         bash "$RUNNER_TEMP/birdtable-ci/go-lib/engine-check.sh"
   ci-licences:
-    desc: test.yml's and long-runs.yml's licences (a go-lib and a go-nightly extra-check) - every module skein and skein-engine link, on each target
+    desc: test.yml's and long-runs.yml's licences (a go-lib and a go-nightly extra-check) - every module skein, skein-engine and skein-database link, on each target
     cmds:
       # go-nightly sets no CI_BASE: the night reads at HEAD, as ci-secrets-history does.
       - '{{.CHILD}} licences {{.PASS}} BASE={{shellQuote (default "HEAD" .CI_BASE)}} FULL=1'

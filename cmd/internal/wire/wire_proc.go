@@ -36,12 +36,15 @@ func wireProc() {
 	read.Wired.Procs, read.Wired.Alive, read.Wired.Footprint, read.Wired.ProcStart = proc.ReadTable, proc.Alive, proc.Footprint, proc.When
 }
 
+// localExec is the direction of a link to a program on this machine.
+const localExec = "local exec and files"
+
 // engineRunLink is the Engine's start's row: skein-engine run detached by a
 // person's command where no service runs it.
 func engineRunLink() edges.Link {
 	return edges.Link{
 		Adapter:   "proc/engine",
-		Direction: "local exec and files",
+		Direction: localExec,
 		Protocol:  "process: skein-engine started detached, in a session of its own, its output added to its log",
 		R9:        "closed for the command: a start that fails refuses it, not ready, saying how to start the Engine",
 	}

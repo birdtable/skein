@@ -23,11 +23,13 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// jobHome is a home of the test's own whose machine.toml is body.
+// jobHome is a home of the test's own whose machine.toml is body, with the disk
+// floor off: a skein job a test runs as its own program reads the real disk of
+// the machine the tests run on, and waits where little of it is free.
 func jobHome(t *testing.T, body string) {
 	t.Helper()
 	isolate.Folders(t)
-	writeFile(t, machineFile(t), body)
+	writeFile(t, machineFile(t), "disk.available = \"0\"\n"+body)
 }
 
 // machineFile is the machine.toml a command of this test reads, its folder

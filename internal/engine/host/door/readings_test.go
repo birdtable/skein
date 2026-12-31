@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-func newReadings(now *time.Time) *readings {
+func readingsAt(now *time.Time) *readings {
 	return &readings{now: func() time.Time { return *now }, by: map[string]*fleetReading{}}
 }
 
@@ -22,7 +22,7 @@ func TestTenPagesCostOneReading(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 10, 16, 0, 0, 0, time.UTC)
 	now := at.Add(2 * time.Second)
-	h := newReadings(&now)
+	h := readingsAt(&now)
 	h.put(spec.EngineReadingPut{Project: "acme", At: at, Report: []byte(`{"n":1}`), World: []byte(`{}`)})
 	for range 10 {
 		got := h.read("acme")
@@ -45,7 +45,7 @@ func TestAReadingNoneOrStaleSaysSo(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 10, 16, 0, 0, 0, time.UTC)
 	now := at
-	h := newReadings(&now)
+	h := readingsAt(&now)
 	if got := h.read("acme"); !got.None || got.Report != nil {
 		t.Errorf("a fleet with no reading read %+v, want None and nothing else", got)
 	}
@@ -69,7 +69,7 @@ func TestABuildBeginningOrFailingKeepsTheReadingBefore(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 10, 16, 0, 0, 0, time.UTC)
 	now := at
-	h := newReadings(&now)
+	h := readingsAt(&now)
 	h.put(spec.EngineReadingPut{Project: "acme", At: at, Report: []byte(`{"n":1}`)})
 	h.put(spec.EngineReadingPut{Project: "acme", Building: true})
 	if got := h.read("acme"); !got.Rebuilding || string(got.Report) != `{"n":1}` {
@@ -95,7 +95,7 @@ func TestAStaleReadAsksForOneRound(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 10, 16, 0, 0, 0, time.UTC)
 	now := at
-	h := newReadings(&now)
+	h := readingsAt(&now)
 	var told []string
 	h.stale = func(project string) { told = append(told, project) }
 	reads := func(after time.Duration, want int) {
@@ -135,7 +135,7 @@ func TestAStaleReadOfTheRouteReachesTheKeeper(t *testing.T) {
 	now := at.Add(spec.ReadingStaleAfter + time.Second)
 	k := &tellingKeeper{keeper: &keeper{}}
 	mux := http.NewServeMux()
-	readingRoutes(mux, k, func() time.Time { return now })
+	readingRoutes(mux, newReadings(k, func() time.Time { return now }))
 	v := strconv.Itoa(spec.DoorVersion)
 	if code, body := call(t, mux, http.MethodPost, ReadingPutPath, `{"contract":`+v+`,"project":"acme","at":"2026-12-10T16:00:00Z","report":{}}`); code != http.StatusOK {
 		t.Fatalf("put: %d %s", code, body)

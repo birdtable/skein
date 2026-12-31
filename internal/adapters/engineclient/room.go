@@ -5,6 +5,7 @@ package engineclient
 
 import (
 	"context"
+	"net/http"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -55,4 +56,18 @@ func (c Client) DatabaseSizes(ctx context.Context, machine string, since time.Ti
 		return nil, err
 	}
 	return got.Sizes, nil
+}
+
+// DatabaseSchemas is spec.DatabaseSchemasReader's: the layout of each
+// database the Engine knows, as it held them when asked.
+func (c Client) DatabaseSchemas(ctx context.Context) ([]spec.HeldSchema, error) {
+	var got spec.EngineSchemas
+	err := c.call(ctx, http.MethodGet, spec.EngineDatabaseSchemasPath, nil, &got)
+	if err == nil {
+		err = contract(got.Contract)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return got.Schemas, nil
 }

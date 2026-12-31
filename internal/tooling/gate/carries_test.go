@@ -136,32 +136,35 @@ func rpm(paths ...string) []byte {
 	return append(append(lead, sig...), rpmHeaderBytes(paths)...)
 }
 
-// The release joins skein-engine, built on each system's runner, into what
-// GoReleaser makes, and gate carries holds that join: four archives each with
-// skein and skein-engine at the top, each Linux one statically linked, and a
-// .deb and an .rpm for each Linux arch putting /usr/bin/skein-engine. The
-// plants: an archive without skein-engine, a Linux engine that names an
-// interpreter, a .deb and an .rpm without it, and a package missing.
+// The release joins skein-engine and skein-database, built on each system's
+// runner, into what GoReleaser makes, and gate carries holds that join: four
+// archives each with skein and both at the top, each Linux one statically
+// linked, and a .deb and an .rpm for each Linux arch putting both in /usr/bin.
+// The plants, for each of the two: an archive without it, a Linux one that
+// names an interpreter, a .deb and an .rpm without it; and an archive without
+// skein, and a package missing.
 //
 // What it costs when this fails: a release goes out whose archives or
-// packages carry no skein-engine, or a Linux one that needs a glibc the
-// machine may not have.
-func TestEveryArchiveAndPackageCarriesTheEngineAndLinuxsIsStatic(t *testing.T) {
+// packages lack skein-engine or skein-database, or carry a Linux one that
+// needs a glibc the machine may not have.
+func TestEveryArchiveAndPackageCarriesBothProgramsAndLinuxsAreStatic(t *testing.T) {
 	t.Parallel()
 	static, dynamic := elfProgram(t, elf.PT_LOAD), elfProgram(t, elf.PT_INTERP)
 	if notStatic(static) != "" || !strings.Contains(notStatic(dynamic), "interpreter") {
 		t.Fatalf("the ELF stand-ins: static %q, dynamic %q", notStatic(static), notStatic(dynamic))
 	}
-	engine := "/usr/bin/skein-engine"
+	hook, engine := "/usr/bin/skein-hook", "/usr/bin/skein-engine"
+	database := path.Join(path.Dir(engine), "skein-database")
+	mach := []byte("mach-o")
 	whole := map[string][]byte{
-		"skein_1.0.0_darwin_amd64.tar.gz": tarBytes(t, map[string][]byte{"skein": nil, "skein-engine": []byte("mach-o"), "README.md": nil}),
-		"skein_1.0.0_darwin_arm64.tar.gz": tarBytes(t, map[string][]byte{"skein": nil, "skein-engine": []byte("mach-o")}),
-		"skein_1.0.0_linux_amd64.tar.gz":  tarBytes(t, map[string][]byte{"skein": nil, "skein-engine": static}),
-		"skein_1.0.0_linux_arm64.tar.gz":  tarBytes(t, map[string][]byte{"./skein": nil, "./skein-engine": static}),
-		"skein_1.0.0_linux_amd64.deb":     deb(t, "/usr/bin/skein-hook", engine),
-		"skein_1.0.0_linux_arm64.deb":     deb(t, "/usr/bin/skein-hook", engine),
-		"skein_1.0.0_linux_amd64.rpm":     rpm("/usr/bin/skein-hook", engine, "/usr/share/doc/skein/LICENSE"),
-		"skein_1.0.0_linux_arm64.rpm":     rpm("/usr/bin/skein-hook", engine),
+		"skein_1.0.0_darwin_amd64.tar.gz": tarBytes(t, map[string][]byte{"skein": nil, "skein-engine": mach, "skein-database": mach, "README.md": nil}),
+		"skein_1.0.0_darwin_arm64.tar.gz": tarBytes(t, map[string][]byte{"skein": nil, "skein-engine": mach, "skein-database": mach}),
+		"skein_1.0.0_linux_amd64.tar.gz":  tarBytes(t, map[string][]byte{"skein": nil, "skein-engine": static, "skein-database": static}),
+		"skein_1.0.0_linux_arm64.tar.gz":  tarBytes(t, map[string][]byte{"./skein": nil, "./skein-engine": static, "./skein-database": static}),
+		"skein_1.0.0_linux_amd64.deb":     deb(t, hook, engine, database),
+		"skein_1.0.0_linux_arm64.deb":     deb(t, hook, engine, database),
+		"skein_1.0.0_linux_amd64.rpm":     rpm(hook, engine, database, "/usr/share/doc/skein/LICENSE"),
+		"skein_1.0.0_linux_arm64.rpm":     rpm(hook, engine, database),
 	}
 	run := func(name string, change map[string][]byte) (int, string) {
 		t.Helper()
@@ -188,20 +191,26 @@ func TestEveryArchiveAndPackageCarriesTheEngineAndLinuxsIsStatic(t *testing.T) {
 	if code, said := run("the whole release", nil); code != 0 {
 		t.Errorf("the whole release: exit %d\n%s", code, said)
 	}
-	for _, plant := range []struct {
+	type plant struct {
 		name   string
 		change map[string][]byte
 		want   string
-	}{
-		{"an archive without skein-engine", map[string][]byte{"skein_1.0.0_darwin_arm64.tar.gz": tarBytes(t, map[string][]byte{"skein": nil})}, "darwin_arm64.tar.gz does not carry skein and skein-engine"},
-		{"a Linux engine with an interpreter", map[string][]byte{"skein_1.0.0_linux_amd64.tar.gz": tarBytes(t, map[string][]byte{"skein": nil, "skein-engine": dynamic})}, "linux_amd64.tar.gz's skein-engine is not statically linked: it names an interpreter"},
-		{"a .deb without it", map[string][]byte{"skein_1.0.0_linux_arm64.deb": deb(t, "/usr/bin/skein-hook")}, "linux_arm64.deb puts no /usr/bin/skein-engine"},
-		{"an .rpm without it", map[string][]byte{"skein_1.0.0_linux_amd64.rpm": rpm("/usr/bin/skein-hook")}, "linux_amd64.rpm puts no /usr/bin/skein-engine"},
+	}
+	plants := []plant{
+		{"an archive without skein", map[string][]byte{"skein_1.0.0_darwin_arm64.tar.gz": tarBytes(t, map[string][]byte{"skein-engine": mach, "skein-database": mach})}, "darwin_arm64.tar.gz does not carry skein at its top"},
 		{"an .rpm missing", map[string][]byte{"skein_1.0.0_linux_arm64.rpm": nil}, "holds 3 .deb and .rpm, want 4"},
-	} {
-		change := plant.change
-		if code, said := run(plant.name, change); code != 1 || !strings.Contains(said, plant.want) {
-			t.Errorf("%s: exit %d, want 1 naming %q:\n%s", plant.name, code, plant.want, said)
+	}
+	for _, two := range [][2]string{{engine, database}, {database, engine}} {
+		gone, kept := path.Base(two[0]), path.Base(two[1])
+		plants = append(plants,
+			plant{"an archive without " + gone, map[string][]byte{"skein_1.0.0_darwin_arm64.tar.gz": tarBytes(t, map[string][]byte{"skein": nil, kept: mach})}, "arm64.tar.gz does not carry " + gone + " at its top"},
+			plant{"a Linux " + gone + " with an interpreter", map[string][]byte{"skein_1.0.0_linux_amd64.tar.gz": tarBytes(t, map[string][]byte{"skein": nil, gone: dynamic, kept: static})}, "amd64.tar.gz's " + gone + " is not statically linked: it names an interpreter"},
+			plant{"a .deb without " + gone, map[string][]byte{"skein_1.0.0_linux_arm64.deb": deb(t, hook, two[1])}, "arm64.deb puts no " + two[0]},
+			plant{"an .rpm without " + gone, map[string][]byte{"skein_1.0.0_linux_amd64.rpm": rpm(hook, two[1])}, "amd64.rpm puts no " + two[0]})
+	}
+	for _, plant := range plants {
+		if code, said := run(plant.name, plant.change); code != 1 || !strings.Contains(said, plant.want) || strings.Count(said, "\n") != 1 {
+			t.Errorf("%s: exit %d, want 1 naming %q and nothing else:\n%s", plant.name, code, plant.want, said)
 		}
 	}
 }

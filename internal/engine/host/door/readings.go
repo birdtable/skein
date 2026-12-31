@@ -141,14 +141,18 @@ func (h *readings) take(project string) (spec.EngineReading, bool) {
 	return out, ask
 }
 
-// readingRoutes adds the readings' put and read to mux, its clock now, a stale
-// read told to k where it takes that (staleTeller), and gives them back for the
-// Commands to tell (readings.change).
-func readingRoutes(mux *http.ServeMux, k Keeper, now func() time.Time) *readings {
+// newReadings is readings with its clock now, a stale read told to k where it
+// takes that (staleTeller).
+func newReadings(k Keeper, now func() time.Time) *readings {
 	h := &readings{now: now, by: map[string]*fleetReading{}}
 	if t, ok := k.(staleTeller); ok {
 		h.stale = t.ReadingStale
 	}
+	return h
+}
+
+// readingRoutes adds the put and read of h to mux.
+func readingRoutes(mux *http.ServeMux, h *readings) {
 	mux.HandleFunc("POST "+ReadingPutPath, func(w http.ResponseWriter, r *http.Request) {
 		var m spec.EngineReadingPut
 		if !readUpTo(w, r, maxReading, &m, &m.Contract) {
@@ -164,5 +168,4 @@ func readingRoutes(mux *http.ServeMux, k Keeper, now func() time.Time) *readings
 		}
 		answer(w, http.StatusOK, h.read(m.Project))
 	})
-	return h
 }

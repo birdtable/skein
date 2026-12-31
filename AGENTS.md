@@ -211,7 +211,7 @@ A draft runs no test, `ci:full` or not, and its `verdict` is red with `ci:full` 
 A drain's pull request (and one labelled `ci:full`) once it is not a draft runs `test.yml`'s `test` (go test,
 then `gate/race.txt`'s packages under race, and the hook gate), `static` (gofmt, vet, lint, actionlint, the
 modules, and vuln and licences when the modules change), and `proof` (vet and build for every system and the linked-TMPDIR run), and `proved` records its tree;
-its `ci-engine-link` links `skein-engine` on an arm64 runner in `release.yml`'s `engine-image`, as the release does, and says how many entries its table of addresses holds; a push to main runs only `cache`, which writes the caches
+its `ci-engine-link` links `skein-engine` and `skein-database` on an arm64 runner in `release.yml`'s `engine-image`, as the release does, and says how many entries each one's table of addresses holds; a push to main runs only `cache`, which writes the caches
 the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree's green proof.
 `gate/domains.txt` places every package in one domain, and the jobs are named for it: `go test engine`, `race cli fleet`,
 `static facts`. `.github/scripts/changes.sh` says in its log what each job runs for, or that it is left out: a run that is
@@ -243,11 +243,11 @@ the call's `publish` is its one job whose token writes; it runs no go test (`os`
 naming the reason, a tag that is not `vX.Y.Z` or `vX.Y.Z-rc.N`, a lightweight tag, and a version with no
 `.changes/<version>.md` or that is not the latest `.changes` holds. verdict holds the tag's commit to main
 and refuses a tag whose tree has no green drain proof (`test.yml`'s `proved-tree-<tree>` artifact). engine
-builds `skein-engine`, with cgo, on each system's own hosted runner (`task release-engine`: Linux on ubuntu
+builds `skein-engine` and `skein-database`, with cgo, on each system's own hosted runner (`task release-engine`: Linux on ubuntu
 for each arch, fully static; both darwin targets on macOS 15), twice, a pass for build and one for
 rebuild. Then build has
-GoReleaser, at the pinned version, build skein, join the engine's four, and make the four archives, the four Linux packages and
-`checksums.txt` and publish nothing (`task release-carries` holds each to carrying `skein-engine`): its before hook, `task run IDS=licences`, stops on a module whose licence is off the
+GoReleaser, at the pinned version, build skein, join each target's two, and make the four archives, the four Linux packages and
+`checksums.txt` and publish nothing (`task release-carries` holds each to carrying both): its before hook, `task run IDS=licences`, stops on a module whose licence is off the
 list and writes `THIRD_PARTY_NOTICES`, which every archive carries beside LICENSE and NOTICE, and
 `hatch release check` holds each archive and package to `checksums.txt` and runs the Linux archive's `skein
 version`. rebuild builds the tag again (`-trimpath` and the commit's time

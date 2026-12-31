@@ -12,6 +12,12 @@ func (c *Client) DatabaseSizes(ctx context.Context, machine string, since time.T
 	return one[[]spec.DatabaseSize](ctx, c, "DatabaseSizes", machine, since)
 }
 
+// DatabaseSchema is the message of its name, which a fleet's database
+// answers too.
+func (c *Client) DatabaseSchema(ctx context.Context) (spec.DatabaseSchema, error) {
+	return one[spec.DatabaseSchema](ctx, c, "DatabaseSchema")
+}
+
 // JobRuns is the message of its name.
 func (c *Client) JobRuns(ctx context.Context, ask spec.JobRunsAsk) ([]spec.JobRun, error) {
 	return one[[]spec.JobRun](ctx, c, "JobRuns", ask)

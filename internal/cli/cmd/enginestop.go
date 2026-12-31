@@ -37,7 +37,7 @@ const toolCallsRefused = "every agent's tool call is refused"
 // the stop.
 type EngineStopOptions struct{ Park, WithAgents, Yes bool }
 
-// EngineStop stops the running Engine, as o says.
+// EngineStop stops the running Engine, as o says, and then skein-database.
 func EngineStop(ctx context.Context, d paths.Dirs, o EngineStopOptions) int {
 	return engineStop(ctx, d, os.Getenv("SKEIN_AGENT"), false, o) //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
 }
@@ -71,7 +71,7 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 	case errors.Is(err, spec.ErrEngineDown) && again:
 		return engineStart(ctx, d, who)
 	case errors.Is(err, spec.ErrEngineDown):
-		return ui.End(ui.Done("the Engine is not running" + noneParked(o.Park)))
+		return engineAlreadyDown(ctx, d, o)
 	case err != nil:
 		return because(engineCause(err), ending.As(ending.Failed, ui.Die("the Engine could not be read: %v", err)))
 	}
@@ -92,7 +92,7 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 		return code
 	}
 	if down {
-		return saysStopped(ctx, stay)
+		return saysStopped(ctx, d.State, stay)
 	}
 	con.Change("%s the Engine", verb)
 	sayStopPlan(ctx, d, again, fleets)
@@ -119,7 +119,7 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 	}
 	if !again {
 		clearsRestart(d.State) // one a failed restart left
-		return saysStopped(ctx, stay+wasOther(d.State, other)+wentWrong(d.State))
+		return saysStopped(ctx, d.State, stay+wasOther(d.State, other)+wentWrong(d.State))
 	}
 	ended := lastBuild(d.State)
 	code = startEngine(ctx, d, EngineDoor(d.State), label, spec.Service.Restart, func() string {
@@ -132,7 +132,8 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 }
 
 // sayStopPlan is what a stop says before it acts, or a restart where again:
-// how many agents run in each of fleets, and what the stop does to them.
+// how many agents run in each of fleets, what the stop does to them, and
+// that a stop ends skein-database too, which a restart leaves running.
 func sayStopPlan(ctx context.Context, d paths.Dirs, again bool, fleets []spec.EngineFleet) {
 	if !again || con.DryRun() { // a restart counts them once, as they are after it
 		for _, f := range fleets {
@@ -143,6 +144,7 @@ func sayStopPlan(ctx context.Context, d paths.Dirs, again bool, fleets []spec.En
 		con.Info("%s", con.Note("the agents are untouched: they keep running, and a tool call waits up to 10 s for the Engine, then is refused"))
 	} else {
 		con.Info("%s", con.Note("until the Engine is up again, "+toolCallsRefused))
+		sayDatabaseStop(d.State)
 	}
 }
 
@@ -203,13 +205,14 @@ func stayPaused(ctx context.Context, d paths.Dirs, o EngineStopOptions, fleets [
 	return says
 }
 
-// saysStopped ends a stop on what starts the Engine again, and on stay.
-func saysStopped(ctx context.Context, stay string) int {
+// saysStopped ends skein-database once the Engine is stopped, and the stop on
+// what starts the Engine again, and on stay.
+func saysStopped(ctx context.Context, state, stay string) int {
 	until := names.Tool + " " + names.EngineStart
 	if keptAtLogin(ctx) {
 		until += " or your next login"
 	}
-	return ui.End(ui.Done("the Engine is stopped until " + until + stay))
+	return endsWithDatabase(ctx, state, "the Engine is stopped until "+until+stay)
 }
 
 // wentWrong is what a stop adds to its last line where the Engine's end ran past

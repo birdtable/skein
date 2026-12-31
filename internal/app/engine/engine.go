@@ -28,6 +28,12 @@ func Beside(skein string) string {
 	return filepath.Join(filepath.Dir(skein), proc.LocalFileName(Program))
 }
 
+// DatabaseBeside is skein-database in the folder of engine, the Engine's
+// program: a release puts the two beside skein.
+func DatabaseBeside(engine string) string {
+	return filepath.Join(filepath.Dir(engine), proc.LocalFileName(spec.DatabaseProgram))
+}
+
 // ErrNoProgram is the Engine's program missing beside skein.
 var ErrNoProgram = errors.New("the Engine's program is not beside skein")
 

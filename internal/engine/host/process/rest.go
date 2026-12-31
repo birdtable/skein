@@ -156,17 +156,17 @@ func callsNeed(asked func() (string, time.Time)) reasonToStay {
 }
 
 // jobsNeed is work of the engine's own: a backup, an export or a restore,
-// which hold copying, a sweep and its compaction, an event not stored yet,
+// a sweep and its compaction, which all hold copying, an event not stored yet,
 // and a skein job on this machine, whose end the engine records.
 func (f *Fleets) jobsNeed(c Config) reasonToStay {
 	return func(context.Context) (string, error) {
+		if f.tidies(c) { // first: a sweep holds copying too
+			return "it tidies its data", nil
+		}
 		if !f.copying.TryLock() {
 			return "a backup or an export runs", nil
 		}
 		f.copying.Unlock()
-		if f.tidies(c) {
-			return "it tidies its data", nil
-		}
 		if c.Waiting != nil {
 			n, _, err := c.Waiting()
 			if err != nil {

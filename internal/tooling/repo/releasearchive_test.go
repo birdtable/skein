@@ -52,8 +52,8 @@ func releaseBuilds(cfg string) []releaseBuild {
 }
 
 // archiveContentsFaults is what a release built from cfg would leave out of an archive: the
-// skein binary of ./cmd/skein for darwin and linux on amd64 and arm64, skein-engine as the
-// release's engine jobs built it for the archive's own target, and README.md and CHANGELOG.md
+// skein binary of ./cmd/skein for darwin and linux on amd64 and arm64, skein-engine and
+// skein-database as the release's engine jobs built them for the archive's own target, and README.md and CHANGELOG.md
 // beside them. LICENSE and NOTICE are TestSkeinIsApacheAndEveryArchiveCarriesTheLicenceAndTheNotice's.
 func archiveContentsFaults(cfg string) []string {
 	var out []string
@@ -92,17 +92,19 @@ func archiveContentsFaults(cfg string) []string {
 			out = append(out, ".goreleaser.yaml's archive does not carry "+want)
 		}
 	}
-	if !slices.Contains(files, ".tools/engine/{{ .Os }}_{{ .Arch }}/skein-engine*") {
-		out = append(out, ".goreleaser.yaml's archive does not carry skein-engine, from .tools/engine/<os>_<arch>, where task release-engine builds it")
+	for _, program := range []string{"skein-engine", "skein-database"} {
+		if !slices.Contains(files, ".tools/engine/{{ .Os }}_{{ .Arch }}/"+program+"*") {
+			out = append(out, ".goreleaser.yaml's archive does not carry "+program+", from .tools/engine/<os>_<arch>, where task release-engine builds it")
+		}
 	}
 	return out
 }
 
 // Every release archive carries skein, built from ./cmd/skein for each of the four
-// targets, skein-engine for the archive's own target, and README.md and CHANGELOG.md beside them;
+// targets, skein-engine and skein-database for the archive's own target, and README.md and CHANGELOG.md beside them;
 // the licence and the notice are held by TestSkeinIsApacheAndEveryArchiveCarriesTheLicenceAndTheNotice.
 // The hook is skein's own hook command, so it is no binary of its own. The plants: the skein build
-// entry taken out, a target taken out, the changelog taken out of the archive, and skein-engine.
+// entry taken out, a target taken out, the changelog taken out of the archive, and each of those two.
 //
 // What it costs when this fails: a release ships an archive with no skein in it, or none for
 // one of the systems it says it serves, or without the notes that say what changed.
@@ -134,11 +136,13 @@ func TestArchiveContents(t *testing.T) {
 	if f := archiveContentsFaults(noChangelog); len(f) != 1 || !strings.Contains(f[0], "CHANGELOG.md") {
 		t.Errorf("an archive without CHANGELOG.md: %v", f)
 	}
-	noEngine := regexp.MustCompile(`(?m)^[ \t]+- \{src: '\.tools/engine/[^\n]*\n`).ReplaceAllString(cfg, "")
-	if noEngine == cfg {
-		t.Fatal("the plant took nothing out: the archive's skein-engine is not written as this test expects")
-	}
-	if f := archiveContentsFaults(noEngine); len(f) != 1 || !strings.Contains(f[0], "skein-engine") {
-		t.Errorf("an archive without skein-engine: %v", f)
+	for _, program := range []string{"skein-engine", "skein-database"} {
+		without := regexp.MustCompile(`(?m)^[ \t]+- \{src: '\.tools/engine/[^\n]*/`+program+`\*'[^\n]*\n`).ReplaceAllString(cfg, "")
+		if without == cfg {
+			t.Fatalf("the plant took nothing out: the archive's %s is not written as this test expects", program)
+		}
+		if f := archiveContentsFaults(without); len(f) != 1 || !strings.Contains(f[0], "carry "+program+",") {
+			t.Errorf("an archive without %s: %v", program, f)
+		}
 	}
 }

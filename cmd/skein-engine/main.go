@@ -221,6 +221,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		HandRows:       rows.hand,
 		HandTakeIn:     rows.handTakeIn,
 		HandOwned:      rows.handOwned,
+		HandMachine:    rows.handMachine,
+		HandInside:     rows.handInside,
 		Processes:      func() []spec.EngineProcess { return append(processes(), rounds.loops(os.Getpid())...) },
 		OwnCPU:         proc.OwnCPU,
 		Exits:          proc.WatchExits,

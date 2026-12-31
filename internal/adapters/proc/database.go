@@ -57,8 +57,8 @@ func databaseDetached(program string, args []string, out *os.File) gp.Detached {
 	}
 }
 
-// databaseGrace is how long a skein-database that is ended gets to close its
-// databases.
+// databaseGrace is how long a skein-database that hangs, and is ended for it,
+// gets to close its databases.
 const databaseGrace = 5 * time.Second
 
 // ErrNotThatProcess is an end refused because the pid is not, or can't be
@@ -68,7 +68,16 @@ var ErrNotThatProcess = errors.New("it was not ended")
 // EndDatabase ends the skein-database whose lock's note names pid and start,
 // where pid is still the process that started then. One that is gone is no
 // error; a start that is not known, or another's, is ErrNotThatProcess.
-func EndDatabase(pid int, start string) error {
+func EndDatabase(pid int, start string) error { return endDatabase(pid, start, databaseGrace) }
+
+// StopDatabase is EndDatabase for one that serves, which a person's command
+// stops: it gets spec.DatabaseStopWait to answer what it was asked and close
+// its databases.
+func StopDatabase(pid int, start string) error {
+	return endDatabase(pid, start, spec.DatabaseStopWait)
+}
+
+func endDatabase(pid int, start string, grace time.Duration) error {
 	born, err := gp.StartOf(pid)
 	switch {
 	case errors.Is(err, gp.ErrNoProcess):
@@ -78,7 +87,7 @@ func EndDatabase(pid int, start string) error {
 	case !StartMatches(start, born):
 		return fmt.Errorf("%w: process %d is not the one the lock names", ErrNotThatProcess, pid)
 	}
-	end, err := gp.EndTree(pid, databaseGrace)
+	end, err := gp.EndTree(pid, grace)
 	if errors.Is(err, gp.ErrStale) {
 		return nil
 	}

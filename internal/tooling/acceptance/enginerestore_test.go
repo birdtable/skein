@@ -21,7 +21,7 @@ import (
 // skein-engine holding the databases: with a folder and no interval in the
 // machine file the Engine writes no backup of its own, and a dry run none;
 // backup writes one file for the machine's database and one for the
-// fleet's; doctor names both; restore plans, then puts the fleet's back, with
+// fleet's; doctor names both, and each database's record version; restore plans, then puts the fleet's back, with
 // one gap line on its ledger's chain, which verify holds whole; data says
 // each database and its backup; data restore --yes takes an older backup only
 // by its name; data export --to writes the fleet's tables to a folder
@@ -80,7 +80,7 @@ func TestABackupIsRestoredByTheCommands(t *testing.T) {
 	says("backup", run("data", "backup"), "backed up 2 databases")
 	machine, fleet := oneBackup(t, folder, "machine"), oneBackup(t, folder, "fleet-tidy")
 	doctor := run("doctor") // its exit is the whole machine's, not the backups'
-	for _, want := range []string{"backup of machine: ", machine, "backup of fleet-tidy: ", fleet} {
+	for _, want := range []string{"backup of machine: ", machine, "backup of fleet-tidy: ", fleet, "database machine: record version ", "database fleet-tidy: record version "} {
 		if !strings.Contains(doctor.Out(), want) {
 			t.Errorf("doctor does not say %q: exit %d:\n%s", want, doctor.Code, doctor.Out())
 		}

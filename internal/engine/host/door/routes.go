@@ -83,13 +83,20 @@ type MachineKeeper interface {
 	MachineEventSums() (spec.MachineEventSums, error)
 	OwnRun(ctx context.Context) (spec.EngineOwnRun, error)
 	Room() (spec.MachineRoom, error)
-	Sizes() (spec.DatabaseSizes, error)
+	DatabaseKeeper
 	JobHistory() (spec.JobHistory, error)
 	ProjectRows() (spec.ProjectRows, error)
 	// Keeping is each listed fleet's keeping state (keeping.go).
 	Keeping() []spec.Keeping
 	// Jobs is what the background jobs are doing (jobs.go).
 	Jobs() spec.EngineJobs
+}
+
+// A DatabaseKeeper is what the Engine says of the databases themselves: their
+// sizes a day, and the layout of each as it is open.
+type DatabaseKeeper interface {
+	Sizes() (spec.DatabaseSizes, error)
+	spec.DatabaseSchemasReader
 }
 
 // Handler answers the socket's calls, the fleets kept by k: GET UpPath and
@@ -102,22 +109,19 @@ func Handler(k Keeper) http.Handler { return handler(k, nil) }
 // handler is Handler with stop, which ends the engine on a person's machine
 // Command (machine.go); nil takes none.
 func handler(k Keeper, stop func()) http.Handler {
-	return serving(k, newCommands(time.Now), newRouteStats(time.Now), stop)
+	return serving(newInside(k), newCommands(time.Now), newRouteStats(time.Now), stop)
 }
 
-// serving is handler with c, the Commands the door holds, which its Door
+// serving is handler over in, what the door holds in memory, with c, the Commands the door holds, which its Door
 // keeps so a worker's end reaches them (Door.Ended).
-func serving(k Keeper, c *commands, stats *routeStats, stop func()) http.Handler {
+func serving(in *Inside, c *commands, stats *routeStats, stop func()) http.Handler {
+	k := in.k
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+UpPath, func(w http.ResponseWriter, _ *http.Request) {
 		answer(w, http.StatusOK, spec.EngineUp{Contract: spec.DoorVersion})
 	})
 	mux.HandleFunc("GET "+FleetsPath, func(w http.ResponseWriter, _ *http.Request) {
-		m := fleets(k.Owned())
-		if r, ok := k.(refuser); ok {
-			m.Refused = r.Refused()
-		}
-		answer(w, http.StatusOK, m)
+		answer(w, http.StatusOK, in.Fleets())
 	})
 	mux.HandleFunc("POST "+OwnPath, func(w http.ResponseWriter, r *http.Request) {
 		var m spec.EngineOwn
@@ -148,11 +152,12 @@ func serving(k Keeper, c *commands, stats *routeStats, stop func()) http.Handler
 	logRoute(mux, k)
 	restoreRoute(mux, k)
 	messageRoute(mux, k)
-	inboxRoutes(mux, k)
+	inboxRoutes(mux, k, &in.nudged)
 	launchRoutes(mux, k)
 	bindingRoutes(mux, k)
 	configRoutes(mux, k)
-	c.tells(readingRoutes(mux, k, time.Now).change)
+	readingRoutes(mux, in.readings)
+	c.tells(in.readings.change)
 	holdRoutes(mux, k)
 	streamRoute(mux, k)
 	c.stop = stop
@@ -262,8 +267,17 @@ func answer(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v) //nolint:errcheck // the status is sent; a write that fails has no one left to tell
 }
 
-// sizesRoute adds the read of the databases' sizes to mux, reaching k's.
+// sizesRoute adds the reads of the databases' sizes and of their layouts to
+// mux, reaching k's.
 func sizesRoute(mux *http.ServeMux, k Keeper) {
+	mux.HandleFunc("GET "+spec.EngineDatabaseSchemasPath, func(w http.ResponseWriter, r *http.Request) {
+		got, err := k.DatabaseSchemas(r.Context())
+		if err != nil {
+			refused(w, err)
+			return
+		}
+		answer(w, http.StatusOK, spec.EngineSchemas{Contract: spec.DoorVersion, Schemas: append([]spec.HeldSchema{}, got...)})
+	})
 	mux.HandleFunc("POST "+spec.EngineDatabaseSizesPath, func(w http.ResponseWriter, r *http.Request) {
 		var m spec.EngineSizesAsk
 		if !read(w, r, &m, &m.Contract) {
