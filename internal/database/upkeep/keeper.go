@@ -28,7 +28,8 @@ type Keeper struct {
 	// Schedule is the standing backup, read as Rule is (ScheduleIn). nil makes
 	// none.
 	Schedule func(ctx context.Context, open []spec.HeldDatabase) (spec.BackupSchedule, error)
-	// Compact is when a database whose sweep deleted rows is compacted.
+	// Compact is when a database whose sweep deleted rows, or whose compaction
+	// is ordered, is compacted.
 	Compact spec.CompactRule
 	// Now is the clock; time.Now when nil.
 	Now func() time.Time

@@ -194,7 +194,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		return 1
 	}
 	held := inProcess{databases{dirs: d}}
-	keeper := &upkeep.Keeper{Disk: upkeepOf(d, machine), Host: machine, Rule: upkeep.RuleIn, Schedule: upkeep.ScheduleIn, Compact: compactRule(d), Say: say}
+	keeper := &upkeep.Keeper{Disk: upkeepOf(d, machine), Host: machine, Rule: upkeep.RuleIn, Schedule: upkeep.ScheduleIn, Compact: upkeep.CompactRuleOn(func() spec.DiskReading { return osmachine.Disk(d.State) }), Say: say}
 	defer held.letGo()
 	c := process.Config{
 		Lock:    filepath.Join(d.State, process.LockName),
