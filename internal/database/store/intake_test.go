@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"runtime"
 	"slices"
 	"testing"
 	"time"
@@ -35,9 +36,11 @@ func longNote(calls int) spec.FactNote {
 }
 
 // A request waits behind no more than one short job of the history's
-// intake: while a long transcript's first read is taken in, the writes the
-// CLI and the hooks make go through in a few milliseconds each, and the put
-// still writes every row.
+// intake. Whatever holds the writer, a job of the intake or another request,
+// a request queued meanwhile runs before the intake's next job; and a long
+// transcript's first read is many such jobs, each a statement of at most
+// batchRows rows, never one. The test judges the order and the cut, and no
+// time: how long a job takes is the machine's.
 //
 // What it costs when this fails: on a machine with a long history the
 // Engine answers no command for minutes, every skein agent send and stop times
@@ -45,53 +48,76 @@ func longNote(calls int) spec.FactNote {
 func TestARequestWaitsBehindOneShortJobOfTheIntakeAtMost(t *testing.T) {
 	t.Parallel()
 	w := openChained(t)
+	// a writer that took either queue as it came would pass one round by
+	// chance, and not all of them
+	for round := range 40 {
+		if got := orderBehind(t, w, round%2 == 0); !slices.Equal(got, []string{"holder", "request", "intake"}) {
+			t.Fatalf("round %d ran %q, want the request before the intake's next job", round, got)
+		}
+	}
+
 	const calls = 6_000
-	put := make(chan error, 1)
-	began := time.Now()
-	go func() {
-		_, err := w.PutFacts(context.Background(), "acme", []spec.FactNote{longNote(calls)}, nil)
-		put <- err
-	}()
-	tick := time.NewTicker(2 * time.Millisecond) // a request every tick, as a busy fleet's CLI and hooks send them
-	defer tick.Stop()
-	for w.commits.Load() == 0 { // the put is being written
-		<-tick.C
+	n := longNote(calls)
+	ss, err := factStmts(n.Facts, 1, "box")
+	if err != nil {
+		t.Fatal(err)
 	}
-	var waits []time.Duration
-	var putErr error
-	for done := false; !done; {
-		select {
-		case putErr = <-put:
-			done = true
-			continue
-		default:
+	before := w.commits.Load()
+	if _, err := w.PutFacts(t.Context(), "acme", []spec.FactNote{n}, nil); err != nil {
+		t.Fatal(err)
+	}
+	// the source's own job, then one a statement, the last with the file's move
+	jobs := w.commits.Load() - before
+	if want := int64(1 + len(ss)); jobs != want {
+		t.Errorf("the put of %d statements was %d jobs, want %d", len(ss), jobs, want)
+	}
+	if least := int64(2 * calls / 128); jobs < least { // a row a call and one a tool call, 128 a statement
+		t.Errorf("the put of %d calls was %d jobs, want at least %d: a request waits behind a long one", calls, jobs, least)
+	}
+	var rows int
+	if err := w.s.db.QueryRowContext(t.Context(), `SELECT count(*) FROM api_calls`).Scan(&rows); err != nil || rows != calls {
+		t.Errorf("the put wrote %d calls (%v), want %d", rows, err, calls)
+	}
+}
+
+// orderBehind is the order w ran three writes in: a holder, which is a job
+// of the intake or a request, and a job of the intake and a request that
+// were both queued, the intake's first, while the holder ran.
+func orderBehind(t *testing.T, w *Writer, intakeHolds bool) []string {
+	t.Helper()
+	var ran []string // the writer's goroutine alone appends, before it answers each write
+	running, release, errs := make(chan struct{}), make(chan struct{}), make(chan error, 3)
+	wrote := func(name string) write {
+		return func(context.Context, *sql.Tx) error {
+			if name == "holder" {
+				close(running)
+				<-release
+			}
+			ran = append(ran, name)
+			return nil
 		}
-		asked := time.Now()
-		if err := w.queue(t.Context(), func(context.Context, *sql.Tx) error { return nil }); err != nil {
-			t.Fatal(err)
+	}
+	hold := w.queue
+	if intakeHolds {
+		hold = w.queueIntake
+	}
+	go func() { errs <- hold(t.Context(), wrote("holder")) }()
+	<-running
+	go func() { errs <- w.queueIntake(t.Context(), wrote("intake")) }()
+	for *w.below.state(time.Now()).Waiting == 0 {
+		runtime.Gosched()
+	}
+	go func() { errs <- w.queue(t.Context(), wrote("request")) }()
+	for len(w.in) == 0 {
+		runtime.Gosched()
+	}
+	close(release)
+	for range cap(errs) {
+		if err := <-errs; err != nil {
+			t.Error(err)
 		}
-		waits = append(waits, time.Since(asked))
-		<-tick.C
 	}
-	took := time.Since(began)
-	if putErr != nil {
-		t.Fatal(putErr)
-	}
-	slices.Sort(waits)
-	p99 := waits[len(waits)*99/100]
-	t.Logf("%d requests while the put of %d calls ran %v: p50 %v, p99 %v, longest %v", len(waits), calls, took.Round(time.Millisecond),
-		waits[len(waits)/2], p99, waits[len(waits)-1])
-	if len(waits) < 10 {
-		t.Errorf("%d requests went through while the put ran %v: each waited for the whole put", len(waits), took)
-	}
-	// the hook's own budget: a request behind the intake answers within it
-	if p99 > 300*time.Millisecond {
-		t.Errorf("a request waited %v (p99) behind the intake, want under 300ms", p99)
-	}
-	var n int
-	if err := w.s.db.QueryRowContext(t.Context(), `SELECT count(*) FROM api_calls`).Scan(&n); err != nil || n != calls {
-		t.Errorf("the put wrote %d calls (%v), want %d", n, err, calls)
-	}
+	return ran
 }
 
 // A note's facts are a few statements a table, not one a fact: a table's
@@ -107,7 +133,7 @@ func TestANotesFactsAreAFewStatementsATable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// a session, its stub batch, calls, tool calls: each table's rows in ceil(1000/256) statements
+	// a session, its stub batch, calls, tool calls: each table's rows in ceil(1000/batchRows) statements
 	if want := 2 + 1 + 2*((calls+batchRows-1)/batchRows) + 2; len(ss) > want {
 		t.Errorf("%d facts are %d statements, want at most %d", 2*calls, len(ss), want)
 	}
