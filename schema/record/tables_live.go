@@ -204,14 +204,24 @@ func init() {
 	})
 	Register(Table{
 		Name: "machine_room", Kind: Live, PrimaryKey: []string{"machine", "resource", "holder"},
-		Note: "one holder of one shared thing on a machine: memory, a job slot, a login",
+		Note: "one holder of one shared thing on a machine: memory, a job slot, a login; a job slot's rows, one a queue, one a holder and one a waiter, are engine/host/process's alone to write, and only when they change",
 		Columns: []Column{
 			{Name: "machine", Type: Text},
 			{Name: "resource", Type: Text, Check: "resource IN ('memory', 'job_slot', 'login')"},
 			{Name: "holder", Type: Text, Note: "the agent or the job holding it"},
 			{Name: "project", Type: Text, Nullable: true, Note: "the holder's fleet"},
-			{Name: "amount", Type: Integer, Check: "amount >= 0", Note: "how much it holds: bytes of memory, or 1"},
-			{Name: "since", Type: Time},
+			{Name: "amount", Type: Integer, Check: "amount >= 0", Note: "how much it holds: bytes of memory, or 1; a queue's own row, how many slots it has, and one that waits for a slot, 0"},
+			{Name: "since", Type: Time, Note: "since when it holds or waits; of a queue's own row, when its slots or its unread last changed"},
+			{Name: "queue", Type: Text, Nullable: true, Note: "a job slot's queue; the queue's own row has it as its holder. NULL for memory and a login. No CHECK here or below: DuckDB adds a column with none"},
+			{Name: "slot", Type: Integer, Nullable: true, Note: "the slot held, from 0; NULL for one that waits and for a queue's own row"},
+			{Name: "job", Type: Text, Nullable: true, Note: "the job asked for, one of a pool's where the queue is a pool's"},
+			{Name: "agent", Type: Text, Nullable: true, Note: "whose job it is; NULL for a person's"},
+			{Name: "kind", Type: Text, Nullable: true, Note: "the agent's kind"},
+			{Name: "priority", Type: Integer, Nullable: true, Note: "the higher goes first"},
+			{Name: "pid", Type: Integer, Nullable: true, Note: "its skein job; NULL for unread"},
+			{Name: "command", Type: Text, Nullable: true, Note: "what it runs, secrets masked; unread where its holder can't be read"},
+			{Name: "read_since", Type: Time, Nullable: true, Note: "of a queue's own row: since when the Engine that runs has read the queue without a break; NULL while it can't"},
+			{Name: "unread", Type: Text, Nullable: true, Note: "of a queue's own row: why the queue can't be read; its holders are then as last read"},
 		},
 	})
 	Register(Table{

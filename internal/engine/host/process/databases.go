@@ -23,6 +23,7 @@ type FleetDatabase interface {
 type MachineDatabase interface {
 	spec.SendLog
 	spec.MachineRoom
+	spec.MachineSlots
 	spec.MachineEvents
 	spec.EngineRuns
 	spec.JobHistory

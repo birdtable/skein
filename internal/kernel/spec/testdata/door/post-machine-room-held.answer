@@ -8,3 +8,14 @@ holdings[].holder string
 holdings[].project string omitempty
 holdings[].amount int64
 holdings[].since time.Time
+holdings[].slot *spec.EngineRoomSlot omitempty
+holdings[].slot.queue string
+holdings[].slot.number int
+holdings[].slot.job string omitempty
+holdings[].slot.agent string omitempty
+holdings[].slot.kind string omitempty
+holdings[].slot.priority int
+holdings[].slot.pid int omitempty
+holdings[].slot.command string omitempty
+holdings[].slot.read_since time.Time omitzero
+holdings[].slot.unread string omitempty

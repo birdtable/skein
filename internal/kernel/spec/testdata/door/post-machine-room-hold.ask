@@ -6,3 +6,14 @@ holder string
 project string omitempty
 amount int64
 since time.Time
+slot *spec.EngineRoomSlot omitempty
+slot.queue string
+slot.number int
+slot.job string omitempty
+slot.agent string omitempty
+slot.kind string omitempty
+slot.priority int
+slot.pid int omitempty
+slot.command string omitempty
+slot.read_since time.Time omitzero
+slot.unread string omitempty

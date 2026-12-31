@@ -42,7 +42,7 @@ func DatabaseWrites() []string {
 		"PutOrchestrator", "PutProbe", "PutQueued", "PutTimer", "PutWait", "RemoveWait", "SeeAgent",
 		"ShowAgents",
 		// the machine's
-		"KeepJobRun", "PutEngineRun", "PutProject", "PutUpkeepSettings", "ReleaseRoom",
+		"KeepJobRun", "PutEngineRun", "PutProject", "PutUpkeepSettings", "ReleaseRoom", "ShowSlots",
 	}
 }
 

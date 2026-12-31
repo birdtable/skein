@@ -595,6 +595,16 @@ CREATE TABLE IF NOT EXISTS machine_room (
   project TEXT,
   amount BIGINT NOT NULL CHECK (amount >= 0),
   since BIGINT NOT NULL,
+  queue TEXT,
+  slot BIGINT,
+  job TEXT,
+  agent TEXT,
+  kind TEXT,
+  priority BIGINT,
+  pid BIGINT,
+  command TEXT,
+  read_since BIGINT,
+  unread TEXT,
   PRIMARY KEY (machine, resource, holder)
 );
 CREATE TABLE IF NOT EXISTS machines (

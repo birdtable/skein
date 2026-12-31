@@ -212,6 +212,10 @@ type Config struct {
 	OwnCall func(http.Header) bool
 	Alive   spec.Liveness
 	Jobs    func() (string, error)
+	// Slots reads the machine's job slots, whose holders and waiters are
+	// kept as rows of its database under Machine (slots.go); no Read keeps
+	// none.
+	Slots JobSlots
 	// CloseLimit is how long the stop gives the databases' closes together,
 	// closeLimit when zero, and Abandon, when not nil, ends the process
 	// where they have not returned by then (endlimit.go).
@@ -340,6 +344,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	left.beside("the close of unused databases", func() { fl.idling(wctx, c, now) })          // idle.go
 	left.beside("the weighing of the agents' folders", func() { fl.weighing(wctx, c) })       // weigh.go
 	left.beside("the take-in of unsent events", func() { fl.takeIn(wctx, c) })                // unsent.go
+	left.beside("the job slots' rows", func() { fl.keepsSlots(wctx, c, now) })                // slots.go
 	if c.Workers.Loop != nil {
 		fl.lastRound = c.LastRound
 	}
