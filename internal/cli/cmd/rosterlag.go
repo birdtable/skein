@@ -47,6 +47,10 @@ func rosterBehind(ctx context.Context, d paths.Dirs, f *roster.Formation, file s
 	return behindOrRefused(ctx, d, f, clone, l), ""
 }
 
+// StatedRoster is status's reading of its roster's lag, which a test whose
+// rows must not differ by what git answers in time hands in.
+var StatedRoster = rosterStated //nolint:gochecknoglobals // the seam on git, set only by a test
+
 // rosterStated is rosterBehind's line for status, which also names a change
 // of the clone's own once the clone is in step: a fast-forward leaves one
 // where it is, and what skein runs then differs from what was pushed. check
