@@ -78,11 +78,15 @@ func TestTheSilentJudgeHoldsEachFigureToItsLimit(t *testing.T) {
 	}
 }
 
-// The Engine's CPU is held to the limit of the CPU the run is on: a reading
+// silentPrograms are the programs the silent run measures, as its figures
+// name them.
+func silentPrograms() []string { return []string{"engine", "database"} }
+
+// Each program's CPU is held to the limit of the CPU the run is on: a reading
 // that passes on a slow model is red on a fast one, by each model's own limit
 // in silent.json. The other figures' limits are the same on any CPU.
 //
-// What it costs when this fails: an Engine that costs a quarter more passes on
+// What it costs when this fails: a program that costs a quarter more passes on
 // a fast runner, or a slow runner reds a change that cost nothing.
 func TestTheCPULimitIsTheRunnersOwn(t *testing.T) {
 	t.Parallel()
@@ -90,23 +94,33 @@ func TestTheCPULimitIsTheRunnersOwn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byCPU := limits[SilentCPU]["engine"].ByCPU
-	if len(byCPU) < 2 {
-		t.Fatalf("silent.json holds the Engine's CPU on %d models: %v", len(byCPU), byCPU)
+	for _, of := range silentPrograms() {
+		t.Run(of, func(t *testing.T) {
+			t.Parallel()
+			cpuLimitIsTheRunnersOwn(t, limits, of)
+		})
+	}
+}
+
+func cpuLimitIsTheRunnersOwn(t *testing.T, limits SilentLimits, of string) {
+	t.Helper()
+	byCPU := limits[SilentCPU][of].ByCPU
+	if len(byCPU) == 0 {
+		t.Fatalf("silent.json holds the CPU of the %s on no model", of)
 	}
 	for cpu, most := range byCPU {
 		on := limits.On(cpu)
 		at := func(v float64) []string {
-			return CheckSilent([]Figure{{Name: SilentCPU, Of: "engine", Value: v, Read: true}}, SilentLimits{SilentCPU: on[SilentCPU]})
+			return CheckSilent([]Figure{{Name: SilentCPU, Of: of, Value: v, Read: true}}, SilentLimits{SilentCPU: {of: on[SilentCPU][of]}})
 		}
 		if got := at(most); len(got) != 0 {
 			t.Errorf("%s: a reading at its limit failed: %q", cpu, got)
 		}
-		want := fmt.Sprintf("engine cpu_core_pct: %s %% of a core, over its limit of %s", figureNum(most+0.01), figureNum(most))
+		want := fmt.Sprintf("%s cpu_core_pct: %s %% of a core, over its limit of %s", of, figureNum(most+0.01), figureNum(most))
 		if got := at(most + 0.01); len(got) != 1 || got[0] != want {
 			t.Errorf("%s: a reading over its limit: %q, want %q", cpu, got, want)
 		}
-		if l := on[SilentWakeups]["engine"].Limit; l == nil || *l != *limits[SilentWakeups]["engine"].Limit {
+		if l := on[SilentWakeups][of].Limit; l == nil || *l != *limits[SilentWakeups][of].Limit {
 			t.Errorf("%s: the wake-ups' limit is %v, want the one every CPU has", cpu, l)
 		}
 	}
@@ -211,7 +225,7 @@ func TestEverySilentFigureHasALimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, u := range silentUnits {
-		read := []string{"engine"}
+		read := silentPrograms()
 		switch u.figure {
 		case SilentCallsPre, SilentCallsPost:
 			read = SilentTools
@@ -516,5 +530,5 @@ func silentOf(figure, of string) bool {
 	case SilentRows:
 		return of != ""
 	}
-	return of == "engine" || of == "database"
+	return slices.Contains(silentPrograms(), of)
 }
