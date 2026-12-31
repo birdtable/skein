@@ -73,6 +73,18 @@ func TestABackupIsOrderedOfOneDatabaseAndTheLastIsToldWithoutOpeningIt(t *testin
 	}
 }
 
+// A build with no database in it refuses to name the newest backup.
+//
+// What it costs when this fails: a script reads an answer with no path in it
+// as a database that was never backed up.
+func TestTheNewestBackupIsRefusedByABuildWithNoDatabase(t *testing.T) {
+	t.Parallel()
+	a, opens := ordered(t, &Keeper{}, "fleet-acme", "LastBackup", opening{}, "/b")
+	if a.Refused == nil || !strings.Contains(a.Refused.Text, "no database in it") || len(a.Results) != 0 || opens != 0 {
+		t.Errorf("it answered %+v after %d opens, want it refused with why", a, opens)
+	}
+}
+
 // closing is a database with nothing to it.
 type closing struct{}
 

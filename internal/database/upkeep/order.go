@@ -50,14 +50,7 @@ func (k *Keeper) order(ctx context.Context, name string, open func(context.Conte
 		}
 		return k.Backup(ctx, only{Name: name, DB: db}, folder, keep)[0], nil
 	case "LastBackup":
-		var folder string
-		if err := arguments(m, &folder); err != nil {
-			return nil, err
-		}
-		if err := wholePath(folder); err != nil {
-			return nil, err
-		}
-		return k.Last(only{Name: name}, folder)[0], nil
+		return k.lastOf(name, m)
 	case "Compact":
 		if err := arguments(m); err != nil {
 			return nil, err
@@ -73,6 +66,21 @@ func (k *Keeper) order(ctx context.Context, name string, open func(context.Conte
 		return k.compact(ctx, k.Compact, fleet, db)
 	}
 	return nil, fmt.Errorf("%s: this skein-database does no such upkeep yet", m.Name)
+}
+
+// lastOf is the newest backup of the database name in the folder m names.
+func (k *Keeper) lastOf(name string, m spec.DatabaseMessage) (any, error) {
+	var folder string
+	if err := arguments(m, &folder); err != nil {
+		return nil, err
+	}
+	if err := wholePath(folder); err != nil {
+		return nil, err
+	}
+	if k.Disk == nil { // nothing is opened here, so no open refuses first
+		return nil, errors.New("this skein-database was built with no database in it, and can't tell the newest backup")
+	}
+	return k.Last(only{Name: name}, folder)[0], nil
 }
 
 // arguments reads m's arguments into into, one each.

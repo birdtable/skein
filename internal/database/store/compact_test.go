@@ -443,7 +443,9 @@ func TestACompactionWaitsForTheRequestsThatWait(t *testing.T) {
 	t.Parallel()
 	w, _ := sweptDB(t)
 	waiting := func(n int) {
-		for end := time.Now().Add(readHang); ; time.Sleep(time.Millisecond) {
+		look := time.NewTicker(time.Millisecond)
+		defer look.Stop()
+		for end := time.Now().Add(readHang); ; <-look.C {
 			got := *w.requests.state(time.Now()).Waiting + *w.below.state(time.Now()).Waiting
 			if got >= n {
 				return
