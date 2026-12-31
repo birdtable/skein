@@ -9,6 +9,11 @@ import (
 // is starting, ending or hung.
 var ErrDatabaseDown = errors.New("skein-database gave no answer")
 
+// ErrDatabaseReplaced is a message meant for a copy of the database that a
+// restore has replaced. Nothing of it was stored, and what it was decided on
+// is to be read again.
+var ErrDatabaseReplaced = errors.New("the database was replaced by a restore, and is not read again yet")
+
 // DatabaseProgram is the program that holds skein's databases: one a user on
 // a machine, started by a person's command or by the Engine, and never by an
 // agent's command.

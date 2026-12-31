@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/birdtable/skein/internal/app/factfeed"
@@ -84,6 +85,10 @@ type Feed struct {
 	// keys is each file's device and inode, by its path, as the last full
 	// pass read them
 	keys map[string][2]uint64
+	// begin makes the feeder and the cache, and afresh is that the next
+	// pass is to: Afresh's
+	begin  func()
+	afresh atomic.Bool
 }
 
 // Progress is how much of a fleet's history its record holds, as the last
@@ -112,12 +117,41 @@ func (f *Feed) Progress() Progress {
 // New is a Feed of o. Its feeder lives as long as the Feed and ctx's values.
 func New(ctx context.Context, o Options) *Feed {
 	o.Machine = cmp.Or(o.Machine, event.LocalMachine())
-	f := &Feed{o: o, owner: map[string]string{}, read: map[string]stamp{}, whole: map[string]stamp{}, given: map[string]bool{}}
-	f.feeder = factfeed.New(ctx, factfeed.Options{Rows: o.Rows, Fleets: func() []string { return []string{o.Project} },
-		Resolve: f.resolve, Machine: o.Machine, After: o.After,
-		Read: spec.FactRead{Format: o.Reader.CheckpointVersion(), Steps: o.Reader.MaxSteps(), Messages: o.Reader.MaxMessages()}})
-	f.cache = o.Reader.NewCache(f.feeder)
+	f := &Feed{o: o, owner: map[string]string{}}
+	f.begin = func() {
+		f.read, f.whole, f.given = map[string]stamp{}, map[string]stamp{}, map[string]bool{}
+		f.kept, f.keys, f.lastFull = nil, nil, time.Time{}
+		f.feeder = factfeed.New(ctx, factfeed.Options{Rows: o.Rows, Fleets: func() []string { return []string{o.Project} },
+			Resolve: f.resolve, Machine: o.Machine, After: o.After,
+			Read: spec.FactRead{Format: o.Reader.CheckpointVersion(), Steps: o.Reader.MaxSteps(), Messages: o.Reader.MaxMessages()}})
+		f.cache = o.Reader.NewCache(f.feeder)
+	}
+	f.begin()
 	return f
+}
+
+// Afresh has the next pass begin as a new Feed's does, asking the record
+// where it holds each file: the record may be another than the one f put its
+// facts in, as after a restore, and a file read to its end there may stand
+// further back here. A nil Feed has none to begin.
+func (f *Feed) Afresh() {
+	if f != nil {
+		f.afresh.Store(true)
+	}
+}
+
+// again begins afresh where Afresh asked it. What the feeder still held is
+// put as far as the record takes it within bound, and else read again.
+func (f *Feed) again(ctx context.Context, bound time.Duration) {
+	if !f.afresh.Swap(false) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, max(bound, time.Second))
+	defer cancel()
+	_ = f.feeder.Close(ctx) //nolint:errcheck // what was not put is read again from where the record stands
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.begin()
 }
 
 // resolve is the agent a session belongs to: one found in an agent's own
@@ -152,6 +186,7 @@ type entry struct {
 // the bound cut, a put that failed. A pass that says nothing read
 // everything there is.
 func (f *Feed) Round(ctx context.Context, agents []Agent) []string {
+	f.again(ctx, f.o.Bound())
 	var files []entry
 	var out []string
 	now := f.o.Now()

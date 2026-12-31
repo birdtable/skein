@@ -1,16 +1,39 @@
 package process
 
-// replaced drops what the engine kept of project's database, the machine's for
-// "": a restore put another copy in its place, or, with again, one may have
-// been put there while skein-database's stream was not read. No lock of f's is
-// held.
-func (f *Fleets) replaced(project string, _ bool) {
+// A reopener is a database reached through skein-database, whose reads and
+// writes are refused from the first answer of a restored copy until Reopen
+// (databaseclient.Queue).
+type reopener interface{ Reopen() }
+
+// replaced takes in that the database of project, the machine's for "", may
+// be another than the one read before: a restore put a backup in its place,
+// or, with again, what moved in it was not told. What is held of it is
+// dropped, and only then is it reopened, so nothing read before a restore
+// decides anything after it. Then its timers are read again, and for the
+// machine's the list of fleets, whose upkeep settings are to be written again
+// too. It waits on no database; neither lock is held.
+func (f *Fleets) replaced(project string, again bool) {
+	f.mu.Lock()
+	db, say := any(f.dbs[project]), f.say
+	if project == "" {
+		db = f.sends
+	} else if m := f.memories[project]; m != nil {
+		m.dropAll()
+	}
+	f.mu.Unlock()
+	if r, ok := db.(reopener); ok {
+		r.Reopen()
+	}
 	if project == "" {
 		f.settleAgain()
 		f.listMoved()
-		return
 	}
-	if held := f.memory(project); held != nil {
-		held.dropAll()
+	f.timersMoved()
+	if say != nil && !again {
+		name := "the machine's database"
+		if project != "" {
+			name = project + "'s database"
+		}
+		say("%s was restored: what was held of it is dropped and read again", name)
 	}
 }

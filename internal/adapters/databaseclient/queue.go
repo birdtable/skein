@@ -1,6 +1,7 @@
 package databaseclient
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -49,10 +50,20 @@ type queued struct {
 // first. A message that writes nothing goes straight through. After
 // retryTries failures in a row it says why and stops trying until the next
 // event, a message handed to Send; a caller still waiting is told why.
+//
+// Each write goes to the copy of the database that was known when it was
+// made. Once an answer names another, a restore has replaced it: everything
+// Send is handed fails with spec.ErrDatabaseReplaced, and nothing is sent,
+// until Reopen.
 type Queue struct {
 	// Say, where set before Run, is told once why the tries stopped, and once
 	// that the database answers again.
 	Say func(format string, args ...any)
+	// OnReplaced, where set before the first Send, is called on a goroutine of
+	// its own when an answer first names another copy of the database. It has
+	// what was read of the database let go, and then calls Reopen. With none
+	// the queue stays closed.
+	OnReplaced func()
 
 	send    Send
 	most    int
@@ -62,6 +73,8 @@ type Queue struct {
 	mu      sync.Mutex
 	waiting []*queued
 	aside   []SetAside
+	known   string        // the copy of the database its writes are made for, "" before the first answer
+	other   string        // the copy an answer named since, "" while there is none
 	down    chan struct{} // closed, and made anew, by each try after the tries stopped
 	why     error         // what that try failed on
 }
@@ -77,10 +90,15 @@ func NewQueue(send Send, most int) *Queue {
 func (q *Queue) Send(ctx context.Context, m spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
 	if !slices.Contains(spec.DatabaseWrites(), m.Name) {
 		defer q.wake()
-		return q.send(ctx, m)
+		return q.read(ctx, m)
 	}
 	w := &queued{m: m, done: make(chan struct{})}
 	q.mu.Lock()
+	if q.other != "" {
+		q.mu.Unlock()
+		return replaced(), nil
+	}
+	w.m.Copy = q.known
 	if len(q.waiting) >= q.most {
 		q.mu.Unlock()
 		q.wake()
@@ -106,6 +124,78 @@ func (q *Queue) Send(ctx context.Context, m spec.DatabaseMessage) (spec.Database
 		}
 		return spec.DatabaseAnswer{}, fmt.Errorf("it is queued and will be sent: %w", q.unreached())
 	}
+}
+
+// read is Send of a message that writes nothing. What a copy that is known no
+// more answered is not handed on.
+func (q *Queue) read(ctx context.Context, m spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
+	q.mu.Lock()
+	m.Copy = q.known
+	q.mu.Unlock()
+	a, err := q.send(ctx, m)
+	if err != nil || q.heard(m.Copy, a.Copy) {
+		return a, err
+	}
+	return replaced(), nil
+}
+
+// replaced is the answer to what was meant for a replaced copy.
+func replaced() spec.DatabaseAnswer {
+	return spec.DatabaseAnswer{Refused: spec.RefusalOf(spec.ErrDatabaseReplaced)}
+}
+
+// heard takes in that the copy named answered a message sent while sent was
+// known, and reports whether that answer holds: it is the known copy's, and no
+// other has answered.
+func (q *Queue) heard(sent, named string) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	switch {
+	case named == "" || q.known == "":
+		q.known = cmp.Or(named, q.known)
+		return true
+	case named == q.known:
+		return q.other == ""
+	case named == sent: // answered before the restore, and read after Reopen
+		return false
+	}
+	first := q.other == ""
+	q.other = named
+	if first && q.OnReplaced != nil {
+		go q.OnReplaced()
+	}
+	return false
+}
+
+// Reopen is called once nothing read of a replaced copy is held any more: the
+// writes made for it that it has not confirmed are set aside and never sent
+// again, since what they were decided on is gone, and the queue goes on with
+// the copy that answered. It does nothing where no other copy has.
+func (q *Queue) Reopen() {
+	q.mu.Lock()
+	if q.other == "" {
+		q.mu.Unlock()
+		return
+	}
+	q.known, q.other = q.other, ""
+	waited := q.waiting
+	q.waiting = nil
+	for _, w := range waited {
+		w.a = replaced()
+		q.keep(SetAside{Message: w.m, Why: w.a.Refused.Text})
+		close(w.done)
+	}
+	q.mu.Unlock()
+	if len(waited) > 0 {
+		q.say("the database was restored: %d writes made before it was read again are set aside, not stored in it", len(waited))
+	}
+	q.wake()
+}
+
+// keep adds s to the refused writes; mu is held.
+func (q *Queue) keep(s SetAside) {
+	q.aside = append(q.aside, s)
+	q.aside = q.aside[max(0, len(q.aside)-setAsideKept):]
 }
 
 // giveUp tells the callers that wait what the last try failed on.
@@ -151,7 +241,7 @@ func (q *Queue) Run(ctx context.Context) {
 	defer close(q.stopped)
 	wait, failed := retryFirst, 0
 	for ctx.Err() == nil {
-		w := q.first()
+		w, m := q.first()
 		if w == nil {
 			q.event(ctx)
 			continue
@@ -160,14 +250,14 @@ func (q *Queue) Run(ctx context.Context) {
 		case <-q.added: // an event before this try is not the next one
 		default:
 		}
-		a, err := q.send(ctx, w.m)
+		a, err := q.send(ctx, m)
 		switch {
 		case err == nil:
 			if failed >= retryTries {
 				q.say("skein-database answers again")
 			}
 			wait, failed = retryFirst, 0
-			q.answered(w, a)
+			q.answered(w, m.Copy, a)
 		case ctx.Err() != nil:
 		default:
 			if failed++; failed < retryTries {
@@ -215,22 +305,39 @@ func (q *Queue) SetAside() []SetAside {
 	return slices.Clone(q.aside)
 }
 
-func (q *Queue) first() *queued {
+// first is the write to send now and its message, nil for none: none is sent
+// while another copy than the known one answers.
+func (q *Queue) first() (*queued, spec.DatabaseMessage) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	if len(q.waiting) == 0 {
-		return nil
+	if len(q.waiting) == 0 || q.other != "" {
+		return nil, spec.DatabaseMessage{}
 	}
-	return q.waiting[0]
+	return q.waiting[0], q.waiting[0].m
 }
 
-func (q *Queue) answered(w *queued, a spec.DatabaseAnswer) {
+// answered takes w out of the queue with a, the answer to it as sent for the
+// copy sent. A write refused for its copy stays, for Reopen to set aside; one
+// made before any copy was known is sent again for the one that refused it,
+// which stored nothing.
+func (q *Queue) answered(w *queued, sent string, a spec.DatabaseAnswer) {
+	if a.Refused != nil && errors.Is(a.Refused, spec.ErrDatabaseReplaced) && a.Copy != "" && a.Copy != sent {
+		q.heard(sent, a.Copy)
+		q.mu.Lock()
+		defer q.mu.Unlock()
+		if sent == "" {
+			w.m.Copy = q.known
+		}
+		return
+	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	if len(q.waiting) == 0 || q.waiting[0] != w { // Reopen has set it aside
+		return
+	}
 	q.waiting = slices.Delete(q.waiting, 0, 1)
 	if a.Refused != nil && (a.Refused.Bound == nil || w.left) {
-		q.aside = append(q.aside, SetAside{Message: w.m, Why: a.Refused.Text})
-		q.aside = q.aside[max(0, len(q.aside)-setAsideKept):]
+		q.keep(SetAside{Message: w.m, Why: a.Refused.Text})
 	}
 	w.a = a
 	close(w.done)

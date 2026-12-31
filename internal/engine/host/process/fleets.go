@@ -68,6 +68,7 @@ type Fleets struct {
 	// names; both set before the door opens.
 	decide Decide
 	host   string
+	say    func(format string, a ...any) // Config's Say, set as decide is
 	// takeFleet is Config's TakeInFleet, set as decide is.
 	takeFleet func(fleet string, put func(spec.SpoolEvent, []byte) error) error
 	// soon is each fleet with a background take-in running (takeSoon), true

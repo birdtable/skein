@@ -88,6 +88,8 @@ type Writer struct {
 	kinds kindsState
 	// pruned is when the old rows of sent_writes last went (sentwrites.go).
 	pruned time.Time
+	// copyName is CopyName's, read as the writer starts.
+	copyName string
 }
 
 var _ spec.Store = (*Writer)(nil)
@@ -151,7 +153,7 @@ func OpenMachineWriterOn(ctx context.Context, d paths.Dirs, share spec.DatabaseS
 	return start(ctx, &Store{db: m.db, hot: m.hot})
 }
 
-// start is the one writer of s, the database's own table made and its
+// start is the one writer of s, the database's own tables made and its
 // goroutine running. It closes s where it can't.
 func start(ctx context.Context, s *Store) (*Writer, error) {
 	for _, ddl := range []string{sentWrites, sentAnswers} {
@@ -159,7 +161,12 @@ func start(ctx context.Context, s *Store) (*Writer, error) {
 			return nil, errors.Join(fmt.Errorf("make the table of sent writes: %w", err), s.Close())
 		}
 	}
+	name, err := nameCopy(ctx, s.db)
+	if err != nil {
+		return nil, errors.Join(err, s.Close())
+	}
 	w := newWriter(context.WithoutCancel(ctx), s)
+	w.copyName = name
 	go w.run()
 	return w, nil
 }

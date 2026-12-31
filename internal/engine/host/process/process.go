@@ -279,7 +279,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	}
 	fl.traces = c.Traces
 	fl.procs, fl.ownCPU = c.Processes, c.OwnCPU
-	fl.decide, fl.host, fl.registered, fl.jobKeep = c.Decide, c.Machine, c.Registered, c.JobHistoryKeep
+	fl.decide, fl.host, fl.say, fl.registered, fl.jobKeep = c.Decide, c.Machine, c.Say, c.Registered, c.JobHistoryKeep
 	fl.takeFleet = c.TakeInFleet
 	closeDatabases, err := openDatabases(ctx, c, fl)
 	if err != nil {
