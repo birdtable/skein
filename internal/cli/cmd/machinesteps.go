@@ -75,6 +75,7 @@ func readyForStart(ctx context.Context, fl *crew) error {
 		return fmt.Errorf("could not register %s: %w", fl.Roster.Project, err)
 	}
 	dropOldUnit(ctx, fl.Roster.Project)
+	dropOldUnit(ctx, oldView)
 	f := rosterPolicy(fl.Tree, writesFloor(fl.Dirs))
 	if f == nil || !f.Writes && !con.DryRun() { // it writes none, and init, doctor and a dry run say so: not each start
 		return nil

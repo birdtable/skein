@@ -114,8 +114,11 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 		return stopped(stay)
 	}
 	con.Change("%s the Engine", verb)
+	if again {
+		tidyItems(ctx, d)
+	}
 	sayStopPlan(ctx, d, again, fleets)
-	sayDatabases(d, again, o.BackTo)
+	sayDatabases(ctx, d, again, o.BackTo)
 	if con.DryRun() {
 		return dryRan("nothing " + past)
 	}

@@ -49,6 +49,7 @@ func engineStart(ctx context.Context, d paths.Dirs, who string) int {
 		con.Change("start %s  the Engine", cmp.Or(label, engineLine()))
 	}
 	if !runs {
+		tidyItems(ctx, d)
 		sayDatabaseSteps(d)
 	}
 	if con.DryRun() {
@@ -98,7 +99,7 @@ func startEngine(ctx context.Context, d paths.Dirs, door spec.EngineDoor, label 
 		return ui.End(ui.Done("the Engine is up" + up()))
 	}
 	if start != nil {
-		if err := start(launchd(), ctx, label); err != nil {
+		if err := startsItem(ctx, d, start)(launchd(), ctx, label); err != nil {
 			return ending.As(ending.Failed, ui.Die("could not start %s: %v", label, err))
 		}
 	}
