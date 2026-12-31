@@ -22,12 +22,30 @@ type readsUnder struct {
 }
 
 func (r *readsUnder) Read(path string, limit int64) ([]byte, error) {
+	return r.readBy(r.ConfigFiles, path, limit)
+}
+
+func (r *readsUnder) readBy(files spec.ConfigFiles, path string, limit int64) ([]byte, error) {
 	if strings.HasPrefix(path, r.root) {
 		r.mu.Lock()
 		r.n++
 		r.mu.Unlock()
 	}
-	return r.ConfigFiles.Read(path, limit)
+	return files.Read(path, limit)
+}
+
+func (r *readsUnder) ForOneLoad() spec.ConfigFiles {
+	return loadUnder{r.ConfigFiles.ForOneLoad(), r}
+}
+
+// loadUnder is one load's reader, its reads counted by of.
+type loadUnder struct {
+	spec.ConfigFiles
+	of *readsUnder
+}
+
+func (l loadUnder) Read(path string, limit int64) ([]byte, error) {
+	return l.of.readBy(l.ConfigFiles, path, limit)
 }
 
 func (r *readsUnder) count() int {

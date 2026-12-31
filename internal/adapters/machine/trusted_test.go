@@ -12,6 +12,8 @@ import (
 
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-files/trust"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // put writes body to name in dir, at mode, whatever the umask.
@@ -96,6 +98,52 @@ func TestATrustedReadAdmitsOnlyTheAccountsOwnGroup(t *testing.T) {
 	var u *Untrusted
 	if _, err := readTrusted(p, 1<<20, trust.Who{}); !errors.As(err, &u) {
 		t.Errorf("a group not admitted was read: %v", err)
+	}
+}
+
+// One load over many files looks up whom they may belong to once, and still
+// judges each file at its own read: one made writable by others after the
+// first read is refused. The next load looks again, so an account whose
+// group is no longer its alone is refused what the last load read.
+//
+// What it costs when this fails: the lookup runs again for every config
+// file, a third of a quiet fleet's Engine; or, held too long, a group given
+// a second member still writes the roster skein runs on.
+func TestALoadLooksTheGroupUpOnceAndJudgesEachFile(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(isolate.TempDir(t), "acme")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	var files []string
+	for _, name := range []string{"skein.toml", "hub.toml", "builder.toml", "machine.toml"} {
+		files = append(files, put(t, dir, name, "x = 1\n", os.FileMode(0o664)))
+	}
+	gid := groupOf(t, files[0])
+	lookups, alone := 0, true
+	load := func() TrustedLoad {
+		return loadTrusting(func() trust.Who {
+			return trustingWith(func(context.Context) (uint32, bool, error) { lookups++; return gid, alone, nil }, noHome)
+		})
+	}
+	first := load()
+	for _, p := range files {
+		if _, err := first.Read(p, 1<<20); err != nil {
+			t.Errorf("%s, its group this account's own: %v", p, err)
+		}
+	}
+	if lookups != 1 {
+		t.Errorf("a load of %d files looked the group up %d times, want once", len(files), lookups)
+	}
+	if err := os.Chmod(files[1], 0o666); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := first.Read(files[1], 1<<20); !errors.Is(err, trust.ErrOthersWrite) {
+		t.Errorf("a file others can write since the load's first read: %v, want it refused", err)
+	}
+	alone = false
+	if _, err := load().Read(files[0], 1<<20); !errors.Is(err, trust.ErrOthersWrite) || lookups != 2 {
+		t.Errorf("the next load, the group no longer the account's alone: %v after %d lookups, want it refused after 2", err, lookups)
 	}
 }
 

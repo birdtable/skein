@@ -83,7 +83,7 @@ func Load(p Paths) (*domainroster.Tree, error) {
 // can be judged.
 func read(p Paths) (domainroster.Docs, error) {
 	began := time.Now()
-	files, err := spec.WiredConfigFiles()
+	files, err := oneLoad()
 	if err != nil {
 		return domainroster.Docs{}, err
 	}
@@ -93,9 +93,9 @@ func read(p Paths) (domainroster.Docs, error) {
 	before := fingerprint.Begin(files.Stat, began, watched(p, domainroster.Docs{Dir: filepath.Dir(p.Roster)}))
 	d := domainroster.Docs{Dir: filepath.Dir(p.Roster), Dirs: p.Dirs}
 	if p.Source != nil {
-		d.Roster, err = ParseRoster(p.Roster, p.Source)
+		d.Roster, err = parseRoster(files, p.Roster, p.Source)
 	} else {
-		d.Roster, err = LoadRoster(p.Dirs, p.Roster)
+		d.Roster, _, err = loadRoster(files, p.Dirs, p.Roster)
 	}
 	if err != nil {
 		return domainroster.Docs{}, err
@@ -134,7 +134,7 @@ func (r reader) machine(d *domainroster.Docs, path string) {
 	if path == "" {
 		return
 	}
-	c, err := ReadMachine(path)
+	c, err := readMachine(r.ConfigFiles, path)
 	if errors.Is(err, spec.ErrNoMachineFile) {
 		return
 	}
