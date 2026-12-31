@@ -470,6 +470,8 @@ funny. The CLI can't.
                            one database per fleet and a small one for the machine. Opened
                            through OpenWriter, its one writer, which commits the writes
                            waiting at once in one transaction (TestTheRecordHasOneWriter)
+    internal/database/queries/  each shared question of those databases, by name, with what
+                           its answer covers; reads alone, no transport
     internal/database/upkeep/  the care of those databases: backup, restore, export, the
                            standing backup, the sweep of old rows, the size limit, the
                            compaction and their sizes; it imports the store and nothing
