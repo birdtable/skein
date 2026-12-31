@@ -7,6 +7,32 @@ import (
 	"time"
 )
 
+// The calls' paths: what a screen shows of a fleet's agents, put and read.
+const (
+	EngineShowAgentsPath  = "/show-agents"
+	EngineAgentsShownPath = "/agents-shown"
+)
+
+// EngineShowAgents puts what is shown of agents of the fleet Project, one
+// message for all of them.
+type EngineShowAgents struct {
+	Contract int          `json:"contract"`
+	Project  string       `json:"project"`
+	Shown    []AgentShown `json:"shown"`
+}
+
+// EngineAgentsShownAsk asks what is shown of the agents of the fleet Project.
+type EngineAgentsShownAsk struct {
+	Contract int    `json:"contract"`
+	Project  string `json:"project"`
+}
+
+// EngineAgentsShown answers it, by the agents' names.
+type EngineAgentsShown struct {
+	Contract int          `json:"contract"`
+	Shown    []AgentShown `json:"shown"`
+}
+
 // ShownAgents holds what a screen shows of each agent, as it was last worked
 // out: it is there before the first round after a restart.
 type ShownAgents interface { //nolint:iface // port: the store implements it, outside this package
@@ -26,46 +52,47 @@ type ShownAgents interface { //nolint:iface // port: the store implements it, ou
 // it was not told yet, which is not a reading of nothing (R5). A value's At is
 // when it was written, the database's to set.
 type AgentShown struct {
-	Agent   string
-	State   *ShownState
-	Context *ShownContext
-	Work    *ShownWork
-	Need    *ShownNeed
+	Agent   string        `json:"agent"`
+	State   *ShownState   `json:"state,omitempty"`
+	Context *ShownContext `json:"context,omitempty"`
+	Work    *ShownWork    `json:"work,omitempty"`
+	Need    *ShownNeed    `json:"need,omitempty"`
 }
 
 // A ShownState is what the agent does, in domain/state's words.
 type ShownState struct {
-	State string
-	Why   string // why the state is what it is, or was not read
-	Note  string // what the runtime adds: what a waiting agent waits on
-	Asks  string // what a permission prompt asks for
+	State string `json:"state"`
+	Why   string `json:"why,omitempty"`  // why the state is what it is, or was not read
+	Note  string `json:"note,omitempty"` // what the runtime adds: what a waiting agent waits on
+	Asks  string `json:"asks,omitempty"` // what a permission prompt asks for
 	// Source is the runtime's reader that said it.
-	Source string
+	Source string `json:"source,omitempty"`
 	// Since is when it came to this state, zero where that was not read.
-	Since time.Time
-	At    time.Time
+	Since time.Time `json:"since,omitzero"`
+	At    time.Time `json:"at,omitzero"`
 }
 
 // A ShownContext is how full the agent's context is, in tokens.
 type ShownContext struct {
-	Used  *int // nil where it was not read
-	Limit int  // 0 where it has none
-	Why   string
-	At    time.Time
+	Used  *int      `json:"used"`            // nil where it was not read
+	Limit int       `json:"limit,omitempty"` // 0 where it has none
+	Why   string    `json:"why,omitempty"`
+	At    time.Time `json:"at,omitzero"`
 }
 
 // A ShownWork is what the agent's folder holds that no remote does.
 type ShownWork struct {
-	Dirty, Unpushed *int // files and commits, nil where it was not read
-	Why             string
-	At              time.Time
+	Dirty    *int      `json:"dirty"`    // files, nil where they were not read
+	Unpushed *int      `json:"unpushed"` // commits, nil where they were not read
+	Why      string    `json:"why,omitempty"`
+	At       time.Time `json:"at,omitzero"`
 }
 
 // A ShownNeed is what the agent needs of a person, "" for nothing.
 type ShownNeed struct {
-	Need string
-	Why  string
-	At   time.Time
+	Need string    `json:"need"`
+	Why  string    `json:"why,omitempty"`
+	At   time.Time `json:"at,omitzero"`
 }
 
 // Check is why s can't be kept, nil where it can: it names an agent and a

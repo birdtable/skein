@@ -67,6 +67,13 @@ func TestTheClientKeepsTheSendAndWaitContracts(t *testing.T) {
 			return keptClient(t)
 		})
 	})
+	t.Run("agents shown", func(t *testing.T) {
+		t.Parallel()
+		kepttest.ShownAgents(t, func(t *testing.T) spec.ShownAgents {
+			t.Helper()
+			return keptClient(t)
+		})
+	})
 	t.Run("waits", func(t *testing.T) {
 		t.Parallel()
 		kepttest.WaitRecord(t, func(t *testing.T) spec.WaitRecord {
