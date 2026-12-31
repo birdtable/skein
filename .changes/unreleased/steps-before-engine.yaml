@@ -1,3 +1,0 @@
-body: |-
-  - Changed: after an upgrade, `skein engine restart` brings the databases to the new release's layout before it starts the new Engine, each copied first. If one can't be changed, the new Engine isn't started, and the command names the database and why. Replace `skein`, `skein-engine` and `skein-database` together: `skein-database` makes the change.
-time: 2026-12-31T15:25:00Z

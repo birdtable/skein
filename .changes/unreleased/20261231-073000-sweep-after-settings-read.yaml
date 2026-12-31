@@ -1,4 +1,0 @@
-kind: Fixed
-body: |-
-  - A database whose settings could not be read is swept within two minutes of the file being put right, not a whole `sweep_every` later.
-time: 2026-12-31T07:30:00Z

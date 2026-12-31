@@ -1,4 +1,0 @@
-kind: Fixed
-body: |-
-  - On a slow machine a tool call could wait a third of a second, or longer, while skein-engine deleted a fleet's old rows. Each delete is now a quarter of the size, 250 rows or 2,500 pieces of large content, and a tool call waits for one of them at most.
-time: 2026-12-31T15:00:00Z

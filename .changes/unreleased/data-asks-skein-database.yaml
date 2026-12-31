@@ -1,5 +1,0 @@
-kind: Changed
-body: |-
-  - Changed: `skein data`, `skein data backup`, `skein data export` and `skein data restore` need no Engine. They ask `skein-database`, the program that keeps the databases, and start it where it isn't running. A backup now takes every fleet's database on this machine, not only those of the fleets the Engine runs. An agent's backup and export are refused, as its restore was.
-  - Fixed: transcript rows lost to a crash or a restore are read again, an unchanged file's too.
-time: 2026-12-31T16:50:00Z

@@ -1,4 +1,0 @@
-kind: Added
-body: |-
-  - Added: before an update changes a database an older skein wrote, skein keeps a copy of it beside it, and puts the copy back if the change fails. The copy just made and the newest other stay.
-time: 2026-12-31T15:00:00Z

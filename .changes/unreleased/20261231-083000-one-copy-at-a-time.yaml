@@ -1,6 +1,0 @@
-kind: Fixed
-body: |-
-  - Deleting old history holds up a command or a tool call for about a tenth of a second at most on a busy Mac, where it was over half a second.
-  - One backup or compaction runs at a time, so together they take no more than 1 GiB of memory, however many fleets there are.
-  - A database whose rows hold between about 512 bytes and 4 KiB each is backed up and made smaller within its default memory. The copy could run out of memory, and fail a write made beside it.
-time: 2026-12-31T08:30:00Z

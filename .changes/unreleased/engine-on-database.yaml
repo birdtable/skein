@@ -1,4 +1,0 @@
-kind: Changed
-body: |-
-  - Changed: `skein-database` alone opens skein's databases now, and `skein-engine` asks it for every read and write. The Engine starts it, starts it again where it ends, and sends what it had not confirmed once more, each write kept once. A change to `[store]` in machine.toml takes effect when `skein-database` next starts: `skein engine restart` does it.
-time: 2026-12-31T17:20:00Z

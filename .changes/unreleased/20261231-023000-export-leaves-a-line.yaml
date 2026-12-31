@@ -1,3 +1,0 @@
-body: |-
-  - `skein data export` leaves a line in the fleet's history, `exported`, with the tables, the rows and the folder it wrote, or what failed.
-time: 2026-12-31T02:30:00Z

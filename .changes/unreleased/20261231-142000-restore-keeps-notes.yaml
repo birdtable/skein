@@ -1,4 +1,0 @@
-kind: Fixed
-body: |-
-  - Fixed: after `skein data restore` an agent is no longer given a note a second time that it took since the backup, and a note sent since the backup still reaches it. Where the replaced database can't be read, no note of the backup is delivered, and the `gap` line in the fleet's history names each with who sent it, to whom and when.
-time: 2026-12-31T14:20:00Z

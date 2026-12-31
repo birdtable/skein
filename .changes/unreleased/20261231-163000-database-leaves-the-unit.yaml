@@ -1,3 +1,0 @@
-kind: Fixed
-body: "- Under systemd, `skein-database` starts in a scope of its own, so stopping or restarting the Engine's unit no longer\n  ends it. Where it can't leave the unit (no `systemd-run`), it starts inside it and its log says why."
-time: 2026-12-31T16:30:00Z

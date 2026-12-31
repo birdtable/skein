@@ -1,4 +1,0 @@
-kind: Fixed
-body: |-
-  - Fixed: `skein data restore` no longer forgets an agent you stopped after the backup was made: it stays stopped in the restored database, and the `gap` line in the fleet's history names it. Where the replaced database can't be read, the line says so. A restore whose line can't be written now changes nothing.
-time: 2026-12-31T12:30:00Z

@@ -1,3 +1,0 @@
-body: |-
-  - Fixed: the app says unknown for an agent whose session may still run while no record of it could be read, as `skein agent` does, and no longer how its last run ended.
-time: 2026-12-31T04:49:12Z
