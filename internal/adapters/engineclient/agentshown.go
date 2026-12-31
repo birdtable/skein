@@ -23,3 +23,8 @@ func (c Client) AgentsShown(ctx context.Context, project string) ([]spec.AgentSh
 	}
 	return got.Shown, contract(got.Contract)
 }
+
+// DropShown is spec.ShownAgents's.
+func (c Client) DropShown(ctx context.Context, project string, agents []string) error {
+	return c.write(ctx, spec.EngineDropShownPath, spec.EngineDropShown{Contract: spec.DoorVersion, Project: project, Agents: agents})
+}

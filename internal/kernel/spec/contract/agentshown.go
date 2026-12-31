@@ -13,26 +13,12 @@ import (
 
 // ShownAgents checks spec.ShownAgents: nothing told is no row, a value is
 // held as told, one left out stays, an unread count stays unread with its
-// why, and an agent that can't be kept is named and the rest kept.
+// why, an agent that can't be kept is named and the rest kept, and a dropped
+// one is held no more, though a stop of it then tells its unsaved work.
 func ShownAgents(t *testing.T, factory func(*testing.T) spec.ShownAgents) {
 	t.Helper()
 	r, ctx := factory(t), t.Context()
-	held := func() map[string]spec.AgentShown {
-		t.Helper()
-		rows, err := r.AgentsShown(ctx, "acme")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !slices.IsSortedFunc(rows, func(a, b spec.AgentShown) int { return strings.Compare(a.Agent, b.Agent) }) {
-			t.Errorf("the rows are not by name: %+v", rows)
-		}
-		out := map[string]spec.AgentShown{}
-		for _, s := range rows {
-			out[s.Agent] = s
-		}
-		return out
-	}
-	if got := held(); len(got) != 0 {
+	if got := heldShown(t, r); len(got) != 0 {
 		t.Errorf("a fleet nothing was told of shows %+v", got)
 	}
 	used, dirty, since := 41000, 2, time.Date(2026, 12, 6, 3, 0, 0, 0, time.UTC)
@@ -44,7 +30,7 @@ func ShownAgents(t *testing.T, factory func(*testing.T) spec.ShownAgents) {
 	if err := r.ShowAgents(ctx, "acme", []spec.AgentShown{lead, {Agent: builder, Context: &spec.ShownContext{Why: "no transcript"}}}); err != nil {
 		t.Fatal(err)
 	}
-	got := held()
+	got := heldShown(t, r)
 	if _, moved := got[hub].With(lead, time.Now()); moved || got[hub].State == nil || got[hub].State.At.IsZero() {
 		t.Errorf("hub is held as %+v, want what was told, with the time it was written", got[hub])
 	}
@@ -55,8 +41,47 @@ func ShownAgents(t *testing.T, factory func(*testing.T) spec.ShownAgents) {
 	if !errors.Is(err, spec.ErrRefusedRow) || !strings.Contains(err.Error(), builder) {
 		t.Errorf("an unread context with no why gave %v, want it refused, naming builder-2", err)
 	}
-	if s := held()[hub]; s.Need == nil || s.Need.Need != "" || s.State == nil || s.State.Asks != "Bash: make" {
+	if s := heldShown(t, r)[hub]; s.Need == nil || s.Need.Need != "" || s.State == nil || s.State.Asks != "Bash: make" {
 		t.Errorf("hub is held as %+v, want its need gone and the rest as it was", s)
+	}
+	dropsShown(t, r)
+}
+
+// heldShown is what r holds of acme's agents, by name.
+func heldShown(t *testing.T, r spec.ShownAgents) map[string]spec.AgentShown {
+	t.Helper()
+	rows, err := r.AgentsShown(t.Context(), "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.IsSortedFunc(rows, func(a, b spec.AgentShown) int { return strings.Compare(a.Agent, b.Agent) }) {
+		t.Errorf("the rows are not by name: %+v", rows)
+	}
+	out := map[string]spec.AgentShown{}
+	for _, s := range rows {
+		out[s.Agent] = s
+	}
+	return out
+}
+
+// dropsShown is ShownAgents' part on a drop, of an r that holds rows of hub
+// and builder-2.
+func dropsShown(t *testing.T, r spec.ShownAgents) {
+	t.Helper()
+	ctx := t.Context()
+	if err := r.DropShown(ctx, "acme", []string{builder, ""}); !errors.Is(err, spec.ErrRefusedRow) || len(heldShown(t, r)) != 2 {
+		t.Errorf("a drop that names no agent gave %v and left %+v, want it refused and both rows there", err, heldShown(t, r))
+	}
+	if err := r.DropShown(ctx, "acme", []string{builder, "gone"}); err != nil {
+		t.Errorf("a drop of builder-2 and of one nothing is held of: %v", err)
+	}
+	dirty, unpushed := 3, 1
+	stops := spec.ShownWork{Dirty: &dirty, Unpushed: &unpushed}
+	if err := r.ShowAgents(ctx, "acme", []spec.AgentShown{{Agent: builder, Work: &stops}, {Agent: hub, Work: &stops}}); err != nil {
+		t.Errorf("what two stops read, one of them of a dropped agent: %v", err)
+	}
+	if got := heldShown(t, r); len(got) != 1 || got[hub].State == nil || got[hub].Work.Dirty == nil || *got[hub].Work.Dirty != dirty {
+		t.Errorf("builder-2 dropped, then stopped, what is held is %+v, want hub's row alone, with what its stop read", got)
 	}
 }
 
@@ -92,4 +117,18 @@ func (k *Kept) AgentsShown(_ context.Context, project string) ([]spec.AgentShown
 	}
 	slices.SortFunc(out, func(a, b spec.AgentShown) int { return strings.Compare(a.Agent, b.Agent) })
 	return out, k.Down
+}
+
+// DropShown is spec.ShownAgents's.
+func (k *Kept) DropShown(_ context.Context, project string, agents []string) error {
+	if k.Down != nil {
+		return k.Down
+	}
+	if slices.Contains(agents, "") {
+		return spec.ErrRefusedRow
+	}
+	for _, a := range agents {
+		delete(k.shown[project], a)
+	}
+	return nil
 }

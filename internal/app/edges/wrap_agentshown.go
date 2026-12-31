@@ -37,3 +37,10 @@ func (w shownAgentsEdge) AgentsShown(ctx context.Context, project string) ([]spe
 		return w.shown.AgentsShown(ctx, project)
 	})
 }
+
+// DropShown is spec.ShownAgents' DropShown, recorded.
+func (w shownAgentsEdge) DropShown(ctx context.Context, project string, agents []string) error {
+	return w.r.CallContext(ctx, w.adapter, "drop-shown", project, func() (Sent, error) {
+		return Sent{}, w.shown.DropShown(ctx, project, agents)
+	})
+}

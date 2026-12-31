@@ -22,6 +22,8 @@ import (
 type keptShown struct {
 	mu   sync.Mutex
 	sent [][]spec.AgentShown
+	rows []spec.AgentShown // what the Engine held before
+	gone []string
 }
 
 func (k *keptShown) ShowAgents(_ context.Context, _ string, shown []spec.AgentShown) error {
@@ -31,7 +33,16 @@ func (k *keptShown) ShowAgents(_ context.Context, _ string, shown []spec.AgentSh
 	return nil
 }
 
-func (*keptShown) AgentsShown(context.Context, string) ([]spec.AgentShown, error) { return nil, nil }
+func (k *keptShown) AgentsShown(context.Context, string) ([]spec.AgentShown, error) {
+	return k.rows, nil
+}
+
+func (k *keptShown) DropShown(_ context.Context, _ string, agents []string) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.gone = append(k.gone, agents...)
+	return nil
+}
 
 // taken is the messages sent since it was last asked.
 func (k *keptShown) taken() [][]spec.AgentShown {
@@ -75,7 +86,7 @@ func firstRound(t *testing.T, sent [][]spec.AgentShown) {
 // rows, or a screen calls an agent idle after it was given work.
 func TestARoundSendsTheRowsOfTheAgentsThatMoved(t *testing.T) { //nolint:paralleltest // serial: capture takes the process's stdout
 	p := tenRunning(t)
-	kept := &keptShown{}
+	kept := &keptShown{rows: []spec.AgentShown{{Agent: "a4"}, {Agent: "gone"}}}
 	swap(t, &EngineShown, func(string) spec.ShownAgents { return kept })
 	why, _, _ := eventRound(t, p, func(moves chan<- spec.Moved) {
 		firstRound(t, kept.taken())
@@ -102,6 +113,9 @@ func TestARoundSendsTheRowsOfTheAgentsThatMoved(t *testing.T) { //nolint:paralle
 	})
 	if why != "changed: the session of a9, turn.end" {
 		t.Errorf("the next round ran for %q", why)
+	}
+	if !slices.Equal(kept.gone, []string{"gone"}) {
+		t.Errorf("the rounds dropped the rows of %v, want of the one agent the roster does not name", kept.gone)
 	}
 	last := kept.taken()
 	if len(last) != 1 || len(last[0]) != 1 || last[0][0].Agent != "a9" || last[0][0].State.State != string(contract.WaitingOnYou) {
@@ -222,6 +236,18 @@ func TestUnsavedWorkIsReadOnceATurn(t *testing.T) {
 	b.heard(turn("a1", spec.SpoolTurnEnd), time.Now())
 	due("its turn over, background work on", working, true)
 	due("the round after", idle, false)
+	b.rows.Rows = &keptShown{}
+	keep := func(roster ...string) {
+		t.Helper()
+		if err := b.keep(t.Context(), roster); err != nil {
+			t.Fatal(err)
+		}
+	}
+	keep()
+	due("a roster of nobody", idle, false)
+	keep("a2")
+	keep("a1", "a2")
+	due("out of the roster and back", idle, true)
 }
 
 // A folder no git holds is not read as clean.

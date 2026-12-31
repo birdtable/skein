@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -129,6 +130,22 @@ func (b *begunTurns) again(ctx context.Context) {
 		defer cancel()
 		_ = b.rows.Begun(ctx, time.Now(), open) //nolint:errcheck // what the Engine did not take, the agent's next round sends
 	}
+}
+
+// keep drops the row of each agent roster does not name (agentrows), and
+// forgets that its unsaved work was read, so one that comes back has it read
+// again.
+func (b *begunTurns) keep(ctx context.Context, roster []string) error {
+	b.putting.Lock()
+	defer b.putting.Unlock()
+	if len(roster) > 0 {
+		b.mu.Lock()
+		maps.DeleteFunc(b.saved, func(a string, _ bool) bool { return !slices.Contains(roster, a) })
+		b.mu.Unlock()
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), readingPutWithin)
+	defer cancel()
+	return b.rows.Keep(ctx, roster)
 }
 
 // show sends told, what a round begun at from read of its agents. A turn

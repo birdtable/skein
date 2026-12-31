@@ -7,10 +7,12 @@ import (
 	"time"
 )
 
-// The calls' paths: what a screen shows of a fleet's agents, put and read.
+// The calls' paths: what a screen shows of a fleet's agents, put, read and
+// dropped.
 const (
 	EngineShowAgentsPath  = "/show-agents"
 	EngineAgentsShownPath = "/agents-shown"
+	EngineDropShownPath   = "/drop-shown"
 )
 
 // EngineShowAgents puts what is shown of agents of the fleet Project, one
@@ -33,19 +35,32 @@ type EngineAgentsShown struct {
 	Shown    []AgentShown `json:"shown"`
 }
 
+// EngineDropShown drops what is shown of Agents, which left the fleet Project.
+type EngineDropShown struct {
+	Contract int      `json:"contract"`
+	Project  string   `json:"project"`
+	Agents   []string `json:"agents"`
+}
+
 // ShownAgents holds what a screen shows of each agent, as it was last worked
 // out: it is there before the first round after a restart.
 type ShownAgents interface { //nolint:iface // port: the store implements it, outside this package
 	// ShowAgents keeps what each of shown says that differs from what is
 	// held, with the time it was written. A value left nil is not told and
 	// stays as it is, and so does one that says what is held: nothing is
-	// written for it, its time neither. An agent whose values can't be kept
+	// written for it, its time neither. Work told alone of an agent nothing
+	// is held of is dropped (With). An agent whose values can't be kept
 	// is left out and named in the error, an ErrRefusedRow; the others are
 	// kept.
 	ShowAgents(ctx context.Context, project string, shown []AgentShown) error
 	// AgentsShown is what is held of project's agents, by name. An agent
-	// that left the roster keeps its row: a reader takes the roster's.
+	// that left the roster keeps its row until it is dropped: a reader takes
+	// the roster's.
 	AgentsShown(ctx context.Context, project string) ([]AgentShown, error)
+	// DropShown drops what is held of each of agents, all of it. One nothing
+	// is held of is no error, and an unnamed one is an ErrRefusedRow, with
+	// none dropped.
+	DropShown(ctx context.Context, project string, agents []string) error
 }
 
 // An AgentShown is what a screen shows of one agent. Each value is nil where
@@ -126,8 +141,13 @@ func counted(n *int, why string) bool {
 }
 
 // With is s with what told says that differs, written at now, and whether
-// anything did. Times are held to the millisecond.
+// anything did. Times are held to the millisecond. Unsaved work told alone of
+// an agent nothing is held of is a stop's, of one no round shows, so it
+// starts no row.
 func (s AgentShown) With(told AgentShown, now time.Time) (AgentShown, bool) {
+	if s == (AgentShown{}) && told == (AgentShown{Agent: told.Agent, Work: told.Work}) {
+		return s, false
+	}
 	now = shownTime(now)
 	s.Agent = told.Agent
 	moved := false

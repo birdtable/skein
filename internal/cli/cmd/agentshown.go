@@ -24,13 +24,18 @@ import (
 var EngineShown func(state string) spec.ShownAgents //nolint:gochecknoglobals // the binary's wiring, as EngineReadings
 
 // showRound sends what is shown of the agents a round begun at from read,
-// whether or not its world was read whole. An Engine that is down is told of
+// whether or not its world was read whole, and drops the row of each agent
+// its roster no longer names. An Engine that is down is told of
 // where the round's other rows are sent (rowsAfter).
 func (fl *crew) showRound(ctx context.Context, from time.Time) {
 	if fl.turns == nil || fl.turns.rows == nil {
 		return
 	}
-	if err := fl.turns.show(ctx, fl.shownNow(ctx), from); !errors.Is(err, spec.ErrEngineDown) {
+	roster := make([]string, 0, len(fl.Roster.Agents))
+	for _, a := range fl.Roster.Agents {
+		roster = append(roster, a.Name)
+	}
+	if err := errors.Join(fl.turns.keep(ctx, roster), fl.turns.show(ctx, fl.shownNow(ctx), from)); !errors.Is(err, spec.ErrEngineDown) {
 		fl.turns.said.Tell(fl.out(), err, "the Engine was not sent what a screen shows of some agents, which the next round sends again: %s", "the Engine is sent what a screen shows of every agent again")
 	}
 }

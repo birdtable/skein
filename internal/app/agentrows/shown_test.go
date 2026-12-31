@@ -3,6 +3,7 @@ package agentrows
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -16,6 +17,8 @@ type shownRows struct {
 	sent [][]string
 	last map[string]spec.AgentShown
 	err  error
+	read int      // how often the rows were read back
+	gone []string // the agents dropped
 }
 
 func (r *shownRows) ShowAgents(_ context.Context, _ string, shown []spec.AgentShown) error {
@@ -37,7 +40,21 @@ func (r *shownRows) ShowAgents(_ context.Context, _ string, shown []spec.AgentSh
 	return nil
 }
 
-func (*shownRows) AgentsShown(context.Context, string) ([]spec.AgentShown, error) { return nil, nil }
+func (r *shownRows) AgentsShown(context.Context, string) ([]spec.AgentShown, error) {
+	r.read++
+	return slices.Collect(maps.Values(r.last)), r.err
+}
+
+func (r *shownRows) DropShown(_ context.Context, _ string, agents []string) error {
+	if r.err != nil {
+		return r.err
+	}
+	r.gone = append(r.gone, agents...)
+	for _, a := range agents {
+		delete(r.last, a)
+	}
+	return nil
+}
 
 // took fails unless the messages since the last call name want.
 func (r *shownRows) took(t *testing.T, what string, want ...[]string) {
@@ -162,4 +179,66 @@ func TestUnsavedWorkGoesEachTimeItIsRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.took(t, "a round after it was taken")
+
+	r.err = spec.ErrEngineDown
+	if err := s.Send(t.Context(), now, []spec.AgentShown{hub}); err == nil {
+		t.Error("a send the Engine did not take gave no error")
+	}
+	r.err, r.sent = nil, nil
+	if err := s.Keep(t.Context(), []string{"builder-2"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Send(t.Context(), now, builder); err != nil {
+		t.Fatal(err)
+	}
+	r.took(t, "a round after the agent it was read of left the roster")
+}
+
+// An agent that left the roster loses its row, one an earlier worker left
+// too; its turn begun since writes none; and back in the roster it is sent
+// whole. A roster that did not move asks nothing, and one that names nobody
+// drops nothing.
+//
+// What it costs when this fails: a screen shows an agent the fleet no longer
+// has, a quiet fleet asks the Engine each round, or a roster not read yet
+// empties every screen.
+func TestTheRowOfAnAgentThatLeftTheRosterGoes(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 6, 3, 0, 0, 0, time.UTC)
+	r := &shownRows{last: map[string]spec.AgentShown{"old": stateOf("old", "idle", now)}}
+	s := &Shown{Rows: r, Project: "acme"}
+	hub, builder := stateOf("hub", "idle", now), stateOf("builder-2", "idle", now)
+	keep := func(what string, reads int, gone []string, roster ...string) {
+		t.Helper()
+		r.read, r.gone = 0, nil
+		if err := s.Keep(t.Context(), roster); err != nil {
+			t.Errorf("%s: %v", what, err)
+		}
+		if r.read != reads || !slices.Equal(r.gone, gone) {
+			t.Errorf("%s: %d reads and %v dropped, want %d and %v", what, r.read, r.gone, reads, gone)
+		}
+	}
+	keep("a roster of nobody", 0, nil)
+	r.err = spec.ErrEngineDown
+	if err := s.Keep(t.Context(), []string{"hub", "builder-2"}); !errors.Is(err, spec.ErrEngineDown) {
+		t.Errorf("a read the Engine did not answer gave %v", err)
+	}
+	r.err = nil
+	keep("the first the Engine answers", 1, []string{"old"}, "hub", "builder-2")
+	if err := s.Send(t.Context(), now, []spec.AgentShown{hub, builder}); err != nil {
+		t.Fatal(err)
+	}
+	keep("the same roster", 0, nil, "builder-2", "hub")
+	keep("a roster of nobody after one of two", 0, nil)
+	keep("builder-2 gone", 1, []string{"builder-2"}, "hub")
+	r.sent = nil
+	if err := s.Begun(t.Context(), now, map[string]time.Time{"builder-2": now.Add(time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	r.took(t, "a turn of an agent no longer in the roster")
+	keep("builder-2 back", 1, nil, "hub", "builder-2")
+	if err := s.Send(t.Context(), now, []spec.AgentShown{hub, builder}); err != nil {
+		t.Fatal(err)
+	}
+	r.took(t, "the round it came back", []string{"builder-2"})
 }
