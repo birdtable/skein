@@ -14,9 +14,11 @@ import (
 )
 
 // An order of upkeep out of an agent's session is refused with a reason, and
-// nothing is done for it; a person's reaches the upkeep.
+// nothing is done for it, but for the newest backup's name, which changes
+// nothing; a person's reaches the upkeep.
 //
-// What it costs when this fails: an agent's mistake restores over a database.
+// What it costs when this fails: an agent's mistake restores over a database,
+// or an agent's doctor can't say how old the newest backup is.
 func TestAnAgentsOrderOfUpkeepIsRefused(t *testing.T) {
 	t.Parallel()
 	var done []string
@@ -42,13 +44,21 @@ func TestAnAgentsOrderOfUpkeepIsRefused(t *testing.T) {
 		return a
 	}
 	for _, name := range spec.DatabaseUpkeep() {
-		if a := order(name, "builder-2"); a.Refused == nil || !strings.Contains(a.Refused.Text, "builder-2") {
+		a := order(name, "builder-2")
+		if name == "LastBackup" {
+			if a.Refused != nil {
+				t.Errorf("an agent's %s was refused: %s", name, a.Refused.Text)
+			}
+			continue
+		}
+		if a.Refused == nil || !strings.Contains(a.Refused.Text, "builder-2") {
 			t.Errorf("an agent's %s came to %+v, want it refused, naming the agent", name, a.Refused)
 		}
 	}
-	if len(done) != 0 {
-		t.Fatalf("an agent's orders did %v", done)
+	if !slices.Equal(done, []string{"LastBackup"}) {
+		t.Fatalf("an agent's orders did %v, want LastBackup alone", done)
 	}
+	done = nil
 	for _, name := range spec.DatabaseUpkeep() {
 		if a := order(name, ""); a.Refused != nil {
 			t.Errorf("a person's %s was refused: %s", name, a.Refused.Text)

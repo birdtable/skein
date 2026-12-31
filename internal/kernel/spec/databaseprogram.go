@@ -1,6 +1,13 @@
 package spec
 
-import "time"
+import (
+	"errors"
+	"time"
+)
+
+// ErrDatabaseDown is a skein-database that did not answer: none runs, or it
+// is starting, ending or hung.
+var ErrDatabaseDown = errors.New("skein-database gave no answer")
 
 // DatabaseProgram is the program that holds skein's databases: one a user on
 // a machine, started by a person's command or by the Engine, and never by an
@@ -52,7 +59,7 @@ const (
 	DatabaseAskName    = "database" // the name in the path, as a mux calls it
 	DatabaseWritePath  = "/write/"
 	// DatabaseUpkeepPath, followed by a database's name, takes one of
-	// DatabaseUpkeep from anyone but an agent.
+	// DatabaseUpkeep, from an agent LastBackup alone.
 	DatabaseUpkeepPath = "/upkeep/"
 	// DatabaseSettledPath takes a DatabaseSettled, from the program that may
 	// write alone.
