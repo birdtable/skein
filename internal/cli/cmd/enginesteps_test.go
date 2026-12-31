@@ -82,6 +82,9 @@ func TestTheDatabasesAreSteppedBeforeAnotherReleasesEngine(t *testing.T) { //nol
 				if filepath.Dir(program) != bin {
 					t.Errorf("%s: stepped by %s, want the one beside the Engine", c.what, program)
 				}
+				if back != "" {
+					t.Errorf("%s: set back to %q", c.what, back)
+				}
 				stepped = append(stepped, slices.Clone(names))
 				return c.broken, c.fails
 			},

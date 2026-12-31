@@ -70,3 +70,42 @@ func TestAStepNotMadeIsToldFromATornDatabase(t *testing.T) {
 		}
 	}
 }
+
+// Asked for the way back, the program sets each database that opens back to
+// the older release's layout and ends. The next step forward then finds an
+// older database, and copies it first as it does any.
+//
+// What it costs when this fails: a person who goes back starts an Engine that
+// refuses every database, and there is no older command to mend them with.
+func TestTheDatabasesAreSetBackOverTheSocket(t *testing.T) {
+	t.Parallel()
+	h := newHome(t)
+	s := h.starter(t)
+	p, _ := up(t, s)
+	if err := p.Open(t.Context(), spec.MachineDatabaseName); err != nil {
+		t.Fatal(err)
+	}
+	path, err := h.dirs.MachineDatabase()
+	if err != nil {
+		t.Fatal(err)
+	}
+	copied := func() bool { // the copy the next step forward keeps of version 4
+		_, err := os.Stat(path + ".before-step-4")
+		return err == nil
+	}
+	names := []string{spec.MachineDatabaseName}
+	for _, back := range []string{"", "v0.7.0"} {
+		if broken, err := s.Step(t.Context(), names, back, proc.StopDatabase); err != nil || len(broken) != 0 || copied() {
+			t.Fatalf("back to %q: broken %+v, %v, copied %t", back, broken, err, copied())
+		}
+	}
+	if _, held, err := databaseclient.Held(h.dirs.State); held || err != nil {
+		t.Errorf("after the way back the lock is held: %t, %v", held, err)
+	}
+	if broken, err := s.Step(t.Context(), names, "", proc.StopDatabase); err != nil || len(broken) != 0 || !copied() {
+		t.Errorf("forward again: broken %+v, %v, the older one copied: %t", broken, err, copied())
+	}
+	if _, err := s.Step(t.Context(), names, "v0.0.1", proc.StopDatabase); err == nil {
+		t.Error("a release with no layout here is gone back to")
+	}
+}

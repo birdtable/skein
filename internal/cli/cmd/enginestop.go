@@ -59,7 +59,8 @@ func EngineRestart(ctx context.Context, d paths.Dirs) int {
 // an agent runs (standFirst), and one that parks first where an agent
 // can't be parked (parkFirst), or one runs after the parks (openAfterParks).
 // A restart touches no agent. An Engine of another door is ended all the
-// same, spoken to in its own number (runningEngine).
+// same, spoken to in its own number (runningEngine). A stop with BackTo
+// sets the databases back once no Engine runs (databasesBack).
 func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o EngineStopOptions) int {
 	verb, past := "stop", "stopped"
 	if again {
@@ -111,12 +112,7 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 	}
 	con.Change("%s the Engine", verb)
 	sayStopPlan(ctx, d, again, fleets)
-	switch {
-	case again:
-		sayDatabaseSteps(d)
-	case o.BackTo != "":
-		sayDatabasesBack(d, o.BackTo)
-	}
+	sayDatabases(d, again, o.BackTo)
 	if con.DryRun() {
 		return dryRan("nothing " + past)
 	}

@@ -37,6 +37,17 @@ func canGoBack(release string) int {
 	return 0
 }
 
+// sayDatabases is what a restart, or a stop on the way back to release, says
+// of the databases before it acts; a plain stop leaves them as they are.
+func sayDatabases(d paths.Dirs, again bool, release string) {
+	switch {
+	case again:
+		sayDatabaseSteps(d)
+	case release != "":
+		sayDatabasesBack(d, release)
+	}
+}
+
 // sayDatabasesBack is what a stop on the way back to release says of the
 // databases before it acts, and in a dry run.
 func sayDatabasesBack(d paths.Dirs, release string) {
