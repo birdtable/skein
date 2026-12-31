@@ -26,13 +26,13 @@ func wired(t *testing.T, state string, say func(string, ...any), answer func(spe
 	return newDatabase(t.Context(), wiring{name: spec.DatabaseNameOf("acme"), state: state, say: say, write: send, read: send, letGo: func() {}})
 }
 
-// What follows from a stored write is told before the write's caller is
-// answered, and of a refused one nothing is told, and it is kept to be shown.
+// A write is told before its caller is answered, a refused one too, since it
+// may be there from a try whose answer was lost, and a refused one is kept to
+// be shown.
 //
 // What it costs when this fails: a list read right after its own change lacks
-// it, a write that was refused is acted on as if it was stored, or nobody ever
-// hears that it was refused.
-func TestAStoredWriteIsToldBeforeItsCallerIsAnswered(t *testing.T) {
+// it, or nobody ever hears that a write was refused.
+func TestAWriteIsToldBeforeItsCallerIsAnswered(t *testing.T) {
 	t.Parallel()
 	state := isolate.TempDir(t)
 	synctest.Test(t, func(t *testing.T) {
@@ -44,7 +44,7 @@ func TestAStoredWriteIsToldBeforeItsCallerIsAnswered(t *testing.T) {
 			return spec.DatabaseAnswer{}, nil
 		})
 		var told atomic.Value
-		db.Confirmed(func(write string) { told.Store(write) })
+		db.OnWrite(func(write string) { told.Store(write) })
 		if a, err := db.q.Send(t.Context(), aWrite()); err != nil || a.Refused != nil {
 			t.Fatalf("a write: %+v, %v", a, err)
 		}
@@ -55,8 +55,8 @@ func TestAStoredWriteIsToldBeforeItsCallerIsAnswered(t *testing.T) {
 		if a, err := db.q.Send(t.Context(), aWrite()); err != nil || a.Refused == nil {
 			t.Fatalf("a refused write: %+v, %v", a, err)
 		}
-		if got := told.Load(); got != "" {
-			t.Errorf("told that the refused %q was stored", got)
+		if got := told.Load(); got != aWrite().Name {
+			t.Errorf("told of %q as the refused write's caller was answered, want %q", got, aWrite().Name)
 		}
 		synctest.Wait()
 		if s, err := refused.Said(state, time.Now(), spec.DatabaseNameOf("acme")); err != nil || !strings.Contains(s, "no such agent") {

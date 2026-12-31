@@ -294,7 +294,7 @@ func TestAWriteDropsWhatItsCommitMovedBeforeItsCallerIsAnswered(t *testing.T) {
 		k.bindings.rows, k.agents.rows, k.shown.rows = map[string][]spec.Binding{}, map[string][]spec.AgentState{}, map[string][]spec.AgentShown{}
 		k.notes.rows, k.launches.rows = map[string][]spec.HeldNote{}, map[string][]spec.Launch{}
 		k.configs.rows, k.holds.rows = map[string][]spec.ConfigRow{}, map[string][]spec.StopHold{}
-		k.tables().stored(movedBy, write)
+		k.tables().tried(movedBy, write)
 		for table, held := range map[string]bool{
 			spec.MovedBindings: k.bindings.rows != nil, spec.MovedAgentStates: k.agents.rows != nil, spec.MovedAgentShown: k.shown.rows != nil,
 			spec.MovedInbox: k.notes.rows != nil, spec.MovedLaunches: k.launches.rows != nil, spec.MovedConfigs: k.configs.rows != nil,
@@ -317,7 +317,7 @@ func TestNothingIsHeldAcrossARestore(t *testing.T) {
 	a := askedFleet(t)
 	names := a.fleetOf(t, 2)
 	for what, drop := range map[string]func(){
-		"a restore": a.db.Reopen, "a write it does not know": func() { a.db.stored("PutSomethingNew") },
+		"a restore": a.db.Reopen, "a write it does not know": func() { a.db.tried("PutSomethingNew") },
 	} {
 		heldAnswers(t, a.db, names)
 		a.sent()

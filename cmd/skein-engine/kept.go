@@ -72,9 +72,9 @@ var movedBy = map[string][]string{
 // heldTables are lists held of one database, each by its table.
 type heldTables map[string]interface{ drop() }
 
-// stored drops what the write named write may have moved, as by says: all of
+// tried drops what the write named write may have moved, as by says: all of
 // it for a write by does not name.
-func (h heldTables) stored(by map[string][]string, write string) {
+func (h heldTables) tried(by map[string][]string, write string) {
 	moved, known := by[write]
 	if !known {
 		h.dropAll()
