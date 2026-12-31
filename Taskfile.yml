@@ -208,7 +208,7 @@ x-select: &select
   PATHREADERS:
     sh: >-
       for p in $(git diff --name-only --no-renames {{.BASE}}...HEAD); do case "$p" in *.go) ;;
-      *) git grep -l -F -e "${p##*/}" -- '*_test.go' ':!*/testdata/*' || true ;; esac; done
+      *) git grep -l -F -e "${p##*/}" -- '*_test.go' ':!*/testdata/*' || true ;; esac; done | sort -u
   PKGLIST: >-
     {{if or .TESTALL (regexMatch .EVERYTHING .CHANGED) (and .FULL (regexMatch .RUNNER .CHANGED))}}{{.ALL}}{{else}}{{.REACHED}}
     {{range splitLines .PATHREADERS}}{{if .}}{{$.MODULE}}/{{dir .}} {{end}}{{end}}
