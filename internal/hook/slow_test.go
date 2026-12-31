@@ -64,7 +64,7 @@ func TestASlowEngineRefusesOnlyTheEntriesThatNeedIt(t *testing.T) { //nolint:par
 		"lock unread":      {late{}, "engine_unread"},
 		"another door":     {&asked{err: fmt.Errorf("%w: the Engine speaks 16 and this skein 19", spec.ErrDoorMismatch)}, "door_mismatch"},
 		"an older Engine":  {&asked{err: spec.ErrEngineNotAsked}, "door_mismatch"},
-		"the call failing": {&asked{err: errors.New("connection reset by peer")}, "engine_slow"},
+		"the call failing": {&asked{err: errors.New("connection reset by peer")}, "engine_failed"},
 	} {
 		var refusing []string
 		for entry, payload := range closed {

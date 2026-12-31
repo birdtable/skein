@@ -13,7 +13,7 @@ its files sit.
 Open the distro's shell, not PowerShell, and follow the README's
 [Installation](../README.md#installation) with the Linux archive, `linux_amd64` in place of
 `darwin_arm64`, or `linux_arm64` on an Arm machine. The archive holds three programs, `skein`,
-the Engine `skein-engine` and, in a release after v0.7.0, `skein-database`, which keeps the
+the Engine `skein-engine` and, from v0.8.0 on, `skein-database`, which keeps the
 databases. The hook is `skein` itself under another name, which the `.deb` and `.rpm` install as
 `skein-hook`. Put `skein` and each `skein-*` program in `~/.local/bin` and check it:
 

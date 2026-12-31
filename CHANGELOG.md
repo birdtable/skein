@@ -15,7 +15,7 @@ Replace `skein`, `skein-engine` and the new `skein-database` together, in one fo
 
 **What is new:** one small program, `skein-database`, is now the only one that opens skein's databases. The Engine and your `skein data` commands ask it. What was stored stays stored if the Engine ends or is updated. While the Engine runs, a write `skein-database` has not confirmed is sent again and kept once; a hook's event stays on disk until it is stored.
 
-**To go back to v0.7.0:** run `skein engine stop --back-to v0.7.0` first, then put v0.7.0's programs back and run `skein engine start`. Every row is kept. v0.7.0 refuses the databases if you swap the programs without it.
+**To go back to v0.7.1 or v0.7.0:** run `skein engine stop --back-to v0.7.1` first, or `--back-to v0.7.0`, then put that release's programs back and run `skein engine start`. Every row is kept. Both refuse the databases if you swap the programs without it.
 
 **Known limits:**
 
@@ -65,7 +65,7 @@ Proven with Claude Code 2.1.358. The hosted tests use a stand-in for Claude Code
 - On a slow machine a tool call could wait a third of a second, or longer, while skein-engine deleted a fleet's old rows. Each delete is now a quarter of the size, 250 rows or 2,500 pieces of large content, and a tool call waits for one of them at most.
 - Changed: after an upgrade, `skein engine restart` brings the databases to the new release's layout before it starts the new Engine, each copied first. If one can't be changed, the new Engine isn't started, and the command names the database and why. Replace `skein`, `skein-engine` and `skein-database` together: `skein-database` makes the change.
 - Fixed: `skein data restore --machine-db`, where nobody is there to answer, names the line to run with `--machine-db`. It named `--machine`, which the command refuses.
-- New: `skein engine stop --back-to v0.7.0` sets the databases back to that release's layout, so you can put its programs back after an upgrade. Every row is kept, and running agents stay up. Run it before you replace the programs: v0.7.0 refuses databases this release has changed.
+- New: `skein engine stop --back-to v0.7.1`, or `--back-to v0.7.0`, sets the databases back to that release's layout, so you can put its programs back after an upgrade. Every row is kept, and running agents stay up. Run it before you replace the programs: both refuse databases this release has changed.
 - The app's Disk row shows what `skein prune` would free and why it keeps each other folder, and can delete it for one fleet. Keeping everything is selected.
 - A write skein-database refuses is named by doctor and status for a day, not only held in memory.
 - Under systemd, `skein-database` starts in a scope of its own, so stopping or restarting the Engine's unit no longer
@@ -76,6 +76,24 @@ Proven with Claude Code 2.1.358. The hosted tests use a stand-in for Claude Code
 - Changed: `skein-database` alone opens skein's databases now, and `skein-engine` asks it for every read and write. The Engine starts it, starts it again where it ends, and sends what it had not confirmed once more, each write kept once. A change to `[store]` in machine.toml takes effect when `skein-database` next starts: `skein engine restart` does it.
 - Fixed: a push, or any other shell line, is refused 5 seconds before its hook gives up when `skein-database` hasn't confirmed the decision by then. It used to wait until the hook gave up, and the record could go on saying allow for a call that was refused; a deny now follows it.
 - Fixed: after an upgrade into another folder, as Homebrew makes, or after going back a release, the new Engine ends the `skein-database` the release before left running and starts its own. What it had to write waits for that. Where the old one can't be ended, the Engine's log says which process to end.
+- v0.7.1's two fixes are in this release too: tool calls refused in bursts while the Engine was up, and a failed call to the Engine told as a late one.
+- `skein doctor` counts the tool calls the Engine gave no answer to, those whose call failed too, and no longer says of all of them that the answer was late.
+
+## v0.7.1 (31 December 2026)
+
+A hotfix for v0.7.0: the Engine could refuse a fleet's tool calls in bursts, for minutes at a time, while it was up.
+
+Install `skein` and `skein-engine` together, then run `skein engine restart` right away: the fault is mended once the new Engine runs. Where start at login is off nothing starts it by itself, and every tool call of your agents is refused until you do. Agents that run stay up. Your databases and your own files don't change, so to go back you put v0.7.0's programs back and restart the Engine.
+
+Coming from 0.6 or older, read [v0.7.0's notes](https://github.com/birdtable/skein/blob/v0.7.1/.changes/v0.7.0.md) first: your own files change with that update.
+
+Proven with Claude Code 2.1.358. The hosted tests use a stand-in for Claude Code.
+
+- A fleet's tool calls could be refused in bursts, for minutes at a time, while the Engine was up, and a start fail to be
+  planned ("Current transaction is aborted"). A caller that gave up at the wrong moment left the fleet's database on a
+  transaction nobody ended, and whoever came next met it. Such a connection is now closed and never used again.
+- A tool call refused because the call to the Engine failed says so and names the error, with the new reason
+  `engine_failed`. It used to say that the Engine didn't answer in time, `engine_slow`, which now means only that.
 ## v0.7.0 (31 December 2026)
 
 Install `skein` and `skein-engine` together, then run `skein engine restart` right away. The old Engine ends by itself soon after its program is replaced. Where start at login is off nothing starts the new one, and every tool call of your agents is refused until you do. Agents that run stay up.

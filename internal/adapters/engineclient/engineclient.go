@@ -523,6 +523,8 @@ func refusal(resp *http.Response, method, path string) error {
 		return fmt.Errorf("%w: %s", spec.ErrNoAgentState, r.Error)
 	case path == spec.HookAskPath && strings.Contains(r.Error, spec.ErrFleetNotSetUp.Error()):
 		return fmt.Errorf("%w: %s", spec.ErrFleetNotSetUp, r.Error)
+	case path == spec.HookAskPath && strings.HasPrefix(r.Error, spec.ErrEngineSlow.Error()):
+		return fmt.Errorf("%w%s", spec.ErrEngineSlow, strings.TrimPrefix(r.Error, spec.ErrEngineSlow.Error()))
 	case (path == spec.EngineFactsHeldPath || path == spec.EngineFactsPutPath) && strings.Contains(r.Error, spec.ErrNoFacts.Error()):
 		return fmt.Errorf("%w: %s", spec.ErrNoFacts, r.Error)
 	case path == spec.EngineNoticeAddPath && resp.StatusCode == http.StatusConflict && strings.Contains(r.Error, spec.ErrNoticeExists.Error()):

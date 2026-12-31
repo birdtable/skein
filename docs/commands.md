@@ -197,14 +197,14 @@ Engine makes it as it starts.
 older programs back, run this with the newer ones still in place:
 
 ```bash
-skein engine stop --back-to v0.7.0
+skein engine stop --back-to v0.7.1
 ```
 
 It stops the Engine and sets each database back to that release's layout. Every row stays, those the newer release
 wrote too: the older one doesn't read the tables and columns it has no name for. Then put the older programs in place,
-take `skein-database` away where that release has none, as v0.7.0 has, and run `skein engine start`. When you update
-again, `skein engine restart` makes the changes again, as after any upgrade. Running agents stay up; their tool calls
-are refused while the Engine is down. A release this skein knows no way back to is refused before anything stops,
+take `skein-database` away where that release has none, as v0.7.0 and v0.7.1 have none, and run `skein engine start`.
+When you update again, `skein engine restart` makes the changes again, as after any upgrade. Running agents stay up;
+their tool calls are refused while the Engine is down. A release this skein knows no way back to is refused before anything stops,
 naming those it knows. A database that can't be set back is named, exit 1, and the same command tries again.
 `--dry-run` shows what it would do.
 

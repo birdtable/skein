@@ -6,7 +6,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// doctor counts the tool calls the Engine did not answer in time: the steps
+// doctor counts the tool calls the Engine gave no answer to: the steps
 // the hook answered alone and the calls it refused for want of an answer,
 // each by its token, and says nothing when there were none. A step with no
 // mark, or a refusal some other guard made, counts nothing.
@@ -21,13 +21,13 @@ func TestDoctorCountsTheToolCallsTheEngineAnsweredLate(t *testing.T) {
 	deny := func(guard, code string) spec.SpoolEvent {
 		return spec.SpoolEvent{Kind: spec.SpoolGuardDecision, Data: map[string]any{"guard": guard, "decision": "deny", spec.KeyReasonCode: code}}
 	}
-	steps := []spec.SpoolEvent{step("engine_slow"), step("engine_slow"), step("door_mismatch"), {Kind: spec.SpoolToolBefore, Data: map[string]any{}}}
+	steps := []spec.SpoolEvent{step("engine_slow"), step("engine_failed"), step("engine_slow"), step("door_mismatch"), {Kind: spec.SpoolToolBefore, Data: map[string]any{}}}
 	decisions := []spec.SpoolEvent{deny(spec.GuardEngine, "engine_slow"), deny("gate", "")}
-	want := "acme, the last hour: the Engine didn't answer in time: 3 tool calls went ahead without its answer, decided by what the hook reads itself (engine_slow 2, door_mismatch 1), and 1 tool call was refused for want of it (engine_slow 1)"
+	want := "acme, the last hour: the Engine didn't answer every tool call: 4 tool calls went ahead without its answer, decided by what the hook reads itself (engine_slow 2, door_mismatch 1, engine_failed 1), and 1 tool call was refused for want of it (engine_slow 1)"
 	if got := LateOf(steps, decisions).Line("acme"); got != want {
 		t.Errorf("doctor says\n %q\nwant\n %q", got, want)
 	}
-	if got := LateOf(steps[3:], decisions[1:]).Line("acme"); got != "" {
+	if got := LateOf(steps[4:], decisions[1:]).Line("acme"); got != "" {
 		t.Errorf("with none late doctor says %q", got)
 	}
 }

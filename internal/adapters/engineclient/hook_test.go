@@ -1,7 +1,9 @@
 package engineclient
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -90,6 +92,29 @@ func TestAHookAskForAFleetNeverSetUpSaysSo(t *testing.T) {
 	err := refusal(resp, http.MethodPost, spec.HookAskPath)
 	if !errors.Is(err, spec.ErrFleetNotSetUp) || errors.Is(err, spec.ErrEngineNotAsked) || errors.Is(err, spec.ErrEngineDown) {
 		t.Errorf("%v, want the fleet named not set up", err)
+	}
+}
+
+// A hook's question the Engine answers with "too late" is spec.ErrEngineSlow,
+// said once, and one that failed in the Engine is not.
+//
+// What it costs when this fails: a tool call refused for want of time is told
+// that its call failed, and doctor counts it so.
+func TestAHookAskAnsweredTooLateIsSlow(t *testing.T) {
+	t.Parallel()
+	for text, slow := range map[string]bool{
+		spec.ErrEngineSlow.Error() + ": the answer was ready too late": true,
+		"the decision was not recorded: disk full":                     false,
+	} {
+		body, err := json.Marshal(spec.EngineRefusal{Contract: spec.DoorVersion, Error: text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp := &http.Response{StatusCode: http.StatusInternalServerError, Status: "500 Internal Server Error", Body: io.NopCloser(bytes.NewReader(body))}
+		err = refusal(resp, http.MethodPost, spec.HookAskPath)
+		if errors.Is(err, spec.ErrEngineSlow) != slow || errors.Is(err, spec.ErrEngineDown) || strings.Count(err.Error(), text) != 1 {
+			t.Errorf("%q is read as %v, want slow %t", text, err, slow)
+		}
 	}
 }
 
