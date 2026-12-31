@@ -122,6 +122,18 @@ func quietFleet(t *testing.T, n int) (context.Context, engineclient.Client) {
 	return ctx, client
 }
 
+// ranBeside is whether r ran while one of the questions asked was out, each a
+// pair of times: when it was sent and when its answer was there.
+func ranBeside(r spec.EngineRound, asked []time.Time) bool {
+	began := r.At.Add(-time.Duration(r.WallMS * float64(time.Millisecond)))
+	for i := 0; i+1 < len(asked); i += 2 {
+		if !r.At.Before(asked[i]) && !began.After(asked[i+1]) {
+			return true
+		}
+	}
+	return false
+}
+
 // A round of a fleet where nothing changed asks its databases nothing but
 // where the ledger ends, and writes nothing but its own line: what it knows is
 // held from the round before, round after round, and with six agents it asks
@@ -138,20 +150,25 @@ func TestAQuietRoundAsksWhatItKnowsOfNoDatabase(t *testing.T) {
 		t.Run(strconv.Itoa(n), func(t *testing.T) {
 			t.Parallel()
 			ctx, client := quietFleet(t, n)
+			// This test's own question reads the databases too, and a round that
+			// ran beside it counts what it read: such a round is left out.
+			var asked []time.Time
 			for {
 				select {
 				case <-ctx.Done():
 					t.Fatalf("no three quiet rounds of %d agents: %v", n, ctx.Err())
 				case <-time.After(2 * time.Second):
 				}
+				from := time.Now()
 				own, err := client.OwnRun(ctx)
 				if err != nil {
 					t.Fatal(err)
 				}
+				asked = append(asked, from, time.Now())
 				var rounds []spec.EngineRound
 				for _, p := range own.Processes {
 					for _, r := range p.Rounds {
-						if r.Why == quiet {
+						if r.Why == quiet && !ranBeside(r, asked) {
 							rounds = append(rounds, r)
 						}
 					}
@@ -163,9 +180,9 @@ func TestAQuietRoundAsksWhatItKnowsOfNoDatabase(t *testing.T) {
 					if r.Failed != "" || r.Database["RecordLine"] == 0 {
 						t.Errorf("a quiet round that failed or counted nothing proves nothing: %q, %v", r.Failed, r.Database)
 					}
-					for asked, times := range r.Database {
-						if times > still[asked] {
-							t.Errorf("with %d agents and nothing changed a round asked %s %d times, want %d", n, asked, times, still[asked])
+					for message, times := range r.Database {
+						if times > still[message] {
+							t.Errorf("with %d agents and nothing changed a round asked %s %d times, want %d", n, message, times, still[message])
 						}
 					}
 				}
