@@ -264,19 +264,12 @@ func idleSince(d contract.Derived, rd spec.SessionRead, hook *contract.HookReadi
 // order, and how many run elsewhere on the machine.
 func (r Reader) others(folders []string, unmatched []spec.SessionRead) ([]Other, int) {
 	out, elsewhere := []Other{}, 0
-	for _, rd := range unmatched {
-		o := Other{PID: rd.PID(), Cwd: rd.Record.Cwd, Name: rd.Record.Name}
-		alive := observe.Alive(rd, r.Alive)
-		if alive == spec.No || (rd.Err == nil && rd.Record.PID <= 0 && rd.Record.BgState != "") {
-			continue // a record its process outlived, or a finished background session: nothing runs
-		}
-		if rd.Err == nil && rd.Record.Cwd != "" && !slices.ContainsFunc(folders, func(dir string) bool { return state.Within(rd.Record.Cwd, dir, spec.WiredSameFolder()) }) {
+	for _, o := range observe.Others(unmatched, func(rd spec.SessionRead) spec.Tri { return observe.Alive(rd, r.Alive) }) {
+		if o.Err == nil && o.Cwd != "" && !slices.ContainsFunc(folders, func(dir string) bool { return state.Within(o.Cwd, dir, spec.WiredSameFolder()) }) {
 			elsewhere++ // another project's, or nobody's: not here
 			continue
 		}
-		d := observe.Session(rd, alive)
-		o.State, o.Why = string(d.State), d.Why
-		out = append(out, o)
+		out = append(out, Other{PID: o.PID, Cwd: o.Cwd, Name: o.Name, State: string(o.State), Why: o.Why})
 	}
 	slices.SortFunc(out, func(a, b Other) int { return cmp.Compare(a.PID, b.PID) })
 	return out, elsewhere
