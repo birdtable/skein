@@ -31,8 +31,9 @@ const (
 
 // What each write a message asks for runs besides its own, hot (hot.go).
 var (
-	sentKeep   = hot(`INSERT INTO sent_writes (run, number, stored_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`) //nolint:gochecknoglobals // a statement's text, hot (hot.go)
-	sentAnswer = hot(`UPDATE sent_writes SET answer = ? WHERE run = ? AND number = ?`)                           //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+	sentKeep   = hot(`INSERT INTO sent_writes (run, number, stored_at) VALUES (?, ?, ?)`) //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+	sentAgain  = hot(sentKeep + ` ON CONFLICT DO NOTHING`)                                //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+	sentAnswer = hot(`UPDATE sent_writes SET answer = ? WHERE run = ? AND number = ?`)    //nolint:gochecknoglobals // a statement's text, hot (hot.go)
 )
 
 // once is wr, made only where the message that asked for it has not had its
@@ -51,7 +52,7 @@ func (w *Writer) answering(ctx context.Context, into any, wr write) write {
 	}
 	return func(ctx context.Context, tx *sql.Tx) error {
 		now := time.Now().UTC()
-		res, err := tx.ExecContext(ctx, sentKeep, sent.Run, sent.Number, now)
+		res, err := putNew(ctx, tx, sentKeep, sentAgain, sent.Run, sent.Number, now)
 		if err != nil {
 			return fmt.Errorf("keep message %d of run %s: %w", sent.Number, sent.Run, err)
 		}

@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: a busy fleet costs less again. For each thing a tool call left behind, `skein-database` first looked for the same thing among what it was storing, which was most of its work. It now stores it at once and looks only where it turns out to be there already.
+time: 2026-12-31T23:40:00Z
