@@ -11,6 +11,7 @@ import "strings"
 
 // keepingRules is the rule of every table, a line each.
 const keepingRules = `
+account_windows: written over as it changes: as large as what is so now, never swept
 agent_configs: written over as it changes: as large as what is so now, never swept
 agent_shown: written over as it changes: as large as what is so now, never swept
 agent_state: written over as it changes: as large as what is so now, never swept

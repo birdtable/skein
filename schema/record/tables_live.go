@@ -12,7 +12,7 @@ package record
 // no key of the rest.
 
 // init registers fleet_orchestrator, queue, timers, agent_state, agent_shown, sends,
-// ci_waits, probe_runs, app_looks, host_timers, host_queue, machine_room, engine_fleets, projects, engine_runs and job_runs, as registry.go asks of each table's file. Their column
+// ci_waits, probe_runs, app_looks, host_timers, host_queue, machine_room, account_windows, engine_fleets, projects, engine_runs and job_runs, as registry.go asks of each table's file. Their column
 // names repeat because tables share them.
 //
 //nolint:gochecknoinits,goconst // registry.go's rule; column names, not magic values
@@ -222,6 +222,20 @@ func init() {
 			{Name: "command", Type: Text, Nullable: true, Note: "what it runs, secrets masked; unread where its holder can't be read"},
 			{Name: "read_since", Type: Time, Nullable: true, Note: "of a queue's own row: since when the Engine that runs has read the queue without a break; NULL while it can't"},
 			{Name: "unread", Type: Text, Nullable: true, Note: "of a queue's own row: why the queue can't be read; its holders are then as last read"},
+		},
+	})
+	Register(Table{
+		Name: "account_windows", Kind: Live, Machine: true, PrimaryKey: []string{"machine", "account", "limit_window"},
+		Note: "one usage window of an account on a machine as the switcher last read it, and one row of the account's own; only engine/host/process writes it, and only when it changes",
+		Columns: []Column{
+			{Name: "machine", Type: Text},
+			{Name: "account", Type: Text, Note: "the switcher's label, never an email"},
+			{Name: "limit_window", Type: Text, Note: "five_hour, seven_day, or a model's week by its name; '' for the account's own row"},
+			{Name: "used_pct", Type: Real, Nullable: true, Note: "NULL where not read, never 0"},
+			{Name: "resets_at", Type: Time, Nullable: true, Note: "NULL where not read"},
+			{Name: "since", Type: Time, Note: "when the row last changed"},
+			{Name: "read_since", Type: Time, Nullable: true, Note: "of the account's own row: since when the Engine that runs has read it without a break; NULL while it can't"},
+			{Name: "unread", Type: Text, Nullable: true, Note: "of the account's own row: why it can't be read; its windows are then as last read"},
 		},
 	})
 	Register(Table{

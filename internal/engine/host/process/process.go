@@ -216,6 +216,9 @@ type Config struct {
 	// kept as rows of its database under Machine (slots.go); no Read keeps
 	// none.
 	Slots JobSlots
+	// Accounts reads the account switcher, whose windows are kept as rows of
+	// the database under Machine (accountwindows.go); no Read keeps none.
+	Accounts SwitcherReads
 	// CloseLimit is how long the stop gives the databases' closes together,
 	// closeLimit when zero, and Abandon, when not nil, ends the process
 	// where they have not returned by then (endlimit.go).
@@ -345,6 +348,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	left.beside("the weighing of the agents' folders", func() { fl.weighing(wctx, c) })       // weigh.go
 	left.beside("the take-in of unsent events", func() { fl.takeIn(wctx, c) })                // unsent.go
 	left.beside("the job slots' rows", func() { fl.keepsSlots(wctx, c, now) })                // slots.go
+	left.beside("the accounts' rows", func() { fl.keepsAccounts(wctx, c, now) })              // accountwindows.go
 	if c.Workers.Loop != nil {
 		fl.lastRound = c.LastRound
 	}
