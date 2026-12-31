@@ -547,6 +547,10 @@ func (p *programs) put(t *testing.T, from string) {
 		case !runs:
 			isolate.Program(t, file, b)
 			continue
+		case isLink(file): // into an app, where nothing is swapped
+			if err = os.Rename(file, aside); err == nil {
+				isolate.Program(t, file, b)
+			}
 		default:
 			isolate.Program(t, file+".new", b)
 			err = filewrite.Swap(file, file+".new", aside)
@@ -564,7 +568,7 @@ func (p *programs) put(t *testing.T, from string) {
 func (p *programs) putApp(t *testing.T, from string) {
 	t.Helper()
 	p.was = map[string]string{}
-	in := filepath.Join("skein-app", "Skein.app", "Contents", "MacOS")
+	in := filepath.Join("skein-app", "Skein.app", "Contents", "Programs")
 	if err := os.MkdirAll(filepath.Join(p.dir, in), 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -610,6 +614,12 @@ func there(t *testing.T, file string) bool {
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		t.Fatal(err)
 	}
+	return err == nil
+}
+
+// isLink is whether file is a link.
+func isLink(file string) bool {
+	_, err := os.Readlink(file)
 	return err == nil
 }
 

@@ -45,7 +45,7 @@ func (u *itemUnit) Remove(context.Context, string) error {
 func inAnApp(t *testing.T) (link, program string) {
 	t.Helper()
 	bin := isolate.TempDir(t)
-	in := filepath.Join("skein-app", "Skein.app", "Contents", "MacOS")
+	in := filepath.Join("skein-app", "Skein.app", "Contents", "Programs")
 	if err := os.MkdirAll(filepath.Join(bin, in), 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestTheLoginItemFollowsTheApp(t *testing.T) { //nolint:paralleltest // seri
 	other := filepath.Join(isolate.TempDir(t), "skein-engine")
 	swap(t, &Runnable, func(string) bool { return true })
 	plain := filepath.Join(isolate.TempDir(t), "skein-engine")
-	old := filepath.Join(filepath.Dir(plain), "skein-app", "Skein.app", "Contents", "MacOS", "Skein Engine")
+	old := filepath.Join(filepath.Dir(plain), "skein-app", "Skein.app", "Contents", "Programs", "Skein Engine")
 	d := envDirs(t)
 	d.State = isolate.TempDir(t)
 	restart := func() int { return engineStop(t.Context(), d, "", true, EngineStopOptions{}) }
