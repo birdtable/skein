@@ -73,6 +73,15 @@ const (
 // when ctx ends or the engine stops. A reader slower than the commits is
 // never waited for: what it has not taken folds into one Moved per fleet
 // and table, the latest.
-type EngineStream interface { //nolint:iface // port: the engine and its client implement it, and the view and the commands follow it, outside this package
+type EngineStream interface {
 	Follow(ctx context.Context, after StreamCursor) (<-chan Moved, error)
+}
+
+// A CommitStream is an EngineStream that the one holding the databases feeds:
+// Moved puts a commit of project's on it, never waiting on a reader, and Stop
+// ends every reader and refuses a Follow after it.
+type CommitStream interface { //nolint:iface // port: the database socket implements it and the engine is handed it, outside this package
+	EngineStream
+	Moved(project string, moved []Moved)
+	Stop()
 }

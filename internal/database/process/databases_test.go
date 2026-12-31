@@ -5,6 +5,8 @@ import (
 	"io"
 	"testing"
 	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // told is a database that says on it when it is closed.
@@ -25,7 +27,7 @@ func TestNoDatabaseClosesUnderAnOrder(t *testing.T) {
 	ctx, end := context.WithCancel(t.Context())
 	defer end()
 	db := make(told)
-	all := newDatabases(ctx, db, func() func() { return func() {} })
+	all := newDatabases(ctx, db, func() func() { return func() {} }, func(string, []spec.Moved) {})
 	order, done, err := all.order(t.Context())
 	if err != nil {
 		t.Fatal(err)

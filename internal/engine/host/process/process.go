@@ -56,6 +56,9 @@ type Config struct {
 	// Traces reads what the engine leaves in Folder, for the read of its log;
 	// nil reads none.
 	Traces spec.EngineTraces
+	// Stream makes the stream of the owned fleets' commits, projects naming
+	// the fleets owned now; with none, they are told to nobody.
+	Stream func(projects func() []string) spec.CommitStream
 	// Workers is how each owned fleet's worker runs: its loop, environment,
 	// log and pauses. Its Fleets is the engine's own, the fleets it owns. No
 	// Loop runs no worker.
@@ -245,6 +248,9 @@ func Run(ctx context.Context, c Config) (err error) {
 	defer func() { err = left.failsAsAsked(ctx, err) }()
 	go left.limited(ctx, c, told, over)
 	fl := NewFleets(now)
+	if c.Stream != nil {
+		fl.stream = c.Stream(fl.ownedNames)
+	}
 	fl.traces = c.Traces
 	fl.procs, fl.ownCPU = c.Processes, c.OwnCPU
 	fl.decide, fl.host, fl.registered, fl.jobKeep = c.Decide, c.Machine, c.Registered, c.JobHistoryKeep
@@ -325,7 +331,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	left.beside("the check of what needs the engine", func() { fl.restsWhenUnneeded(wctx, c, now, d, end) }) // rest.go
 	left.beside("the wait for processes' ends", func() { fl.watchExits(wctx, c, now) })                      // exits.go
 	left.beside("the hooks' port", func() { serveHooks(wctx, fl) })
-	go func() { <-ctx.Done(); fl.stream.stop() }() // a reader's stream ends as the door closes, never holding it open
+	go func() { <-ctx.Done(); fl.stream.Stop() }() // a reader's stream ends as the door closes, never holding it open
 	// a person's stop ends the run as a signal does, its workers with it: the
 	// door would wait out each worker's open call before they were told
 	d.Taken(func() { end(errStopTaken) })
@@ -334,7 +340,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	err = d.Serve(ctx)
 	told <- err
 	closed()
-	fl.stream.stop()
+	fl.stream.Stop()
 	endWorkers()
 	left.wait()
 	return errors.Join(err, <-ended)

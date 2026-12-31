@@ -63,6 +63,7 @@ type one struct {
 	*databaseclient.Program
 	config process.Config
 	ended  chan error
+	stop   context.CancelFunc
 }
 
 // start runs one on o until t ends, and is back once it serves.
@@ -101,7 +102,7 @@ func serve(t *testing.T, c process.Config) one {
 	case <-time.After(hang):
 		t.Fatal("it never served")
 	}
-	return one{Program: client, config: c, ended: ended}
+	return one{Program: client, config: c, ended: ended, stop: cancel}
 }
 
 // end waits for it to end by itself.

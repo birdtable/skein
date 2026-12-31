@@ -83,7 +83,8 @@ func private(folder string) (string, error) {
 // request in it or not.
 type connections struct {
 	net.Listener
-	hold func() (release func())
+	hold   func() (release func())
+	engine *engine
 }
 
 func (c connections) Accept() (net.Conn, error) {
@@ -91,23 +92,30 @@ func (c connections) Accept() (net.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &connection{Conn: conn, release: sync.OnceFunc(c.hold())}, nil
+	return &connection{Conn: conn, release: sync.OnceFunc(c.hold()), engine: c.engine}, nil
 }
 
 type connection struct {
 	net.Conn
 	release func()
+	engine  *engine
+
+	// The engine's lock guards these two.
+	gone   func() // set once a write was granted on it
+	closed bool
 }
 
 func (c *connection) Close() error {
 	defer c.release()
+	defer c.engine.close(c)
 	return c.Conn.Close()
 }
 
-// peerContext adds to a connection's context the process at its other end,
-// where the system names it.
+// peerContext adds to a connection's context the connection and the process at
+// its other end, where the system names it.
 func peerContext(ctx context.Context, c net.Conn) context.Context {
 	if held, ok := c.(*connection); ok {
+		ctx = context.WithValue(ctx, connectionKey{}, held)
 		c = held.Conn
 	}
 	if p, err := peer.PeerOf(c); err == nil && p.PIDKnown {

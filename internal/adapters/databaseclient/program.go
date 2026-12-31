@@ -87,6 +87,10 @@ func (p *Program) To(name string) Send {
 			path, limit = spec.DatabaseUpkeepPath, 0
 		}
 		err := p.call(ctx, limit, http.MethodPost, path+url.PathEscape(name), m, &a)
+		// A message the program can't read is refused, however often it is sent.
+		if no := (*spec.DatabaseRefusal)(nil); errors.As(err, &no) {
+			return spec.DatabaseAnswer{Refused: no}, nil
+		}
 		return a, err
 	}
 }
@@ -123,6 +127,9 @@ func (p *Program) call(ctx context.Context, limit time.Duration, method, path st
 		return unanswered(ctx, err)
 	}
 	defer resp.Body.Close() //nolint:errcheck // read whole below
+	if a, ok := into.(*spec.DatabaseAnswer); ok {
+		defer func() { a.Standing = standing(resp.Header) }()
+	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
 	if err != nil {
 		return unanswered(ctx, err)
@@ -131,6 +138,9 @@ func (p *Program) call(ctx context.Context, limit time.Duration, method, path st
 		var no spec.DatabaseProgramRefusal
 		if json.Unmarshal(b, &no) != nil || no.Error == "" {
 			no.Error = resp.Status
+		}
+		if resp.StatusCode == http.StatusBadRequest {
+			return &spec.DatabaseRefusal{Text: "skein-database refused: " + no.Error}
 		}
 		return fmt.Errorf("skein-database refused: %s", no.Error)
 	}
@@ -150,6 +160,18 @@ func unanswered(ctx context.Context, err error) error {
 		return err
 	}
 	return fmt.Errorf("%w: %w", ErrNoAnswer, err)
+}
+
+// standing is what an answer's headers say of how good it is. A count that
+// can't be read is unread, never 0.
+func standing(h http.Header) spec.DatabaseStanding {
+	var s spec.DatabaseStanding
+	if away := h.Get(spec.DatabaseEngineAwayHeader); away != "" {
+		s.EngineAwaySince, _ = time.Parse(time.RFC3339Nano, away) //nolint:errcheck // the program's own, and a zero time says nothing
+	}
+	n, err := strconv.Atoi(h.Get(spec.DatabaseEventsHeader))
+	s.EventsWaiting, s.EventsUnread = n, err != nil
+	return s
 }
 
 // transport reaches the socket recorded now: one started again in another
