@@ -1,0 +1,28 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"runtime/pprof"
+	"syscall"
+	"time"
+)
+
+// The probe's: on SIGUSR2 this program writes a CPU profile of itself.
+func init() {
+	c := make(chan os.Signal, 1)
+	signal.Notify(c, syscall.SIGUSR2)
+	go func() {
+		<-c
+		f, err := os.Create(fmt.Sprintf("/tmp/skein-probe/out/%s.pprof", filepath.Base(os.Args[0])))
+		if err != nil {
+			return
+		}
+		_ = pprof.StartCPUProfile(f)
+		time.Sleep(PROBE_SPAN * time.Second)
+		pprof.StopCPUProfile()
+		_ = f.Close()
+	}()
+}

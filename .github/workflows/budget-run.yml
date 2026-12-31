@@ -11,13 +11,59 @@ on:
         description: "the busy fleet instead: PROBE_ settings, as PROBE_WINDOW=600"
         type: string
         default: ""
+      days:
+        description: "busy=prof alone: the days of history filled, a JSON list"
+        type: string
+        default: "[3]"
 permissions:
   contents: read
 concurrency:
   group: budget-run-${{ github.run_id }}
   cancel-in-progress: false
 jobs:
+  prof:
+    if: inputs.busy == 'prof'
+    strategy:
+      fail-fast: false
+      matrix:
+        side: ${{ fromJSON(inputs.sides) }}
+        days: ${{ fromJSON(inputs.days) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: prof
+        env:
+          SIDE: ${{ matrix.side }}
+          PROBE_DAYS: ${{ matrix.days }}
+          PROBE_WINDOW: 180
+          PROBE_AFTER: 0
+          PROBE_PROFILE: 1
+        run: |
+          lscpu | grep 'Model name'; nproc
+          sudo apt-get install -y -q linux-tools-common "linux-tools-$(uname -r)" >/dev/null 2>&1 || echo "perf not installed"
+          sudo sysctl -w kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0 kernel.perf_event_mlock_kb=65536
+          perf version
+          mkdir -p /tmp/skein-probe/out; cp .github/probe/busyprof.sh /tmp/skein-probe/
+          export GOPROXY=https://proxy.golang.org GOFLAGS=-mod=mod SKEIN_TEST=all SKEIN_BENCH=1 SKEIN_ACCEPT_TIMEOUT=70m
+          git worktree add -f /tmp/side "$SIDE" >/dev/null 2>&1
+          bash .github/probe/apply.sh /tmp/side "$GITHUB_WORKSPACE/.github/probe"
+          cd /tmp/side; echo "######## $SIDE $(git rev-parse --short HEAD), $PROBE_DAYS days"
+          go test ./internal/tooling/acceptance -run '^TestTheSilentBudgetHoldsAQuietFleet$' -count=1 -v -timeout 70m 2>&1 | cut -c1-900
+          for f in /tmp/skein-probe/out/*.pprof; do echo "== $f"; go tool pprof -top -cum -nodecount=110 "$f" 2>&1 | cut -c1-200; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: prof-${{ matrix.side }}-${{ matrix.days }}d
+          path: /tmp/skein-probe/out
   probe:
+    if: inputs.busy != 'prof'
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
