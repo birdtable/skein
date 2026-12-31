@@ -26,7 +26,16 @@ type Decider interface {
 	Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer, error)
 }
 
+// A toolWaiter says whether a hook's question is being answered now. A Keeper
+// that is one answers spec.EngineToolWaitingPath.
+type toolWaiter interface{ ToolWaiting() bool }
+
 func hookRoute(mux *http.ServeMux, k Keeper) {
+	if a, ok := k.(toolWaiter); ok {
+		mux.HandleFunc("GET "+spec.EngineToolWaitingPath, func(w http.ResponseWriter, _ *http.Request) {
+			answer(w, http.StatusOK, spec.EngineToolWaiting{Contract: spec.DoorVersion, Waiting: a.ToolWaiting()})
+		})
+	}
 	d, ok := k.(Decider)
 	if !ok {
 		return

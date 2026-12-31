@@ -1,6 +1,7 @@
 package spec
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 )
@@ -56,3 +57,25 @@ func (r *DatabaseRefusal) Error() string { return r.Text }
 
 // Unwrap is the error Kind names, nil where it names none.
 func (r *DatabaseRefusal) Unwrap() error { return databaseErrorKinds()[r.Kind] }
+
+// A SentWrite names one message that writes: the asker's run and the
+// message's number in it. A database stores the same one once, however
+// often it is sent.
+type SentWrite struct {
+	Run    string
+	Number uint64
+}
+
+type sentWriteKey struct{}
+
+// WithSentWrite is ctx for the write w's message asks for.
+func WithSentWrite(ctx context.Context, w SentWrite) context.Context {
+	return context.WithValue(ctx, sentWriteKey{}, w)
+}
+
+// SentWriteOf is the message ctx's write was asked by, and whether it was
+// asked by one.
+func SentWriteOf(ctx context.Context) (SentWrite, bool) {
+	w, ok := ctx.Value(sentWriteKey{}).(SentWrite)
+	return w, ok
+}

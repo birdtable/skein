@@ -5,6 +5,7 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"sync"
 	"sync/atomic"
@@ -88,6 +89,8 @@ type Writer struct {
 	// kinds are the events of the kinds a command reads each time, kept as
 	// they are written (keptkinds.go).
 	kinds kindsState
+	// pruned is when the old rows of sent_writes last went (sentwrites.go).
+	pruned time.Time
 }
 
 var _ spec.Store = (*Writer)(nil)
@@ -115,7 +118,7 @@ func OpenWriter(ctx context.Context, path string) (*Writer, error) {
 	if err != nil {
 		return nil, err
 	}
-	return start(ctx, s), nil
+	return start(ctx, s)
 }
 
 // OpenFleetWriter opens fleet's own database as OpenFleet does, its live
@@ -132,7 +135,7 @@ func OpenFleetWriterOn(ctx context.Context, d paths.Dirs, fleet string, share sp
 	if err != nil {
 		return nil, err
 	}
-	return start(ctx, s), nil
+	return start(ctx, s)
 }
 
 // OpenMachineWriter opens the machine's database as OpenMachine does, its
@@ -148,14 +151,18 @@ func OpenMachineWriterOn(ctx context.Context, d paths.Dirs, share spec.DatabaseS
 	if err != nil {
 		return nil, err
 	}
-	return start(ctx, &Store{db: m.db, hot: m.hot}), nil
+	return start(ctx, &Store{db: m.db, hot: m.hot})
 }
 
-// start is the one writer of s, its goroutine running.
-func start(ctx context.Context, s *Store) *Writer {
+// start is the one writer of s, the database's own table made and its
+// goroutine running. It closes s where it can't.
+func start(ctx context.Context, s *Store) (*Writer, error) {
+	if _, err := s.db.ExecContext(ctx, sentWrites); err != nil {
+		return nil, errors.Join(fmt.Errorf("make the table of sent writes: %w", err), s.Close())
+	}
 	w := newWriter(context.WithoutCancel(ctx), s)
 	go w.run()
-	return w
+	return w, nil
 }
 
 // newWriter is a Writer on s whose goroutine is not started yet.
@@ -307,7 +314,7 @@ func (w *Writer) queueIntake(ctx context.Context, wr write) error {
 
 // queueOn hands wr to the writer's queue q and waits for its transaction.
 func (w *Writer) queueOn(ctx context.Context, q chan job, l *lane, table string, wr write) error {
-	return w.send(ctx, q, l, job{w: wr, table: table, what: caller(), err: make(chan error, 1)})
+	return w.send(ctx, q, l, job{w: w.once(ctx, wr), table: table, what: caller(), err: make(chan error, 1)})
 }
 
 // queueTold is queueTo for a write whose end told is called with once, also
