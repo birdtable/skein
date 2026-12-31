@@ -45,10 +45,12 @@ func keepWiring(t *testing.T) {
 	t.Helper()
 	up, runs, asks, traces := registry.Up, cmd.RunEngine, hook.Engine, hook.Traces
 	con, lines, ended := cmd.Console(), cmd.Lines, cmd.LoopRounds
+	door, stream := cmd.EngineDoor, cmd.EngineStream
 	t.Cleanup(func() {
 		registry.Up, cmd.RunEngine, hook.Engine, hook.Traces = up, runs, asks, traces
 		cmd.SetConsole(con)
 		cmd.Lines, cmd.LoopRounds = lines, ended
+		cmd.EngineDoor, cmd.EngineStream = door, stream
 		spec.RegisterProjectRows(projectfake.At) // as TestMain wires it
 		ledger.Use(&ledger.Memory{})
 	})

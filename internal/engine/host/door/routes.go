@@ -114,11 +114,7 @@ func serving(in *Inside, c *commands, stats *routeStats, stop func()) http.Handl
 		answer(w, http.StatusOK, spec.EngineUp{Contract: spec.DoorVersion})
 	})
 	mux.HandleFunc("GET "+FleetsPath, func(w http.ResponseWriter, _ *http.Request) {
-		m := fleets(k.Owned())
-		if r, ok := k.(refuser); ok {
-			m.Refused = r.Refused()
-		}
-		answer(w, http.StatusOK, m)
+		answer(w, http.StatusOK, in.Fleets())
 	})
 	mux.HandleFunc("POST "+OwnPath, func(w http.ResponseWriter, r *http.Request) {
 		var m spec.EngineOwn
