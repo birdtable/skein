@@ -1,0 +1,158 @@
+package spec
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+)
+
+// ShownAgents holds what a screen shows of each agent, as it was last worked
+// out: it is there before the first round after a restart.
+type ShownAgents interface { //nolint:iface // port: the store implements it, outside this package
+	// ShowAgents keeps what each of shown says that differs from what is
+	// held, with the time it was written. A value left nil is not told and
+	// stays as it is, and so does one that says what is held: nothing is
+	// written for it, its time neither. An agent whose values can't be kept
+	// is left out and named in the error, an ErrRefusedRow; the others are
+	// kept.
+	ShowAgents(ctx context.Context, project string, shown []AgentShown) error
+	// AgentsShown is what is held of project's agents, by name. An agent
+	// that left the roster keeps its row: a reader takes the roster's.
+	AgentsShown(ctx context.Context, project string) ([]AgentShown, error)
+}
+
+// An AgentShown is what a screen shows of one agent. Each value is nil where
+// it was not told yet, which is not a reading of nothing (R5). A value's At is
+// when it was written, the database's to set.
+type AgentShown struct {
+	Agent   string
+	State   *ShownState
+	Context *ShownContext
+	Work    *ShownWork
+	Need    *ShownNeed
+}
+
+// A ShownState is what the agent does, in domain/state's words.
+type ShownState struct {
+	State string
+	Why   string // why the state is what it is, or was not read
+	Note  string // what the runtime adds: what a waiting agent waits on
+	Asks  string // what a permission prompt asks for
+	// Source is the runtime's reader that said it.
+	Source string
+	// Since is when it came to this state, zero where that was not read.
+	Since time.Time
+	At    time.Time
+}
+
+// A ShownContext is how full the agent's context is, in tokens.
+type ShownContext struct {
+	Used  *int // nil where it was not read
+	Limit int  // 0 where it has none
+	Why   string
+	At    time.Time
+}
+
+// A ShownWork is what the agent's folder holds that no remote does.
+type ShownWork struct {
+	Dirty, Unpushed *int // files and commits, nil where it was not read
+	Why             string
+	At              time.Time
+}
+
+// A ShownNeed is what the agent needs of a person, "" for nothing.
+type ShownNeed struct {
+	Need string
+	Why  string
+	At   time.Time
+}
+
+// Check is why s can't be kept, nil where it can: it names an agent and a
+// state, counts nothing below 0, and says why where it was not read.
+func (s AgentShown) Check() error {
+	var errs []error
+	if s.Agent == "" {
+		errs = append(errs, errors.New("it names no agent"))
+	}
+	if s.State != nil && s.State.State == "" {
+		errs = append(errs, errors.New("its state is empty"))
+	}
+	if c := s.Context; c != nil && (c.Limit < 0 || !counted(c.Used, c.Why)) {
+		errs = append(errs, errors.New("its context is below 0, or unread with no reason"))
+	}
+	if w := s.Work; w != nil && (!counted(w.Dirty, w.Why) || !counted(w.Unpushed, w.Why)) {
+		errs = append(errs, errors.New("its unsaved work is below 0, or unread with no reason"))
+	}
+	if len(errs) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%w: what is shown of agent %q: %w", ErrRefusedRow, s.Agent, errors.Join(errs...))
+}
+
+// counted is whether n is a count, or unread for the reason why.
+func counted(n *int, why string) bool {
+	if n == nil {
+		return why != ""
+	}
+	return *n >= 0
+}
+
+// With is s with what told says that differs, written at now, and whether
+// anything did. Times are held to the millisecond.
+func (s AgentShown) With(told AgentShown, now time.Time) (AgentShown, bool) {
+	now = shownTime(now)
+	s.Agent = told.Agent
+	moved := false
+	if t := told.State; t != nil {
+		next := *t
+		next.Since, next.At = shownTime(t.Since), now
+		if s.State == nil || !next.same(*s.State) {
+			s.State, moved = &next, true
+		}
+	}
+	if t := told.Context; t != nil && (s.Context == nil || !t.same(*s.Context)) {
+		next := *t
+		next.At = now
+		s.Context, moved = &next, true
+	}
+	if t := told.Work; t != nil && (s.Work == nil || !t.same(*s.Work)) {
+		next := *t
+		next.At = now
+		s.Work, moved = &next, true
+	}
+	if t := told.Need; t != nil && (s.Need == nil || t.Need != s.Need.Need || t.Why != s.Need.Why) {
+		next := *t
+		next.At = now
+		s.Need, moved = &next, true
+	}
+	return s, moved
+}
+
+func (s ShownState) same(o ShownState) bool {
+	return s.State == o.State && s.Why == o.Why && s.Note == o.Note && s.Asks == o.Asks && s.Source == o.Source && s.Since.Equal(o.Since)
+}
+
+func (c ShownContext) same(o ShownContext) bool {
+	return sameCount(c.Used, o.Used) && c.Limit == o.Limit && c.Why == o.Why
+}
+
+func (w ShownWork) same(o ShownWork) bool {
+	return sameCount(w.Dirty, o.Dirty) && sameCount(w.Unpushed, o.Unpushed) && w.Why == o.Why
+}
+
+// sameCount is whether a and b are one count, or both unread.
+func sameCount(a, b *int) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+// shownTime is t as the database holds it; the zero time stays zero.
+func shownTime(t time.Time) time.Time {
+	if t.IsZero() {
+		return time.Time{}
+	}
+	return t.UTC().Truncate(time.Millisecond)
+}

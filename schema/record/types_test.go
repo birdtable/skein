@@ -75,6 +75,8 @@ func TestATableIsCheckedAsItIsRegistered(t *testing.T) {
 		{Table{Name: "x", Kind: Fact, Columns: []Column{{Name: "a", Type: Bool, Check: "a IN (0, 1)"}}}, "a bool with a CHECK"},
 		{Table{Name: "x", Kind: Fact, Columns: ok.Columns, PrimaryKey: []string{"nope"}}, "key names nope"},
 		{Table{Name: "x", Kind: Fact, Columns: ok.Columns, Indexes: []Index{{Name: "i", Columns: []string{"nope"}}}}, "index i names nope"},
+		{Table{Name: "x", Kind: Live, PrimaryKey: []string{"id"}, Columns: []Column{{Name: "id", Type: Text}, {Name: "a", Type: Text, Writer: "observe"}, {Name: "b", Type: Text}}}, `column b names writer ""`},
+		{Table{Name: "x", Kind: Live, PrimaryKey: []string{"id"}, Columns: []Column{{Name: "id", Type: Text, Writer: "observe"}, {Name: "a", Type: Text, Writer: "observe"}}}, `column id names writer "observe"`},
 		{ok, "registered twice"},
 	} {
 		func() {

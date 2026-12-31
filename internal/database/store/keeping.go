@@ -12,6 +12,7 @@ import "strings"
 // keepingRules is the rule of every table, a line each.
 const keepingRules = `
 agent_configs: written over as it changes: as large as what is so now, never swept
+agent_shown: written over as it changes: as large as what is so now, never swept
 agent_state: written over as it changes: as large as what is so now, never swept
 agent_versions: kept: what happened, written once; it grows with the work, not with time
 anchors: kept for good: the ledger's chain, which a deleted row would break
