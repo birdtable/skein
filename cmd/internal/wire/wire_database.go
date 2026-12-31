@@ -2,7 +2,8 @@ package wire
 
 // skein-database, as a person's engine stop ends it, each stop recorded, and
 // as doctor reads it: whether one holds its lock, and what it says of itself.
-// A start of another release's Engine has it step the databases first.
+// A start of another release's Engine has it step the databases first, and a
+// stop on the way back to an older release sets them back.
 
 import (
 	"context"
@@ -24,13 +25,13 @@ func wireDatabase() {
 	if err != nil {
 		panic(err)
 	}
-	step, err := edges.WrapDatabaseStep(func(ctx context.Context, state, program string, databases []string) ([]spec.BrokenDatabase, error) {
+	step, err := edges.WrapDatabaseStep(func(ctx context.Context, state, program string, databases []string, back string) ([]spec.BrokenDatabase, error) {
 		log := filepath.Join(state, names.Engine, spec.DatabasePanicFile)
 		return databaseclient.Starter{
 			State: state,
 			Start: func() (spec.EngineStarted, error) { return proc.StartDatabase(program, log, nil) },
 			End:   proc.EndDatabase,
-		}.Step(ctx, databases, proc.StopDatabase)
+		}.Step(ctx, databases, back, proc.StopDatabase)
 	}, recorder, databaseStepLink())
 	if err != nil {
 		panic(err)
@@ -49,13 +50,13 @@ func wireDatabase() {
 }
 
 // databaseStepLink is the databases' step's row: skein-database started,
-// asked over its socket to open each one, and ended.
+// asked over its socket to open each one, or to set it back, and ended.
 func databaseStepLink() edges.Link {
 	return edges.Link{
 		Adapter:   "proc/database-step",
 		Direction: localExec,
-		Protocol:  "process: skein-database started, asked on its socket to open each database on disk, and ended",
-		R9:        "closed for the command: a step not made starts no Engine, names the database, and exits failed",
+		Protocol:  "process: skein-database started, asked on its socket to open each database on disk or to set it back to an older release's layout, and ended",
+		R9:        "closed for the command: a step not made starts no Engine, names the database, and exits failed; one not set back is named, and exits failed",
 	}
 }
 

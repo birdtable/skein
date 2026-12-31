@@ -46,7 +46,7 @@ func TestAStepOfTheDatabasesLeavesTheFilesFree(t *testing.T) {
 	if want := []string{"fleet-acme", spec.MachineDatabaseName}; err != nil || !slices.Equal(names, want) {
 		t.Fatalf("on disk: %q, %v, want %q", names, err, want)
 	}
-	broken, err := s.Step(t.Context(), names, proc.StopDatabase)
+	broken, err := s.Step(t.Context(), names, "", proc.StopDatabase)
 	if err != nil || len(broken) != 1 || broken[0].Name != "fleet-acme" || broken[0].Reason == "" {
 		t.Errorf("broken %+v, %v, want fleet-acme alone, with why", broken, err)
 	}

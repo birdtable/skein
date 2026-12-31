@@ -75,7 +75,7 @@ func TestTheDatabasesAreSteppedBeforeAnotherReleasesEngine(t *testing.T) { //nol
 				}
 				return []string{"fleet-acme", spec.MachineDatabaseName}, nil
 			},
-			Step: func(_ context.Context, _, program string, names []string) ([]spec.BrokenDatabase, error) {
+			Step: func(_ context.Context, _, program string, names []string, back string) ([]spec.BrokenDatabase, error) {
 				if door.upAt != 0 || unit.starts != 0 {
 					t.Errorf("%s: stepped while an Engine runs", c.what)
 				}
