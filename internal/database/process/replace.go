@@ -162,7 +162,10 @@ func (d *databases) keep(ctx context.Context, name string) error {
 		if err := calls.Acquire(ctx, 1); err != nil {
 			return err
 		}
-		u[name] = func() { calls.Release(1) }
+		u[name] = func() {
+			d.touch(name)
+			calls.Release(1)
+		}
 	}
 	return nil
 }
