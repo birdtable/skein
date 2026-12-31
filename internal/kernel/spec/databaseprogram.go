@@ -38,12 +38,18 @@ const DatabaseHungAfter = 30 * time.Second
 // What it answers: DatabaseHealthPath a DatabaseHealth, from memory, and
 // DatabaseOpenPath, a DatabaseOpen put to it, once that database is open.
 // DatabaseAskPath, followed by a database's name as DatabaseOpen names it,
-// takes a DatabaseMessage that asks and answers a DatabaseAnswer.
+// takes a DatabaseMessage that asks and answers a DatabaseAnswer, and
+// DatabaseWritePath, followed by the same, one that writes, from the
+// program that may write: DatabaseWriterHeader names its process.
 const (
 	DatabaseHealthPath = "/health"
 	DatabaseOpenPath   = "/open"
 	DatabaseAskPath    = "/ask/"
 	DatabaseAskName    = "database" // the name in the path, as a mux calls it
+	DatabaseWritePath  = "/write/"
+	// DatabaseWriterHeader is the writer's process id, read where the system
+	// does not name the process at the other end of the socket.
+	DatabaseWriterHeader = "Skein-Writer-Pid"
 )
 
 // DatabaseHold is what its lock's note says of the process that holds it:

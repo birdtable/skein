@@ -1,0 +1,83 @@
+package process
+
+// Who may write: the program that holds the Engine's lock and is the
+// installed skein-engine. It keeps mistakes out, not a program of this same
+// user that sets out to get round it, which can say another's process id
+// where the system names none.
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/birdtable/go-files/lock"
+
+	"github.com/birdtable/skein/internal/database/socket"
+	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+type grants struct {
+	state     string
+	machine   string
+	installed func(ctx context.Context, pid int) (bool, error)
+
+	mu    sync.Mutex
+	given map[string]string // database to the writer it has a line for
+}
+
+// allow is the socket's Grant. The lock is looked at for every message, and
+// the program once for each holder of it and database, when its line is
+// written.
+func (g *grants) allow(ctx context.Context, name string, db any, pid int) error {
+	path := filepath.Join(g.state, spec.EngineLockName)
+	h, held, err := lock.Probe(path, path+".note")
+	switch {
+	case err != nil:
+		return fmt.Errorf("the Engine's lock %s can't be read: %w", path, err)
+	case !held:
+		return fmt.Errorf("%w: no skein-engine holds its lock, so process %d is not it", socket.ErrNotWriter, pid)
+	case h.By != pid:
+		return fmt.Errorf("%w: process %d does not hold the Engine's lock, process %d does", socket.ErrNotWriter, pid, h.By)
+	}
+	writer := fmt.Sprintf("%d since %s", pid, h.Since.UTC().Format(time.RFC3339Nano))
+
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.given[name] == writer {
+		return nil
+	}
+	ok, err := g.installed(ctx, pid)
+	switch {
+	case err != nil:
+		return fmt.Errorf("which program process %d runs can't be read: %w", pid, err)
+	case !ok:
+		return fmt.Errorf("%w: process %d holds the Engine's lock and is not the installed %s", socket.ErrNotWriter, pid, spec.EngineProgram)
+	}
+	if err := g.tell(ctx, name, db, writer); err != nil {
+		return fmt.Errorf("the grant has no line in %s's history: %w", name, err)
+	}
+	g.given[name] = writer
+	return nil
+}
+
+// tell adds the grant's line to the database's own ledger, before its first
+// write.
+func (g *grants) tell(ctx context.Context, name string, db any, writer string) error {
+	r, ok := db.(spec.LedgerRecorder)
+	if !ok {
+		return errors.New("this database keeps no ledger")
+	}
+	project := strings.TrimPrefix(name, "fleet-")
+	b, err := json.Marshal(ledger.Line{Machine: g.machine, At: time.Now().UTC(), Project: project, Action: ledger.WriteGranted, By: spec.DatabaseProgram,
+		Reason: spec.EngineProgram + ", process " + writer + ", writes to this database"})
+	if err != nil {
+		return err
+	}
+	return r.RecordLine(ctx, project, b)
+}
