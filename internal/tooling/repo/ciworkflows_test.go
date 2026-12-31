@@ -20,7 +20,7 @@ func ciWorkflows() []string {
 	return []string{"test.yml", "long-runs.yml", "public-text.yml", "module-live.yml", "flake-hunt.yml", "budget-run.yml", "windows-tests.yml"}
 }
 
-// ciRunners are the standard runners the workflows may name, free on a public repo. skein-engine
+// ciRunners are the standard runners the workflows may name, free on a public repo. skein-database
 // is built with cgo, for DuckDB's library, so its dry run builds on each system's own: ubuntu's arm runner, and
 // macOS 15, the release's own.
 func ciRunners() []string {
@@ -200,8 +200,8 @@ func holdCIJob(t *testing.T, name, job string, lines []string) {
 		}
 		w := strings.TrimSpace(l)
 		nightly := name == "long-runs.yml" && (job == "report" && (w == "issues: write" || w == "actions: write"))
-		// go-release's publish asks for contents: write, and a called workflow may not hold more than its caller
-		if name == "long-runs.yml" && job == "release-dry-run" && w == "contents: write" && ciKey(lines, "uses") != "" && !slices.ContainsFunc(lines, func(l string) bool { return strings.TrimSpace(l) == "steps:" }) {
+		// go-release's publish asks for contents: write and its signing job for the other two, and a called workflow may not hold more than its caller
+		if name == "long-runs.yml" && job == "release-dry-run" && slices.Contains([]string{"contents: write", "id-token: write", "attestations: write"}, w) && ciKey(lines, "uses") != "" && !slices.ContainsFunc(lines, func(l string) bool { return strings.TrimSpace(l) == "steps:" }) {
 			nightly = true
 		}
 		// the budget run's comment job writes a pull request and runs nothing of the ref it measures
@@ -289,11 +289,11 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 			t.Errorf("test.yml's ci job lacks %q", want)
 		}
 	}
-	// A drain is proven on Linux, and the call says so: macOS is never part of its proof, and ci:os adds a runner by hand. Windows is
-	// WSL's, as Linux (docs/wsl.md), so it is a build target and nothing else.
+	// A drain's go test runs on Linux, and the call says so: ci:os adds macOS by hand. Windows is WSL's, as
+	// Linux (docs/wsl.md), so it is a build target. ci-update alone runs on all three.
 	for _, want := range []string{`os-pr: '["ubuntu-latest"]'`, `os-label: '["macos-latest"]'`, "macos: never"} {
 		if !strings.Contains(call, want) {
-			t.Errorf("test.yml's ci job lacks %q: macOS is no part of a drain's proof, and ci:os adds it", want)
+			t.Errorf("test.yml's ci job lacks %q: a drain runs no go test of every package on macOS, and ci:os adds it", want)
 		}
 	}
 	// ci:full carries ci:race-all alone, and the header says so: a drain's proof is Linux, and macOS is the
@@ -309,12 +309,9 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	if !strings.Contains(readRepoFile(t, "docs/repo-settings.md"), "carries `ci:race-all` with it") {
 		t.Error("docs/repo-settings.md does not say that ci:full carries ci:race-all")
 	}
-	if strings.Contains(call, "windows-latest") {
-		t.Error("test.yml's ci job runs a test on Windows: it is WSL's, as Linux")
-	}
 	// skein's own checks are tasks of the Taskfile, each of which exists
 	tasks := readRepoFile(t, "Taskfile.yml")
-	for _, task := range []string{"ci-hook-gate", "ci-linked-tmp", "ci-licences", "ci-new-tests-1", "ci-os-files", "ci-engine-link", "ci-lint"} {
+	for _, task := range []string{"ci-hook-gate", "ci-linked-tmp", "ci-licences", "ci-new-tests-1", "ci-os-files", "ci-update", "ci-engine-link", "ci-lint"} {
 		if !strings.Contains(call, `"task": "`+task+`"`) && !strings.Contains(call, "lint-task: "+task) {
 			t.Errorf("test.yml's ci job does not name the task %s", task)
 		}
@@ -512,11 +509,11 @@ func TestTheHookGateIsPartOfTheVerdict(t *testing.T) {
 	}
 }
 
-// A drain links skein-engine and skein-database for Linux on arm64 as the release does: on that system's own runner, by
+// A drain links skein-database for Linux on arm64 as the release does: on that system's own runner, by
 // the script go-release runs an engine-command with, in the image release.yml names, and counts what
 // its table of addresses holds. It runs for a change to anything that program links, or that builds it.
 //
-// What it costs when this fails: an engine that links nowhere but on amd64 reaches the tag, and the
+// What it costs when this fails: a skein-database that links nowhere but on amd64 reaches the tag, and the
 // release can't be published, as v0.5.1 could not.
 func TestADrainLinksTheArmEngineAsTheReleaseDoes(t *testing.T) {
 	t.Parallel()
@@ -536,11 +533,44 @@ func TestADrainLinksTheArmEngineAsTheReleaseDoes(t *testing.T) {
 	}
 }
 
+// A drain updates a running fleet from the last release to its tree and back, or on an elevated
+// runner, Windows', replaces the programs alone, and no other test of it runs on Windows, which is
+// WSL's, as Linux. The test is behind a build tag and go test exits 0 where nothing matches, so the
+// task gives the tag and reads the test's own PASS line.
+//
+// What it costs when this fails: an update no drain has made reaches a person's machine, and the
+// first to learn that it loses an agent, or can't go back, is that person.
+func TestADrainUpdatesFromTheLastReleaseOnEachSystem(t *testing.T) {
+	t.Parallel()
+	call := strings.Join(ciJobs(readRepoFile(t, ".github/workflows/test.yml"))["ci"], "\n")
+	const update = `{"task": "ci-update", "systems": ["ubuntu-latest", "macos-latest", "windows-latest"]}`
+	if !strings.Contains(call, update) {
+		t.Errorf("test.yml's ci job lacks %s", update)
+	}
+	if strings.Contains(strings.Replace(call, update, "", 1), "windows-latest") {
+		t.Error("test.yml's ci job runs a test on Windows beside ci-update")
+	}
+	const name = "TestAnUpdateFromTheReleaseBeforeKeepsTheFleet"
+	task := ciTaskBlock(t, "ci-update")
+	for _, want := range []string{"-tags update", "-run '^" + name + "$'", `*"--- PASS: ` + name + ` ("*) ;;`} {
+		if !strings.Contains(task, want) {
+			t.Errorf("Taskfile.yml's ci-update lacks %q", want)
+		}
+	}
+	if strings.Contains(task, "$(mktemp") {
+		t.Error("Taskfile.yml's ci-update asks go-task's shell for a temp file, which it can't make on Windows: the test never starts there")
+	}
+	test := readRepoFile(t, "internal/tooling/acceptance/update_test.go")
+	if !strings.HasPrefix(test, "//go:build cgo && update\n") || !strings.Contains(test, "\nfunc "+name+"(") {
+		t.Errorf("internal/tooling/acceptance/update_test.go holds no %s behind the tag update", name)
+	}
+}
+
 // long-runs.yml is the stage plan's night (#3574): every night on main and by hand at any sha.
 // birdtable/ci's go-nightly runs go test on Linux and macOS (Intel report-only), race on every
 // package, fuzz and the vulnerabilities for each system, every night in full, each test three times
 // shuffled (count 3); skein's own checks are tasks it runs: the store's writer for five minutes, the
-// licences read at HEAD (go-nightly sets no CI_BASE), every commit's secrets. Beside the call, the release dry run, birdtable/ci's go-release.yml with dry-run: skein-engine built on each
+// licences read at HEAD (go-nightly sets no CI_BASE), every commit's secrets. Beside the call, the release dry run, birdtable/ci's go-release.yml with dry-run: skein-database built on each
 // system's runner and joined, twice, and the two passes compared; all of it reported on the standing issue.
 //
 // What it costs when this fails: what a pull request and a drain leave out is left out
@@ -563,7 +593,7 @@ func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 	for _, want := range []string{
 		"uses: birdtable/ci/.github/workflows/go-nightly.yml@",
 		"domains-file: gate/domains.txt", "race-file: gate/race.txt",
-		`os-pr: '["ubuntu-latest"]'`, `os-extra: '["macos-latest", "macos-26-intel"]'`,
+		`os-pr: '["ubuntu-latest"]'`, `os-extra: '["macos-latest", "macos-26-intel"]'`, "intel-day: tuesday",
 		"race: linux", "fuzztime: 1m", "only-if-moved: false",
 		// the suite three times shuffled: go-nightly's test jobs run go test -shuffle=on -count=3
 		"count: 3",
@@ -932,8 +962,8 @@ func TestEveryPackageIsInOneDomain(t *testing.T) {
 	}
 }
 
-// The hook gate lists the C files of what cmd/skein, cmd/skein-plain and
-// cmd/skein-hook link outside the standard library, with cgo
+// The hook gate lists the C files of what cmd/skein, cmd/skein-plain,
+// cmd/skein-hook and cmd/skein-engine link outside the standard library, with cgo
 // on whatever the host's default, builds with it off, and reads back from the binary that it was
 // off. A failed step ends the command: a bare `;` would drop the C-file check's exit status. The
 // list's format is templated twice, in the call to member and in member, so it is escaped twice:
@@ -953,9 +983,9 @@ func TestTheHookGateListsCFilesWithCgoOn(t *testing.T) {
 		}
 	}
 	_, rest, found := strings.Cut(tasks, "c=$(CGO_ENABLED=1 go list -deps -f '")
-	format, _, closed := strings.Cut(rest, "' ./cmd/skein ./cmd/skein-plain ./cmd/skein-hook)")
+	format, _, closed := strings.Cut(rest, "' ./cmd/skein ./cmd/skein-plain ./cmd/skein-hook ./cmd/skein-engine)")
 	if !found || !closed {
-		t.Fatal("Taskfile.yml's hook-gate does not list the client's dependencies, cmd/skein's, cmd/skein-plain's and cmd/skein-hook's, with cgo on")
+		t.Fatal("Taskfile.yml's hook-gate does not list the dependencies of the client and the Engine, cmd/skein's, cmd/skein-plain's, cmd/skein-hook's and cmd/skein-engine's, with cgo on")
 	}
 	for pass := range 2 {
 		tmpl, err := template.New("format").Parse(format)

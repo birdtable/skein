@@ -91,7 +91,8 @@ func ReadProcess(pid int) (PidRead, error) {
 }
 
 // A Watched is a process the sampler reads, and whose it is, as a Figure
-// names it: "engine", which runs its fleets' loops inside it.
+// names it: "engine", which runs its fleets' loops inside it, or "database",
+// the skein-database it started.
 type Watched struct {
 	Of  string
 	PID int
@@ -149,7 +150,7 @@ func SampleQuiet(ctx context.Context, watched []Watched, window time.Duration, r
 // figure unread; so does a figure a read it needs did not give.
 func Rates(of string, reads []PidRead) []Figure {
 	if len(reads) < 2 {
-		return unreadFigures(of, "the window took no time")
+		return unreadFigures(of, noTime)
 	}
 	before, after := reads[0], reads[len(reads)-1]
 	if slices.ContainsFunc(reads, func(r PidRead) bool { return !r.Born.Equal(before.Born) }) {
@@ -157,7 +158,7 @@ func Rates(of string, reads []PidRead) []Figure {
 	}
 	took := after.At.Sub(before.At)
 	if took <= 0 {
-		return unreadFigures(of, "the window took no time")
+		return unreadFigures(of, noTime)
 	}
 	cpu := Figure{Name: SilentCPU, Of: of}
 	switch {

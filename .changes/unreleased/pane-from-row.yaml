@@ -1,3 +1,0 @@
-body: |-
-  - Changed: `skein agent` and the morning report no longer ask tmux or Superset about an agent that sits at Claude's trust dialog. They show what skein-engine's last round heard. If skein-engine is down, or has read no round for a few minutes, such an agent reads `unknown` with the reason, and one whose process ended still reads as ended.
-time: 2026-12-31T08:15:00Z

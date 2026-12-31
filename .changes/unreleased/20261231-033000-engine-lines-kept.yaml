@@ -1,4 +1,0 @@
-kind: Fixed
-body: |-
-  - The history no longer misses a line of the Engine's own, such as what a sweep deleted, when a command writes to the same history at that moment.
-time: 2026-12-31T03:30:00Z

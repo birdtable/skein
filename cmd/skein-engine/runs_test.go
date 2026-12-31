@@ -31,9 +31,7 @@ func TestTheProgramKeepsItsRun(t *testing.T) {
 	said := &syncBuffer{wrote: make(chan struct{}, 1)}
 	done := make(chan int, 1)
 	go func() { done <- run(ctx, nil, getenv, said, noLoop) }()
-	if !listens(t, said, done) {
-		return
-	}
+	listens(t, said, done)
 	cancel()
 	if code := <-done; code != 0 {
 		t.Fatalf("the stop: %d %q", code, said.String())

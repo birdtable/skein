@@ -120,6 +120,7 @@ func TestEachNewTestPassesAllTenRunsOrIsRed(t *testing.T) {
 	}{
 		{"all ten", events(passes("TestA", 10)...), nil, 0, "ok: ./p TestA, 10 shuffled runs each"},
 		{"one failed", events(append(passes("TestA", 9), `{"Action":"output","Package":"p","Test":"TestA","Output":"seen 2\n"}`, `{"Action":"fail","Package":"p","Test":"TestA"}`)...), errors.New("exit status 1"), 1, "seen 2\nred: ./p TestA failed 1 of 10"},
+		{"cut at its time limit", events(`{"Action":"output","Package":"p","Test":"TestA","Output":"panic: test timed out after 3m0s\n"}`, `{"Action":"fail","Package":"p"}`), errors.New("exit status 1"), 1, "panic: test timed out after 3m0s\nred: ./p TestA ran 0 of 10 times: go test exit status 1"},
 		{"none ran", events(`{"Action":"output","Package":"p","Output":"testing: warning: no tests to run\n"}`, `{"Action":"pass","Package":"p"}`), nil, 1, "red: ./p TestA ran 0 of 10 times (none ran"},
 		{"skipped", events(`{"Action":"skip","Package":"p","Test":"TestA"}`), nil, 0, "skipped: ./p TestA skipped on this system"},
 		{"a subtest is not its test", events(append(passes("TestA/sub", 10), `{"Action":"fail","Package":"p","Test":"TestA"}`)...), errors.New("exit status 1"), 1, "red: ./p TestA failed 1 of 1"},

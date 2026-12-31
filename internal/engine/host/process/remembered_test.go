@@ -10,13 +10,13 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// countedDB is a fleet's database that counts what it is asked, and tells
-// its commits.
+// countedDB is a fleet's database that counts what it is asked, and says each
+// write it confirmed.
 type countedDB struct {
 	needDB
 	mu    sync.Mutex
 	asked map[string]int
-	tell  func([]spec.Moved)
+	wrote func(string)
 	shown []spec.AgentShown
 }
 
@@ -32,7 +32,7 @@ func (d *countedDB) times(what string) int {
 	return d.asked[what]
 }
 
-func (d *countedDB) Announce(tell func([]spec.Moved)) { d.tell = tell }
+func (d *countedDB) Confirmed(tell func(string)) { d.wrote = tell }
 
 func (d *countedDB) Bindings(context.Context, string) ([]spec.Binding, error) {
 	d.count("bindings")
@@ -68,8 +68,8 @@ func (c counted) Fleet(context.Context, string) (FleetDatabase, error) { return 
 
 // Rounds and decisions over a fleet no commit has moved ask its database for
 // its bindings and its agents' rows once; after a commit that moves one, the
-// next reads it again and sees what was written; a database closed, as a
-// restore closes it, is read afresh.
+// next reads it again and sees what was written, whether the engine's own write
+// was confirmed or the stream told of it; a database closed is read afresh.
 //
 // What it costs when this fails: every decision is a question to the
 // database, or one is made on a binding that has since been written over.
@@ -108,11 +108,11 @@ func TestBindingsAndAgentRowsAreReadFromTheDatabaseOnlyOnceMoved(t *testing.T) {
 	}
 
 	db.bindings[0].SessionID = "s-2"
-	db.tell([]spec.Moved{{Table: spec.MovedBindings}})
+	db.wrote("MoveBinding")
 	if got := session(); got != "s-2" {
 		t.Errorf("right after the write the binding is %q, want s-2", got)
 	}
-	db.tell([]spec.Moved{{Table: spec.MovedAgentStates}})
+	f.heard(spec.Moved{Project: "acme", Table: spec.MovedAgentStates})
 	round()
 	if a := db.times("agents"); a != 2 {
 		t.Errorf("after the agents moved: %d reads of them, want 2", a)
@@ -157,10 +157,66 @@ func TestWhatAScreenShowsIsReadFromTheDatabaseOnlyOnceMoved(t *testing.T) {
 		}
 	}
 	ask("a first screen", 1, 1)
-	db.tell([]spec.Moved{{Table: spec.MovedAgentStates}, {Table: spec.MovedBindings}})
+	f.heard(spec.Moved{Project: "acme", Table: spec.MovedAgentStates})
+	db.wrote("PutEvent")
 	ask("a second, other tables moved", 1, 1)
 	db.shown = append(db.shown, spec.AgentShown{Agent: "builder-2"})
-	db.tell([]spec.Moved{{Table: spec.MovedAgentShown, Agent: "builder-2"}})
+	f.heard(spec.Moved{Project: "acme", Table: spec.MovedAgentShown, Agent: "builder-2"})
 	ask("after a row was written", 2, 2)
 	ask("and again", 2, 2)
 }
+
+// Where all of a fleet is to be read again, as its stream opens or after a
+// restore, all the engine holds of it goes, its clock wakes, and a reader of
+// the engine's stream is told; the machine's has its settings rows checked at
+// once and its list read.
+//
+// What it costs when this fails: a tool call is judged by a binding of the
+// database a restore has just replaced.
+func TestADatabaseToBeReadAgainIsHeldNoLonger(t *testing.T) {
+	t.Parallel()
+	for _, what := range []string{"", spec.MovedReplaced} {
+		db := &countedDB{asked: map[string]int{}, shown: []spec.AgentShown{{Agent: "hub"}}}
+		db.closer = closer{o: &opened{}, name: "acme"}
+		db.bindings = []spec.Binding{{Project: "acme", Agent: "hub", SessionID: "s-1"}}
+		f := NewFleets(time.Now)
+		f.Opens(t.Context(), counted{opened: &opened{}, db: db})
+		told := &tellsMoves{}
+		f.stream = told
+		read := func() {
+			t.Helper()
+			rows, err := f.Ledger(t.Context(), "acme", true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.ShownOf(t.Context(), rows, "acme"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.bindingsFor("acme", db).Binding(t.Context(), "acme", "hub"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		read()
+		<-f.timed // told as the database opened
+		f.heard(spec.Moved{Project: "acme", What: what})
+		read()
+		if b, s := db.times("bindings"), db.times("shown"); b != 2 || s != 2 {
+			t.Errorf("%q: the bindings were read %d times and the agents shown %d, want 2 of each", what, b, s)
+		}
+		if len(f.timed) != 1 || !slices.Equal(told.projects, []string{"acme"}) {
+			t.Errorf("%q: the clock was told %d times and the stream %v, want once and acme", what, len(f.timed), told.projects)
+		}
+		f.heard(spec.Moved{What: what})
+		if len(f.resettle) != 1 || len(f.listed) != 1 || len(told.projects) != 1 {
+			t.Errorf("%q: after the machine's: %d rounds of the settings, %d readings of the list, the stream told %v", what, len(f.resettle), len(f.listed), told.projects)
+		}
+	}
+}
+
+// tellsMoves keeps the project of each move it is told.
+type tellsMoves struct {
+	noStream
+	projects []string
+}
+
+func (s *tellsMoves) Moved(project string, _ []spec.Moved) { s.projects = append(s.projects, project) }

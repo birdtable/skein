@@ -1,13 +1,12 @@
+//go:build cgo
+
 package main
 
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
-	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -16,7 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/go-socket/dial"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
@@ -52,32 +50,11 @@ func (s *syncBuffer) String() string {
 	return s.b.String()
 }
 
-// ownAcme asks the engine at addr to own the fleet acme, its roster file,
-// and gives the answer's status.
-func ownAcme(t *testing.T, addr, file string) int {
-	t.Helper()
-	dialAt := func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return dial.Local(ctx, addr)
-	}
-	client := &http.Client{Transport: &http.Transport{DialContext: dialAt}, Timeout: 10 * time.Second}
-	body := fmt.Sprintf(`{"contract":%d,"name":%q,"file":%q}`, spec.DoorVersion, "acme", file)
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://engine"+door.OwnPath, strings.NewReader(body))
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	var v json.RawMessage
-	if err := json.NewDecoder(resp.Body).Decode(&v); err != nil {
-		t.Fatalf("own acme: %v", err)
-	}
-	if resp.StatusCode != http.StatusOK {
-		t.Logf("own acme: %s", v)
-	}
-	return resp.StatusCode
+// noLoop is a fleet's loop, for a run in the test's own process, that makes no
+// round: skein's own would wire the commands for every case beside it, and
+// read the machine's claude and tmux.
+func noLoop(loopsWiring) fleetLoop {
+	return fleetLoop{run: func(ctx context.Context, _ spec.Fleet) error { <-ctx.Done(); return nil }, flush: func(context.Context) {}}
 }
 
 // skein-engine opens the machine's database in skein's state folder,
@@ -85,8 +62,7 @@ func ownAcme(t *testing.T, addr, file string) int {
 // even where the state folder is too deep for a socket's path, says where,
 // opens a fleet's database in the state folder as it owns the fleet, and
 // on a stop says so and exits 0, the socket gone; an argument is refused
-// with 2, and nothing listens. Built without cgo it has no database, and
-// refuses to start with 1, saying why.
+// with 2, and nothing listens.
 //
 // What it costs when this fails: the engine listens somewhere skein does
 // not look, never listens where the state folder is deep, keeps its
@@ -114,9 +90,7 @@ func TestTheEngineListensInItsSocketsFolderAndStops(t *testing.T) {
 	said := &syncBuffer{wrote: make(chan struct{}, 1)}
 	done := make(chan int, 1)
 	go func() { done <- run(ctx, nil, getenv, said, noLoop) }()
-	if !listens(t, said, done) {
-		return
-	}
+	listens(t, said, done)
 	addr := listeningAt(said.String())
 	resolved, err := filepath.EvalSymlinks(home) // the door answers with its folder's real path
 	if err != nil {
@@ -147,21 +121,14 @@ func scheduleIn(t *testing.T, home, conf string) string {
 	return filepath.Join(home, "standing")
 }
 
-// listens waits for the engine to say where it listens. It is false where the
-// engine, built without cgo, refused to start as it should.
-func listens(t *testing.T, said *syncBuffer, done <-chan int) bool {
+// listens waits for the engine to say where it listens.
+func listens(t *testing.T, said *syncBuffer, done <-chan int) {
 	t.Helper()
 	limit := time.After(10 * time.Second)
 	for !strings.Contains(said.String(), "listening at ") {
 		select {
 		case <-said.wrote:
 		case code := <-done:
-			if !hasDatabase {
-				if code != 1 || !strings.Contains(said.String(), "built without cgo") {
-					t.Errorf("without cgo: %d %q", code, said.String())
-				}
-				return false
-			}
 			if strings.Contains(said.String(), door.ErrNotHere.Error()) {
 				t.Skip("this system has no Unix socket, and the engine says so") //nolint:forbidigo // tests.admission.5: Windows has no Unix socket; the refusal is what it gives
 			}
@@ -170,7 +137,6 @@ func listens(t *testing.T, said *syncBuffer, done <-chan int) bool {
 			t.Fatalf("it did not listen within 10 s: %q", said.String())
 		}
 	}
-	return true
 }
 
 // ownsItsDatabases is the machine's database open in the state folder,

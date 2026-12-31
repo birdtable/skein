@@ -26,6 +26,7 @@ const (
 	EngineOwnPath          = "/own"
 	EngineLetGoPath        = "/let-go"
 	EngineAgentStatePath   = "/agent-state"
+	EngineAgentRoundPath   = "/agent-round"
 	EngineSeenPath         = "/seen"
 	EngineAgentsPath       = "/agents"
 	EngineOrchestratorPath = "/orchestrator"
@@ -172,6 +173,24 @@ type EngineDoor interface { //nolint:iface // port: the engine's client implemen
 	Applied(ctx context.Context, id string, wait time.Duration) (EngineApplied, bool, error)
 }
 
+// An AgentRound is what one round of a fleet's worker writes of the agents of
+// Project on Machine. Each of Rows is a sight, written whole. Each of Seen is
+// a sign of life: its Seen moves the row held forward and nothing else of it,
+// and where no row is held for the agent on Machine it is written whole.
+type AgentRound struct {
+	Project string
+	Machine string
+	Rows    []AgentState
+	Seen    []AgentState
+}
+
+// RoundRows writes a round's agent_state rows in one message, all of them in
+// one transaction. A row the record refuses is left out, the others are
+// written, and it is ErrRefusedRow.
+type RoundRows interface { //nolint:iface // the worker's rows and the engine's both take it
+	PutAgentRound(ctx context.Context, r AgentRound) error
+}
+
 // EngineRows are the writes of a fleet's rows, as a worker sends them to
 // skein-engine's socket: each returns once the engine's one writer has
 // committed it. PutOrchestrator records the one place that orchestrates
@@ -187,6 +206,29 @@ type EngineRows interface { //nolint:iface // port: the engine's client implemen
 	SeeAgent(ctx context.Context, project, machine, agent string, at time.Time) error
 	QueueRows
 	PutTimer(ctx context.Context, t Timer) error
+}
+
+// EngineAgentRound puts a round's agent_state rows into the fleet of its
+// project: AgentRound, its rows as EngineAgentState.
+type EngineAgentRound struct {
+	Contract int                `json:"contract"`
+	Project  string             `json:"project"`
+	Machine  string             `json:"machine"`
+	Rows     []EngineAgentState `json:"rows,omitempty"`
+	Seen     []EngineAgentState `json:"seen,omitempty"`
+}
+
+// Round is m's round, each row of m's project and machine.
+func (m EngineAgentRound) Round() AgentRound {
+	of := func(in []EngineAgentState) (out []AgentState) {
+		for _, r := range in {
+			a := r.Row()
+			a.Project, a.Machine = m.Project, m.Machine
+			out = append(out, a)
+		}
+		return out
+	}
+	return AgentRound{Project: m.Project, Machine: m.Machine, Rows: of(m.Rows), Seen: of(m.Seen)}
 }
 
 // EngineAgentState puts an agent's agent_state row whole into the fleet of

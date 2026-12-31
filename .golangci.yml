@@ -827,10 +827,22 @@ linters:
             - pkg: github.com/birdtable/skein
               desc: "skein-database's process: it imports the kernel, the record schema, the database's own packages and the ledger's facts"
           allow:
+            - github.com/birdtable/skein/internal/database/queries$
             - github.com/birdtable/skein/internal/database/process$
             - github.com/birdtable/skein/internal/database/socket$
             - github.com/birdtable/skein/internal/database/store$
             - github.com/birdtable/skein/internal/facts/ledger$
+            - github.com/birdtable/skein/internal/kernel
+            - github.com/birdtable/skein/schema
+        database-queries:
+          list-mode: lax
+          files: ["**/internal/database/queries/*.go", "!$test"]
+          deny:
+            - pkg: github.com/birdtable/skein
+              desc: "the databases' shared questions: they import the store and the kernel, nothing of the Engine and no transport"
+          allow:
+            - github.com/birdtable/skein/internal/database/queries$
+            - github.com/birdtable/skein/internal/database/store$
             - github.com/birdtable/skein/internal/kernel
             - github.com/birdtable/skein/schema
         database-socket:
@@ -840,6 +852,7 @@ linters:
             - pkg: github.com/birdtable/skein
               desc: "skein-database's socket: it imports the kernel and the answering side, never the store or upkeep, which reach it through what the process hands in"
           allow:
+            - github.com/birdtable/skein/internal/database/queries$
             - github.com/birdtable/skein/internal/database/socket$
             - github.com/birdtable/skein/internal/database/answer$
             - github.com/birdtable/skein/internal/kernel
@@ -858,26 +871,25 @@ linters:
           files: ["**/internal/database/upkeep/*.go", "!$test"]
           deny:
             - pkg: github.com/birdtable/skein
-              desc: "the databases' upkeep imports the store, the ledger's lines, the kernel and the record schema; what else it needs is handed in by cmd/skein-engine"
+              desc: "the databases' upkeep imports the store, the ledger's lines, the kernel and the record schema; what else it needs is handed in by cmd/skein-database"
           allow:
             - github.com/birdtable/skein/internal/database/store$
             - github.com/birdtable/skein/internal/database/upkeep$
             - github.com/birdtable/skein/internal/facts/ledger$
             - github.com/birdtable/skein/internal/kernel
             - github.com/birdtable/skein/schema
-        # The database is to be a program of its own: it takes nothing of the
-        # Engine's, tests included, and until that program runs it only
-        # skein-engine opens it.
+        # The database is a program of its own: it takes nothing of the
+        # Engine's, tests included, and it alone opens a database.
         no-engine-in-database:
           files: ["**/internal/database/**"]
           deny:
             - pkg: github.com/birdtable/skein/internal/engine
               desc: "the database imports nothing of the Engine's; a test of the two together sits in cmd/skein-engine"
         no-database-outside:
-          files: ["$all", "!**/internal/database/**", "!**/cmd/skein-database/*.go", "!**/cmd/skein-engine/*.go", "!**/internal/tooling/**"]
+          files: ["$all", "!**/internal/database/**", "!**/cmd/skein-database/*.go", "!**/cmd/skein-engine/*_test.go", "!**/internal/tooling/**"]
           deny:
             - pkg: github.com/birdtable/skein/internal/database
-              desc: "the one store: only cmd/skein-database, cmd/skein-engine and the test tooling import internal/database; ask the Engine, through a port of kernel/spec"
+              desc: "the one store: only cmd/skein-database, the tests of cmd/skein-engine and the test tooling import internal/database; the Engine asks through internal/adapters/databaseclient, and all else asks the Engine, through a port of kernel/spec"
         layer-facts:
           list-mode: lax
           files: ["**/internal/facts/**", "!$test"]

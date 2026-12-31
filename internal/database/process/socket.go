@@ -111,17 +111,22 @@ func (c *connection) Close() error {
 	return c.Conn.Close()
 }
 
-// peerContext adds to a connection's context the connection and the process at
-// its other end, where the system names it.
+// peerContext adds to a connection's context the connection and, on a system
+// that names the process at its other end, that process: 0 where it gave none
+// for this one, so the sender's own word is not taken in its place.
 func peerContext(ctx context.Context, c net.Conn) context.Context {
 	if held, ok := c.(*connection); ok {
 		ctx = context.WithValue(ctx, connectionKey{}, held)
 		c = held.Conn
 	}
-	if p, err := peer.PeerOf(c); err == nil && p.PIDKnown {
-		return socket.WithPeer(ctx, p.PID)
+	if !peer.NamesProcess() {
+		return ctx
 	}
-	return ctx
+	p, err := peer.PeerOf(c)
+	if err != nil || !p.PIDKnown {
+		return socket.WithPeer(ctx, 0)
+	}
+	return socket.WithPeer(ctx, p.PID)
 }
 
 // closed is err, nil where it says only that what is closed was closed.

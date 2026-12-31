@@ -3,7 +3,7 @@ package perf
 // The silent budget's rows an hour: what a fleet's database gains while
 // nothing happens in it, by table, so a red names the table that moved. The
 // count is read twice, a window apart, through a seam (ReadRows): the
-// Engine holds the database, so the run reads it as the Engine lets it.
+// run reads the database's file with skein-database, which holds it, ended.
 
 import (
 	"context"
@@ -41,6 +41,9 @@ func SampleRows(ctx context.Context, read ReadRows, window time.Duration) ([]Fig
 	return RowFigures(before, after, took), nil
 }
 
+// noTime is why a figure of a window that took no time is unread.
+const noTime = "the window took no time"
+
 // ofFleet is the Of of a rows figure that is the whole fleet's, which no table names.
 const ofFleet = "fleet"
 
@@ -51,7 +54,7 @@ const ofFleet = "fleet"
 // fleet's figure unread.
 func RowFigures(before, after map[string]int64, took time.Duration) []Figure {
 	if took <= 0 {
-		return []Figure{{Name: SilentRows, Of: ofFleet, Unread: "the window took no time"}}
+		return []Figure{{Name: SilentRows, Of: ofFleet, Unread: noTime}}
 	}
 	names := slices.Sorted(maps.Keys(before))
 	for t := range after {
@@ -76,7 +79,7 @@ func RowFigures(before, after map[string]int64, took time.Duration) []Figure {
 // cold start was not the same twice, or a prune ran in the window.
 func RowFiguresNet(before, after, cold map[string]int64, took time.Duration) []Figure {
 	if took <= 0 {
-		return []Figure{{Name: SilentRows, Of: ofFleet, Unread: "the window took no time"}}
+		return []Figure{{Name: SilentRows, Of: ofFleet, Unread: noTime}}
 	}
 	out := RowFigures(before, after, took)
 	for i, f := range out {

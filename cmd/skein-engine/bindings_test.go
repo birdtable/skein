@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/database/store"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -30,7 +29,7 @@ func TestTheEngineKeepsANewerBindingAgainstALateStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	w := db.(*store.Writer) //nolint:forcetypeassert // the cgo build opens a fleet through its writer
+	w := db.(storeFleet) //nolint:forcetypeassert // Fleet makes no other
 	at := time.Date(2026, 12, 9, 6, 0, 0, 0, time.UTC)
 	start := func(id, session string, ts time.Time) spec.SpoolEvent {
 		return spec.SpoolEvent{ID: id, TS: ts, Project: "acme", Agent: "hub", Session: session, Kind: spec.SpoolSessionStart, Src: "hook",

@@ -52,10 +52,20 @@ func (l engineFleets) Read(ctx context.Context) (out []spec.Fleet, err error) {
 	return out, rows.Err()
 }
 
-// Hand is spec.FleetList's: f's row, in place of the one of its name, and
-// whether it changed. A fleet with no name or a roster that is not a full
-// path is refused before the transaction.
+// Hand is spec.FleetList's.
 func (l engineFleets) Hand(ctx context.Context, f spec.Fleet) (bool, error) {
+	return l.w.HandFleet(ctx, f)
+}
+
+// Take is spec.FleetList's.
+func (l engineFleets) Take(ctx context.Context, name string) (bool, error) {
+	return l.w.TakeFleet(ctx, name)
+}
+
+// HandFleet is spec.FleetList's Hand: f's row, in place of the one of its
+// name, and whether it changed. A fleet with no name or a roster that is not a
+// full path is refused before the transaction.
+func (w *Writer) HandFleet(ctx context.Context, f spec.Fleet) (bool, error) {
 	if f.Name == "" || !filepath.IsAbs(f.File) {
 		return false, fmt.Errorf("%w: a fleet is handed by its name and its roster's full path, not %q and %q", spec.ErrRefusedRow, f.Name, f.File)
 	}
@@ -68,7 +78,7 @@ func (l engineFleets) Hand(ctx context.Context, f spec.Fleet) (bool, error) {
 		return false, err
 	}
 	changed := false
-	err = l.w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
+	err = w.queueAnswered(ctx, "", &changed, func(ctx context.Context, tx *sql.Tx) error {
 		var file, have string
 		switch err := tx.QueryRowContext(ctx, `SELECT roster, CAST(env AS VARCHAR) FROM engine_fleets WHERE name = ?`, f.Name).Scan(&file, &have); {
 		case errors.Is(err, sql.ErrNoRows):
@@ -95,20 +105,8 @@ func (l engineFleets) Hand(ctx context.Context, f spec.Fleet) (bool, error) {
 	return changed, nil
 }
 
-// Take is spec.FleetList's: the row of name gone, and whether there was one.
-func (l engineFleets) Take(ctx context.Context, name string) (bool, error) {
-	taken := false
-	err := l.w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
-		res, err := tx.ExecContext(ctx, `DELETE FROM engine_fleets WHERE name = ?`, name)
-		if err != nil {
-			return fmt.Errorf("take %s off the Engine: %w", name, err)
-		}
-		n, err := res.RowsAffected()
-		taken = n > 0
-		return err
-	})
-	if err != nil {
-		return false, err
-	}
-	return taken, nil
+// TakeFleet is spec.FleetList's Take: the row of name gone, and whether there
+// was one.
+func (w *Writer) TakeFleet(ctx context.Context, name string) (bool, error) {
+	return w.queueDropped(ctx, `DELETE FROM engine_fleets WHERE name = ?`, name, "take "+name+" off the Engine")
 }

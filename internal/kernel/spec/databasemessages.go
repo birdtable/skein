@@ -19,26 +19,32 @@ func DatabaseReads() []string {
 		"AgentStates", "AgentsShown", "AnchorState", "Anchors", "AppLooked", "Binding", "Bindings", "Config", "EventPage",
 		"EventsHeld", "EventsOfKind", "FactsHeld", "FleetHeldNotes", "Head", "HeldNotes", "HeldStarts",
 		"Holds", "HostTimers", "Instance", "Instances", "Jobs", "LastGiven", "LastHooks", "Launch",
-		"LedgerAfter", "LedgerLines", "LedgerPicked", "OpenNotices", "Probes", "Query", "Queued", "Report",
+		"LedgerAfter", "LedgerLines", "LedgerPicked", "NoteNeeded", "OpenNotices", "Probes", "Query", "Queued", "Report",
 		"StartedConfig", "Usage", "Waits",
 		// the machine's
-		"DatabaseSizes", "FleetList", "JobRuns", "MachineEventSums", "Projects", "RoomHeld", "RunsOfEngine",
+		"AccountWindows", "DatabaseSizes", "FleetList", "JobRuns", "MachineEventSums", "Projects", "RoomHeld", "RunsOfEngine",
 		"UpkeepSettings",
 		// either's
 		"DatabaseSchema",
 	}
 }
 
-// DatabaseWrites are the Engine's writes that carry no condition: each
-// stores what it is given over whatever is there. A write whose answer
-// depends on what the database holds is named where its condition is.
+// DatabaseWrites are the Engine's writes. One sent again is stored once
+// (SentWrite) and answers as it first did: the database keeps the answer of a
+// write that has one beside the message's number. A refused write stored
+// nothing, so it is made again, and its refusal carries what stood in its way.
 func DatabaseWrites() []string {
 	return []string{
 		// a fleet's database
-		"DropHostTimer", "DropStart", "PutBinding", "PutConfig", "PutHostTimer", "PutInstance", "PutLaunch",
-		"PutProbe", "PutTimer", "PutWait", "RemoveWait",
+		"AddNotice", "BindSession", "DenyDecision", "DoneQueued", "DropHostTimer", "DropNotes", "DropShown",
+		"DropStart", "EndSession", "HandNotes", "HoldMessage", "HoldNote", "HoldQueued", "HoldStart", "MoveBinding",
+		"MoveConfigs", "PutAgentRound", "PutAgentState", "PutAnchor", "PutAppLook", "PutBinding", "PutConfig", "PutDecision",
+		"PutEvent", "PutEventLater", "PutFacts", "PutGiven", "PutHolds", "PutHostTimer", "PutInstance",
+		"PutLaunch", "PutMessage", "PutNotice", "PutOrchestrator", "PutProbe", "PutQueued", "PutTimer", "PutWait",
+		"RecordLine", "ReleaseHolds", "RemoveWait", "SeeAgent", "ShowAgents",
 		// the machine's
-		"KeepJobRun", "PutEngineRun", "PutProject", "PutUpkeepSettings", "ReleaseRoom",
+		"CountSend", "ForgetProject", "HandFleet", "HoldRoom", "KeepJobRun", "PutEngineRun", "PutMachineEvents", "PutProject",
+		"PutUpkeepSettings", "ReleaseRoom", "ShowAccountWindows", "ShowSlots", "TakeFleet",
 	}
 }
 
@@ -52,9 +58,10 @@ func DatabaseWrites() []string {
 //	Export(name string) EngineExported
 //	Restore(backup string) (kept string)
 //	Check() DatabaseChecked
+//	StepBack(release string) (version int)
 //	Stop(), Upgrade()
 func DatabaseUpkeep() []string {
-	return []string{"Backup", "Check", "Compact", "Export", "LastBackup", "Restore", "Stop", "Upgrade"}
+	return []string{"Backup", "Check", "Compact", "Export", "LastBackup", "Restore", "StepBack", "Stop", "Upgrade"}
 }
 
 // KnownDatabaseMessage is nil where this side speaks name, and otherwise the

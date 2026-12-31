@@ -66,9 +66,6 @@ type Writer struct {
 	// slow, where set, is told each transaction that held the writer past
 	// SlowWrite (TellSlow).
 	slow atomic.Pointer[func(what string, took time.Duration)]
-	// starts, where set, is what a session's start makes of its agent's
-	// binding as its event is taken in (BindStarts).
-	starts atomic.Pointer[StartBinder]
 	// requests and below are what each queue holds and does, for the Engine's
 	// account of its jobs (Jobs).
 	requests, below *lane
@@ -91,6 +88,8 @@ type Writer struct {
 	kinds kindsState
 	// pruned is when the old rows of sent_writes last went (sentwrites.go).
 	pruned time.Time
+	// copyName is CopyName's, read as the writer starts.
+	copyName string
 }
 
 var _ spec.Store = (*Writer)(nil)
@@ -154,13 +153,20 @@ func OpenMachineWriterOn(ctx context.Context, d paths.Dirs, share spec.DatabaseS
 	return start(ctx, &Store{db: m.db, hot: m.hot})
 }
 
-// start is the one writer of s, the database's own table made and its
+// start is the one writer of s, the database's own tables made and its
 // goroutine running. It closes s where it can't.
 func start(ctx context.Context, s *Store) (*Writer, error) {
-	if _, err := s.db.ExecContext(ctx, sentWrites); err != nil {
-		return nil, errors.Join(fmt.Errorf("make the table of sent writes: %w", err), s.Close())
+	for _, ddl := range []string{sentWrites, sentAnswers} {
+		if _, err := s.db.ExecContext(ctx, ddl); err != nil {
+			return nil, errors.Join(fmt.Errorf("make the table of sent writes: %w", err), s.Close())
+		}
+	}
+	name, err := nameCopy(ctx, s.db)
+	if err != nil {
+		return nil, errors.Join(err, s.Close())
 	}
 	w := newWriter(context.WithoutCancel(ctx), s)
+	w.copyName = name
 	go w.run()
 	return w, nil
 }
@@ -320,7 +326,7 @@ func (w *Writer) queueOn(ctx context.Context, q chan job, l *lane, table string,
 // queueTold is queueTo for a write whose end told is called with once, also
 // where it is never queued.
 func (w *Writer) queueTold(ctx context.Context, table string, wr write, told func(error)) error {
-	return w.send(ctx, w.in, w.requests, job{w: wr, table: table, what: caller(), err: make(chan error, 1), told: told})
+	return w.send(ctx, w.in, w.requests, job{w: w.once(ctx, wr), table: table, what: caller(), err: make(chan error, 1), told: told})
 }
 
 // alone hands do to the writer's queue below the requests, to run alone and

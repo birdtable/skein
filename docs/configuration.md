@@ -669,16 +669,15 @@ a session's with no total yet and the last hour's, stay, and the Engine's log sa
 or `"0"` sets no size limit; `skein fleet check` refuses any other value that is not a size, naming the key,
 and prints each database's limits as it read them, `unlimited` where one is off.
 
-While the Engine holds a database open, DuckDB is held to a share of the machine: `memory` for
+While `skein-database` holds a database open, DuckDB is held to a share of the machine: `memory` for
 each fleet's database, `machine_memory` for the machine's, and `threads`, 1 when unset, for each.
 DuckDB's async threads, four a core in each open database by its own default, are off.
-Unset, a bound fits the database's file as the Engine opens it: twice the file's size, never under
+Unset, a bound fits the database's file as it opens: twice the file's size, never under
 96M for a fleet's or 128M for the machine's, and never over 1G, so a fleet with three weeks of
 history gets the room its reads need without a line in machine.toml. A bound that is set is held
 as set, whatever the file's size. DuckDB caches the file's blocks up to its bound and gives them
 back under it, so the bound is what an open database may hold, not what it takes. The Engine reads
-these as it opens a database, so a change takes effect when the database next opens: after its idle
-close, or when the Engine starts. `skein fleet check` refuses a bound under 64M, which a fleet's whole history
+these as it starts `skein-database`, the program that opens them, so a change takes effect at the next `skein engine restart`, which ends both programs and starts them again. `skein fleet check` refuses a bound under 64M, which a fleet's whole history
 did not fit in, and a thread count outside 1 to 64, naming the key.
 
 A sweep that deleted rows, or that found the file past its size limit, is followed by a compaction, which gives that space back to the disk, in

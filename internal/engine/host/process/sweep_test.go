@@ -79,23 +79,3 @@ func TestTheHeldDatabasesAreTheMachinesAndThenEachFleets(t *testing.T) {
 		t.Errorf("held %q, want %q", got, want)
 	}
 }
-
-// tidier is an Upkeep that tidies while now is true.
-type tidier struct {
-	Upkeep
-	now bool
-}
-
-func (t tidier) Tidying() bool { return t.now }
-
-// The engine's data is being cleaned while its upkeep sweeps, and not once
-// it has ended or where there is none.
-//
-// What it costs when this fails: the engine rests under a compaction.
-func TestTheEngineTidiesWhileItsUpkeepSweeps(t *testing.T) {
-	t.Parallel()
-	f := NewFleets(time.Now)
-	if !f.tidies(Config{Upkeep: tidier{now: true}}) || f.tidies(Config{Upkeep: tidier{}}) || f.tidies(Config{}) {
-		t.Error("tidies does not follow the upkeep's own answer")
-	}
-}

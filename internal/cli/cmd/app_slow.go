@@ -20,24 +20,31 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/tui"
 )
 
-// diskPage is the folders machine.toml's [disk] watch lists, each sized once
-// the page is opened. None listed is no page. skein names no folder itself.
+// diskPage is what skein prune would free and why each other folder stays,
+// with its own command to delete, then the folders machine.toml's [disk] watch
+// lists, each read once the page is opened.
 func (s *appSource) diskPage(edge string) *tui.MacPage {
+	page := &tui.MacPage{Edge: edge, Typed: names.Tool + " " + names.Prune}
+	page.Meanwhile = []tui.MacLine{{Text: "Reading what prune would free…", Dim: true}}
+	page.Slow = func(ctx context.Context) []tui.MacLine {
+		return append(s.pruneLines(ctx), s.watched(ctx)...)
+	}
+	return page
+}
+
+// watched is the folders machine.toml's [disk] watch lists, sized. skein names
+// no folder itself.
+func (s *appSource) watched(ctx context.Context) []tui.MacLine {
 	mc, err := thisMachineConfig(s.d)
-	page := &tui.MacPage{Edge: edge, Typed: names.Tool + " " + names.Doctor}
 	switch folders := mc.Watch(); {
 	case err != nil:
-		page.Lines = []tui.MacLine{{Text: "The folders to watch are unread: " + account.Pathless(err)}}
+		return []tui.MacLine{{}, {Text: "The folders to watch are unread: " + account.Pathless(err)}}
 	case len(folders) == 0:
 		return nil
 	default:
-		page.Lines = []tui.MacLine{{Text: "machine.toml lists these in [disk] watch. skein never cleans them.", Dim: true}, {}}
-		page.Meanwhile = []tui.MacLine{{Text: "Measuring each folder…", Dim: true}}
-		page.Slow = func(ctx context.Context) []tui.MacLine {
-			return watchedLines(ctx, folders, prune.WatchedSize, s.d.Tilde)
-		}
+		head := []tui.MacLine{{}, {Text: "machine.toml lists these in [disk] watch. skein never cleans them.", Dim: true}}
+		return append(head, watchedLines(ctx, folders, prune.WatchedSize, s.d.Tilde)...)
 	}
-	return page
 }
 
 // watchedLines is a line for each of folders: its size, then where it is. The

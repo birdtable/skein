@@ -27,6 +27,7 @@ const (
 	CauseEngineSlow       = Token("engine_slow")       // it gave no answer in time
 	CauseEngineUnread     = Token("engine_unread")     // no answer in time, and whether it runs was not read
 	CauseDoorMismatch     = Token("door_mismatch")     // it and the asker do not speak one door
+	CauseDatabaseDown     = Token("database_down")     // no skein-database answers
 	CauseNotSetUp         = Token("not_set_up")        // it keeps no database for the fleet on this machine
 	CauseEventUnread      = Token("event_unread")      // the runtime's event could not be read, so nothing was asked
 )

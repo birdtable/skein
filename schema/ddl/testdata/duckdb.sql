@@ -1,3 +1,14 @@
+CREATE TABLE IF NOT EXISTS account_windows (
+  machine VARCHAR NOT NULL,
+  account VARCHAR NOT NULL,
+  limit_window VARCHAR NOT NULL,
+  used_pct DOUBLE,
+  resets_at TIMESTAMPTZ,
+  since TIMESTAMPTZ NOT NULL,
+  read_since TIMESTAMPTZ,
+  unread VARCHAR,
+  PRIMARY KEY (machine, account, limit_window)
+);
 CREATE TABLE IF NOT EXISTS agent_configs (
   project VARCHAR NOT NULL,
   agent VARCHAR NOT NULL,
@@ -595,6 +606,16 @@ CREATE TABLE IF NOT EXISTS machine_room (
   project VARCHAR,
   amount BIGINT NOT NULL CHECK (amount >= 0),
   since TIMESTAMPTZ NOT NULL,
+  queue VARCHAR,
+  slot BIGINT,
+  job VARCHAR,
+  agent VARCHAR,
+  kind VARCHAR,
+  priority BIGINT,
+  pid BIGINT,
+  command VARCHAR,
+  read_since TIMESTAMPTZ,
+  unread VARCHAR,
   PRIMARY KEY (machine, resource, holder)
 );
 CREATE TABLE IF NOT EXISTS machines (

@@ -96,6 +96,8 @@ type Kept struct {
 
 	jobRuns  []spec.JobRun
 	projects []spec.ProjectEntry
+
+	accounts map[string][]spec.AccountWindow // accountwindows.go
 }
 
 // CountSend is spec.SendLog's.

@@ -24,11 +24,19 @@ const (
 	// stopsAt names, in a child's environment, the step of its start at which
 	// skein-database stops for good, once it has printed that step.
 	stopsAt = "DATABASE_TEST_STOPS_AT"
+	// standsAt names, in a child's environment, the step of its start or of a
+	// write at which the skein-database standingAt runs stands still.
+	standsAt = "DATABASE_TEST_STANDS_AT"
+	// asGuard is asEngine for the Engine guard is.
+	asGuard = "as-guarding-engine"
 )
 
 // TestMain runs a child as the program, and keeps the run's environment out
 // of the tests, which have a HOME of their own.
 func TestMain(m *testing.M) {
+	if asDatabase() {
+		os.Exit(ordered(context.Background()))
+	}
 	if at := os.Getenv(stopsAt); at != "" {
 		os.Exit(run(context.Background(), options{}, os.Getenv, os.Stderr, func(step string) { //nolint:forbidigo // the child's own stderr
 			if step == at {
@@ -37,8 +45,15 @@ func TestMain(m *testing.M) {
 			}
 		}))
 	}
-	if len(os.Args) == 4 && os.Args[1] == asEngine {
-		if err := engine(context.Background(), os.Args[2], os.Args[3]); err != nil {
+	if at := os.Getenv(standsAt); at != "" {
+		os.Exit(standingAt(context.Background(), at))
+	}
+	if len(os.Args) == 4 && (os.Args[1] == asEngine || os.Args[1] == asGuard) {
+		run := engine
+		if os.Args[1] == asGuard {
+			run = guard
+		}
+		if err := run(context.Background(), os.Args[2], os.Args[3]); err != nil {
 			fmt.Println(err) //nolint:forbidigo // its parent reads it
 			os.Exit(1)
 		}
@@ -68,7 +83,9 @@ func engine(ctx context.Context, state, to string) error {
 		return err
 	}
 	c := databaseclient.At(state)
-	if err := databaseclient.New(c.To(spec.MachineDatabaseName), "a-run").PutUpkeepSettings(ctx, spec.UpkeepSettings{
+	q := databaseclient.NewQueue(c.To(spec.MachineDatabaseName), 1)
+	go q.Run(ctx)
+	if err := databaseclient.New(q.Send, "a-run").PutUpkeepSettings(ctx, spec.UpkeepSettings{
 		Database: spec.MachineDatabaseName, SetAt: time.Now(),
 		Sweep:  spec.SweepRule{KeepDays: 30, From: "[events] keep_days", Every: time.Hour},
 		Backup: spec.BackupSchedule{To: to, Every: time.Hour, Keep: 1},

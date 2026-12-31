@@ -44,7 +44,7 @@ func TestAPlantIsRedOnlyOverItsLimitAndByItsOwnSize(t *testing.T) {
 	}
 }
 
-// The planted Engine is over the CPU limit of each model silent.json lists,
+// Each planted program is over the CPU limit of each model silent.json lists,
 // read as the lowest the plant can: what the model's limit was set from, and
 // what the plant adds. On a model with no limit the plant is not red for
 // that, and one that moved the figure by less than it adds still is.
@@ -57,14 +57,24 @@ func TestThePlantIsRedOnEachListedCPU(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for _, of := range silentPrograms() {
+		t.Run(of, func(t *testing.T) {
+			t.Parallel()
+			plantIsRedOnEachListedCPU(t, limits, of)
+		})
+	}
+}
+
+func plantIsRedOnEachListedCPU(t *testing.T, limits SilentLimits, of string) {
+	t.Helper()
 	const adds = 0.5
-	plants := []Plant{{SilentCPU, "engine", adds}}
-	at := func(v float64) []Figure { return []Figure{{Name: SilentCPU, Of: "engine", Value: v, Read: true}} }
-	for cpu, most := range limits[SilentCPU]["engine"].ByCPU {
+	plants := []Plant{{SilentCPU, of, adds}}
+	at := func(v float64) []Figure { return []Figure{{Name: SilentCPU, Of: of, Value: v, Read: true}} }
+	for cpu, most := range limits[SilentCPU][of].ByCPU {
 		if got := CheckPlanted(at(most/1.25+adds), limits.On(cpu), plants); len(got) != 0 {
 			t.Errorf("%s: %q", cpu, got)
 		}
-		want := fmt.Sprintf("engine cpu_core_pct: the plant is not red: %s is within its limit of %s", figureNum(most), figureNum(most))
+		want := fmt.Sprintf("%s cpu_core_pct: the plant is not red: %s is within its limit of %s", of, figureNum(most), figureNum(most))
 		if got := CheckPlanted(at(most), limits.On(cpu), plants); len(got) != 1 || got[0] != want {
 			t.Errorf("%s: a plant within the limit: %q, want %q", cpu, got, want)
 		}

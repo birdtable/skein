@@ -63,8 +63,18 @@ paused for anything else stays off until its own start or a note.
 
 The unit runs the `skein-engine` in the folder `skein` is in, and never looks for it on
 `PATH`; where it is not there, `skein fleet init` and `skein fleet start` say so by name.
-Each fleet's record is a DuckDB database in skein's state folder, written through one writer,
-and the machine has one of its own.
+Each fleet's record is a DuckDB database in skein's state folder, and the machine has one of its own.
+`skein-database` alone opens them, and writes each through one writer.
+
+skein is three programs and a hook. Beside `skein` and the Engine, `skein-database` is one per user
+too: it holds the databases, takes writes from the Engine alone, changes their layout when an
+upgrade asks for it, and `skein engine stop` and `skein engine restart` end it. The Engine starts it, and starts it again where it
+ends. What it had not confirmed is sent again, each write kept once. After three starts in a row the Engine
+waits ten seconds before each further one, and its log says why.
+An upgrade into another folder, or going back, leaves the `skein-database` before it running. The Engine
+ends one of another release or from another folder than its own, and starts the one beside itself before it
+writes. What it had to write waits for that. Where the old one can't be ended, the Engine's log says which process to end.
+The hook Claude Code calls is `skein` itself, installed by the `.deb` and `.rpm` as `skein-hook` too.
 
 **When the Engine isn't running.** A person's `skein fleet start`, `skein agent start`, `skein agent run`, `skein agent pause` or `skein agent send` hands its round
 to the Engine, and starts the Engine where it does not answer: through its unit where one is
@@ -93,8 +103,8 @@ login or `skein engine start`. Command by command:
 | Command | With the Engine not running |
 |---|---|
 | `skein fleet start`, `skein agent start`, `skein agent run`, `skein agent pause`, `skein agent send` | starts the Engine, then hands it the round; a dry run says it would start it |
-| `skein data backup` | starts the Engine, which alone opens the databases; with `--dry-run` it says so and ends failed (exit 1) |
-| `skein fleet report`, `skein fleet usage`, `job history`, `skein data export`, `data`, `data restore` | a person's starts the Engine, since only it opens the databases that hold the past, and says so in one line on stderr, which `--json` leaves out: `Engine started to read usage (0.8 s)`. Where it can't be started, `skein fleet report` and `skein fleet usage` say why on stderr, print the rest with the Engine's part unread and exit 0; `job history`, `export` and `data` have nothing else to print and exit 4 |
+| `skein data`, `skein data backup`, `skein data export`, `skein data restore` | need no Engine: `skein-database` keeps the databases, and a person's starts it where it isn't running and says so in one line on stderr, `skein-database started to read the data (0.4 s)`, which `--json` leaves out for all but a backup and an export. Where it can't be started they exit 4. An agent's `skein data` starts nothing, says the data is unread and exits 4 |
+| `skein fleet report`, `skein fleet usage`, `job history` | a person's starts the Engine, which answers for the past, and says so in one line on stderr, which `--json` leaves out: `Engine started to read usage (0.8 s)`. Where it can't be started, `skein fleet report` and `skein fleet usage` say why on stderr, print the rest with the Engine's part unread and exit 0; `job history` has nothing else to print and exits 4 |
 | `skein agent stop` | starts no Engine: it asks for the stand-down itself, ends the session once the tree is clean and pushed, and says its lines are not recorded |
 | `skein fleet stop` | as `skein agent stop`, for every agent; the fleet stays on the Engine's list, and it says to run it again once the Engine is up |
 | `skein agent send --held` | refuses (exit 1): the agent's held notes are in the Engine's inbox, which can't be read |
@@ -102,7 +112,7 @@ login or `skein engine start`. Command by command:
 | `skein agent` | starts no Engine: it reads Claude's list and records, and says the Engine is down and what is unread only while something needs it: an agent runs, is queued, fell or can't be read. One line says how it last stopped, where it has run here. An agent with no session reads exited or not started by its transcripts: a hold or a waiting start is in the Engine's databases alone |
 | `skein fleet start -n`, `doctor` | start no Engine: they read Claude's list and records, and say the hook events are unread; `doctor` names the stopped Engine, and a person's `skein fleet start -n` says it would start it, with each agent's start checked once it answers |
 | `skein engine start` | starts it; `--dry-run` shows what it would start |
-| an agent's own command, `skein engine logs` | never starts it; an agent's `skein fleet report`, `skein fleet usage`, `job history`, `data` or `skein data export` says the past is unread and ends not ready (exit 4) |
+| an agent's own command, `skein engine logs` | never starts it; an agent's `skein fleet report`, `skein fleet usage` or `job history` says the past is unread and ends not ready (exit 4); its `skein data backup`, `skein data export` and `skein data restore` are refused (exit 5) |
 | a tool call in a session skein started | refused: `skein-hook: refused (engine_down).`, then that skein's Engine isn't running and how a person starts it; a prompt and a stop are never refused |
 
 **When the Engine is up but slow.** A slow Engine is not a down one. "Up" is read from the
@@ -141,7 +151,10 @@ Only the hooks that need the Engine refuse instead, and they are one list in the
 (`needsTheEngine` in `internal/hook`): the closed guards, gate and ask, since a push or an
 answer past them can't be taken back. They say "skein's Engine is running but didn't answer
 in 40 s, so this tool call is refused and nothing ran. Nothing needs starting: try the call
-again." Where the lock can't be read, the refusal says so and to try again. A down Engine, a
+again." The Engine gives a closed guard's answer once skein-database has confirmed the decision's
+row. Without that word 5 s before the hook gives up, or once skein-database is given up on, it
+gives none, the call is refused, and where the row says allow a deny is sent right behind it.
+Where the lock can't be read, the refusal says so and to try again. A down Engine, a
 fleet never set up on this machine and a tool call that can't be read refuse every tool call.
 `skein doctor` says how many tool calls in the last hour went ahead without the Engine's
 answer and how many were refused for want of it, by token.
@@ -396,7 +409,7 @@ by the line and not by the file's mtime.
 |---|---|
 | the machine's limits | `~/.config/skein/machine.toml` |
 | skein's state folder | `~/.local/state/skein` (`$XDG_STATE_HOME/skein` where that is set) |
-| the machine's database | `_machine/machine.duckdb` in the state folder |
+| the machine's database | `_machine/machine.duckdb` in the state folder; among its rows, one for each job queue and for each run that holds or waits for a slot, which the Engine writes as it changes, from the slots' own files: `skein job` reads those files itself, with an Engine or without. It also keeps a row for each account and each of its usage windows, with what was used and when it resets, under the account's label and never its email; an account it can't read keeps its last figures and says why |
 | a fleet's database | `<fleet>/fleet.duckdb` in the state folder, one per fleet |
 | an agent's scratch | `<fleet>/agents/<agent>/scratch` in the state folder |
 | what the Engine measures again on each pass | `<fleet>/` in skein's cache folder, `~/.cache/skein` (`$XDG_CACHE_HOME/skein` where that is set): the agents' folders' weight, `agents-disk.json`, and the world a round read, `observed.json`, with what the history answered that round of each agent, which send, start and a `skein fleet start` the Engine applies plan from while it is a few seconds old and the history has moved no further, asking the Engine only for the lines past it; and how far its history is taken in, `intake.json`, which `status --json` carries; a file lost there reads as not measured until the next pass writes it again |

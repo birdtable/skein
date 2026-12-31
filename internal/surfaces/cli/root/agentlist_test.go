@@ -1,12 +1,15 @@
 package root
 
 import (
+	"context"
 	"strings"
 	"testing"
 
 	look "github.com/birdtable/go-console/ui"
 
 	"github.com/birdtable/skein/internal/cli/cmd"
+	formation "github.com/birdtable/skein/internal/domain/roster"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/fixtures"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -39,6 +42,11 @@ func TestTheTreeLeavesTheCountLineOnTheScreen(t *testing.T) { //nolint:parallelt
 	was := cmd.EngineReadings
 	t.Cleanup(func() { cmd.EngineReadings = was })
 	cmd.EngineReadings = func(string) cmd.ReadingRows { return spec.UnwiredReadings{} }
+	// The roster's lag is git's answer within its deadline, and one that comes
+	// late is a row more in that reading alone.
+	stated := cmd.StatedRoster
+	t.Cleanup(func() { cmd.StatedRoster = stated })
+	cmd.StatedRoster = func(context.Context, paths.Dirs, *formation.Formation) (string, string) { return "", "" }
 	file := fixtures.Roster("acme")
 	t.Chdir(isolate.TempDir(t))
 	const typed = 2 // the line typed and the prompt
@@ -47,8 +55,7 @@ func TestTheTreeLeavesTheCountLineOnTheScreen(t *testing.T) { //nolint:parallelt
 		return strings.Count(out, "\n"), out
 	}
 	whole, out := at(0)
-	// printed beside a later reading that differs from it: on a hosted runner the
-	// first run of a process has had a row the later ones lack
+	// printed beside a later reading that differs from it
 	first := out
 	if !strings.HasPrefix(out, "acme ") || !strings.Contains(out, "picked by --file") {
 		t.Fatalf("no count line over the tree, so the test proves nothing:\n%s", out)

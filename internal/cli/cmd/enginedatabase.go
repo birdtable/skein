@@ -1,7 +1,7 @@
 package cmd
 
-// skein-database beside the Engine: a person's engine stop ends it once the
-// Engine has ended, and doctor says of both programs which is missing, which
+// skein-database beside the Engine: a person's engine stop or restart ends it
+// once the Engine has ended, and doctor says of both programs which is missing, which
 // is of another release, and which runs outside its lock.
 
 import (
@@ -27,13 +27,22 @@ type DatabaseProgram struct {
 	Stop func(ctx context.Context, state string) (int, error)
 	// Health is what one that runs says of itself.
 	Health func(ctx context.Context, state string) (spec.DatabaseHealth, error)
+	// Start starts program, a skein-database, on state where none runs, and
+	// returns once it answers.
+	Start func(ctx context.Context, state, program string) error
+	// OnDisk names the databases the state folder holds.
+	OnDisk func(d paths.Dirs) ([]string, error)
+	// Step has program, a skein-database, bring each of names in state to its
+	// own layout, or with back set to that older release's, and ends it:
+	// databaseclient's Step.
+	Step func(ctx context.Context, state, program string, names []string, back string) ([]spec.BrokenDatabase, error)
 }
 
 // Database is the binary's DatabaseProgram; unwired, nothing is said of
 // skein-database and nothing ends it.
 var Database DatabaseProgram //nolint:gochecknoglobals // wired by cmd/skein
 
-// sayDatabaseStop is what a stop says it does to skein-database, before it
+// sayDatabaseStop is what a stop or a restart says it does to skein-database, before it
 // acts and in a dry run.
 func sayDatabaseStop(state string) {
 	if Database.Held == nil {
@@ -53,6 +62,13 @@ func sayDatabaseStop(state string) {
 // without one, and is ended all the same.
 func engineAlreadyDown(ctx context.Context, d paths.Dirs, o EngineStopOptions) int {
 	sayDatabaseStop(d.State)
+	if o.BackTo != "" {
+		sayDatabasesBack(d, o.BackTo)
+		if con.DryRun() {
+			return ui.End(ui.Done("the Engine is not running; a dry run: nothing was set back"))
+		}
+		return databasesBack(ctx, d, o.BackTo, noneParked(o.Park))
+	}
 	said := "the Engine is not running" + noneParked(o.Park)
 	if con.DryRun() {
 		return ui.End(ui.Done(said))
@@ -76,10 +92,50 @@ func endsWithDatabase(ctx context.Context, state, said string) int {
 	return ui.End(ui.Done(said))
 }
 
+// databaseEnded ends skein-database between a restart's two Engines, so that
+// the one the new Engine starts reads machine.toml again and holds no write
+// that hangs. It is the end of a command whose Engine must not start, 0 where
+// it may: one that is not ended is named, and nothing starts beside it.
+func databaseEnded(ctx context.Context, state string) int {
+	if Database.Stop == nil {
+		return 0
+	}
+	if _, err := Database.Stop(ctx, state); err != nil {
+		return ending.As(ending.Failed, ui.Die("the Engine is stopped and was not started again, as %s was not stopped: %v; %s %s tries again",
+			spec.DatabaseProgram, err, names.Tool, names.EngineRestart))
+	}
+	return 0
+}
+
+// betweenEngines is what a restart does once the old Engine has ended and
+// before the new one starts: skein-database ended, then the databases
+// stepped. 0 is that the new one may start.
+func betweenEngines(ctx context.Context, d paths.Dirs) int {
+	if code := databaseEnded(ctx, d.State); code != 0 {
+		return code
+	}
+	return stepDatabases(ctx, d)
+}
+
+// restartWithNone is a restart that finds no Engine: skein-database can run
+// without one, and is ended before the Engine starts all the same.
+func restartWithNone(ctx context.Context, d paths.Dirs, who string) int {
+	sayDatabaseStop(d.State)
+	if !con.DryRun() {
+		if code := databaseEnded(ctx, d.State); code != 0 {
+			return code
+		}
+	}
+	return engineStart(ctx, d, who)
+}
+
 // programWarnings is doctor's lines for the two programs beside skein.
 func programWarnings(ctx context.Context, d paths.Dirs) []string {
 	return append(append(missingPrograms(), oldPrograms(ctx, d.State)...), foreignPrograms(ctx, d)...)
 }
+
+// programMissing is what is said of a program that is not beside skein.
+const programMissing = "%s is missing: a release carries it beside skein, and go install gives skein alone"
 
 // missingPrograms is a line for each program that is not beside this skein,
 // where a release puts it and a start looks for it.
@@ -91,7 +147,7 @@ func missingPrograms() []string {
 	var out []string
 	for _, p := range []string{own, engine.DatabaseBeside(own)} {
 		if !Runnable(p) {
-			out = append(out, fmt.Sprintf("%s is missing: a release carries it beside skein, and go install gives skein alone", p))
+			out = append(out, fmt.Sprintf(programMissing, p))
 		}
 	}
 	return out

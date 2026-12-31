@@ -97,6 +97,36 @@ var engineRunsStep4 = []string{ //nolint:gochecknoglobals // the step's statemen
 	"ALTER TABLE engine_runs ADD COLUMN IF NOT EXISTS rested BOOLEAN DEFAULT false",
 }
 
+// machineRoomName is a table step 1 makes, and machineRoomV1 that table as it makes it: frozen, as
+// jobRunsV1 is, its name joined here for the same reason.
+const (
+	machineRoomName = "machine_room"
+	machineRoomV1   = "CREATE TABLE IF NOT EXISTS " + machineRoomName + ` (
+  machine VARCHAR NOT NULL,
+  resource VARCHAR NOT NULL CHECK (resource IN ('memory', 'job_slot', 'login')),
+  holder VARCHAR NOT NULL,
+  project VARCHAR,
+  amount BIGINT NOT NULL CHECK (amount >= 0),
+  since TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (machine, resource, holder)
+);`
+)
+
+// machineRoomStep6 gives machine_room what a job slot's row says more, each column made only where it
+// is missing. spec.RoomHolding's Check holds what the record can't: a job slot's row names its queue.
+var machineRoomStep6 = []string{ //nolint:gochecknoglobals // the step's statements, read only
+	"ALTER TABLE machine_room ADD COLUMN IF NOT EXISTS queue VARCHAR",
+	"ALTER TABLE machine_room ADD COLUMN IF NOT EXISTS slot BIGINT",
+	"ALTER TABLE machine_room ADD COLUMN IF NOT EXISTS job VARCHAR",
+	"ALTER TABLE machine_room ADD COLUMN IF NOT EXISTS agent VARCHAR",
+	"ALTER TABLE machine_room ADD COLUMN IF NOT EXISTS kind VARCHAR",
+	"ALTER TABLE machine_room ADD COLUMN IF NOT EXISTS priority BIGINT",
+	"ALTER TABLE machine_room ADD COLUMN IF NOT EXISTS pid BIGINT",
+	"ALTER TABLE machine_room ADD COLUMN IF NOT EXISTS command VARCHAR",
+	"ALTER TABLE machine_room ADD COLUMN IF NOT EXISTS read_since TIMESTAMPTZ",
+	"ALTER TABLE machine_room ADD COLUMN IF NOT EXISTS unread VARCHAR",
+}
+
 // agentShownStep5 gives agent_shown what the launcher said of the agent's pane, each column made only
 // where it is missing: step 4 makes the table as the record has it now, whole in a fresh database and
 // without them in one an older skein stepped. spec.AgentShown's Check holds the pane's words.
@@ -111,7 +141,7 @@ var agentShownStep5 = []string{ //nolint:gochecknoglobals // the step's statemen
 // laterTables are the live tables a step after the first makes, each by the
 // version of its step: a table the record gained after v0.4.0, kept out of
 // step 1 so that step stays as v0.4.0 made it.
-var laterTables = map[string]int{"probe_runs": 2, "app_looks": 3, agentShownTable: 4, upkeepSettingsTable: 5} //nolint:gochecknoglobals // the record's data, read only
+var laterTables = map[string]int{"probe_runs": 2, "app_looks": 3, agentShownTable: 4, upkeepSettingsTable: 5, accountWindowsName: 7} //nolint:gochecknoglobals // the record's data, read only
 
 // madeAtStep is the version of the step that makes the live table name: 1,
 // unless laterTables says another.
@@ -136,7 +166,7 @@ func steps(sc scope) ([]migrate.Step, error) {
 	first := slices.Clone(live)
 	if sc == machineScope {
 		// step 1's tables are as v0.4.0 made them: the record's have the columns of the steps since
-		for name, v1 := range map[string]string{jobRunsName: jobRunsV1, engineRunsName: engineRunsV1} {
+		for name, v1 := range map[string]string{jobRunsName: jobRunsV1, engineRunsName: engineRunsV1, machineRoomName: machineRoomV1} {
 			i := slices.IndexFunc(first, func(q string) bool { return strings.HasPrefix(q, "CREATE TABLE IF NOT EXISTS "+name+" (") })
 			if i < 0 {
 				return nil, errors.New("the record's machine tables hold no " + name)
@@ -171,6 +201,12 @@ func steps(sc scope) ([]migrate.Step, error) {
 	}
 	if sc == fleetScope {
 		out = append(out, migrate.Step{Version: 5, Statements: agentShownStep5})
+	} else {
+		accounts, err := liveTables(sc, 7)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, migrate.Step{Version: 6, Statements: machineRoomStep6}, migrate.Step{Version: 7, Statements: accounts})
 	}
 	built, _ := strconv.Atoi(stepsBuilt) //nolint:errcheck // a build that links none, or no number, has the record's steps alone
 	for v := out[len(out)-1].Version + 1; v <= built; v++ {
@@ -179,17 +215,22 @@ func steps(sc scope) ([]migrate.Step, error) {
 	return out, nil
 }
 
-// stepUp makes the steps of sc that db has not had, through a writer of
-// go-sql's on db, closed again before the store's own Writer starts: one
-// writer at a time. A database newer than the program is refused, naming
-// both versions.
+// stepUp makes the steps of sc that db has not had (stepThrough).
 func stepUp(ctx context.Context, db *sql.DB, sc scope) error {
 	all, err := steps(sc)
 	if err != nil {
 		return err
 	}
+	return stepThrough(ctx, db, all)
+}
+
+// stepThrough makes those of all that db has not had, through a writer of
+// go-sql's on db, closed again before the store's own Writer starts: one
+// writer at a time. A database newer than the program is refused, naming
+// both versions.
+func stepThrough(ctx context.Context, db *sql.DB, all []migrate.Step) error {
 	w := gowrite.New(db, gowrite.Options{})
-	err = migrate.Run(ctx, w, ddl.DuckDB, all)
+	err := migrate.Run(ctx, w, ddl.DuckDB, all)
 	if errors.Is(err, ErrNewer) {
 		err = fmt.Errorf("a newer skein wrote it, so this one reads none of it: %w", err)
 	}

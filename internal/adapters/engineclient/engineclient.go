@@ -255,8 +255,25 @@ func (c Client) PutOrchestrator(ctx context.Context, o spec.Orchestrator) error 
 // PutAgentState sends a's agent_state row whole to the fleet a.Project,
 // and returns once the engine has committed it.
 func (c Client) PutAgentState(ctx context.Context, a spec.AgentState) error {
-	return c.write(ctx, spec.EngineAgentStatePath, spec.EngineAgentState{Contract: spec.DoorVersion, Project: a.Project,
-		Agent: a.Agent, Machine: a.Machine, State: a.State, Session: a.Session, Launcher: a.Launcher, Since: a.Since, Seen: a.Seen, Wake: a.Wake})
+	return c.write(ctx, spec.EngineAgentStatePath, agentState(a))
+}
+
+// agentState is a as the socket carries it.
+func agentState(a spec.AgentState) spec.EngineAgentState {
+	return spec.EngineAgentState{Contract: spec.DoorVersion, Project: a.Project, Agent: a.Agent, Machine: a.Machine, State: a.State,
+		Session: a.Session, Launcher: a.Launcher, Since: a.Since, Seen: a.Seen, Wake: a.Wake}
+}
+
+// PutAgentRound sends r, a round's agent_state rows, in one call.
+func (c Client) PutAgentRound(ctx context.Context, r spec.AgentRound) error {
+	of := func(in []spec.AgentState) (out []spec.EngineAgentState) {
+		for _, a := range in {
+			out = append(out, agentState(a))
+		}
+		return out
+	}
+	return c.write(ctx, spec.EngineAgentRoundPath, spec.EngineAgentRound{Contract: spec.DoorVersion, Project: r.Project,
+		Machine: r.Machine, Rows: of(r.Rows), Seen: of(r.Seen)})
 }
 
 // SeeAgent sends agent's sign of life at at, on machine, to the fleet

@@ -212,3 +212,28 @@ func TestAWatchThatCannotRunIsSaid(t *testing.T) {
 		t.Errorf("said %q, want %q", said, want)
 	}
 }
+
+// Where a restore replaced a fleet's database, its bindings are read again and
+// their processes watched. The machine's database holds no binding, so the
+// word that it was replaced has none read.
+//
+// What it costs when this fails: the crash of an agent bound in the restored
+// database is seen a round late, or the Engine's log names a fleet nobody has.
+func TestARestoredFleetsProcessesAreWatched(t *testing.T) {
+	t.Parallel()
+	db, w := newBound()
+	db.bind("hub", "s-hub", 11, "a")
+	w.run(11, "a")
+	fl, stop := watching(t, db, w, nil)
+	await(t, w.adds, "watch as the engine starts")
+	fl.heard(spec.Moved{What: spec.MovedReplaced})
+	w.run(12, "b")
+	db.bind("builder-1", "s-b1", 12, "b")
+	fl.heard(spec.Moved{Project: "acme", What: spec.MovedReplaced})
+	if got := await(t, w.adds, "watch of a process the restored database names"); got != "12 b" {
+		t.Errorf("watched %q, want builder-1's process", got)
+	}
+	if said := stop(); len(said) != 0 {
+		t.Errorf("it said %q, want nothing", said)
+	}
+}

@@ -1,7 +1,7 @@
 package process
 
 // The long notes' files no note needs any more, which the engine removes at
-// the pace its databases are swept (database/upkeep, through Config.Upkeep).
+// the pace its databases are swept (skein-database's upkeep).
 
 import (
 	"cmp"
@@ -14,18 +14,13 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// An Upkeep keeps the databases the engine holds open in shape
-// (database/upkeep's Keeper). Three are loops until ctx ends: Sweep ages
-// their detail out and compacts them, Measure writes how big each is into the
-// machine's database, Scheduled keeps the standing backup. Tidying is whether
-// a sweep runs now, under which the engine does not rest. The rest are asked
-// for: the engine closes no database under one, and has the one a Restore
-// replaces closed.
+// An Upkeep asks skein-database, which keeps the databases in shape by itself,
+// for what the Engine is asked. Settled says which databases' settings rows
+// are as the files say, without which it sweeps none. The rest are a
+// person's: a copy, the newest copy, a copy put back, an export, and what
+// each database takes now.
 type Upkeep interface {
-	Sweep(ctx context.Context, held spec.HeldDatabases)
-	Measure(ctx context.Context, held spec.HeldDatabases)
-	Scheduled(ctx context.Context, held spec.HeldDatabases)
-	Tidying() bool
+	Settled(ctx context.Context, databases []string) error
 	Backup(ctx context.Context, held spec.HeldDatabases, folder string, keep int) []spec.DatabaseBackup
 	Last(held spec.HeldDatabases, folder string) []spec.DatabaseBackup
 	Restore(ctx context.Context, fleet, backup string) (string, error)
@@ -54,12 +49,6 @@ func (f *Fleets) WhileOpen(do func([]spec.HeldDatabase)) {
 	f.copying.RLock()
 	defer f.copying.RUnlock()
 	do(f.Held())
-}
-
-// tidies is whether the engine cleans its data now: a sweep of its
-// databases, or of the notes' files.
-func (f *Fleets) tidies(c Config) bool {
-	return f.tidying.Load() || c.Upkeep != nil && c.Upkeep.Tidying()
 }
 
 // sweepingNotes removes the long notes' files no note needs of each owned

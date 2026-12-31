@@ -8,10 +8,9 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// A FleetDatabase is a fleet's open database: its Store and the rows the
-// door writes, each through its one writer, and its Close.
+// A FleetDatabase is the way to a fleet's database: the rows the door reads
+// and writes, and its Close, which lets the way go and no file.
 type FleetDatabase interface {
-	spec.Store
 	door.Rows
 	io.Closer
 }
@@ -23,6 +22,8 @@ type FleetDatabase interface {
 type MachineDatabase interface {
 	spec.SendLog
 	spec.MachineRoom
+	spec.MachineSlots
+	spec.MachineAccounts
 	spec.MachineEvents
 	spec.EngineRuns
 	spec.JobHistory

@@ -32,6 +32,10 @@ on:
         description: under the race detector
         type: boolean
         default: false
+      tags:
+        description: the build tag the test is behind, such as update (empty for none)
+        type: string
+        default: ''
       sha:
         description: the commit, 40 hex digits (empty is the branch's head)
         type: string
@@ -66,4 +70,5 @@ jobs:
       shards: ${{ inputs.shards }}
       systems: ${{ format('["{0}"]', inputs.os) }}
       race: ${{ inputs.race }}
+      tags: ${{ inputs.tags }}
       sha: ${{ inputs.sha }}

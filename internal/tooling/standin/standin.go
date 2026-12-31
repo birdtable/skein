@@ -77,10 +77,12 @@ func process() sys {
 	}
 }
 
-// Place puts the stand-in for name in folder, under name, and is its path.
+// Place puts the stand-in for name in folder, under name, and is its path. A
+// run of it lasts holdBound at most, not go-testkit's 10 minutes: a session's
+// hold is such a run.
 func Place(t testing.TB, folder, name string) string {
 	t.Helper()
-	return fake.From(Program).Program(t, folder, name, Steps(name)...)
+	return fake.From(Program).Within(holdBound).Program(t, folder, name, Steps(name)...)
 }
 
 // Warm builds the stand-in Place copies, once for the test binary, and is its

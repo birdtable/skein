@@ -169,7 +169,7 @@ func TestAnOrderThatDoesNotFitOpensNothing(t *testing.T) {
 	}{
 		{"Backup", nil}, {"Backup", []any{"/b"}}, {"Backup", []any{"/b", 0}}, {"Backup", []any{"b", 1}}, {"Backup", []any{"/b/../c", 1}},
 		{"Backup", []any{1, 1}}, {"LastBackup", []any{"b"}}, {"LastBackup", nil}, {"Compact", []any{1}},
-		{"Check", []any{1}}, {"Export", nil}, {"Export", []any{"first"}}, {"Restore", nil}, {"Restore", []any{"machine-1"}}, {"Stop", nil}, {"Upgrade", nil}, {"", nil},
+		{"Check", []any{1}}, {"Export", nil}, {"Export", []any{"first"}}, {"Restore", nil}, {"Restore", []any{"machine-1"}}, {"StepBack", nil}, {"StepBack", []any{4}}, {"StepBack", []any{"v0.0.1"}}, {"Stop", nil}, {"Upgrade", nil}, {"", nil},
 	} {
 		if a, opens := ordered(t, k, "machine", tc.what, opening{db: closing{}}, tc.args...); a.Refused == nil || opens != 0 {
 			t.Errorf("%s%v came to %+v after %d opens, want it refused and none", tc.what, tc.args, a, opens)
@@ -235,5 +235,42 @@ func TestARestoreOrderedSaysWhereTheReplacedOneIsKept(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// back is a database that is set back, to the versions in to.
+type back struct {
+	closing
+	to  *[]int
+	err error
+}
+
+func (b back) StepBack(_ context.Context, version int) error {
+	*b.to = append(*b.to, version)
+	return b.err
+}
+
+// An order to set a database back takes the release a person goes back to and
+// sets it to that release's own version, the machine's or a fleet's.
+//
+// What it costs when this fails: a fleet's database is left at the machine's
+// version, and the older Engine refuses it or steps it again over its rows.
+func TestADatabaseIsSetBackToItsReleasesOwnVersion(t *testing.T) {
+	t.Parallel()
+	for name, want := range map[string]int{spec.MachineDatabaseName: 4, "fleet-acme": 3} {
+		var to []int
+		a, _ := ordered(t, &Keeper{}, name, "StepBack", opening{db: back{to: &to}}, "v0.7.0")
+		if got := resultOf[int](t, a); got != want || len(to) != 1 || to[0] != want {
+			t.Errorf("%s: set to %v and answered %d, want %d", name, to, got, want)
+		}
+		for why, o := range map[string]opening{
+			"no room":       {db: back{to: &to, err: errors.New("no room")}},
+			"not set back":  {db: closing{}},
+			"it is damaged": {err: errors.New("it is damaged")},
+		} {
+			if a, _ := ordered(t, &Keeper{}, name, "StepBack", o, "v0.7.0"); a.Refused == nil || !strings.Contains(a.Refused.Text, why) || len(a.Results) != 0 {
+				t.Errorf("%s: it answered %+v, want it refused with %q", name, a, why)
+			}
+		}
 	}
 }

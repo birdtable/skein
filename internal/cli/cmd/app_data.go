@@ -1,8 +1,8 @@
 package cmd
 
 // The Data row of the app's This computer screen: the size of skein's
-// databases and how old their backups are, as the Engine reads them, since it
-// alone has them open.
+// databases and how old their backups are, as skein-database reads them, since
+// it alone has them open.
 
 import (
 	"context"
@@ -24,14 +24,20 @@ import (
 // engineOff is why a row only the Engine can read is unread while it is down.
 const engineOff = "the Engine isn't running"
 
+// databaseOff is why a row only skein-database can read is unread while it is
+// down.
+const databaseOff = "skein-database isn't running"
+
 // dataRow is how much skein's databases take together and how old their
-// backup is, the oldest of each one's newest; and its page, a line each. The
-// Engine alone opens them, so with it down none of it is read until ↵ starts
-// it.
+// backup is, the oldest of each one's newest; and its page, a line each. With
+// skein-database down none of it is read until ↵ starts the Engine, which
+// starts it.
 func (s *appSource) dataRow(ctx context.Context, now time.Time) tui.MacRow {
 	const name = "Data"
 	rows, err := readSizes(s.d, now) //nolint:contextcheck // readSizes bounds its own wait
 	switch {
+	case errors.Is(err, spec.ErrDatabaseDown):
+		return tui.MacRow{Name: name, Opens: true, Unread: databaseOff, Starts: true}
 	case errors.Is(err, spec.ErrEngineDown):
 		return tui.MacRow{Name: name, Opens: true, Unread: engineOff, Starts: true}
 	case err != nil:
@@ -65,7 +71,7 @@ func (s *appSource) backups(ctx context.Context) backupsRead {
 		return backupsRead{unread: account.Pathless(err)}
 	}
 	if EngineBackups == nil {
-		return backupsRead{unread: errNoEngineHere.Error()}
+		return backupsRead{unread: errNoDatabaseHere.Error()}
 	}
 	ctx, cancel := context.WithTimeout(ctx, sizesWait)
 	defer cancel()

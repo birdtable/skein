@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"path/filepath"
 	"strings"
 
@@ -69,6 +70,8 @@ func (k *Keeper) order(ctx context.Context, name string, db spec.OrderedDatabase
 		return k.export(ctx, name, db, m)
 	case "Restore":
 		return k.restore(ctx, name, db, m)
+	case "StepBack":
+		return steppedBack(ctx, name, db, m)
 	}
 	return nil, fmt.Errorf("%s: this skein-database does no such upkeep yet", m.Name)
 }
@@ -89,7 +92,36 @@ func checked(ctx context.Context, name string, db spec.OrderedDatabase, m spec.D
 	return c.Check(ctx)
 }
 
-// export is a fleet's database exported to the folder m names.
+// steppedBack sets the database name back to the layout of the release m
+// names, and is that layout's version. The database stays open as it is: this
+// program's next open of it would step it again.
+func steppedBack(ctx context.Context, name string, db spec.OrderedDatabase, m spec.DatabaseMessage) (any, error) {
+	var release string
+	if err := arguments(m, &release); err != nil {
+		return nil, err
+	}
+	layout, err := spec.DatabaseLayoutOf(release)
+	if err != nil {
+		return nil, err
+	}
+	open, err := db.Open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	b, ok := open.(spec.StepsBack)
+	if !ok {
+		return nil, fmt.Errorf("%s's database is of a kind that is not set back", name)
+	}
+	return layout.Of(name), b.StepBack(ctx, layout.Of(name))
+}
+
+// An asIs reads a database that does not open.
+type asIs interface {
+	AsItIs(ctx context.Context, name string) (io.Closer, error)
+}
+
+// export is a fleet's database exported to the folder m names. One that does
+// not open is read as it is.
 func (k *Keeper) export(ctx context.Context, name string, db spec.OrderedDatabase, m spec.DatabaseMessage) (any, error) {
 	var folder string
 	if err := arguments(m, &folder); err != nil {
@@ -100,10 +132,19 @@ func (k *Keeper) export(ctx context.Context, name string, db spec.OrderedDatabas
 		return nil, errors.New("the machine's database is not exported: only a fleet's is")
 	}
 	open, err := db.Open(ctx)
-	if err != nil {
+	if err == nil {
+		return k.Export(ctx, open, fleet, folder)
+	}
+	disk, ok := k.Disk.(asIs)
+	if !ok {
 		return nil, err
 	}
-	return k.Export(ctx, open, fleet, folder)
+	read, rerr := disk.AsItIs(ctx, name)
+	if rerr != nil {
+		return nil, errors.Join(err, rerr)
+	}
+	defer read.Close() //nolint:errcheck // nothing was written to it
+	return k.Export(ctx, read, fleet, folder)
 }
 
 // restore puts the backup m names in the database name's place, and answers

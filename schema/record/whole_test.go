@@ -35,7 +35,7 @@ var auxiliary = []string{
 // the fleet's hosts, its deliveries and a Host's outbox and inbox.
 //
 //nolint:gochecknoglobals // the test's data, read only
-var live = []string{"fleet_orchestrator", "queue", "timers", "agent_state", "agent_shown", "sends", "ci_waits", "probe_runs", "app_looks", "notices", "host_timers", "host_queue", "machine_room", "engine_fleets", "projects", "engine_runs", "job_runs", "upkeep_settings",
+var live = []string{"fleet_orchestrator", "queue", "timers", "agent_state", "agent_shown", "sends", "ci_waits", "probe_runs", "app_looks", "notices", "host_timers", "host_queue", "machine_room", "account_windows", "engine_fleets", "projects", "engine_runs", "job_runs", "upkeep_settings",
 	"given_config", "given_leases", "given_limits", "given_approvals", "given_scopes", "launches", "instances", "holds", "bindings", "agent_configs", "config_starts",
 	"fleet_hosts", "deliveries", "outbox", "inbox"}
 

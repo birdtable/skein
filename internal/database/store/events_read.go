@@ -65,7 +65,8 @@ func (w *Writer) EventsHeld(ctx context.Context, project, kind string, from, to 
 }
 
 // EventPage is one page of EventsOfKind: the rows after after, from the
-// start when nil, up to spec.EventPageBytes, and whether more follow.
+// start when nil, up to spec.EventPageBytes, and whether more follow. No
+// project is the machine's own events, which name none.
 //
 // A kind the writer keeps (keptkinds.go) is read from memory, as the rows
 // would give it.
@@ -89,11 +90,15 @@ func (w *Writer) rowPage(ctx context.Context, project, kind string, from, to tim
 			from = last.At
 		}
 	}
+	of := "project = ?"
+	if project == "" {
+		of = "coalesce(project, '') = ?"
+	}
 	// The page's rows are picked by their keys, then read: a window over the
 	// wide columns holds every row of the range to pick them.
 	rows, err := w.s.db.QueryContext(ctx, `SELECT id, "at", machine, agent, session_id, kind, src, native,
 		fields::VARCHAR, data_digest FROM events WHERE rowid IN (SELECT rowid FROM events
-			WHERE project = ? AND (? = '' OR kind = ?) AND "at" >= ? AND "at" <= ?
+			WHERE `+of+` AND (? = '' OR kind = ?) AND "at" >= ? AND "at" <= ?
 				AND (? OR "at" > ? OR ("at" = ? AND id > ?))
 			QUALIFY row_number() OVER (ORDER BY "at", id) <= ?)
 		ORDER BY "at", id`,

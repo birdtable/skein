@@ -40,12 +40,26 @@ import (
 // Program is skein-engine as it is built, once for the process.
 var Program = testkit.Build("cmd/skein-engine") //nolint:gochecknoglobals // one build per process
 
-// Warm builds skein-engine, as Beside does on first use, and is its path,
-// empty when the build failed, which Beside then names. A TestMain calls it
-// before m.Run starts the tests' time limit.
-func Warm() string { return Program.Path() }
+// Database is skein-database as it is built, once for the process. It lies
+// beside skein-engine wherever a case puts one, as a release lays them out.
+var Database = testkit.Build("cmd/skein-database") //nolint:gochecknoglobals // one build per process
 
-// beside links skein-engine beside the skein at path, once for the process.
+// Warm builds skein-engine and skein-database, as Beside does on first use,
+// and is the Engine's path, empty when either build failed, which Beside then
+// names. A TestMain calls it before m.Run starts the tests' time limit.
+func Warm() string {
+	var wg sync.WaitGroup
+	var database string
+	wg.Go(func() { database = Database.Path() })
+	p := Program.Path()
+	wg.Wait()
+	if database == "" {
+		return ""
+	}
+	return p
+}
+
+// beside links skein-engine and skein-database beside the skein at path, once for the process.
 // A shard's child finds the link its sibling made.
 var beside struct { //nolint:gochecknoglobals // one link per process, as the build is
 	once sync.Once
@@ -66,8 +80,8 @@ func Reaped(code int) int {
 	return code
 }
 
-// Beside puts skein-engine beside the skein t's runs start, as a release
-// lays the two out, and is its path. A hard link in testkit's own folder, as
+// Beside puts skein-engine and skein-database beside the skein t's runs
+// start, as a release lays them out, and is the Engine's path. A hard link in testkit's own folder, as
 // clitest's skein is, so its restore removes it too.
 func Beside(t *testing.T) string {
 	t.Helper()
@@ -88,7 +102,7 @@ func WarmBeside() error {
 	return link(engine.Beside(skein))
 }
 
-// link makes Beside's link at to and starts the reaper, once for the
+// link makes Beside's links, the Engine's at to, and starts the reaper, once for the
 // process: no Engine is beside skein before something will end it where the
 // test binary dies.
 func link(to string) error {
@@ -96,13 +110,23 @@ func link(to string) error {
 		if beside.reap, beside.err = reaper.Start(); beside.err != nil {
 			return
 		}
-		p := Program.Path()
-		if p == "" {
-			beside.err = errors.New(Program.Run().Stderr)
-			return
-		}
-		if err := os.Link(p, to); !errors.Is(err, fs.ErrExist) {
-			beside.err = err
+		for _, l := range []struct {
+			path func() string
+			said func() string
+			at   string
+		}{
+			{Program.Path, func() string { return Program.Run().Stderr }, to},
+			{Database.Path, func() string { return Database.Run().Stderr }, engine.DatabaseBeside(to)},
+		} {
+			p := l.path()
+			if p == "" {
+				beside.err = errors.New(l.said())
+				return
+			}
+			if err := os.Link(p, l.at); err != nil && !errors.Is(err, fs.ErrExist) {
+				beside.err = err
+				return
+			}
 		}
 	})
 	return beside.err
@@ -145,7 +169,7 @@ func Again(t *testing.T, dir string, env map[string]string) (stop func()) {
 		if now, err := gp.StartOf(pid); err == nil && now.Equal(born) { // the same process, not a later one with its pid
 			stopEngine(t, at, pid, born)
 		}
-		endDatabase(t, stateOf(at))
+		EndDatabase(t, stateOf(at))
 	})
 	if pid != 0 && bornErr == nil {
 		t.Cleanup(stop)
@@ -217,6 +241,9 @@ func stopEngine(t *testing.T, env map[string]string, pid int, born gp.Born) {
 		_, _ = noted.End(stopWithin) //nolint:errcheck // the test has failed already, naming the stop
 		return
 	}
+	// skein engine stop ends skein-database after the Engine, which started it
+	// and leaves it to run; End alone does not.
+	EndDatabase(t, stateOf(env))
 	// A session the Engine started is left running: it is the host's, not the
 	// Engine's. Its stand-in is under the Engine only while the call that
 	// started it still runs.
@@ -243,10 +270,10 @@ func stopEngine(t *testing.T, env map[string]string, pid int, born gp.Born) {
 	}
 }
 
-// endDatabase ends the skein-database that runs on state, which starts
-// outside the Engine's process tree, and fails t where it does not end. One a
+// EndDatabase ends the skein-database that runs on state, which outlives the
+// Engine that started it, and fails t where it does not end. One a
 // killed run leaves is the reaper's.
-func endDatabase(t *testing.T, state string) {
+func EndDatabase(t *testing.T, state string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), time.Minute) // t's own has ended by its cleanups
 	defer cancel()
@@ -313,6 +340,8 @@ func AsServiceOf(t *testing.T, program, dir string, env map[string]string) (stop
 	if err := End(t, env); err != nil {
 		t.Fatalf("the Engine that ran before the service's: %v\n%s", err, Output(env))
 	}
+	at := maps.Clone(env) // cleanups run last first: the database ends after its Engine
+	t.Cleanup(func() { EndDatabase(t, stateOf(at)) })
 	p := clitest.StartOther(t, program, dir, env)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
@@ -327,8 +356,38 @@ func AsServiceOf(t *testing.T, program, dir string, env map[string]string) (stop
 		if r := p.Stop(); r.Code != 0 {
 			t.Errorf("the Engine's stop: code %d:\n%s", r.Code, r.Stdout)
 		}
+		EndDatabase(t, stateOf(at)) // it outlives its Engine, and holds the databases' files
 	})
 	return func() { p.Stop() }
+}
+
+// DatabaseUp is the process and the build of the skein-database that answers on
+// env's state folder, program started for t where none runs.
+func DatabaseUp(ctx context.Context, t *testing.T, program, dir string, env map[string]string) (pid int, build string) {
+	t.Helper()
+	state := stateOf(env)
+	_, held, err := databaseclient.Held(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !held {
+		clitest.StartOther(t, program, dir, env)
+	}
+	p := databaseclient.At(state)
+	defer p.Close()
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	for {
+		h, err := p.Health(ctx)
+		if err == nil {
+			return h.PID, h.Build
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("no skein-database answered: %v", err)
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
 }
 
 // Running is the process id of the Engine that answers on env's state folder.
@@ -363,8 +422,9 @@ func answers(ctx context.Context, env map[string]string) (int, error) {
 var running sync.Map //nolint:gochecknoglobals // one table per process, keyed by state folder
 
 // Stop stops the Engine that runs on env's state folder now, whether Start,
-// Again or AsService started it, and fails t where it does not end cleanly:
-// a case that loads the login unit puts the login service's in place of the one
+// Again or AsService started it, and fails t where it does not end cleanly;
+// its skein-database ends with it, so the case may open a database's file.
+// A case that loads the login unit puts the login service's in place of the one
 // Start gave the case, whose own stop then stops nothing.
 func Stop(t *testing.T, env map[string]string) {
 	t.Helper()

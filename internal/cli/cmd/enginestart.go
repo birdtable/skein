@@ -48,13 +48,18 @@ func engineStart(ctx context.Context, d paths.Dirs, who string) int {
 	if !runs && (label != "" || con.DryRun()) {
 		con.Change("start %s  the Engine", cmp.Or(label, engineLine()))
 	}
+	if !runs {
+		sayDatabaseSteps(d)
+	}
 	if con.DryRun() {
 		sayResumed(ctx, d, func(r fleetRuns) string { return "would resume " + r.plan() })
 		return dryRan("nothing started")
 	}
 	start := spec.Service.Start
-	if runs {
+	if runs { // it has the databases open
 		start = nil
+	} else if code := stepDatabases(ctx, d); code != 0 {
+		return code
 	}
 	return startEngine(ctx, d, door, label, start, func() string {
 		return sayResumed(ctx, d, func(r fleetRuns) string { return r.resumed(nil) })

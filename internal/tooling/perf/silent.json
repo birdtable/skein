@@ -8,16 +8,21 @@
         "Intel(R) Xeon(R) 6975P-C": 0.43
       },
       "target": 0.1
+    },
+    "database": {
+      "limit_by_cpu": {
+        "AMD EPYC 9V45 96-Core Processor": 0.27,
+        "AMD EPYC 9V74 80-Core Processor": 0.3
+      }
     }
   },
   "wakeups_per_s": {
-    "engine": {"limit": 55}
+    "engine": {"limit": 55},
+    "database": {"limit": 37}
   },
   "memory_mb": {
-    "engine": {"limit": 400, "target": 400}
-  },
-  "memory_idle_mb": {
-    "engine": {"limit": 400, "target": 400}
+    "engine": {"limit": 400, "target": 400},
+    "database": {"limit": 142}
   },
   "calls_pre": {
     "Bash": {"limit": 1, "target": 1},
@@ -30,6 +35,8 @@
   "rows_per_hour": {
     "ledger": {"limit": 66},
     "content": {"limit": 66},
+    "sent_writes": {"limit": 215},
+    "agent_shown": {"limit": 0, "target": 0},
     "*": {"limit": 0}
   }
 }

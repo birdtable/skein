@@ -13,10 +13,12 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// clientCommands are the client's programs, which link no C code: skein,
-// and skein-plain, the build that holds the vendor out of the core. The
-// engine, skein-engine, links DuckDB through cgo and is not the client.
-func clientCommands() []string { return []string{"cmd/skein", "cmd/skein-plain", "cmd/skein-hook"} }
+// plainCommands are the programs that link no C code: the client's, skein
+// and skein-plain, the build that holds the vendor out of the core, the hook
+// program, and the Engine, skein-engine. skein-database alone links it.
+func plainCommands() []string {
+	return []string{"cmd/skein", "cmd/skein-plain", "cmd/skein-hook", "cmd/skein-engine"}
+}
 
 // cgoFaults is each package of module, under dir, that one of starts
 // reaches through the module's own imports and whose Go files import "C",
@@ -66,8 +68,8 @@ func cgoFaults(dir, module string, starts []string) ([]string, error) {
 			for at := from[pkg]; at != ""; at = from[at] {
 				chain = append([]string{at}, chain...)
 			}
-			out = append(out, pkg+"/"+cgo+` imports "C", and the client links it, by `+strings.Join(chain, " -> ")+
-				": the client is one static binary with no C code; C belongs to the engine alone")
+			out = append(out, pkg+"/"+cgo+` imports "C", and a program built without it links it, by `+strings.Join(chain, " -> ")+
+				": the client and the Engine are each one static binary with no C code; C belongs to skein-database alone")
 		}
 	}
 	slices.Sort(out)
@@ -86,23 +88,23 @@ func hookGate(t *testing.T) string {
 	return body
 }
 
-// The client builds with no C code, and the gate holds it twice. The
-// hook-gate member's recipe, read as text, lists the C files of every
-// package cmd/skein, cmd/skein-plain and cmd/skein-hook link with cgo on,
-// builds each with CGO_ENABLED=0 and reads that back from each binary with
-// go version -m, and times the small hook program, cmd/skein-hook.
-// And no package of the module that the client reaches imports "C", read
+// The client and the Engine build with no C code, and the gate holds it twice.
+// The hook-gate member's recipe, read as text, lists the C files of every
+// package cmd/skein, cmd/skein-plain, cmd/skein-hook and cmd/skein-engine link
+// with cgo on, builds the client's with CGO_ENABLED=0 and reads that back from
+// each binary with go version -m, and times the small hook program, cmd/skein-hook.
+// And no package of the module that they reach imports "C", read
 // with go/parser: a planted one is named with the chain that links it, and
-// one only the engine reaches is not.
+// one only skein-database reaches is not.
 //
-// What it costs when this fails: the client grows a C dependency, its
+// What it costs when this fails: the client or the Engine grows a C dependency, its
 // release builds need a C toolchain on every system, and a binary that
 // was one file to copy needs a library beside it.
 func TestTheBuildIsStaticAndPlainBuilds(t *testing.T) {
 	t.Parallel()
 	gate := hookGate(t)
 	for _, want := range []string{
-		"go list -deps", ".CgoFiles", "' ./cmd/skein ./cmd/skein-plain ./cmd/skein-hook) &&",
+		"go list -deps", ".CgoFiles", "' ./cmd/skein ./cmd/skein-plain ./cmd/skein-hook ./cmd/skein-engine) &&",
 		"CGO_ENABLED=0 go build -trimpath -ldflags \"-s -w\" -o {{.OUT}}/hook-gate{{exeExt}} ./cmd/skein &&",
 		"v=$(go version -m {{.OUT}}/hook-gate{{exeExt}}) &&",
 		`case "$v" in *CGO_ENABLED=0*) ;;`,
@@ -120,7 +122,7 @@ func TestTheBuildIsStaticAndPlainBuilds(t *testing.T) {
 	}
 
 	module := modulePathOf(t, readRepoFile(t, "go.mod"))
-	faults, err := cgoFaults(root(t), module, clientCommands())
+	faults, err := cgoFaults(root(t), module, plainCommands())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +136,7 @@ func TestTheBuildIsStaticAndPlainBuilds(t *testing.T) {
 		"internal/kernel/clock/c.go":    "package clock\n// #include <stdlib.h>\nimport \"C\"\n",
 		"internal/kernel/clock/go.go":   "package clock\nimport \"fmt\"\nvar _ = fmt.Sprint\n",
 		"internal/database/store/db.go": "package store\nimport \"C\"\n",
-		"cmd/skein-engine/main.go":      "package main\nimport _ \"example.com/acme/internal/database/store\"\nfunc main() {}\n",
+		"cmd/skein-database/main.go":    "package main\nimport _ \"example.com/acme/internal/database/store\"\nfunc main() {}\n",
 	} {
 		p := filepath.Join(planted, filepath.FromSlash(file))
 		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
@@ -148,8 +150,8 @@ func TestTheBuildIsStaticAndPlainBuilds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 || !strings.HasPrefix(got[0], `internal/kernel/clock/c.go imports "C", and the client links it, by cmd/skein -> internal/kernel/clock`) {
-		t.Errorf("a planted import \"C\" the client reaches, and one only the engine reaches, were read as %q, want the client's alone, named", got)
+	if len(got) != 1 || !strings.HasPrefix(got[0], `internal/kernel/clock/c.go imports "C", and a program built without it links it, by cmd/skein -> internal/kernel/clock`) {
+		t.Errorf("a planted import \"C\" the client reaches, and one only skein-database reaches, were read as %q, want the client's alone, named", got)
 	}
 }
 

@@ -1,23 +1,21 @@
 // Command skein-engine starts, takes the user's one engine lock in skein's
 // state folder, so a second skein-engine of the same user is refused,
-// naming the process that holds it, opens the machine's database in skein's
-// state folder, listens on a local socket in skein's sockets folder (the
+// naming the process that holds it, has skein-database run, which alone opens
+// the databases' files, listens on a local socket in skein's sockets folder (the
 // run folder, else its own temp folder for skein), writes the socket's path
 // to the state folder's engine/socket, where every client reads it, answers
 // "are you up" with
 // the contract version it speaks, owns the fleets it is told to own, each
-// with its database open and a loop inside this process, and lets them go, says
+// with a loop inside this process, and lets them go, says
 // which it owns, and stops cleanly on Ctrl+C or SIGTERM, every loop
-// ended, the socket removed and every database closed. The fleets it owns
+// ended, the socket removed and every write confirmed or counted. The fleets it owns
 // are kept in the machine's database, so a new process owns them again. A
 // hook puts its events to it, all but those only the hook's own process
 // answers, and it answers them for a fleet that has a database or is
 // set up on this machine, owned or not, a guard's recorded as a decision. When its own program or the skein beside it is
 // replaced, as an upgrade does, it ends so, not 0, and its login unit starts
-// the new one. Its databases are DuckDB's,
-// so a build without cgo refuses to start. A release carries it beside skein,
-// built with cgo on each system's
-// own runner (task release-engine). `skein-engine --version` says its build:
+// the new one. skein-database, which it starts where none answers and again
+// where one ended, is the program beside it. `skein-engine --version` says its build:
 // the version and commit a build stamps (task candidate stamps both), else
 // what Go recorded of the module.
 package main
@@ -47,8 +45,6 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/nowline"
 	"github.com/birdtable/skein/internal/app/prune"
-	"github.com/birdtable/skein/internal/database/socket"
-	"github.com/birdtable/skein/internal/database/upkeep"
 	dredact "github.com/birdtable/skein/internal/domain/redact"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
@@ -60,6 +56,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/selfprofile"
 	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/buildname"
+	"github.com/birdtable/skein/internal/kernel/commitstream"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/environ"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -67,6 +64,7 @@ import (
 	skeinui "github.com/birdtable/skein/internal/surfaces/cli/ui"
 
 	"github.com/birdtable/skein/internal/facts/registry"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -97,8 +95,13 @@ var (
 // versionLine is what --version says: the program and its build, the stamp
 // first, else what Go recorded of the module.
 func versionLine(stamped, commit string) string {
+	return name + " " + build(stamped, commit)
+}
+
+// build is this build's name, as each program of one release says it.
+func build(stamped, commit string) string {
 	r := goversion.Read()
-	return name + " " + buildname.From(buildname.Recorded{Version: r.Version, Commit: r.Commit, Modified: r.Modified}, stamped, commit).String()
+	return buildname.From(buildname.Recorded{Version: r.Version, Commit: r.Commit, Modified: r.Modified}, stamped, commit).String()
 }
 
 func main() {
@@ -112,7 +115,7 @@ func main() {
 		stop := sync.OnceFunc(dayLog(os.Getenv))
 		defer stop()
 		flushLog = stop
-		return run(ctx, args, os.Getenv, os.Stderr, skeinsLoop) // the day log's, where it took the streams
+		return runOn(ctx, args, os.Getenv, os.Stderr, skeinsLoop, throughDatabase) // the day log's, where it took the streams
 	}, look.Brand{Name: names.Tool}, look.WithSession(session()...)))
 }
 
@@ -130,13 +133,29 @@ func session() []look.SessionOption {
 	}
 }
 
-// run is the program: no arguments, skein's folders read from getenv, and
-// what it says written to errw, each fleet's loop the one loops makes of the
-// wiring it is given. It answers until ctx ends, or until its
+// held are the Engine's databases as its process takes them. end is called
+// once the process has let them go.
+type held struct {
+	databases process.Databases
+	upkeep    process.Upkeep
+	moves     func(ctx context.Context, projects func() []string, do func(spec.Moved)) error
+	end       func()
+}
+
+// throughDatabase are the databases under d through the skein-database beside
+// exe, this program.
+func throughDatabase(ctx context.Context, d paths.Dirs, exe string, say func(string, ...any)) held {
+	c, end := newClients(ctx, d, say, startsDatabase(d, exe, say))
+	return held{databases: c, upkeep: clientUpkeep{c}, moves: c.reads.EachMove, end: end}
+}
+
+// runOn is the program over the databases on makes: no arguments, skein's
+// folders read from getenv, and what it says written to errw, each fleet's
+// loop the one loops makes of the wiring it is given. It answers until ctx ends, or until its
 // program is replaced, and its code is 0 after a clean stop, 1 when it
 // could not start, 2 for an argument, 3 when another skein-engine runs for
 // this user and 4 when its program or the skein beside it was replaced.
-func run(ctx context.Context, args []string, getenv func(string) string, errw io.Writer, loops func(loopsWiring) fleetLoop) int {
+func runOn(ctx context.Context, args []string, getenv func(string) string, errw io.Writer, loops func(loopsWiring) fleetLoop, on func(ctx context.Context, d paths.Dirs, exe string, say func(string, ...any)) held) int {
 	say := func(format string, a ...any) {
 		_, _ = fmt.Fprintf(errw, name+": "+format+"\n", a...) //nolint:errcheck // the program's one place to say it; a write there that fails has no one left to tell
 	}
@@ -193,9 +212,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		say("does not start: %v", err)
 		return 1
 	}
-	held := inProcess{databases{dirs: d}}
-	keeper := &upkeep.Keeper{Disk: upkeepOf(d, machine), Host: machine, Rule: upkeep.RuleIn, Schedule: upkeep.ScheduleIn, Compact: upkeep.CompactRuleOn(func() spec.DiskReading { return osmachine.Disk(d.State) }), Say: say}
-	defer held.letGo()
+	dbs := on(context.WithoutCancel(ctx), d, exe, say) // the writes of the Engine's own stop are still sent
+	defer dbs.end()
 	c := process.Config{
 		Lock:    filepath.Join(d.State, process.LockName),
 		Abandon: abandons(startedBy(getenv)),
@@ -216,7 +234,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 			limit, every := doorBounds(d)
 			go worker.Door(ctx, limit, every, engineclient.AtSocket(d.State).Up, errw)
 		},
-		Databases:      held,
+		Databases:      dbs.databases,
+		Moves:          dbs.moves,
 		Stream:         commitStream,
 		HandRows:       rows.hand,
 		HandTakeIn:     rows.handTakeIn,
@@ -238,7 +257,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Down:           ledger.DownLine,
 		Sweep:          sweepRule(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
 		Schedule:       backupSchedule(d),
-		Upkeep:         keeper,
+		Upkeep:         dbs.upkeep,
 		Probes:         probes(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
 		ProbeRun:       probe.Runner{}.RunProbe,
 		ProbeLine:      ledger.ProbeLine,
@@ -263,6 +282,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Leads:       leads(d),
 		Lines:       nowline.Untold(d.State),
 		Jobs:        jobRuns(d),
+		Slots:       jobSlots(d, watching(ctx, say, "who holds a job slot is read")),
+		Accounts:    accountReads(ctx, watching(ctx, say, "the accounts' limits are read")),
 		Stopped:     func(s spec.EngineStop) error { return door.RecordStop(d.State, s) },
 		LastStop:    engineclient.TracesAt(d.State).LastStop,
 		Build:       versionLine(version, commit),
@@ -392,8 +413,8 @@ func withoutUnit(environ []string) []string {
 	})
 }
 
-// commitStream is the stream of the owned fleets' commits: skein-database's
-// own, fed here while the Engine holds the databases.
+// commitStream is the stream of the owned fleets' commits, as the Engine
+// heard them of skein-database, which its own clients follow.
 func commitStream(projects func() []string) spec.CommitStream {
-	return socket.NewStream(spec.EngineProgram, projects)
+	return commitstream.New(spec.EngineProgram, projects)
 }

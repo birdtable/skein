@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 )
 
 // A message handed to the program as it is built reaches the session of
@@ -85,11 +86,12 @@ func TestAMessageHandedToTheEngineReachesTheSession(t *testing.T) {
 	keptForAcme(t, d, machine)
 }
 
-// keptForAcme holds acme's database, once the engine has stopped, to what
+// keptForAcme ends skein-database and holds acme's database, once the engine has stopped, to what
 // the messages left: the delivery retry set for m1, and m4 in the outbox
 // for box.
 func keptForAcme(t *testing.T, d paths.Dirs, machine string) {
 	t.Helper()
+	enginetest.EndDatabase(t, d.State) // it holds the file
 	db, err := store.OpenFleetWriter(t.Context(), d, "acme")
 	if err != nil {
 		t.Fatal(err)

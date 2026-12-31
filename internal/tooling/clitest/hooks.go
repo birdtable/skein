@@ -16,6 +16,13 @@ import (
 // plugin has Claude run it (D7, C-1).
 func ClaudeHooks(t *testing.T, env map[string]string, project string) (stop func()) {
 	t.Helper()
+	return ClaudeHooksAt(t, Binary(t), env, project)
+}
+
+// ClaudeHooksAt is ClaudeHooks through bin, a copy of skein in a folder of its
+// own: another release's, where the Engine that runs is that release's.
+func ClaudeHooksAt(t *testing.T, bin string, env map[string]string, project string) (stop func()) {
+	t.Helper()
 	done := make(chan struct{})
 	state := Dirs(t, env).State
 	var wg sync.WaitGroup
@@ -41,7 +48,7 @@ func ClaudeHooks(t *testing.T, env map[string]string, project string) (stop func
 				told[r.Nonce] = true
 				e := maps.Clone(env)
 				e["SKEIN_FLEET"], e["SKEIN_AGENT"] = project, filepath.Base(filepath.Dir(p))
-				RunStdin(t, t.TempDir(), e, `{"session_id": "`+r.Session+`", "file_path": "`+p+`", "hook_event_name": "FileChanged"}`, "hook", "claude", "FileChanged")
+				RunAtStdin(t, bin, t.TempDir(), e, `{"session_id": "`+r.Session+`", "file_path": "`+p+`", "hook_event_name": "FileChanged"}`, "hook", "claude", "FileChanged")
 			}
 		}
 	})

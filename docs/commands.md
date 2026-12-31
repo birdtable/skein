@@ -38,7 +38,7 @@ The whole fleet has commands of its own, `skein fleet start` and `skein fleet st
 
 | Command | What it does |
 |---|---|
-| `skein agent` | the reporting tree, each agent with its state and the one fact that matters of it: what it needs of you (`needs` and `needsYou` in `--json`), what holds its start, since when it is down, or its context. A tree taller than the terminal folds a team into one row that counts it. `--team T` shows one team, `--all-fleets` every fleet skein knows, and `--plain` one line an agent, a tab between its name, kind, lead, state and fact; `--unmanaged` lists the sessions skein did not start. Once GitHub says that this login's hourly calls are used up, skein asks it nothing before the reset GitHub names, and `skein agent` (`forgeLimit` in `--json`) and `skein doctor` say until when; `skein agent` says too how many run-log lines wait on this machine for that, and so does the app on a fleet's screen while one waits |
+| `skein agent` | the reporting tree, each agent with its state and the one fact that matters of it: what it needs of you (`needs` and `needsYou` in `--json`), what holds its start, since when it is down, or its context. A tree taller than the terminal folds a team into one row that counts it. `--team T` shows one team, `--all-fleets` every fleet skein knows, and `--plain` one line an agent, a tab between its name, kind, lead, state and fact; `--unmanaged` lists the sessions skein did not start. Once GitHub says that this login's hourly calls are used up, skein asks it nothing before the reset GitHub names, and `skein agent` (`forgeLimit` in `--json`) and `skein doctor` say until when; `skein agent` says too how many run-log lines wait on this machine for that, and so does the app on a fleet's screen while one waits. A write skein-database refuses is not sent again; `skein agent` (`refused` in `--json`) and `skein doctor` name the newest for a day |
 | `skein agent add NAME --kind KIND` | add an agent to the roster |
 | `skein agent import SESSION --as NAME` | bring a Claude session skein did not start into the roster |
 | `skein agent update NAME --lead AGENT` | change who an agent reports to, `--lead operator` for nobody but you; a lead that is under the agent already is refused, exit 2. Nothing restarts |
@@ -106,15 +106,15 @@ command does while the Engine isn't running is in [How skein works](how-it-works
 
 | Command | What it does |
 |---|---|
-| `skein engine start` | start a stopped Engine through the service manager, or, with no unit installed or no login service running for this account (a container, a bare login), the `skein-engine` beside `skein`, saying then that start at login is off and why; where skein can't tell whether one runs, as after `su`, it starts nothing and says what to do; an Engine that ends before it answers is said with its own last line and the log that holds it; wait for its socket to answer, up to 30 s, or through the service manager the unit's `restart_pause` and 30 s more (1 min 30 s unless `machine.toml` sets a longer pause), for a unit that fails as it starts, saying after a few seconds what it waits for and until when, and say for each fleet it resumes how many agents run and how many are unread, naming only those that did not come back (`--json` names every agent); an agent is refused |
-| `skein engine stop` | stop the Engine, after a plan that says for each fleet how many of its agents run (`--json` names them); it exits cleanly, so the service manager leaves it stopped until `skein engine start` or your next login; it is refused, exit 5, while any agent runs, naming them, in a fleet the Engine keeps or a fleet registered on this machine, one whose state is unread among them, and while a registered fleet's file is gone (`skein fleet remove` drops it); a fleet whose `skein.toml` can't be read is counted from the Engine's rows and the launchers' sessions, and is refused only where an agent runs there or that can't be told, naming `skein fleet check --fleet <name>`, where `--with-agents` stops the Engine and leaves its agents open; an agent started while the stop is under way is not counted, and is stopped with the Engine all the same; `--pause-first` first pauses each agent idle at its prompt, and one that can't be paused, a session its launcher doesn't hold among them, is named and stops nothing, and the next `skein fleet start` brings the paused ones back; `--with-agents` first stands every running agent down, after the word `stop` is typed, or with `--yes` where there is no terminal, and refuses where one runs outside its launcher; a stop whose fleet's loop is still ending says so; the Engine has 40 s for its whole end, and past it says in its log what it still waited for, leaves every goroutine's stack there and ends its process, which stays stopped like any other the service manager was asked to end, and the stop waits 45 s; an agent is refused; an Engine of another release is stopped too, where no launcher of its fleets holds an agent, and is refused with `--pause-first` or `--with-agents`, naming `skein engine restart`. Once the Engine has ended it ends skein-database too, the program that keeps the databases, and with no Engine running it ends that alone; one that does not end is named, exit 1. Before you remove skein's files, run `skein engine disable` and then this, so nothing starts at login and neither program runs |
-| `skein engine restart` | stop the Engine and start it again, through the service manager or, with no unit installed, as `skein engine start` does, then say once for each fleet how many agents run, naming only those that ran before it and do not now (`--json` names every agent; `--dry-run` counts them as they are); agents are not stopped, and their tool calls and sends wait up to 10 s for it to answer; it ends an Engine of another release too, after an upgrade or going back, and says which it ended and which runs now; where the old one has still not ended after the stop's wait it starts nothing and says so, exit 4, safe to try again: `skein engine` shows when it has ended, and `skein engine start` starts the new one |
+| `skein engine start` | start a stopped Engine through the service manager, or, with no unit installed or no login service running for this account (a container, a bare login), the `skein-engine` beside `skein`, saying then that start at login is off and why; where skein can't tell whether one runs, as after `su`, it starts nothing and says what to do; an Engine that ends before it answers is said with its own last line and the log that holds it; wait for its socket to answer, up to 30 s, or through the service manager the unit's `restart_pause` and 30 s more (1 min 30 s unless `machine.toml` sets a longer pause), for a unit that fails as it starts, saying after a few seconds what it waits for and until when; after an upgrade it first brings the databases to the new layout, as `skein engine restart` does; and say for each fleet it resumes how many agents run and how many are unread, naming only those that did not come back (`--json` names every agent); an agent is refused |
+| `skein engine stop` | stop the Engine, after a plan that says for each fleet how many of its agents run (`--json` names them); it exits cleanly, so the service manager leaves it stopped until `skein engine start` or your next login; it is refused, exit 5, while any agent runs, naming them, in a fleet the Engine keeps or a fleet registered on this machine, one whose state is unread among them, and while a registered fleet's file is gone (`skein fleet remove` drops it); a fleet whose `skein.toml` can't be read is counted from the Engine's rows and the launchers' sessions, and is refused only where an agent runs there or that can't be told, naming `skein fleet check --fleet <name>`, where `--with-agents` stops the Engine and leaves its agents open; an agent started while the stop is under way is not counted, and is stopped with the Engine all the same; `--pause-first` first pauses each agent idle at its prompt, and one that can't be paused, a session its launcher doesn't hold among them, is named and stops nothing, and the next `skein fleet start` brings the paused ones back; `--with-agents` first stands every running agent down, after the word `stop` is typed, or with `--yes` where there is no terminal, and refuses where one runs outside its launcher; a stop whose fleet's loop is still ending says so; the Engine has 40 s for its whole end, and past it says in its log what it still waited for, leaves every goroutine's stack there and ends its process, which stays stopped like any other the service manager was asked to end, and the stop waits 45 s; an agent is refused; an Engine of another release is stopped too, where no launcher of its fleets holds an agent, and is refused with `--pause-first` or `--with-agents`, naming `skein engine restart`. Once the Engine has ended it ends skein-database too, the program that keeps the databases, and with no Engine running it ends that alone; one that does not end is named, exit 1; `--back-to <release>` then sets the databases back to an older release's layout, every row kept, and leaves running agents up unless you give another flag with it ("Going back to an older release", below). Before you remove skein's files, run `skein engine disable` and then this, so nothing starts at login and neither program runs |
+| `skein engine restart` | stop the Engine and then skein-database, the program that keeps the databases, and start both again, the Engine through the service manager or, with no unit installed, as `skein engine start` does, and skein-database by the Engine, so a change to `[store]` in `machine.toml` takes effect and a write that hangs is ended; with no Engine running it ends skein-database and starts the Engine; where skein-database can't be ended it names its process, starts no Engine and exits 1; then say once for each fleet how many agents run, naming only those that ran before it and do not now (`--json` names every agent; `--dry-run` counts them as they are); agents are not stopped, and their tool calls and sends wait up to 10 s for it to answer; it ends an Engine of another release too, after an upgrade or going back, and says which it ended and which runs now; between the two it has the new `skein-database` bring each database on disk to its layout, a copy kept first ("Before an update changes a database", below), and where one can't be it starts no Engine, names the database and why, and exits 1; where the old one has still not ended after the stop's wait it starts nothing and says so, exit 4, safe to try again: `skein engine` shows when it has ended, and `skein engine start` starts the new one |
 | `skein engine logs` | the last 50 lines of the Engine's log, and with `-f` each new one until interrupted (`log` is its older name): asked of the Engine while it is up, read from its day files while it is down, and the panic file named when it holds anything; it starts nothing, and an agent is refused |
 | `skein engine profile` | have the running Engine write what it spends its CPU on over 30 s, and what it allocated before and after, to files in a new folder under `engine/profiles` in its state folder, without a restart; prints the folder and the `go tool pprof` line that reads each; the newest five are kept. An agent may ask too. The Engine writes one at a time: a second ask meanwhile is refused, exit 5, naming the one being written and until when. The files hold function names, source lines, sizes, counts and times, and one path, the Engine's own program: no rule, prompt, message, config text or credential, and no fleet's folder; only your account can read them |
-| `skein data` | each database the Engine holds, its size and how old its newest backup is; exit 1 where a part can't be read. It asks nothing; a person's starts a stopped Engine, and an agent's then says the data is unread and exits 4 |
+| `skein data` | each database on this machine, its size and how old its newest backup is; exit 1 where a part can't be read. It asks nothing and needs no Engine: a person's starts `skein-database` where it isn't running, and an agent's then says the data is unread and exits 4 |
 | `skein data restore` | name the newest backup of the fleet's database, its age and how many lines of history were written since, then ask for the backup's name and put it in the database's place; `--backup` names another in the folder, `--from` the folder, and `--machine-db` the machine's own database. An agent is refused |
-| `skein data export` | write every table of the fleet's database to Parquet; `--fleet` names the fleet, and `--to` the folder the export's own folder goes in |
-| `skein data backup` | copy each database the Engine holds, the machine's and each fleet's, into one file while agents run; `--dry-run` lists them |
+| `skein data export` | write every table of the fleet's database to Parquet; `--fleet` names the fleet, and `--to` the folder the export's own folder goes in. An agent is refused |
+| `skein data backup` | copy each database on this machine, the machine's and each fleet's, into one file while agents run; `--dry-run` lists them. An agent is refused, but for `--dry-run` |
 
 **Backing up.** The folder is `--to`, or `to` under `[backup]` in machine.toml; the newest
 `keep` copies of each database stay (7 when unset). With `every = "24h"` there (a duration of
@@ -133,7 +133,8 @@ access list too, and names who a list lets write, with no command, since `chmod`
 lists the absolute paths of the folders that fill this machine's disk (a Go build cache, a
 browser download folder), and doctor's disk lines size each one, "none at" where it is not
 there and "not read" where it could not be walked, and say skein never cleans it. The app's
-Disk row (`m`, then ↵) opens the same folders. `skein fleet check` refuses a path that is not absolute.
+Disk row (`m`, then ↵) shows what `skein prune` would free and why each other folder stays, with
+"Keep everything" selected and a delete per fleet that runs `skein prune --yes`, then these folders. `skein fleet check` refuses a path that is not absolute.
 
 **What the agents' own folders hold.** Doctor's disk lines size each agent's scratch and tmp, and it warns
 of one that holds more than `scratch_warn_bytes` or `scratch_warn_files` under `[guards]` in machine.toml
@@ -155,11 +156,11 @@ step that brought its tables to their layout, and how many tables and views it h
 from the database while the Engine holds it open. The Engine closes a quiet fleet's database, and
 doctor doesn't open it to look: it says that one is not open.
 
-**Exporting.** `skein data export --fleet <fleet>` has `skein-engine` write each table to a Parquet
+**Exporting.** `skein data export --fleet <fleet>` has `skein-database` write each table to a Parquet
 file of its own, in a new folder under `exports` beside the database, with a manifest of the
-rows and a sum of the files. The Engine checks the folder against its sum before it answers. The
+rows and a sum of the files. It checks the folder against its sum before it answers. The
 fleet's history then gets one `exported` line with the tables, the rows and the folder, or what failed.
-`--to <folder>` puts it in that folder instead, named for the fleet and the time: the Engine writes
+`--to <folder>` puts it in that folder instead, named for the fleet and the time: `skein-database` writes
 it beside the database, copies it there, checks the copy and removes the first.
 
 **Restoring.** `skein data restore` asks for the backup's name, typed in full, before anything
@@ -167,15 +168,45 @@ moves. `--yes` answers in advance; where lines of history were written after the
 counted, it is refused unless `--backup` names that backup too. With no terminal and no `--yes` it
 exits 2. `--dry-run` and `--json` give the plan alone.
 
-A restore has the Engine put the newest backup in the fleet
+A restore has `skein-database` put the newest backup in the fleet
 database's place, keep the replaced one beside it, write one `gap` line in the restored history
 naming the backup's time, and check the history's chain. An agent kept from starting in either of the two
 databases, by a person's stop or by skein, is so in the restored one, and the `gap` line names
 those of the replaced one; where that one can't be read the line says so, and an agent stopped
 since the backup may start again. The backup's copies of approvals are left out, since one may be
-spent by now, and the next line of the history says so. `skein data restore --machine-db` does the same
+spent by now, and the next line of the history says so. What the backup still had queued is set aside,
+so it is no longer shown or counted as waiting: the `gap` line names each, `skein data restore` prints that line, and
+a round queues again each start the fleet still needs. The notes that wait for an agent after a restore are those
+that waited in the replaced database: one taken since the backup is not delivered again, and one sent since still is.
+Where the replaced database can't be read, none of the backup's is delivered, and the `gap` line names each by its
+id, who sent it, to whom and when, never its text. `skein data restore --machine-db` does the same
 for the machine's own database, which holds no history and no holds, so there is no `gap` line and no
-chain to check. Only a person applies a restore.
+chain to check. Only a person applies a restore. It needs no Engine; one that runs reads everything again, and
+a finished session's transcripts are read into the restored database again.
+
+**Before an update changes a database.** A newer skein may add tables and columns to the databases an older one
+wrote. Before the first such change it copies the whole database beside itself, as `<database>.before-step-<version>`,
+the version being the one `skein doctor` names. With no room for the copy, nothing is changed and the database is not
+opened. If a change fails, the copy goes back in place, so the older skein still opens it. Two copies of each
+database stay: the one just made and the newest other. After an upgrade run `skein engine restart`: it makes these
+changes while no Engine runs, and starts the new one only once they are made. Replace `skein`, `skein-engine` and
+`skein-database` together, since the change is made by the `skein-database` beside `skein`; without that file the
+Engine makes it as it starts.
+
+**Going back to an older release.** An older skein refuses a database a newer one has changed. So before you put the
+older programs back, run this with the newer ones still in place:
+
+```bash
+skein engine stop --back-to v0.7.0
+```
+
+It stops the Engine and sets each database back to that release's layout. Every row stays, those the newer release
+wrote too: the older one doesn't read the tables and columns it has no name for. Then put the older programs in place,
+take `skein-database` away where that release has none, as v0.7.0 has, and run `skein engine start`. When you update
+again, `skein engine restart` makes the changes again, as after any upgrade. Running agents stay up; their tool calls
+are refused while the Engine is down. A release this skein knows no way back to is refused before anything stops,
+naming those it knows. A database that can't be set back is named, exit 1, and the same command tries again.
+`--dry-run` shows what it would do.
 
 ## Which roster a command reads
 

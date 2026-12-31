@@ -14,7 +14,7 @@ import (
 
 func (k *rowsKeeper) Room() (spec.MachineRoom, error) { return k, nil }
 
-func (k *rowsKeeper) Sizes() (spec.DatabaseSizes, error) { return k, nil }
+func (k *rowsKeeper) Sizes() (spec.DatabaseSizeReader, error) { return k, nil }
 
 func (*rowsKeeper) DatabaseSchemas(context.Context) ([]spec.HeldSchema, error) {
 	return heldSchemas(), nil

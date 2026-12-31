@@ -62,8 +62,10 @@ If you're looking for something, start here.
                  the only importer of database/sql. One
                  database per fleet, <state>/<fleet>/fleet.duckdb, and the machine's own,
                  <state>/_machine/machine.duckdb (kernel/paths), each opened with its live
-                 tables: a fleet's those keyed by its name, the machine's machine_room,
-                 sends and engine_runs.
+                 tables: a fleet's those keyed by its name, the machine's machine_room
+                 (what its agents hold and, written by the Engine alone as they change, who holds
+                 and waits for each job slot), account_windows (each account's usage and reset per window,
+                 written by the Engine alone as they change), sends and engine_runs.
                  Outside it the database is
                  opened with OpenWriter, its one writer: one goroutine that commits the writes
                  waiting at once in one transaction, a failed write failing alone. fleet.go
@@ -86,6 +88,8 @@ If you're looking for something, start here.
                  caller, read through go-files' fileid
     kernel/agentmarks/ an agent's agent_state row as the fold of what the Engine is told of it,
                  worked out before the row is sent to the database
+    kernel/commitstream/ the commits of each project's database as one stream: skein-database's own,
+                 and the Engine's to its clients (spec.CommitStream)
     kernel/lines/ whole lines from an offset: a torn last line waits, one past the cap is
                  passed over and counted, for the ledger, the spool and the rounds
     view/read/   what fills app/query/shape for status, capacity and the TUI
@@ -164,6 +168,7 @@ same session.
     event/    an event's shape, its kinds and its sending to skein-engine, which keeps it
     inbox/    notes skein delivers to an agent without typing, kept by skein-engine in the
               fleet's inbox table; on disk only the agent's wake file, which its hook watches
+    refused/  the writes skein-database refused, the newest, so that doctor and status name them
     runlog/   the run logs on the default branch: NOW lines and E2E verdicts, read through
               a spec.Git, so it parses and never runs git; Append writes a NOW line through
               spec.Forge's RunLog and PutRunLog, read again and retried on a moved file
@@ -225,7 +230,10 @@ same session.
                  (spec.DatabaseMessage), over a send it is handed; nothing calls it yet. Program
                  is the program itself (cmd/skein-database): its health, an open, the Engine's word on the settings, and Starter.Up,
                  which starts it where none runs, never for an agent, waits where one ends, and
-                 ends one that hangs through adapters/proc's EndDatabase
+                 ends one that hangs through adapters/proc's EndDatabase. Program.EachMove hands
+                 one function every move its stream tells of, and to read all again at each opening
+    database/queries/  each shared question of those databases, by name, with what its answer
+                       covers; reads alone
     database/answer/   the database's side of those messages: it calls the method one names
     adapters/engineclient/   spec.EngineDoor, spec.EngineRows and spec.EngineReads: a client of
                  skein-engine's socket, one request a call (Up, Own, LetGo, Await, the wait
@@ -258,7 +266,8 @@ same session.
     database/process/   skein-database's life: the user's one database lock, its socket through
                  go-socket's listen, an open of each database once for all who ask, a broken one
                  named with its reason, no database closed under an order of upkeep, a
-                 restore that waits for whoever uses its database, closes it, and opens
+                 restore that waits for whoever uses its database, the writes last, so
+                 none waits behind a long question, closes it, and opens
                  the restored one, told on the stream as replaced (replace.go), the
                  upkeep on its schedule over the databases whose settings the connected
                  Engine said are right (spec.DatabaseSettled, keep.go), and its

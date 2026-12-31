@@ -95,6 +95,15 @@ func (s settled) WhileOpen(do func([]spec.HeldDatabase)) {
 	})
 }
 
+// allOpen are the open databases, whatever the Engine said of them.
+type allOpen struct{ all *databases }
+
+// Held is spec.HeldDatabases'.
+func (a allOpen) Held() []spec.HeldDatabase { return a.all.held() }
+
+// WhileOpen is spec.HeldDatabases', as settled's is.
+func (a allOpen) WhileOpen(do func([]spec.HeldDatabase)) { a.all.whileOpen(a.Held, do) }
+
 // held are the open databases, the machine's first and then each fleet's by
 // name.
 func (d *databases) held() []spec.HeldDatabase {

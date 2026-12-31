@@ -23,6 +23,8 @@ const (
 	pickRestart = "\x00restart"
 	pickStop    = "\x00stop"
 	pickLogin   = "\x00login"
+	pickKeep    = "\x00keep"
+	pickRun     = "\x00run "
 )
 
 // restartLine is the command that restarts the Engine.
@@ -44,6 +46,10 @@ func (m *Model) pick(l MacLine) string {
 		return pickStop
 	case l.Login && acts && !m.engine.doing:
 		return pickLogin
+	case l.Keep && acts:
+		return pickKeep
+	case l.Run != nil && acts && m.macRun.page == "":
+		return pickRun + l.Text
 	}
 	return ""
 }
@@ -52,7 +58,7 @@ func (m *Model) pick(l MacLine) string {
 // where it has nothing to choose.
 func (m *Model) pickedOn(p *MacPage) string {
 	first := ""
-	for _, l := range p.Lines {
+	for _, l := range slices.Concat(p.Lines, m.slowLines(p)) {
 		switch at := m.pick(l); {
 		case at == "":
 		case at == m.macPick:
@@ -139,10 +145,58 @@ func (m *Model) pageEnter() string {
 		return names.Last(names.EngineRestart)
 	case m.onPick(pickLogin):
 		return names.Last(m.loginVerb())
+	case m.onPick(pickKeep):
+		return "keep everything"
+	case m.runsOn() != nil:
+		return "delete"
 	case m.macOpensOn() != "":
 		return wordOpen
 	}
 	return ""
+}
+
+// runsOn is the command of the row chosen on the page open, nil where the row
+// chosen runs none or is out of sight.
+func (m *Model) runsOn() []string {
+	p := m.page()
+	if p == nil {
+		return nil
+	}
+	for _, l := range m.slowLines(p) {
+		if l.Run != nil && m.onPick(pickRun+l.Text) {
+			return l.Run
+		}
+	}
+	return nil
+}
+
+// A pageRun is a page's command under way, and how the last one on the page
+// ended.
+type pageRun struct {
+	page, told, on string
+}
+
+// ranMsg is how a page's command ended.
+type ranMsg struct {
+	page string
+	did  Did
+}
+
+// runOnPage runs line for the page open, which is read again once it ends.
+func (m *Model) runOnPage(line []string) tea.Cmd {
+	page, hand, ctx := m.macPage, m.hand, m.ctx
+	m.macRun = pageRun{page: page}
+	return func() tea.Msg { return ranMsg{page: page, did: hand.Run(ctx, line)} }
+}
+
+// ranOnPage takes how a page's command ended, and reads the page again.
+func (m *Model) ranOnPage(msg ranMsg) tea.Cmd {
+	m.macRun = pageRun{told: sentence(msg.did.Says), on: msg.page}
+	delete(m.macSlow, msg.page)
+	if m.screen != ScreenMac || m.macPage != msg.page {
+		return nil
+	}
+	return m.readSlow()
 }
 
 // restartEngine restarts the Engine. It asks nothing: it comes back by itself,

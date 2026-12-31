@@ -22,6 +22,9 @@ import (
 // cmd/skein wires it; nil asks no engine.
 var EngineDoor func(state string) spec.EngineDoor //nolint:gochecknoglobals // the binary's wiring, as Service
 
+// ownRound is what up and start do where the Engine's answer is unread.
+const ownRound = "nothing is applied"
+
 // upsFleet is up's fleet, opened as openFleetOn opens it. A person's up
 // finds the Engine up (wakeEngine).
 func upsFleet(ctx context.Context, o PlanOptions) (*crew, int) {
@@ -46,7 +49,7 @@ func startsFleet(ctx context.Context, o StartOptions) (*crew, int) {
 // ready, where it is down and could not be started, or unread at an apply
 // (R4): applied beside a worker mid round, it would start an agent twice.
 func woken(ctx context.Context, fl *crew) (*crew, int) {
-	door, unread, down := wakeEngine(ctx, fl.Dirs, fl.Roster.Project, ownRound)
+	door, unread, down := wakeEngine(ctx, fl.Dirs, fl.Roster.Project)
 	if unread && !con.DryRun() {
 		down = errors.New("the Engine's answer could not be read, and an apply goes only through it")
 	}
@@ -75,9 +78,9 @@ func doorFor(ctx context.Context, d paths.Dirs, project, agent string) spec.Engi
 
 // wakeEngine is the Engine's client once it answers: where it does not, it
 // is started (bringUp), which a dry run says it would do. down is why it is
-// not up, a refusal's words; an answer not read is said with otherwise,
-// what the command does then, and is unread. nil where it does not answer.
-func wakeEngine(ctx context.Context, d paths.Dirs, project, otherwise string) (_ spec.EngineDoor, unread bool, down error) {
+// not up, a refusal's words; an answer not read is said, with what the command
+// does then (ownRound), and is unread. nil where it does not answer.
+func wakeEngine(ctx context.Context, d paths.Dirs, project string) (_ spec.EngineDoor, unread bool, down error) {
 	door := personsDoor(ctx, d, project)
 	if door == nil {
 		return nil, false, nil
@@ -87,7 +90,7 @@ func wakeEngine(ctx context.Context, d paths.Dirs, project, otherwise string) (_
 	case err == nil:
 		return door, false, nil
 	case !errors.Is(err, spec.ErrEngineDown):
-		con.Info("%s", con.Attn("the Engine could not be read, so "+otherwise+": "+err.Error()))
+		con.Info("%s", con.Attn("the Engine could not be read, so "+ownRound+": "+err.Error()))
 		return nil, true, nil
 	case con.DryRun():
 		if label := loadedUnit(ctx); label != "" {

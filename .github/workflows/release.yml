@@ -5,11 +5,11 @@
 # main, with .changes/<version>.md the latest notes; a test tag is vX.Y.Z-ci-test, published as a
 # draft); verdict refuses a tag whose
 # tree no green drain proved (test.yml's proved-tree-<tree>, through validate-sha and tree-proof);
-# engine builds skein-engine and skein-database, with cgo for DuckDB's library, on each system's own runner, twice,
-# once for build and once for rebuild; build and rebuild each have GoReleaser build skein, join
-# that pass's two for each target, and make the four archives, four Linux packages and checksums.txt;
+# engine builds skein-database, with cgo for DuckDB's library, on each system's own runner, twice,
+# once for build and once for rebuild; build and rebuild each have GoReleaser build skein and skein-engine,
+# join that pass's skein-database for each target, and make the four archives, four Linux packages and checksums.txt;
 # build holds them to it, runs the Linux archive's binary and holds every archive and package to
-# carrying both; install unpacks the archive for its runner, on Linux and on macOS, into a
+# carrying skein-engine and skein-database; install unpacks the archive for its runner, on Linux and on macOS, into a
 # home of its own and runs it; os is skipped, since this call names no system for it: go test on
 # macOS, arm and Intel, is the nightly's, which holds no release; and check holds the two builds to the
 # same bytes and hands back the assets and the version's notes as one artifact; publish, the call's
@@ -17,8 +17,10 @@
 # with those notes (a draft for a test tag, a pre-release for a candidate) and reads it back. What
 # each job does and every setting: birdtable/ci docs/go-release.md.
 #
-# This file has one job, the call, with no steps of its own. Its token reads, but contents: write on
-# the call alone, which go-release.yml gives its publish job and no other.
+# This file has one job, the call, with no steps of its own. Its token reads, but on the
+# call alone contents: write, which go-release.yml gives its publish job and no other, and
+# id-token: write and attestations: write, which its signing job takes once it has one: a called
+# workflow gets no more than its caller grants, so they are here before it.
 #
 # Its only credential is its own GITHUB_TOKEN (R6: skein holds none): every module and tool it
 # fetches is public. birdtable/ci is called at main, so its fixes reach the next run; an outside
@@ -56,6 +58,8 @@ jobs:
   release:
     permissions:
       contents: write
+      id-token: write
+      attestations: write
       actions: read
     uses: birdtable/ci/.github/workflows/go-release.yml@main
     with:
@@ -66,9 +70,9 @@ jobs:
       engine-targets: >-
         [{"target": "linux_amd64", "os": "ubuntu-latest"}, {"target": "linux_arm64", "os": "ubuntu-24.04-arm"},
         {"target": "darwin_amd64", "os": "macos-15"}, {"target": "darwin_arm64", "os": "macos-15"}]
-      # The image both Linux engines are linked in, Ubuntu 24.04's. Its libc.a reaches the program's
+      # The image both Linux skein-databases are linked in, Ubuntu 24.04's. Its libc.a reaches the program's
       # table of addresses (the GOT) at any size. On arm64 the libc.a of go-release's own default,
-      # Ubuntu 22.04, reaches only the first 4,096 entries, fewer than DuckDB needs, and v0.5.1's engine
+      # Ubuntu 22.04, reaches only the first 4,096 entries, fewer than DuckDB needs, and v0.5.1's
       # did not link there. long-runs.yml's dry run names the same image.
       engine-image: buildpack-deps:noble@sha256:a0d10ee2f90330d0edd3cd4031828cae6c68b40b1b735b015e99481dcf91a2bb
       engine-command: go tool -modfile=tools/task.mod task release-engine TARGET="$TARGET"

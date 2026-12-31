@@ -9,43 +9,45 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/birdtable/skein/internal/database/answer"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// ErrNotWriter is a Grant refused: the process may not write, and asking
-// again changes nothing. Any other error of a Grant is one to ask again.
-var ErrNotWriter = errors.New("this process may not write to skein's databases")
-
 // A Grant is nil where the process pid may write to the database name, open
-// as db.
+// as db, and spec.ErrNotWriter where it may not. Any other error is one to
+// ask again.
 type Grant func(ctx context.Context, name string, db any, pid int) error
 
 type peerKey struct{}
 
-// WithPeer is ctx for a connection whose other end the system named as the
-// process pid.
+// WithPeer is ctx for a connection on a system that names the process at its
+// other end: pid, or 0 where it gave none.
 func WithPeer(ctx context.Context, pid int) context.Context {
 	return context.WithValue(ctx, peerKey{}, pid)
 }
 
-// writerOf is the process that asks: the one the system named, else the one
-// the request says it is, taken on its word until go-socket names the peer
-// outside Linux.
-func writerOf(r *http.Request) (int, error) {
+// WriterOf is the process that asks: the one the system named, and on a system
+// that names none the one the request says it is, taken on its word.
+func WriterOf(r *http.Request) (int, error) {
 	if pid, ok := r.Context().Value(peerKey{}).(int); ok {
+		if pid <= 0 {
+			return 0, fmt.Errorf("%w: the system names no process for this connection", spec.ErrNotWriter)
+		}
 		return pid, nil
 	}
 	pid, err := strconv.Atoi(r.Header.Get(spec.DatabaseWriterHeader))
 	if err != nil || pid <= 0 {
-		return 0, fmt.Errorf("%w: the message does not say which process sends it", ErrNotWriter)
+		return 0, fmt.Errorf("%w: the message does not say which process sends it", spec.ErrNotWriter)
 	}
 	return pid, nil
 }
 
 // Writes stores one message of the database its path names, from a process
 // grant lets write, and answers once it is committed. A message that names
-// no run and number is refused: sent twice, it would be stored twice.
+// no run and number is refused: sent twice, it would be stored twice. So is
+// one that does not name the copy of the database that is open: it may have
+// been stored in the one a restore replaced. No restore begins until the
+// message is answered. One not over in its time is not refused: it is to be
+// sent again, which stores it once.
 func Writes(open Open, grant Grant) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var m spec.DatabaseMessage
@@ -64,7 +66,19 @@ func Writes(open Open, grant Grant) http.Handler {
 		if db, ok := granted(w, r, r.PathValue(spec.DatabaseAskName), open, grant); ok {
 			ctx, cancel := context.WithTimeout(r.Context(), questionWait)
 			defer cancel()
-			say(w, http.StatusOK, answer.Message(ctx, db, m))
+			if name := copyName(db); m.Copy != name {
+				say(w, http.StatusOK, spec.DatabaseAnswer{Copy: name, Refused: spec.RefusalOf(fmt.Errorf("%s: %w", m.Name, spec.ErrDatabaseReplaced))})
+				return
+			}
+			a := message(ctx, db, m)
+			// One out of time may still wait its turn, and be stored yet: to
+			// refuse it would have its sender drop it.
+			if a.Refused != nil && ctx.Err() != nil {
+				say(w, http.StatusServiceUnavailable, spec.DatabaseProgramRefusal{
+					Error: fmt.Sprintf("%s was not over in time and may be stored yet, so send it again: %v", m.Name, ctx.Err())})
+				return
+			}
+			say(w, http.StatusOK, a)
 		}
 	})
 }
@@ -88,9 +102,9 @@ func Settled(open Open, grant Grant, tell func(databases []string)) http.Handler
 // granted is the database name, open, where grant lets the process that asks
 // write to it; where not, it has answered why.
 func granted(w http.ResponseWriter, r *http.Request, name string, open Open, grant Grant) (any, bool) {
-	pid, err := writerOf(r)
+	pid, err := WriterOf(r)
 	if err != nil {
-		refused(w, err.Error())
+		say(w, http.StatusOK, spec.DatabaseAnswer{Refused: spec.RefusalOf(err)})
 		return nil, false
 	}
 	db, ok := open(w, r, name)
@@ -99,8 +113,8 @@ func granted(w http.ResponseWriter, r *http.Request, name string, open Open, gra
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), questionWait)
 	defer cancel()
-	if err := grant(ctx, name, db, pid); errors.Is(err, ErrNotWriter) {
-		refused(w, err.Error())
+	if err := grant(ctx, name, db, pid); errors.Is(err, spec.ErrNotWriter) {
+		say(w, http.StatusOK, spec.DatabaseAnswer{Refused: spec.RefusalOf(err)})
 		return nil, false
 	} else if err != nil {
 		say(w, http.StatusServiceUnavailable, spec.DatabaseProgramRefusal{Error: err.Error()})

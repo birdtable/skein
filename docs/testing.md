@@ -121,9 +121,11 @@ checks.
 What a quiet fleet costs while nothing happens in it: CPU at rest, wake-ups, processes per tool
 call, rows an hour and memory. Each figure's limit and the design's target are in
 `internal/tooling/perf/silent.json`. The hosted budget run (`ci:budget` on a pull request, or
-`gh workflow run budget-run.yml`) measures them on a real Engine over ten minutes, prints the table
+`gh workflow run budget-run.yml`) measures them on a real Engine and its skein-database over ten minutes, a row for each process, prints the table
 in the job summary and fails on a figure over its limit. A figure with no limit is printed and not
-held; a table with no limit of its own is held to `*`, no row at all. The limits are the hosted
+held; a table with no limit of its own is held to `*`, no row at all. `agent_shown`, what a screen
+shows of each agent, is written over in place and gains no row by it, so its figure is the values
+written since the window began, by the time each one holds: none in a quiet fleet. The limits are the hosted
 Linux runner's numbers: a run on another system prints beside them and says nothing of a red.
 
 Each side runs on a runner of its own, and GitHub hands out more than one kind of CPU. The table
@@ -135,7 +137,7 @@ held`, naming the CPU, and the run is not red for it: add the model once a run o
 CPU that could not be read is red. Wake-ups are a count, which moves less with the machine, and like
 every other figure they have one limit on any CPU.
 
-The same run then builds a regression into skein-engine
+The same run then builds a regression into skein-engine and skein-database
 (`internal/tooling/acceptance/testdata/silentplant.go.txt`, by `go build -overlay`) and fails where
 a limit lets it through. A limit raised past what the plant adds is red there. A change smaller than
 the room between a figure and its limit passes: one more wake-up a second does, on an Engine that
@@ -212,7 +214,8 @@ cache holds a package nothing changed.
 
 ## Tests on Windows
 
-No push, pull request or release runs a test on Windows. `windows-tests.yml` does, by hand
+One test runs on Windows in every drain: `ci-update`, there the programs' replacement while skein-database runs
+([releasing.md](./releasing.md)). No other push, pull request or release runs a test there. `windows-tests.yml` does, by hand
 (`gh workflow run windows-tests.yml`), on a hosted runner: `task windows-tests` runs each package
 `gate/windows.txt` lists, under the seconds its row gives it. The run is red on a failed test, on a
 skipped one, and on a package none of whose tests passed, so a test that skips because the runner lacks a

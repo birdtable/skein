@@ -103,53 +103,8 @@ func TestAnEndingEngineLeavesACloseThatDoesNotReturn(t *testing.T) {
 	}
 }
 
-// unclosing is a fleet database whose Close says it has not returned.
-type unclosing struct{ FleetDatabase }
-
-func (unclosing) Close() error { return spec.ErrNotClosed }
-
-// restorer counts the restores asked of it.
-type restorer struct {
-	Upkeep
-	n *int
-}
-
-func (r restorer) Restore(context.Context, string, string) (string, error) { *r.n++; return "", nil }
-
-// A restore of a database whose close has not returned fails and says so: the
-// file is not replaced or opened again, and the fleet stays owned.
-func TestARestoreLeavesADatabaseWhoseCloseHasNotReturned(t *testing.T) {
-	t.Parallel()
-	var restores int
-	f := NewFleets(time.Now)
-	f.owned["acme"] = spec.EngineFleet{Name: "acme"}
-	f.dbs["acme"] = unclosing{}
-	f.upkeep = restorer{n: &restores}
-	f.open = func(string) (FleetDatabase, error) {
-		t.Error("it opened the database again")
-		return nil, spec.ErrNotClosed
-	}
-	if _, err := f.Restore(t.Context(), "acme", "backup"); !errors.Is(err, spec.ErrNotClosed) {
-		t.Errorf("the restore: %v, want %v", err, spec.ErrNotClosed)
-	}
-	if _, ok := f.owned["acme"]; !ok || restores != 0 {
-		t.Errorf("owned %v, restores %d: want still owned and none", ok, restores)
-	}
-}
-
-// restoring is an Upkeep that restores: a restore closes the fleet's
-// database under the fleets' lock.
-type restoring struct{ Upkeep }
-
-func (restoring) Sweep(context.Context, spec.HeldDatabases)     {}
-func (restoring) Measure(context.Context, spec.HeldDatabases)   {}
-func (restoring) Scheduled(context.Context, spec.HeldDatabases) {}
-func (restoring) Tidying() bool                                 { return false }
-
-func (restoring) Restore(context.Context, string, string) (string, error) { return "", nil }
-
-// An Engine told to stop while a close holds the fleets' lock ends all the
-// same: its stop waits for that lock before it reaches its own closes.
+// An Engine told to stop while a let-go's close holds the fleets' databases
+// ends all the same: its stop waits for them before it reaches its own closes.
 //
 // What it costs when this fails: skein engine stop gives up, and the Engine
 // stays until the database's own bound, or for good.
@@ -163,7 +118,7 @@ func TestAnEngineStoppedWhileACloseHoldsItsFleetsStillEnds(t *testing.T) {
 	abandoned := make(chan []string, 2) // what the databases had done by then: the process ends there
 	folder := filepath.Join(testkit.ShortDir(t), door.Folder)
 	go func() {
-		done <- Run(ctx, Config{Folder: folder, Databases: dbs, Upkeep: restoring{}, CloseLimit: 2 * time.Second, // half of it is the other databases', which a loaded machine needs
+		done <- Run(ctx, Config{Folder: folder, Databases: dbs, CloseLimit: 2 * time.Second, // half of it is the other databases', which a loaded machine needs
 			Abandon:   func(bool) { abandoned <- dbs.said() },
 			Listening: func(addr string) { heard <- addr }})
 	}()
@@ -187,8 +142,8 @@ func TestAnEngineStoppedWhileACloseHoldsItsFleetsStillEnds(t *testing.T) {
 	asked := make(chan struct{})
 	go func() { // answers only once the close returns, if at all
 		defer close(asked)
-		body := fmt.Sprintf(`{"contract":%d,"name":"acme","backup":%q}`, spec.DoorVersion, file)
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://engine"+spec.EngineRestorePath, strings.NewReader(body))
+		body := fmt.Sprintf(`{"contract":%d,"name":"acme"}`, spec.DoorVersion)
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://engine"+spec.EngineLetGoPath, strings.NewReader(body))
 		if err != nil {
 			t.Error(err)
 			return
@@ -203,7 +158,7 @@ func TestAnEngineStoppedWhileACloseHoldsItsFleetsStillEnds(t *testing.T) {
 	select {
 	case <-dbs.closing:
 	case <-time.After(10 * time.Second):
-		t.Fatal("the restore did not close acme's database within 10 s")
+		t.Fatal("the let-go did not close acme's database within 10 s")
 	}
 	cancel()
 	select {
@@ -242,7 +197,7 @@ func (s stuckOne) Fleet(ctx context.Context, name string) (FleetDatabase, error)
 // Engine ends, for one that could not close.
 func TestOneStuckCloseKeepsNoOtherDatabaseOpen(t *testing.T) {
 	t.Parallel()
-	for name, how := range map[string]string{"closing": "", "while the databases are held": "held", "under a restore": "restore"} {
+	for name, how := range map[string]string{"closing": "", "while the databases are held": "held", "under a let-go": "let-go"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			dbs := stuckOne{stuck{opened: &opened{}, let: make(chan struct{}), closing: make(chan struct{}, 1)}}
@@ -264,12 +219,12 @@ func TestOneStuckCloseKeepsNoOtherDatabaseOpen(t *testing.T) {
 			switch how {
 			case "held":
 				f.copying.RLock()
-			case "restore":
-				f.owned["acme"], f.upkeep = spec.EngineFleet{Name: "acme"}, restoring{}
+			case "let-go":
+				f.owned["acme"] = spec.EngineFleet{Name: "acme"}
 				done := make(chan struct{})
 				go func() {
 					defer close(done)
-					_, _ = f.Restore(context.Background(), "acme", "backup")
+					_, _ = f.LetGo("acme")
 				}()
 				t.Cleanup(func() { let(); <-done })
 				<-dbs.closing

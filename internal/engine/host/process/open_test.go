@@ -11,34 +11,27 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// wiredDB is a fleet's database whose writer can be told to announce its
-// commits and its long holds, and whose Close says it began, and sends on
-// began where began is set, then waits for hold to close, where hold is set.
+// wiredDB is a fleet's database that says each write it confirmed, and whose
+// Close says it began, and sends on began where began is set, then waits for
+// hold to close, where hold is set.
 type wiredDB struct {
 	fleetDB
 	mu        sync.Mutex
-	announced bool
-	slowTold  bool
+	confirmed func(string)
 	hold      chan struct{}
 	began     chan struct{}
 }
 
-func (w *wiredDB) Announce(tell func([]spec.Moved)) {
+func (w *wiredDB) Confirmed(tell func(string)) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	w.announced = tell != nil
-}
-
-func (w *wiredDB) TellSlow(tell func(string, time.Duration)) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	w.slowTold = tell != nil
+	w.confirmed = tell
 }
 
 func (w *wiredDB) wired() bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return w.announced && w.slowTold
+	return w.confirmed != nil
 }
 
 func (w *wiredDB) Close() error {
@@ -59,7 +52,6 @@ func wiredFleets(t *testing.T, dbs *opened, hold, began chan struct{}) (*Fleets,
 	var mu sync.Mutex
 	var made []*wiredDB
 	f := NewFleets(time.Now)
-	f.say = func(string, ...any) {}
 	f.open = func(name string) (FleetDatabase, error) {
 		db, err := dbs.Fleet(t.Context(), name)
 		if err != nil {
@@ -76,12 +68,12 @@ func wiredFleets(t *testing.T, dbs *opened, hold, began chan struct{}) (*Fleets,
 }
 
 // Test: an owned fleet whose database was closed is
-// opened again at its next call, wired as an owned fleet's is, so its
-// commits reach the stream again; a restore's reopen is wired the same way.
+// opened again at its next call, wired as an owned fleet's is, so its writes
+// drop what the engine holds of it again.
 //
 // What it costs when this fails: a fleet the engine closed for idleness
-// refuses every row until the engine restarts, or its commits stop reaching
-// the page.
+// refuses every row until the engine restarts, or a decision is made on the
+// binding a write of the engine's own has just moved.
 func TestAClosedFleetsDatabaseOpensAgainWiredAtItsNextCall(t *testing.T) {
 	t.Parallel()
 	dbs := &opened{}
@@ -94,9 +86,6 @@ func TestAClosedFleetsDatabaseOpensAgainWiredAtItsNextCall(t *testing.T) {
 	f.mu.Unlock()
 	if err != nil {
 		t.Fatal(err)
-	}
-	if made()[0].wired() {
-		t.Error("the closed database is still wired")
 	}
 	rows, err := f.Rows(context.Background(), "acme")
 	if err != nil {

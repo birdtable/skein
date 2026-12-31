@@ -144,7 +144,7 @@ func TestTheReleaseChecksItsArchivesBeforeItPublishes(t *testing.T) {
 	if want := "    - env SKEIN_GATE_DIR=gate-goreleaser go tool -modfile=tools/task.mod task run IDS=licences\n"; !strings.Contains(g, want) {
 		t.Errorf(".goreleaser.yaml lacks %q", want)
 	}
-	if files, want := archiveFiles([]byte(g)), []string{"README.md", "CHANGELOG.md", "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES", ".tools/engine/{{ .Os }}_{{ .Arch }}/skein-engine*", ".tools/engine/{{ .Os }}_{{ .Arch }}/skein-database*"}; !slices.Equal(files, want) {
+	if files, want := archiveFiles([]byte(g)), []string{"README.md", "CHANGELOG.md", "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES", ".tools/engine/{{ .Os }}_{{ .Arch }}/skein-database*"}; !slices.Equal(files, want) {
 		t.Errorf(".goreleaser.yaml's archives carry %v, want %v", files, want)
 	}
 	wf := readRepoFile(t, ".github/workflows/release.yml")
@@ -174,8 +174,8 @@ func TestTheReleaseChecksItsArchivesBeforeItPublishes(t *testing.T) {
 			t.Errorf("the call does not stage *.%s: assets are %v", ext, assets)
 		}
 	}
-	// GoReleaser joins the engine jobs' skein-engine and skein-database into the archives and packages, and the check
-	// holds each one to carrying it before anything is staged
+	// GoReleaser builds skein-engine and joins the engine jobs' skein-database into the archives and packages, and
+	// the check holds each one to carrying both before anything is staged
 	if lines := strings.Split(check, "\n"); lines[len(lines)-1] != "go tool -modfile=tools/task.mod task release-carries" {
 		t.Error("the call's check-command does not hold every archive and package to carrying skein-engine and skein-database (task release-carries)")
 	}
@@ -262,9 +262,9 @@ func TestTheLicencesAreReadOnEveryTargetTheReleaseBuilds(t *testing.T) {
 	noticed := func(mod string) bool {
 		return slices.ContainsFunc(heads, func(h []string) bool { return h[1] == mod || strings.HasPrefix(h[1], mod+"/") })
 	}
-	// skein is built without cgo, skein-engine and skein-database with it (task release-engine), so each is read
-	// as it is built: with cgo, the files that link DuckDB's library are read once a program reaches them
-	programs := map[string]string{"./cmd/skein": "CGO_ENABLED=0", "./cmd/skein-engine": "CGO_ENABLED=1", "./cmd/skein-database": "CGO_ENABLED=1"}
+	// skein and skein-engine are built without cgo and skein-database with it (task release-engine), so each is read
+	// as it is built: with cgo, the files that link DuckDB's library are read
+	programs := map[string]string{"./cmd/skein": "CGO_ENABLED=0", "./cmd/skein-engine": "CGO_ENABLED=0", "./cmd/skein-database": "CGO_ENABLED=1"}
 	for _, target := range want {
 		goos, arch, _ := strings.Cut(target, "/")
 		for _, prog := range slices.Sorted(maps.Keys(programs)) {
@@ -375,12 +375,14 @@ func permissionGrants(lines []string, indent int) map[string]string {
 }
 
 // release.yml's token is contents: read and actions: read, and its one job, the call of
-// go-release.yml, adds contents: write (it publishes the release) and actions: read (it reads the
-// runs it proves the tag by) and nothing else: no id-token, packages or other write.
+// go-release.yml, adds contents: write (it publishes the release), id-token: write and
+// attestations: write (its signing job's, one never without the other) and actions: read (it reads
+// the runs it proves the tag by) and nothing else: no packages or other write. The nightly's dry
+// run grants the same, or the same workflow would not start there.
 //
 // What it costs when this fails: the call that can write releases also writes what it was never
 // meant to, and the shared workflow's own permission rule is the only thing that stops it.
-func TestTheReleaseCallHoldsContentsWriteAndActionsReadAlone(t *testing.T) {
+func TestTheReleaseCallHoldsItsPublishAndSigningGrantsAlone(t *testing.T) {
 	t.Parallel()
 	wf := readRepoFile(t, ".github/workflows/release.yml")
 	lines := strings.Split(wf, "\n")
@@ -391,10 +393,14 @@ func TestTheReleaseCallHoldsContentsWriteAndActionsReadAlone(t *testing.T) {
 	if len(jobs) != 1 {
 		t.Fatalf("release.yml has %d jobs, want the one call", len(jobs))
 	}
+	want := map[string]string{"contents": "write", "id-token": "write", "attestations": "write", "actions": "read"}
 	for name, job := range jobs {
-		if got, want := permissionGrants(job, 4), map[string]string{"contents": "write", "actions": "read"}; !maps.Equal(got, want) {
+		if got := permissionGrants(job, 4); !maps.Equal(got, want) {
 			t.Errorf("release.yml's job %s holds %v, want %v", name, got, want)
 		}
+	}
+	if got := permissionGrants(ciJobs(readRepoFile(t, ".github/workflows/long-runs.yml"))["release-dry-run"], 4); !maps.Equal(got, want) {
+		t.Errorf("long-runs.yml's release-dry-run holds %v, want release.yml's %v", got, want)
 	}
 	// the reader sees an added grant and a missing block, so a pass above is not a blind one
 	extra := []string{"    permissions:", "      contents: write", "      actions: read", "      id-token: write", "    uses: x"}

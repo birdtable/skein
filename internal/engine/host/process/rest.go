@@ -160,7 +160,7 @@ func callsNeed(asked func() (string, time.Time)) reasonToStay {
 // and a skein job on this machine, whose end the engine records.
 func (f *Fleets) jobsNeed(c Config) reasonToStay {
 	return func(context.Context) (string, error) {
-		if f.tidies(c) { // first: a sweep holds copying too
+		if f.tidying.Load() { // first: a sweep holds copying too
 			return "it tidies its data", nil
 		}
 		if !f.copying.TryLock() {

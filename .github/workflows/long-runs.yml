@@ -5,7 +5,7 @@
 # shuffled order (count 3), which finds a test that passes only after another; and skein's own checks
 # as tasks of the Taskfile: the store's writer for five minutes, the licences, the secrets in every
 # commit. Beside the call, a
-# dry run of the release build, built twice and compared, skein-engine and skein-database on each system's own runner
+# dry run of the release build, built twice and compared, skein-database on each system's own runner
 # (birdtable/ci's go-release.yml, on main's head alone). Nothing waits
 # for it: on a night's run, report writes on one standing issue (birdtable/ci's nightly-report): a red
 # night opens it, a green one closes it, and the comment links the run.
@@ -64,6 +64,8 @@ jobs:
       race-file: gate/race.txt
       os-pr: '["ubuntu-latest"]'
       os-extra: '["macos-latest", "macos-26-intel"]'
+      # The Intel legs run one night a week, and each caller has a day of its own.
+      intel-day: tuesday
       race: linux
       fuzztime: 1m
       only-if-moved: false
@@ -119,8 +121,6 @@ jobs:
       allowed-skips: >-
         [{"package":"github.com/birdtable/skein/cmd/internal/wire","test":"TestARealLoginServiceRunsRestartsAndStopsTheEngine","system":"darwin","why":"it runs a unit under the account's own login service, so it runs only in the flake-hunt workflow"},
         {"package":"github.com/birdtable/skein/cmd/internal/wire","test":"TestARealLoginServiceRunsRestartsAndStopsTheEngine","system":"linux","why":"it runs a unit under the account's own login service, so it runs only in the flake-hunt workflow"},
-        {"package":"github.com/birdtable/skein/internal/tooling/acceptance","test":"TestAnUpdateFromTheReleaseBeforeKeepsTheFleet","system":"darwin","why":"it fetches and builds the release before, so it runs only in the flake-hunt workflow"},
-        {"package":"github.com/birdtable/skein/internal/tooling/acceptance","test":"TestAnUpdateFromTheReleaseBeforeKeepsTheFleet","system":"linux","why":"it fetches and builds the release before, so it runs only in the flake-hunt workflow"},
         {"package":"github.com/birdtable/skein/internal/adapters/launcher/claudebg","test":"TestContract/close","system":"darwin","why":"the claude launcher is a stub: its Runner refuses every start, so it hosts no session for this row to read"},
         {"package":"github.com/birdtable/skein/internal/adapters/launcher/claudebg","test":"TestContract/close","system":"linux","why":"the claude launcher is a stub: its Runner refuses every start, so it hosts no session for this row to read"},
         {"package":"github.com/birdtable/skein/internal/adapters/launcher/claudebg","test":"TestContract/list","system":"darwin","why":"the claude launcher is a stub: its Runner refuses every start, so it hosts no session for this row to read"},
@@ -208,19 +208,22 @@ jobs:
         [{"task": "ci-store-long-run"}, {"task": "ci-licences"}, {"task": "ci-secrets-history"}]
 
   # The release's build as a snapshot, with no tag, publishing nothing: birdtable/ci's go-release.yml
-  # with dry-run (docs/go-release.md, A dry run), on main's head and main's alone. skein-engine and skein-database are
+  # with dry-run (docs/go-release.md, A dry run), on main's head and main's alone. skein-database is
   # built on each system's own runner (task release-engine), twice; then GoReleaser for each pass,
-  # skein built and that pass's programs joined into the four archives and four packages, each held
-  # to checksums.txt and to carrying both (task release-carries); then the two passes'
+  # skein and skein-engine built and that pass's skein-database joined into the four archives and four packages, each
+  # held to checksums.txt and to carrying both of the last (task release-carries); then the two passes'
   # checksums.txt held to each other. The settings are release.yml's, but for the tag, the install
   # and the macOS tests, which a dry run does not ask for.
   release-dry-run:
     if: ${{ ((github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private)) && github.ref == 'refs/heads/main' }}
-    # The job holds contents: write only because go-release's publish job asks for it, and a called
-    # workflow may not hold more than its caller. A dry run cannot use it: publish is false, and the
-    # call refuses a dry run with a tag, off main or on a tag's ref.
+    # The job holds contents: write only because go-release's publish job asks for it, and id-token
+    # and attestations: write for the signing job it is to have: a called workflow may not hold more
+    # than its caller. A dry run publishes nothing: publish is false, and the call refuses a dry run
+    # with a tag, off main or on a tag's ref.
     permissions:
       contents: write
+      id-token: write
+      attestations: write
       actions: read
     uses: birdtable/ci/.github/workflows/go-release.yml@main
     with:

@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/go-socket/listen"
 
 	"github.com/birdtable/skein/internal/database/socket"
+	"github.com/birdtable/skein/internal/kernel/commitstream"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -39,6 +40,7 @@ type Config struct {
 	Sockets   string // the folder its socket goes in
 	Start     string // when this process started, as the process table says it
 	Build     string // its build, for its health
+	Program   string // the file it runs from, for its health
 	Databases Opener
 	Machine   string // the machine's name, as a ledger line says it
 	// Installed is whether process pid runs the installed skein-engine; with
@@ -47,10 +49,13 @@ type Config struct {
 	// Upkeep does the upkeep ordered of it; nil, every order is refused.
 	Upkeep Upkeep
 	// Keep does the upkeep on a schedule; nil, there is none.
-	Keep    Keep
-	Waiting func() (int, error) // how many files of events wait to be taken in
-	Rest    time.Duration       // how long it stays after its last connection, spec.DatabaseRest where 0
-	Step    func(step string)   // told each step of the start, once it is done
+	Keep Keep
+	// Footprints reads what each database in held takes; nil, it is refused.
+	Footprints func(ctx context.Context, held spec.HeldDatabases) []spec.EngineDatabase
+	Waiting    func() (int, error) // how many files of events wait to be taken in
+	Rest       time.Duration       // how long it stays after its last connection, spec.DatabaseRest where 0
+	IdleClose  time.Duration       // how long a fleet's database stays open unused, idleClose where 0
+	Step       func(step string)   // told each step of the start, once it is done
 	// Say takes a line for the program's log; nil says nothing.
 	Say func(format string, a ...any)
 }
@@ -117,13 +122,14 @@ func (c Config) serve(ctx context.Context, h *held, l *listen.Listener) error {
 	opens, stop := context.WithCancel(ctx)
 	defer stop()
 	var all *databases
-	stream := socket.NewStream(spec.DatabaseProgram, func() []string { return all.projects() })
+	stream := commitstream.New(spec.DatabaseProgram, func() []string { return all.projects() })
 	all = newDatabases(opens, c.Databases, idle.Hold, stream.Moved)
 	go func() { <-opens.Done(); stream.Stop() }() // a follower's stream ends as it stops, never holding it open
 	if err := h.at(StepServing); err != nil {
 		return err
 	}
 	c.told(StepServing)
+	c.closingIdle(opens, all)
 	keep := sync.OnceFunc(func() { c.keeping(opens, all, eng) })
 	err := listen.Serve(ctx, []*listen.Listener{l}, listen.Same(eng.says(c.Waiting, c.answers(all, stream, eng, keep))),
 		listen.Options{Idle: idle, Grace: grace, ReadHeaderTimeout: headerWait, KeepAlive: quietConnection, ConnContext: peerContext})
@@ -143,7 +149,7 @@ func (c Config) answers(all *databases, stream spec.EngineStream, eng *engine, k
 	since := time.Now().UTC()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+spec.DatabaseHealthPath, func(w http.ResponseWriter, _ *http.Request) {
-		out := spec.DatabaseHealth{PID: os.Getpid(), Build: c.Build, Since: since, Broken: all.broken()}
+		out := spec.DatabaseHealth{PID: os.Getpid(), Build: c.Build, Program: c.Program, Since: since, Broken: all.broken()}
 		if away := eng.awaySince(); !away.IsZero() {
 			out.EngineAwaySince = &away
 		}
@@ -152,16 +158,6 @@ func (c Config) answers(all *databases, stream spec.EngineStream, eng *engine, k
 			out.Waiting, out.WaitingUnread = 0, err.Error()
 		}
 		answer(w, http.StatusOK, out)
-	})
-	mux.HandleFunc("POST "+spec.DatabaseOpenPath, func(w http.ResponseWriter, r *http.Request) {
-		var ask spec.DatabaseOpen
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxAsk)).Decode(&ask); err != nil {
-			refuse(w, http.StatusBadRequest, fmt.Errorf("this ask can't be read: %w", err))
-			return
-		}
-		if _, ok := opened(all, w, r, ask.Database); ok {
-			answer(w, http.StatusOK, ask)
-		}
 	})
 	open := func(w http.ResponseWriter, r *http.Request, name string) (any, bool) { return opened(all, w, r, name) }
 	installed := c.Installed
@@ -179,6 +175,9 @@ func (c Config) answers(all *databases, stream spec.EngineStream, eng *engine, k
 			eng.unsettle()
 		}
 	}
+	mux.HandleFunc("POST "+spec.DatabaseOpenPath, opens(all, writers))
+	mux.Handle("POST "+spec.DatabaseQuestionPath, socket.Questions(c.asked(all)))
+	mux.HandleFunc("GET "+spec.DatabaseFootprintsPath, c.footprints(all))
 	mux.Handle("GET "+spec.DatabaseStreamPath, socket.Streams(stream))
 	mux.Handle("POST "+spec.DatabaseAskPath+"{"+spec.DatabaseAskName+"}", socket.Asks(open))
 	grant := func(ctx context.Context, name string, db any, pid int) error {
@@ -188,14 +187,46 @@ func (c Config) answers(all *databases, stream spec.EngineStream, eng *engine, k
 		}
 		return err
 	}
-	mux.Handle("POST "+spec.DatabaseWritePath+"{"+spec.DatabaseAskName+"}", socket.Writes(open, grant))
-	mux.Handle("POST "+spec.DatabaseSettledPath, socket.Settled(open, grant, func(names []string) {
+	mux.Handle("POST "+spec.DatabaseWritePath+"{"+spec.DatabaseAskName+"}", toWrite(socket.Writes(open, grant)))
+	mux.Handle("POST "+spec.DatabaseSettledPath, toWrite(socket.Settled(open, grant, func(names []string) {
 		if eng.settle(names) {
 			keep()
 		}
-	}))
+	})))
 	mux.Handle("POST "+spec.DatabaseUpkeepPath+"{"+spec.DatabaseAskName+"}", socket.Orders(c.orders(all)))
 	return letGo(mux)
+}
+
+// opens answers a DatabaseOpen once its database is open. One to be made is
+// made for the writer alone.
+func opens(all *databases, writers *grants) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var ask spec.DatabaseOpen
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxAsk)).Decode(&ask); err != nil {
+			refuse(w, http.StatusBadRequest, fmt.Errorf("this ask can't be read: %w", err))
+			return
+		}
+		if ask.Make && named(ask.Database) == nil {
+			pid, err := socket.WriterOf(r)
+			if err == nil {
+				_, err = writers.writer(r.Context(), pid)
+			}
+			if err != nil {
+				refuse(w, http.StatusForbidden, err)
+				return
+			}
+			if err = all.keep(r.Context(), ask.Database); err == nil {
+				err = all.make(r.Context(), ask.Database)
+			}
+			if err != nil {
+				refuse(w, http.StatusServiceUnavailable, err)
+				return
+			}
+		}
+		if _, ok := opened(all, w, r, ask.Database); ok {
+			answer(w, http.StatusOK, ask)
+		}
+	}
 }
 
 // orders is c.Upkeep as the socket hands it an order, nil where there is none.
@@ -215,6 +246,24 @@ func (c Config) orders(all *databases) socket.Upkeep {
 		db := &ordered{all: all, name: name, gate: all.gate(name)}
 		defer db.done()
 		return c.Upkeep(ctx, name, db, m)
+	}
+}
+
+// footprints answers what each open database takes, none closed while it is
+// read.
+func (c Config) footprints(all *databases) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if c.Footprints == nil {
+			refuse(w, http.StatusNotFound, errors.New("this skein-database reads no database's footprint"))
+			return
+		}
+		ctx, done, err := all.order(r.Context())
+		if err != nil {
+			refuse(w, http.StatusServiceUnavailable, err)
+			return
+		}
+		defer done()
+		answer(w, http.StatusOK, spec.DatabaseFootprints{Databases: c.Footprints(ctx, allOpen{all})})
 	}
 }
 
@@ -246,7 +295,7 @@ func opened(all *databases, w http.ResponseWriter, r *http.Request, name string)
 }
 
 func refuse(w http.ResponseWriter, code int, err error) {
-	answer(w, code, spec.DatabaseProgramRefusal{Error: err.Error()})
+	answer(w, code, spec.DatabaseProgramRefusal{Kind: spec.RefusalOf(err).Kind, Error: err.Error()})
 }
 
 func answer(w http.ResponseWriter, code int, v any) {

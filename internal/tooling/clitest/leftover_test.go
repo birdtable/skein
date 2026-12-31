@@ -1,11 +1,14 @@
 package clitest
 
 import (
+	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-testkit"
@@ -24,6 +27,18 @@ func TestStopEndsAChildTheLeaderLeftAndNamesIt(t *testing.T) {
 	dir := isolate.TempDir(t)
 	fifo := filepath.Join(dir, "up")
 	filestest.Pipe(t, fifo, os.FileMode(0o600))
+	// Opened to read before the program starts, and without waiting for a
+	// writer, so what it writes can't be missed.
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = root.Close() }()
+	up, err := confine.OpenNoWait(root, "up", os.O_RDONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = up.Close() }()
 	prog := filepath.Join(dir, "leaky")
 	// A job started with & ignores SIGINT in a script, so only the leader
 	// ends on the interrupt.
@@ -39,10 +54,33 @@ func TestStopEndsAChildTheLeaderLeftAndNamesIt(t *testing.T) {
 	}
 	p := &Process{tree: tree, output: out.Name(), done: make(chan struct{})}
 	t.Cleanup(func() { _ = proc.Stop(tree.ID) })
-	// The program says so on the fifo once its child runs; the read waits
-	// for that.
-	if _, err := os.ReadFile(fifo); err != nil {
-		t.Fatalf("the program's fifo: %v", err)
+	// The program says so on the fifo once its child runs. A read finds
+	// nothing while no writer is there, so it is made again.
+	said := make(chan struct{})
+	go func() {
+		var got []byte
+		b := make([]byte, 16)
+		again := time.NewTicker(10 * time.Millisecond)
+		defer again.Stop()
+		for !bytes.Contains(got, []byte("up\n")) {
+			n, err := up.Read(b)
+			got = append(got, b[:n]...)
+			if errors.Is(err, os.ErrClosed) {
+				return
+			}
+			if n == 0 {
+				<-again.C
+			}
+		}
+		close(said)
+	}()
+	const within = 50 * time.Second
+	select {
+	case <-said:
+	case <-time.After(within):
+		output, err := os.ReadFile(out.Name())
+		pids, unread := proc.Pids(tree.ID)
+		t.Fatalf("the program never said up within %s; still running: pids %v (read: %v); its output (read: %v):\n%s", within, pids, unread, err, output)
 	}
 	p.Stop()
 	if len(p.left) == 0 {

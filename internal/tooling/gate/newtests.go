@@ -245,6 +245,9 @@ func judgeNew(pkg string, names []string, want map[string]int, r newRun, runErr 
 		case r.passed[n] == 0 && r.skipped[n] > 0:
 			o.f("skipped: %s %s skipped on this system\n", pkg, n)
 		case r.passed[n] < want[n] && runErr != nil:
+			if b := r.out[n]; b != nil { // a run cut at the time limit says so in the test's own output
+				o.f("%s", b.String())
+			}
 			o.f("%sred: %s %s ran %d of %d times: go test %v\n", r.pkgOut.String(), pkg, n, r.passed[n], want[n], runErr)
 			code = 1
 		case r.passed[n] < want[n]:

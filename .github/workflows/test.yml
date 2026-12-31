@@ -16,14 +16,15 @@
 #   a domain, the race list, static (gofmt, go vet, and golangci-lint for linux and darwin through
 #   task ci-lint), vet and build for every system skein builds, and skein's own checks, each a task
 #   of the Taskfile (ci-*): the hook gate, the linked-TMPDIR run, the
-#   licences and, on an arm64 runner, the engine's link as the release makes it. verdict, the one required check, reads them all, and on a drain or the merge queue
+#   licences, on an arm64 runner the engine's link as the release makes it, and on Linux and macOS
+#   the update from the last release to this tree and back, of which Windows holds the programs' replacement (ci-update). verdict, the one required check, reads them all, and on a drain or the merge queue
 #   whose whole tree is green uploads proved-tree-<tree>. That is the landing gate.
 # - A push to main runs nothing: the caches are written by the nightly (long-runs.yml). A tag's
 #   release (release.yml, birdtable/ci's go-release) reads the proved-tree artifact of this workflow's
 #   green drain or merge-queue run for the tag's tree, and is red without one.
 # - ci:full gives the whole tree with race-all: it carries ci:race-all (race on every reached domain)
-#   with it, through the call's label-implies. A drain's proof is Linux alone, and the
-#   call says so (macos: never): macOS is no part of it. The label ci:os still adds it by hand, on any
+#   with it, through the call's label-implies. A drain's go test is Linux alone, and the
+#   call says so (macos: never): of its proof only ci-update runs on macOS and Windows. The label ci:os still adds it by hand, on any
 #   pull request, the nightly runs it and the release installs its archive there. Windows,
 #   race on every package and the long runs are long-runs.yml's, every night.
 #
@@ -151,8 +152,6 @@ jobs:
       allowed-skips: >-
         [{"package":"github.com/birdtable/skein/cmd/internal/wire","test":"TestARealLoginServiceRunsRestartsAndStopsTheEngine","system":"darwin","why":"it runs a unit under the account's own login service, so it runs only in the flake-hunt workflow"},
         {"package":"github.com/birdtable/skein/cmd/internal/wire","test":"TestARealLoginServiceRunsRestartsAndStopsTheEngine","system":"linux","why":"it runs a unit under the account's own login service, so it runs only in the flake-hunt workflow"},
-        {"package":"github.com/birdtable/skein/internal/tooling/acceptance","test":"TestAnUpdateFromTheReleaseBeforeKeepsTheFleet","system":"darwin","why":"it fetches and builds the release before, so it runs only in the flake-hunt workflow"},
-        {"package":"github.com/birdtable/skein/internal/tooling/acceptance","test":"TestAnUpdateFromTheReleaseBeforeKeepsTheFleet","system":"linux","why":"it fetches and builds the release before, so it runs only in the flake-hunt workflow"},
         {"package":"github.com/birdtable/skein/internal/adapters/launcher/claudebg","test":"TestContract/close","system":"darwin","why":"the claude launcher is a stub: its Runner refuses every start, so it hosts no session for this row to read"},
         {"package":"github.com/birdtable/skein/internal/adapters/launcher/claudebg","test":"TestContract/close","system":"linux","why":"the claude launcher is a stub: its Runner refuses every start, so it hosts no session for this row to read"},
         {"package":"github.com/birdtable/skein/internal/adapters/launcher/claudebg","test":"TestContract/list","system":"darwin","why":"the claude launcher is a stub: its Runner refuses every start, so it hosts no session for this row to read"},
@@ -239,7 +238,8 @@ jobs:
       build-targets: '["darwin/amd64", "darwin/arm64", "linux/amd64", "linux/arm64", "freebsd/amd64", "freebsd/arm64", "windows/amd64", "windows/arm64"]'
       # skein's own checks, each a task of the Taskfile that runs its gate member against CI_BASE: the
       # hook gate where its paths change, and the linked-TMPDIR and licences legs, which read
-      # their own reach and honour CI_FULL.
+      # their own reach and honour CI_FULL. ci-update, the update from the last release to this tree and
+      # back, is the one check that runs on macOS and Windows too.
       extra-checks: >-
         [{"task": "ci-hook-gate", "paths": ["cmd/**", "internal/hook/**"]},
         {"task": "ci-linked-tmp"}, {"task": "ci-licences"}, {"task": "ci-new-tests-1"}, {"task": "ci-new-tests-2"},
@@ -253,6 +253,7 @@ jobs:
         {"task": "ci-new-tests-17"}, {"task": "ci-new-tests-18"},
         {"task": "ci-new-tests-19"}, {"task": "ci-new-tests-20"},
         {"task": "ci-os-files"},
+        {"task": "ci-update", "systems": ["ubuntu-latest", "macos-latest", "windows-latest"]},
         {"task": "ci-engine-link", "systems": ["ubuntu-latest", "ubuntu-24.04-arm"],
         "paths": ["go.mod", "go.sum", "Taskfile.yml", "tools/**", "cmd/**", "internal/**", ".github/**"]}]
 

@@ -2,8 +2,8 @@ package process
 
 // A hook's question: the engine answers it for any fleet whose database it
 // can open by name, handed over or not. A guard's
-// has the decision's row written before the answer leaves, so a guard gives
-// no answer it has not recorded.
+// has the decision's row confirmed by skein-database before the answer leaves,
+// so a guard gives no answer it has not recorded.
 
 import (
 	"context"
@@ -25,7 +25,8 @@ type Decide func(ctx context.Context, ask spec.HookAsk, fleet spec.Fleet, put Pu
 type PutEvent = func(ctx context.Context, e spec.SpoolEvent, payload []byte) error
 
 // decisions is a fleet's database as it keeps a guard's answers and the
-// events recorded in giving them.
+// events recorded in giving them. Its writes are made in the order they came,
+// one whose ctx has ended too: only the wait for it ends.
 type decisions interface {
 	PutDecision(ctx context.Context, d spec.Decision) error
 	PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte) error
@@ -41,11 +42,9 @@ var errTooLate = errors.New("the answer was ready too late for the hook, which r
 
 // Decide answers ask of the fleet its caller names (hookRows), the events recorded in
 // answering it written into the fleet's database; which events are the hook's
-// own is decide's to say. A guard's question also gets a row under its id: one
-// that can't be written is an error and no answer, and an answer ready within
-// inTime of when the hook gives up is not given, its row saying deny, as the
-// hook refused the call. A question to be answered alone reads no row and
-// writes none.
+// own is decide's to say. A guard's question also gets a row under its id
+// (stored): an answer whose row is not confirmed inTime before the hook gives up
+// is not given. A question to be answered alone reads no row and writes none.
 func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer, error) {
 	var none spec.HookAnswer
 	if f.decide == nil {
@@ -95,26 +94,41 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 	case spec.HookPrompt:
 		outcome = spec.DecisionUnread
 	}
-	// Written whether or not the hook still waits: a write given up on may
-	// still commit, and its row must be known to be corrected.
-	write := context.WithoutCancel(ctx)
 	d := spec.Decision{
 		ID: ask.ID, Project: ask.Caller.Project, Machine: f.host, Agent: ask.Caller.Agent, Run: ask.Caller.Run,
 		Rule: ask.Guard, Hook: ask.Event, Outcome: outcome, Asked: asked, Decided: f.now(),
 	}
-	if err := record.PutDecision(write, d); err != nil {
-		return none, fmt.Errorf("the decision was not recorded, so it is not given: %w", err)
-	}
-	if until.Err() != nil {
-		if outcome == spec.DecisionAllow {
-			d.Outcome, d.Decided = spec.DecisionDeny, f.now()
-			if err := record.DenyDecision(write, d); err != nil {
-				return none, fmt.Errorf("%w, and its row could not be corrected: %w", errTooLate, err)
-			}
-		}
-		return none, errTooLate
+	if err := f.stored(until, record, d); err != nil {
+		return none, err
 	}
 	return a, nil
+}
+
+// stored writes d and waits for it until until ends. An error is an answer not
+// to give, and the hook refuses the call: an allow is then followed by its
+// deny, which nothing waits for, since the allow may still be stored after it.
+// One the queue did not take is never stored, and has none.
+func (f *Fleets) stored(until context.Context, record decisions, d spec.Decision) error {
+	err := record.PutDecision(until, d)
+	late, untaken := until.Err() != nil, errors.Is(err, spec.ErrQueueFull)
+	switch {
+	case err == nil && !late:
+		return nil
+	case late:
+		err = errTooLate
+	default:
+		err = fmt.Errorf("the decision was not recorded, so it is not given: %w", err)
+	}
+	if d.Outcome != spec.DecisionAllow || untaken {
+		return err
+	}
+	d.Outcome, d.Decided = spec.DecisionDeny, f.now()
+	unwaited, cancel := context.WithCancel(until)
+	cancel()
+	if no := record.DenyDecision(unwaited, d); no != nil && !errors.Is(no, context.Canceled) && !errors.Is(no, context.DeadlineExceeded) {
+		return fmt.Errorf("%w, and its row could not be corrected: %w", err, no)
+	}
+	return err
 }
 
 // ToolWaiting is whether Decide is answering a hook's question now, of any

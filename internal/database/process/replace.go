@@ -18,11 +18,15 @@ import (
 // everyone is every share of a gate: whoever holds them all is alone.
 const everyone = 1 << 30
 
-// A gate is who uses one database: the upkeep ordered or scheduled of it, and
-// the calls that ask and write. A restore takes the upkeep's shares first, so
-// a long backup keeps only the restore waiting and no ask. Whoever comes
-// after a waiting restore waits for it.
-type gate struct{ upkeep, calls *semaphore.Weighted }
+// A gate is who uses one database: the upkeep ordered or scheduled of it, the
+// calls that ask and the ones that write. A restore takes their shares in that
+// order, so a long backup keeps only the restore waiting, and a long question
+// the restore and the questions after it, never a write.
+type gate struct{ upkeep, asks, writes *semaphore.Weighted }
+
+func newGate() gate {
+	return gate{upkeep: semaphore.NewWeighted(everyone), asks: semaphore.NewWeighted(everyone), writes: semaphore.NewWeighted(everyone)}
+}
 
 // gate is name's.
 func (d *databases) gate(name string) gate {
@@ -30,7 +34,7 @@ func (d *databases) gate(name string) gate {
 	defer d.mu.Unlock()
 	g, ok := d.gates[name]
 	if !ok {
-		g = gate{upkeep: semaphore.NewWeighted(everyone), calls: semaphore.NewWeighted(everyone)}
+		g = newGate()
 		d.gates[name] = g
 	}
 	return g
@@ -65,10 +69,14 @@ func (o *ordered) Replace(ctx context.Context, do func(context.Context) (bool, e
 		return err
 	}
 	o.held = everyone
-	if err := o.gate.calls.Acquire(ctx, everyone); err != nil {
+	if err := o.gate.asks.Acquire(ctx, everyone); err != nil {
 		return err
 	}
-	defer o.gate.calls.Release(everyone)
+	defer o.gate.asks.Release(everyone)
+	if err := o.gate.writes.Acquire(ctx, everyone); err != nil {
+		return err
+	}
+	defer o.gate.writes.Release(everyone)
 	return o.all.replace(ctx, o.name, do)
 }
 
@@ -130,6 +138,16 @@ type used map[string]func()
 
 type usedKey struct{}
 
+// writesKey marks the context of a call that writes.
+type writesKey struct{}
+
+// toWrite has next's calls use their databases as ones that write.
+func toWrite(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), writesKey{}, true)))
+	})
+}
+
 // letGo has next's calls let go of the databases they used.
 func letGo(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -145,18 +163,32 @@ func letGo(next http.Handler) http.Handler {
 
 // use is name, open, which no restore closes until ctx's call is answered.
 func (d *databases) use(ctx context.Context, name string) (io.Closer, error) {
-	u, ok := ctx.Value(usedKey{}).(used)
-	if !ok {
-		return nil, errors.New("a call uses a database that nothing lets go of")
-	}
-	if u[name] == nil { // a second share would wait for a restore that waits for the first
-		calls := d.gate(name).calls
-		if err := calls.Acquire(ctx, 1); err != nil {
-			return nil, err
-		}
-		u[name] = func() { calls.Release(1) }
+	if err := d.keep(ctx, name); err != nil {
+		return nil, err
 	}
 	return d.database(ctx, name)
+}
+
+// keep has no restore close name until ctx's call is answered.
+func (d *databases) keep(ctx context.Context, name string) error {
+	u, ok := ctx.Value(usedKey{}).(used)
+	if !ok {
+		return errors.New("a call uses a database that nothing lets go of")
+	}
+	if u[name] == nil { // a second share would wait for a restore that waits for the first
+		mine := d.gate(name).asks
+		if ctx.Value(writesKey{}) != nil {
+			mine = d.gate(name).writes
+		}
+		if err := mine.Acquire(ctx, 1); err != nil {
+			return err
+		}
+		u[name] = func() {
+			d.touch(name)
+			mine.Release(1)
+		}
+	}
+	return nil
 }
 
 // whileOpen hands do those of held that no restore has or waits for, and none

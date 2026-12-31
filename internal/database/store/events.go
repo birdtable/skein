@@ -53,19 +53,21 @@ func (w *Writer) PutEventLater(ctx context.Context, e spec.SpoolEvent, payload [
 
 // putEvent is PutEvent, queued on q where e moves no agent's state.
 func (w *Writer) putEvent(ctx context.Context, q chan job, l *lane, e spec.SpoolEvent, payload []byte) error {
-	if binder := w.startsBy(e); binder != nil {
-		return w.putStart(ctx, binder, e, payload)
-	}
 	wr, err := eventWrite(e, payload)
 	if err != nil {
 		return err
 	}
-	wr = w.keepingHooks(wr, e)
+	return w.putMoving(ctx, q, l, e, w.keepingHooks(wr, e))
+}
+
+// putMoving queues wr, the write of e, with the row of e's agent where e
+// moves its state, and on q where it moves none.
+func (w *Writer) putMoving(ctx context.Context, q chan job, l *lane, e spec.SpoolEvent, wr write) error {
 	m, ok := agentmarks.OfEvent(e)
 	if !ok {
 		return w.queueOn(ctx, q, l, eventsTable, wr)
 	}
-	return w.changing(ctx, []agentMove{{e.Project, e.Agent, m}}, func(states []spec.AgentStateChange, told func(error)) error {
+	return w.changing(ctx, []agentMove{{project: e.Project, agent: e.Agent, mark: m}}, func(states []spec.AgentStateChange, told func(error)) error {
 		return w.queueTold(ctx, eventsTable, changingStates(states, wr), told)
 	})
 }

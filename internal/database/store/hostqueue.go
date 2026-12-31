@@ -70,3 +70,9 @@ func (w *Writer) DropStart(ctx context.Context, project, machine, agent string) 
 		return nil
 	})
 }
+
+// dropHeld drops every start of project held, on any machine.
+func dropHeld(ctx context.Context, tx *sql.Tx, project string) error {
+	_, err := tx.ExecContext(ctx, `DELETE FROM host_queue WHERE project = ?`, project)
+	return err
+}

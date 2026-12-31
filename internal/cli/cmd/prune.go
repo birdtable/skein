@@ -142,11 +142,7 @@ func planPrune(to *look.Session, items []prune.Item) int {
 	n, held := 0, 0
 	for _, it := range items {
 		held += it.Held
-		size := sizeOf(it.Bytes)
-		if it.About {
-			size = "about " + size
-		}
-		what := fmt.Sprintf("%s, last touched %s", size, it.Touched.UTC().Format("2 Jan 15:04Z"))
+		what := weighed(it)
 		if it.Delete {
 			n++
 			to.Change("delete %s  %s: %s", ui.Name(it.Path), what, it.Why)
@@ -158,6 +154,15 @@ func planPrune(to *look.Session, items []prune.Item) int {
 		to.Info("kept for commits no remote holds: %s; prune never deletes such a commit, so push it or delete the folder yourself", plural(held, "repository", "repositories"))
 	}
 	return n
+}
+
+// weighed is it's size and when it was last touched.
+func weighed(it prune.Item) string {
+	size := sizeOf(it.Bytes)
+	if it.About {
+		size = "about " + size
+	}
+	return fmt.Sprintf("%s, last touched %s", size, it.Touched.UTC().Format("2 Jan 15:04Z"))
 }
 
 // applyPrune deletes what goes, and says what was freed and what could not

@@ -1,3 +1,14 @@
+CREATE TABLE IF NOT EXISTS account_windows (
+  machine TEXT NOT NULL,
+  account TEXT NOT NULL,
+  limit_window TEXT NOT NULL,
+  used_pct DOUBLE PRECISION,
+  resets_at BIGINT,
+  since BIGINT NOT NULL,
+  read_since BIGINT,
+  unread TEXT,
+  PRIMARY KEY (machine, account, limit_window)
+);
 CREATE TABLE IF NOT EXISTS agent_configs (
   project TEXT NOT NULL,
   agent TEXT NOT NULL,
@@ -595,6 +606,16 @@ CREATE TABLE IF NOT EXISTS machine_room (
   project TEXT,
   amount BIGINT NOT NULL CHECK (amount >= 0),
   since BIGINT NOT NULL,
+  queue TEXT,
+  slot BIGINT,
+  job TEXT,
+  agent TEXT,
+  kind TEXT,
+  priority BIGINT,
+  pid BIGINT,
+  command TEXT,
+  read_since BIGINT,
+  unread TEXT,
   PRIMARY KEY (machine, resource, holder)
 );
 CREATE TABLE IF NOT EXISTS machines (
@@ -970,6 +991,11 @@ CREATE TABLE IF NOT EXISTS work_items (
   disputed BIGINT NOT NULL DEFAULT 0 CHECK (disputed IN (0, 1)),
   PRIMARY KEY (pattern, external_id)
 );
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'account_windows_machine_fkey' AND conrelid = 'account_windows'::regclass) THEN
+    ALTER TABLE account_windows ADD CONSTRAINT account_windows_machine_fkey FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'agent_state_machine_fkey' AND conrelid = 'agent_state'::regclass) THEN
     ALTER TABLE agent_state ADD CONSTRAINT agent_state_machine_fkey FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED;

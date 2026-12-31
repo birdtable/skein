@@ -4,8 +4,8 @@ package perf
 // happens in it, as figures each held to a limit, with the silent design's
 // target printed beside the limit (its "Gates"). A limit starts at what
 // today's build measures and only falls, as budget.json's do; the target is
-// where the moves of v0.5 take it. The run itself, a real skein-engine and
-// its worker owning a quiet fleet, is the acceptance case
+// where the moves of v0.5 take it. The run itself, a real skein-engine
+// and its skein-database on a quiet fleet, is the acceptance case
 // TestTheSilentBudgetHoldsAQuietFleet; the controls that each figure goes
 // red on its planted regression are this package's tests.
 
@@ -29,7 +29,6 @@ var silentUnits = []struct{ figure, unit string }{ //nolint:gochecknoglobals // 
 	{SilentCPU, "% of a core"},
 	{SilentWakeups, "a second"},
 	{SilentMemory, "MB"},
-	{SilentMemoryIdle, "MB"},
 	{SilentCallsPre, "processes a call"},
 	{SilentCallsPost, "processes a call"},
 	{SilentRows, "rows an hour"},
@@ -54,8 +53,8 @@ func unitOf(figure string) (string, bool) {
 	return "", false
 }
 
-// A Figure is one silent figure of one process, Of: "engine", or
-// the fleet's own where it is not one process's. Value is what was measured
+// A Figure is one silent figure of one process, Of: "engine" or
+// "database", or the fleet's own where it is not one process's. Value is what was measured
 // where Read; a figure not read says why in Unread, and is never 0 (R5).
 type Figure struct {
 	Name   string

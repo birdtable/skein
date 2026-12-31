@@ -57,15 +57,15 @@ Upgrading from 0.5 or older? Read "Before you update" in [v0.6.0's notes](CHANGE
 
 On Linux the same page has a `.deb` and an `.rpm`, which put the same programs and
 `skein-hook`, skein under its hook command's name, in `/usr/bin`. On
-a Mac, `skein-engine` and `skein-database` need macOS 15 or later. The binaries are not signed.
+a Mac, `skein-database` needs macOS 15 or later. The binaries are not signed.
 
 From source, with Go 1.27 or later:
 
 ```bash
 git clone https://github.com/birdtable/skein && cd skein
 go tool -modfile=tools/task.mod task build   # ./skein
-go build -o skein-engine ./cmd/skein-engine  # with cgo, for DuckDB
-go build -o skein-database ./cmd/skein-database  # the same
+go build -o skein-engine ./cmd/skein-engine
+go build -o skein-database ./cmd/skein-database  # with cgo, for DuckDB
 ```
 
 `go install github.com/birdtable/skein/cmd/skein@latest` gives `skein` alone, without
@@ -76,6 +76,20 @@ build from source that no CI run tests: [docs/wsl.md](docs/wsl.md).
 skein drives [Claude Code](https://claude.ai/code), tmux, [Superset](https://superset.sh) or
 [Orca](https://github.com/stablyai/orca), git and gh. Install and sign in to those yourself. `cswap` is the Claude account switcher whose
 usage skein reads, and `hatch` is the tool that arms a clone's git hooks (`hatch hook arm`).
+
+## Removing skein
+
+```bash
+skein engine disable   # nothing starts at login again
+skein engine stop      # ends skein-engine, then skein-database
+```
+
+`engine stop` is refused while an agent runs, and names them: stop them first, or add
+`--with-agents`, which stands each one down. Then remove the programs: `sudo apt remove skein`
+or `sudo dnf remove skein` for a package, and for an archive or a build, delete `skein`,
+`skein-engine` and `skein-database` from where you put them. Removing a package does not stop
+a program that runs, so stop first. Your history stays in `~/.local/state/skein` and your
+settings in `~/.config/skein`; delete them too if you want none of it.
 
 ## Quick start
 

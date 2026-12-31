@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -333,69 +334,107 @@ func TestSweepDeletesATableInChunks(t *testing.T) {
 	}
 }
 
-// A request waits behind one job of the sweep at most, and that job is
-// short: while 20,000 old rows of a table of 100,000 are deleted, the writes
-// the CLI and the hooks make go through within the hook's budget. A job that
-// is too long is so in every sweep, and a machine busy with other work holds
-// one up now and then: so it is red where three sweeps in a row are too long.
+// A request waits behind one job of the sweep at most, and that job is small:
+// a request queued while another holds the writer runs before the sweep's next
+// job, all through a sweep, and no job deletes more than 250 rows of a table
+// or 2,500 pieces of content. The test judges the order and the cut, and no
+// time: how long a job takes is the machine's.
 //
 // What it costs when this fails: each tool call made while a fleet's old
-// history is deleted waits half a second, or is let through unasked.
+// history is deleted waits for a long delete, or is answered without the
+// Engine.
 func TestARequestWaitsBehindOneShortJobOfTheSweepAtMost(t *testing.T) {
 	t.Parallel()
-	const limit = 300 * time.Millisecond
-	var longest []time.Duration
-	for range 3 {
-		wait := longestWaitBehindASweep(t)
-		if wait <= limit {
-			return
-		}
-		longest = append(longest, wait)
-	}
-	t.Errorf("in each of three sweeps a request waited longer than %v behind it: %v", limit, longest)
-}
-
-// longestWaitBehindASweep is the longest a request waited while a sweep
-// deleted 20,000 old rows from a table of 100,000.
-func longestWaitBehindASweep(t *testing.T) time.Duration {
-	t.Helper()
+	const jobs, rows, pieces = 20, 250, 2_500
 	w := fleetWriter(t)
-	const rows, kept = 20_000, 80_000
-	sqlExec(t, w, `INSERT INTO events (id, "at", kind, src) SELECT 'e-' || i, CASE WHEN i < ? THEN ?::TIMESTAMPTZ ELSE ?::TIMESTAMPTZ END, 'engine', 'skein' FROM range(?) t(i)`,
-		rows, old(), fresh(), rows+kept)
-	// a row costs most to delete from a big table that is in its file, as old
-	// history is: one still in memory goes in a tenth of the time
-	sqlExec(t, w, `CHECKPOINT`)
+	sweepJobs := func() int64 {
+		t.Helper()
+		before := w.commits.Load()
+		if _, err := w.Sweep(t.Context(), cutoff()); err != nil {
+			t.Fatal(err)
+		}
+		return w.commits.Load() - before
+	}
+	fill := func() {
+		t.Helper()
+		sqlExec(t, w, `INSERT INTO events (id, "at", kind, src) SELECT 'e-' || i, ?, 'engine', 'skein' FROM range(?) t(i)`, old(), jobs*rows)
+		sqlExec(t, w, `INSERT INTO content (digest, bytes) SELECT sha256('c-' || i), 'x'::BLOB FROM range(?) t(i)`, 2*pieces)
+	}
+
+	none := sweepJobs() // the jobs of a sweep that finds nothing to delete
+	fill()
+	if got := sweepJobs() - none; got != jobs+2 {
+		t.Errorf("%d old events and %d pieces of content went in %d jobs, want %d of %d rows and 2 of %d pieces", jobs*rows, 2*pieces, got, jobs, rows, pieces)
+	}
+
+	fill()
 	swept := make(chan error, 1)
 	go func() {
 		_, err := w.Sweep(context.WithoutCancel(t.Context()), cutoff())
 		swept <- err
 	}()
-	tick := time.NewTicker(2 * time.Millisecond)
-	defer tick.Stop()
-	var waits []time.Duration
-	for {
-		select {
-		case err := <-swept:
-			if err != nil {
-				t.Fatal(err)
-			}
-			if n := rowCount(t, w, "events", "true"); n != kept {
-				t.Errorf("%d rows are left, want the %d fresh ones", n, kept)
-			}
-			slices.Sort(waits)
-			if len(waits) < 10 {
-				t.Fatalf("%d requests went through while the sweep ran: each waited for the whole of it", len(waits))
-			}
-			longest := waits[len(waits)-1] // a few long jobs among many requests: a p99 would miss them
-			t.Logf("%d requests while %d rows were swept: p50 %v, longest %v", len(waits), rows, waits[len(waits)/2], longest)
-			return longest
-		case <-tick.C:
-			asked := time.Now()
-			if err := w.queue(t.Context(), func(context.Context, *sql.Tx) error { return nil }); err != nil {
-				t.Fatal(err)
-			}
-			waits = append(waits, time.Since(asked))
+	held := 0
+	for heldBeforeTheSweep(t, w, swept) {
+		held++
+	}
+	if err := <-swept; err != nil {
+		t.Fatal(err)
+	}
+	if held == 0 {
+		t.Error("no request was queued while a job of the sweep waited")
+	}
+}
+
+// heldBeforeTheSweep holds w with one request until the sweep's next job
+// waits, queues a second request behind that job, and fails the test where
+// anything ran between the two. It is false once no old row is left, when it
+// waits for no job: swept is the sweep's end.
+func heldBeforeTheSweep(t *testing.T, w *Writer, swept chan error) bool {
+	t.Helper()
+	var left int
+	var first, second int64 // the writer's count of its transactions, as each request ran
+	running, release, errs := make(chan struct{}), make(chan struct{}), make(chan error, 2)
+	go func() {
+		errs <- w.queue(t.Context(), func(ctx context.Context, tx *sql.Tx) error {
+			first = w.commits.Load()
+			err := tx.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM events) + (SELECT count(*) FROM content)`).Scan(&left)
+			close(running)
+			<-release
+			return err
+		})
+	}()
+	<-running
+	if left == 0 {
+		close(release)
+		if err := <-errs; err != nil {
+			t.Fatal(err)
+		}
+		return false
+	}
+	for *w.below.state(time.Now()).Waiting == 0 {
+		if *w.requests.state(time.Now()).Waiting > 0 || len(swept) > 0 {
+			close(release)
+			t.Fatal("the sweep's next job waits among the requests, or the sweep ended with old rows left")
+		}
+		runtime.Gosched()
+	}
+	go func() {
+		errs <- w.queue(t.Context(), func(context.Context, *sql.Tx) error {
+			second = w.commits.Load()
+			return nil
+		})
+	}()
+	for len(w.in) == 0 {
+		runtime.Gosched()
+	}
+	close(release)
+	for range cap(errs) {
+		if err := <-errs; err != nil {
+			t.Fatal(err)
 		}
 	}
+	if second != first+1 {
+		t.Errorf("%d transactions ran between two requests, want none of the sweep's", second-first-1)
+	}
+	return true
 }

@@ -2,8 +2,10 @@ package proc
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -24,8 +26,8 @@ func TestTheDatabaseStartsOnItsOwn(t *testing.T) {
 	t.Setenv("ACME_TOKEN", "not-for-it")
 	t.Setenv("SKEIN_AGENT", "builder-2")
 	d := databaseDetached("skein-database", []string{"-log-keep", "3"}, nil)
-	if !d.Breakaway || !d.AllowBreakaway || d.Priority != gp.PriorityReset {
-		t.Errorf("it starts as %+v, want broken away, at the priority reset", d)
+	if !d.Breakaway || !d.AllowBreakaway || !d.LeaveUnit || d.Priority != gp.PriorityReset {
+		t.Errorf("it starts as %+v, want broken away, out of the unit, at the priority reset", d)
 	}
 	said := false
 	for _, e := range d.Env {
@@ -36,6 +38,27 @@ func TestTheDatabaseStartsOnItsOwn(t *testing.T) {
 	}
 	if !said {
 		t.Errorf("its environment %q does not send its streams to its day log", d.Env)
+	}
+}
+
+// Where systemd lets nothing leave the unit, skein-database starts inside it,
+// and its log says so.
+//
+// What it costs when this fails: a machine with no systemd-run has no
+// databases at all, or loses them with the Engine's unit and no word why.
+func TestADatabaseThatCannotLeaveTheUnitStartsInIt(t *testing.T) {
+	t.Parallel()
+	var asked []bool
+	var log strings.Builder
+	_, err := startLeavingUnit(func(d gp.Detached) (gp.Tree, error) {
+		asked = append(asked, d.LeaveUnit)
+		if d.LeaveUnit {
+			return gp.Tree{}, fmt.Errorf("%w: no systemd-run", gp.ErrNoLeaveUnit)
+		}
+		return gp.Tree{}, nil
+	}, databaseDetached("skein-database", nil, nil), &log)
+	if err != nil || !slices.Equal(asked, []bool{true, false}) || !strings.Contains(log.String(), "no systemd-run") {
+		t.Errorf("err %v, asked to leave %v, want once and then not, and the log says why: %q", err, asked, log.String())
 	}
 }
 

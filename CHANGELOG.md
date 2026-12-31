@@ -9,6 +9,73 @@ Each change writes its own line in plain words as it is made (a change file, `ch
 and `make release` gathers them into the version's entry before the tag is made: what a
 person running skein would notice, not the commit log.
 
+## v0.8.0 (31 December 2026)
+
+Replace `skein`, `skein-engine` and the new `skein-database` together, in one folder, then run `skein engine restart` right away. It brings your databases to this release's layout, each copied first, and starts the new Engine. Agents that run stay up. On a Mac, `skein-database` needs macOS 15 or later, as `skein-engine` did.
+
+**What is new:** one small program, `skein-database`, is now the only one that opens skein's databases. The Engine and your `skein data` commands ask it. What was stored stays stored if the Engine ends or is updated. While the Engine runs, a write `skein-database` has not confirmed is sent again and kept once; a hook's event stays on disk until it is stored.
+
+**To go back to v0.7.0:** run `skein engine stop --back-to v0.7.0` first, then put v0.7.0's programs back and run `skein engine start`. Every row is kept. v0.7.0 refuses the databases if you swap the programs without it.
+
+**Known limits:**
+
+- On Linux, `skein-database` ends when your last login session ends, unless lingering is on (`loginctl enable-linger`).
+- If one write hangs while `skein-database` still answers, nothing ends it by itself. `skein engine restart` ends both programs and starts them again.
+- If the Engine is stopped while `skein-database` can't be reached, the writes it had not confirmed are lost. The stop says how many.
+- If the Engine is killed in the moment between storing a decision and answering, and your rules changed in between, the history can say something else than the agent was told.
+
+Coming from 0.6 or older, read [v0.7.0's notes](https://github.com/birdtable/skein/blob/v0.8.0/.changes/v0.7.0.md) first: your own files change with that update.
+
+Proven with Claude Code 2.1.358. The hosted tests use a stand-in for Claude Code.
+
+- Where the launcher cannot be asked once more for a running agent its first list did not hold, the plan says
+  what runs is unread, not that the agent runs outside skein's launcher.
+- A config, git or phase file removed while skein reads it is no longer kept as if it still stood: the next command reads again.
+- `skein data export` leaves a line in the fleet's history, `exported`, with the tables, the rows and the folder it wrote, or what failed.
+- Fixed: the app says "1 session record" where one could not be read, as `skein agent` does, and no longer "1 session records".
+- The history no longer misses a line of the Engine's own, such as what a sweep deleted, when a command writes to the same history at that moment.
+- `skein warm --apply --again` is refused as every other line with that flag is: `--apply is gone: the command acts without it, and --dry-run previews`. 0.7 still took it, for an Engine of 0.6 left running through an update. If you update straight from 0.6, run `skein engine restart` before you start an agent.
+- When skein tidies a database's file, it now puts the smaller file in place only once no tool call or command waits for that database. Before, one that already waited could wait for that step too.
+- Fixed: the app says unknown for an agent whose session may still run while no record of it could be read, as `skein agent` does, and no longer how its last run ended.
+- Fixed: `skein agent` says unknown, and why, for an agent whose last session has ended while the fleet's history holds no start of it, as the app does, and no longer not started.
+- Fixed: `skein agent` said `not started` of an agent that had run before the fleet's history began, while the app said `unknown`. Both now go by the session it was bound to, its transcripts and the history, and say in the same words that how its last session ended is not known.
+- Fixed: the app says exited for an imported agent whose session its person ended, with the same note as `skein agent`, and no longer stopped unexpectedly.
+- Fixed: the app and `skein agent` say one figure for how full an agent's context is. The app takes it from what skein keeps of the agent, as the last round read it, and no longer counts it from the transcripts itself.
+- A database whose settings could not be read is swept within two minutes of the file being put right, not a whole `sweep_every` later.
+- Changed: `skein agent` and the morning report no longer ask tmux or Superset about an agent that sits at Claude's trust dialog. They show what skein-engine's last round heard. If skein-engine is down, or has read no round for a few minutes, such an agent reads `unknown` with the reason, and one whose process ended still reads as ended.
+- Deleting old history holds up a command or a tool call for about a tenth of a second at most on a busy Mac, where it was over half a second.
+- One backup or compaction runs at a time, so together they take no more than 1 GiB of memory, however many fleets there are.
+- A database whose rows hold between about 512 bytes and 4 KiB each is backed up and made smaller within its default memory. The copy could run out of memory, and fail a write made beside it.
+- A start and its dry run no longer end in two notes about what Claude Code is not known to do whole (messaging, a shared MCP server), which nobody could act on. `skein doctor` says them.
+- A database's compaction no longer holds writes past its limit of 150 ms: a final step that would run longer is cut short there, and the file is left as it was.
+- Fixed: a session that is up and has had no turn yet reads `idle` in the app, as it does in `skein agent`. The app said `starting` until its first turn, for as long as nobody wrote to it.
+- Fixed: the app and `skein agent` say the same of an agent whose session ended or has not begun. The app now tells one that exited by itself, one still starting and one waiting at a dialog in its pane from one that crashed, and says unknown, with why, when the pane has not been read.
+- Changed: skein-engine no longer reads the folders of agents that are down every few minutes. It reads each one after the agent's last turn, and `[sweep] restart` goes by that. A command reads the folder itself where skein-engine has not since the agent's last run, at most 8 folders, and the plan names each agent whose folder was not read. If you push an agent's work by hand while it is down, skein may start it once more for that work.
+- Changed: every archive, `.deb` and `.rpm` carries a third program, `skein-database`. Keep it in the same folder as `skein` and `skein-engine`.
+- Fixed: the app and `skein agent` now say `queued` and `starting` of the same agents. The app says `queued`, with the reason and since when, of a start skein-engine holds, and of a failed background session that is about to start again. Both let the pane speak before the hold: an agent waiting at a dialog reads `waiting on you`, not `queued`.
+- A database whose rows hold more than 4 KiB each is backed up and made smaller within its default memory. The copy could run out of memory, and fail a write made beside it.
+- An export of a database whose rows hold about 2 KiB each no longer runs out of its default memory.
+- A fleet let go or restored while its database is swept waits until the sweep has written its ledger line. The database could close between the two, and rows were gone with no line that says so. An Engine that stops in the middle of a sweep writes the line too.
+- Changed: `skein engine stop` also ends skein-database, once the Engine has ended, and says so. `skein engine restart` ends both too and starts them again, so a restart ends a write that hangs, and where skein-database can't be ended it names the process and starts no Engine. `skein doctor` now checks both programs: it names one that is missing beside `skein`, one that runs from another release with the command that mends it, and one that runs outside its lock.
+- Fixed: `skein data restore` no longer forgets an agent you stopped after the backup was made: it stays stopped in the restored database, and the `gap` line in the fleet's history names it. Where the replaced database can't be read, the line says so. A restore whose line can't be written now changes nothing.
+- Fixed: after `skein data restore`, what was queued when the backup was made is no longer shown or counted as waiting. The `gap` line in the fleet's history names each piece with its agent and when it was queued, and the command prints that line. A round queues again each start the fleet still needs.
+- Added: `skein doctor` says each database's record version and how many tables and views it holds, read from the database while the Engine holds it open. One that is not open is said to be not open.
+- Fixed: after `skein data restore` an agent is no longer given a note a second time that it took since the backup, and a note sent since the backup still reaches it. Where the replaced database can't be read, no note of the backup is delivered, and the `gap` line in the fleet's history names each with who sent it, to whom and when.
+- Added: before an update changes a database an older skein wrote, skein keeps a copy of it beside it, and puts the copy back if the change fails. The copy just made and the newest other stay.
+- On a slow machine a tool call could wait a third of a second, or longer, while skein-engine deleted a fleet's old rows. Each delete is now a quarter of the size, 250 rows or 2,500 pieces of large content, and a tool call waits for one of them at most.
+- Changed: after an upgrade, `skein engine restart` brings the databases to the new release's layout before it starts the new Engine, each copied first. If one can't be changed, the new Engine isn't started, and the command names the database and why. Replace `skein`, `skein-engine` and `skein-database` together: `skein-database` makes the change.
+- Fixed: `skein data restore --machine-db`, where nobody is there to answer, names the line to run with `--machine-db`. It named `--machine`, which the command refuses.
+- New: `skein engine stop --back-to v0.7.0` sets the databases back to that release's layout, so you can put its programs back after an upgrade. Every row is kept, and running agents stay up. Run it before you replace the programs: v0.7.0 refuses databases this release has changed.
+- The app's Disk row shows what `skein prune` would free and why it keeps each other folder, and can delete it for one fleet. Keeping everything is selected.
+- A write skein-database refuses is named by doctor and status for a day, not only held in memory.
+- Under systemd, `skein-database` starts in a scope of its own, so stopping or restarting the Engine's unit no longer
+  ends it. Where it can't leave the unit (no `systemd-run`), it starts inside it and its log says why.
+- An Engine started from a low-priority command, such as inside a heavy job, now runs at the ordinary priority, not below the builds.
+- Changed: `skein data`, `skein data backup`, `skein data export` and `skein data restore` need no Engine. They ask `skein-database`, the program that keeps the databases, and start it where it isn't running. A backup now takes every fleet's database on this machine, not only those of the fleets the Engine runs. An agent's backup and export are refused, as its restore was.
+- Fixed: transcript rows lost to a crash or a restore are read again, an unchanged file's too.
+- Changed: `skein-database` alone opens skein's databases now, and `skein-engine` asks it for every read and write. The Engine starts it, starts it again where it ends, and sends what it had not confirmed once more, each write kept once. A change to `[store]` in machine.toml takes effect when `skein-database` next starts: `skein engine restart` does it.
+- Fixed: a push, or any other shell line, is refused 5 seconds before its hook gives up when `skein-database` hasn't confirmed the decision by then. It used to wait until the hook gave up, and the record could go on saying allow for a call that was refused; a deny now follows it.
+- Fixed: after an upgrade into another folder, as Homebrew makes, or after going back a release, the new Engine ends the `skein-database` the release before left running and starts its own. What it had to write waits for that. Where the old one can't be ended, the Engine's log says which process to end.
 ## v0.7.0 (31 December 2026)
 
 Install `skein` and `skein-engine` together, then run `skein engine restart` right away. The old Engine ends by itself soon after its program is replaced. Where start at login is off nothing starts the new one, and every tool call of your agents is refused until you do. Agents that run stay up.

@@ -84,7 +84,7 @@ probe finds it at the first start, each session is marked, and its exit status i
     member skips. `task check` is the full push by hand, in the slot.
   - `task verify`, required before a merge: check's members, the race detector, the
     linked-TMPDIR run. It also holds the hook's p99 under 300 ms
-    (`task hook-p99`, not measured where the load is above the CPUs), send's and status's p50 over 31 agents under 200 ms, the world kept by the fleet's loop (`task kept-p50`, not measured there either), and `task hook-gate`: no C code in `cmd/skein` or `cmd/skein-hook`, and the small hook program's size and best start. It runs every
+    (`task hook-p99`, not measured where the load is above the CPUs), send's and status's p50 over 31 agents under 200 ms, the world kept by the fleet's loop (`task kept-p50`, not measured there either), and `task hook-gate`: no C code in `cmd/skein`, `cmd/skein-hook` or `cmd/skein-engine`, and the small hook program's size and best start. It runs every
     member whatever goes red, and takes the check and heavy-test slots once, for the whole run, so
     no member inside takes one again (`SKEIN_CHECK_HELD`, `SKEIN_HEAVY_HELD`).
   - `task release-mac`, the release tier: every member of every tier over every package, and every
@@ -211,13 +211,14 @@ A draft runs no test, `ci:full` or not, and its `verdict` is red with `ci:full` 
 A drain's pull request (and one labelled `ci:full`) once it is not a draft runs `test.yml`'s `test` (go test,
 then `gate/race.txt`'s packages under race, and the hook gate), `static` (gofmt, vet, lint, actionlint, the
 modules, and vuln and licences when the modules change), and `proof` (vet and build for every system and the linked-TMPDIR run), and `proved` records its tree;
-its `ci-engine-link` links `skein-engine` and `skein-database` on an arm64 runner in `release.yml`'s `engine-image`, as the release does, and says how many entries each one's table of addresses holds; a push to main runs only `cache`, which writes the caches
+its `ci-engine-link` links `skein-database` on an arm64 runner in `release.yml`'s `engine-image`, as the release does, and says how many entries its table of addresses holds; a push to main runs only `cache`, which writes the caches
 the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree's green proof.
 `gate/domains.txt` places every package in one domain, and the jobs are named for it: `go test engine`, `race cli fleet`,
 `static facts`. `.github/scripts/changes.sh` says in its log what each job runs for, or that it is left out: a run that is
 not of a whole tree runs the domains of the packages the change reaches (`task select`), vet and build only for OS code,
 the linked-TMPDIR run only for kernel, facts or adapters,
 and everything when a file or package can't be placed.
+Its `ci-update` updates a running fleet from the last release to this tree and back, on Linux and macOS, and on Windows, whose hosted runner is elevated (R6), replaces the programs alone: the one test of a drain that runs off Linux.
 A drain's proof is the whole tree with race, on Linux: `ci:full` carries `ci:race-all` (race on every reached package, a job a domain) with it, through the call's
 `label-implies`; `ci:os` (go test of every package on macOS, in one job) is a label of its own, and either label alone gives its part to a pull request. macOS and race on every package (a job a domain) are also in
 `long-runs.yml` every night, with the store's writer for five minutes, fuzz, vuln, licences, every commit's
@@ -243,10 +244,10 @@ the call's `publish` is its one job whose token writes; it runs no go test (`os`
 naming the reason, a tag that is not `vX.Y.Z` or `vX.Y.Z-rc.N`, a lightweight tag, and a version with no
 `.changes/<version>.md` or that is not the latest `.changes` holds. verdict holds the tag's commit to main
 and refuses a tag whose tree has no green drain proof (`test.yml`'s `proved-tree-<tree>` artifact). engine
-builds `skein-engine` and `skein-database`, with cgo, on each system's own hosted runner (`task release-engine`: Linux on ubuntu
+builds `skein-database`, with cgo, on each system's own hosted runner (`task release-engine`: Linux on ubuntu
 for each arch, fully static; both darwin targets on macOS 15), twice, a pass for build and one for
 rebuild. Then build has
-GoReleaser, at the pinned version, build skein, join each target's two, and make the four archives, the four Linux packages and
+GoReleaser, at the pinned version, build skein and `skein-engine`, join each target's `skein-database`, and make the four archives, the four Linux packages and
 `checksums.txt` and publish nothing (`task release-carries` holds each to carrying both): its before hook, `task run IDS=licences`, stops on a module whose licence is off the
 list and writes `THIRD_PARTY_NOTICES`, which every archive carries beside LICENSE and NOTICE, and
 `hatch release check` holds each archive and package to `checksums.txt` and runs the Linux archive's `skein
@@ -256,7 +257,7 @@ fresh home, and only when the two builds' `checksums.txt` are the same does chec
 archives and packages and the notes, `.changes/<version>.md` word for word without its heading, as one
 artifact. publish checks out and builds nothing: it holds the tag to the commit verdict proved and
 each asset to `checksums.txt`, and `gh release create` publishes them. Its only credential is the
-workflow's own `GITHUB_TOKEN`, `contents: write` granted on the call and taken by publish alone: every module and tool the call fetches
+workflow's own `GITHUB_TOKEN`, `contents: write` granted on the call and taken by publish alone, with `id-token: write` and `attestations: write` for the signing job it is to have: every module and tool the call fetches
 is public, hatch among them, and the run fails by name when hatch can't be fetched. The token is CI's,
 and the binary holds none (R6). birdtable/ci is called at main in every workflow, so a fix there reaches the next run, and an outside action is pinned to a full commit sha. The Mac keeps `task verify`. `task release-snapshot` is a dry build into
 `dist/`. A real tag's release is public and a test tag's, `vX.Y.Z-ci-test`, which goes through every
@@ -431,25 +432,28 @@ funny. The CLI can't.
                            asks skein-engine and writes its answer out; anything else, and an ask
                            the Engine did not answer, it hands to skein beside it (app/hookask)
     cmd/skein-engine/      a second program, one per user by its lock (engine.lock in skein's
-                           state folder): opens the machine's database, listens on a
+                           state folder): has skein-database run, the one beside it,
+                           ending one of another release or folder, starting it
+                           where none answers and again where one ended, and opens
+                           no database itself, listens on a
                            socket in skein's sockets folder (the run folder, else its own
                            temp folder for skein), to this account alone, records the
                            socket's path in the state folder's engine/socket, where every
                            client reads it, answers "are you up" with the
                            door's number, owns and lets go the fleets it is told to, each
-                           with its database open through its one writer and a loop of
-                           its own in this process, kept in the
+                           with one queue of its writes to skein-database and a loop
+                           of its own in this process, kept in the
                            machine's database so a restart owns them again, and says which,
                            stops on a signal, or by itself once nothing has needed it for
                            [engine] rest_after with no login unit installed, every loop
-                           ended and every database closed
+                           ended and every write confirmed or counted
     cmd/skein-database/    the databases' own program, one per user by its lock (database.lock),
                            on a local socket, no port: opens the machine's database and a
                            fleet's as it is asked, names one that won't open and serves the
                            rest, and ends 5 minutes after its last connection closed. A
                            person's command or the Engine starts it, never an agent's; it
-                           never calls nor starts the Engine. Nothing starts it yet, and
-                           skein-engine still opens the databases itself
+                           never calls nor starts the Engine, and takes writes from
+                           the installed skein-engine that holds the engine lock alone
     internal/engine/host/  skein-engine's process (process/) and its socket (door/)
     internal/database/process/  skein-database's life: its lock, its socket, its databases, its rest
     internal/surfaces/cli/root/  the command tree, on cobra, run by go-console's Execute
@@ -470,6 +474,8 @@ funny. The CLI can't.
                            one database per fleet and a small one for the machine. Opened
                            through OpenWriter, its one writer, which commits the writes
                            waiting at once in one transaction (TestTheRecordHasOneWriter)
+    internal/database/queries/  each shared question of those databases, by name, with what
+                           its answer covers; reads alone, no transport
     internal/database/upkeep/  the care of those databases: backup, restore, export, the
                            standing backup, the sweep of old rows, the size limit, the
                            compaction and their sizes; it imports the store and nothing
@@ -500,7 +506,8 @@ funny. The CLI can't.
                            and a NOW line appended through the forge's one write;
                            agentdir/, the agents' folders in skein's state: listed, weighed,
                            removed; selfprofile/, the Engine's profile of itself, asked for and
-                           answered by files in its folder
+                           answered by files in its folder;
+                           refused/, the writes skein-database refused, for doctor and status
     internal/watch/        waiting and stalled agents, told to the lead, and to the operator where
                            [notify] routes it, once each as the fleet's notice rows remember; it
                            reads no CI run (B-722)
@@ -513,14 +520,15 @@ funny. The CLI can't.
                            go-run's redact/shape and skein's own rules, for every caller; logx,
                            structured logs, redacted; nearest, the one "Did you mean" for a
                            key in a config file; folder, a folder's entries, a missing one told
-                           from an unread one; reasons, the closed list of reason codes with their words,
+                           from an unread one, and the databases a state folder holds; reasons, the closed list of reason codes with their words,
                            and the contract-mismatch sentence; names, every command's name, in one
                            place: a rename is one line; workspace, the folder a start asks
                            a launcher or git for; access, one reading of an access a
                            roster needs; forgelimit, until when the forge's shared limit is
                            used up; layout, the words for how a Superset
                            workspace is laid out, shared by skein.toml's check and the
-                           launcher
+                           launcher; commitstream, a program's commits as one stream,
+                           skein-database's and the Engine's to its clients
     internal/adapters/     L1: runtime/claude/,
                            runtime #1 (R8): exec.go is the one place claude runs, and only
                            to read; runtime/claude/read/, Claude's session records,
