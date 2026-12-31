@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"reflect"
+	"slices"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -18,6 +19,9 @@ func Message(ctx context.Context, db any, m spec.DatabaseMessage) spec.DatabaseA
 	method, err := methodOf(db, m)
 	if err != nil {
 		return refused(err)
+	}
+	if m.Run != "" && m.Number > 0 && !slices.Contains(spec.DatabaseReads(), m.Name) {
+		ctx = spec.WithSentWrite(ctx, spec.SentWrite{Run: m.Run, Number: m.Number})
 	}
 	in, stream, err := arguments(ctx, method.Type(), m)
 	if err != nil {

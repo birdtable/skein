@@ -43,7 +43,10 @@ func keyedDB(t *testing.T) (*Writer, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := start(ctx, &Store{db: db, hot: hot})
+	w, err := start(ctx, &Store{db: db, hot: hot})
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() {
 		if err := w.Close(); err != nil {
 			t.Error(err)
