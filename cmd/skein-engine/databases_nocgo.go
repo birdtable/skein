@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/birdtable/skein/internal/database/upkeep"
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
@@ -29,3 +30,6 @@ func (databases) Has(string) (bool, error) { return false, errNoCgo }
 func (databases) Fleet(context.Context, string) (process.FleetDatabase, error) {
 	return nil, errNoCgo
 }
+
+// upkeepOf is none: a build with no database has no file to keep.
+func upkeepOf(paths.Dirs, string) upkeep.Disk { return nil }

@@ -1,3 +1,0 @@
-body: |-
-    - **Change who leads whom with a command.** `skein team update shop --lead builder-2` gives a team that is there another lead, and `skein agent update web --lead shop-lead` changes who one agent reports to. Both say what they change first, and refuse a lead who would end up under the agent it leads. `skein team show shop` is one team: its lead, its agents and its share.
-time: 2026-12-30T16:30:00Z

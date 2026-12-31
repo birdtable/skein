@@ -83,15 +83,16 @@ type Service interface {
 	UnitPath(skein, path string, programs ...string) string
 }
 
-// ServiceManager is a system's login service manager, as a person names it.
-type ServiceManager string
+// ServiceManager is a system's login service manager: a value and no name,
+// since what a person reads of one is its ServiceWays.
+type ServiceManager int
 
 // The managers a Service drives. ManagerNone is a system with none it
 // drives, where the Engine runs in a terminal.
 const (
-	ManagerNone    ServiceManager = ""
-	ManagerLaunchd ServiceManager = "launchd"
-	ManagerSystemd ServiceManager = "systemd"
+	ManagerNone ServiceManager = iota
+	ManagerLaunchd
+	ManagerSystemd
 )
 
 // ServiceWays is how a login service manager works where managers differ,

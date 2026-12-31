@@ -58,7 +58,7 @@ func stopTeam(t *testing.T, ops bool) (map[string]string, func(args ...string) c
 		})
 		team = append(team, "ops")
 	}
-	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
+	agents := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents")
 	for _, a := range team {
 		pushed(t, filepath.Join(agents, a))
 	}
@@ -223,7 +223,7 @@ func stopWaitNeverSettles(t *testing.T) {
 func TestADryStopHoldsNothing(t *testing.T) {
 	t.Parallel()
 	env, run, _ := stopTeam(t, false)
-	state := env["XDG_STATE_HOME"]
+	state := env[clitest.VarState]
 	held := func() bool {
 		return strings.Contains(run("fleet", "start", "-n").Out(), "stopped by skein agent stop")
 	}

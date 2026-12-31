@@ -35,11 +35,12 @@ var (
 // (KeepIn): a failed read is not kept.
 func keptIn[V any](k *fingerprint.Kept[string, V], kind, key, dir string, more []string, read func() (V, error)) (V, error) {
 	return k.Get(key, onDisk(kind, key, always[V], func(began time.Time) (V, fingerprint.Print, error) {
+		before := fingerprint.Begin(os.Stat, began, append(gitFiles(dir), more...))
 		v, err := read()
 		if err != nil {
 			return v, fingerprint.Print{}, err
 		}
-		return v, fingerprint.Take(os.Stat, began, append(gitFiles(dir), more...)), nil
+		return v, before.Take(nil), nil
 	}))
 }
 
@@ -56,14 +57,15 @@ type topRead struct {
 // stand; any other failure is not kept.
 func KeptToplevel(ctx context.Context, dir string) (string, error) {
 	r, err := tops.Get(dir, onDisk("top", dir, always[topRead], func(began time.Time) (topRead, fingerprint.Print, error) {
+		before := fingerprint.Begin(os.Stat, began, above(dir))
 		top, err := Toplevel(ctx, dir)
 		switch {
 		case errors.Is(err, ErrNotARepo):
-			return topRead{None: true}, fingerprint.Take(os.Stat, began, above(dir)), nil
+			return topRead{None: true}, before.Take(nil), nil
 		case err != nil:
 			return topRead{}, fingerprint.Print{}, err
 		}
-		return topRead{Top: top}, fingerprint.Take(os.Stat, began, append([]string{dir}, gitFiles(top)...)), nil
+		return topRead{Top: top}, before.Take(append([]string{dir}, gitFiles(top)...)), nil
 	}))
 	if err != nil {
 		return "", err
@@ -87,6 +89,7 @@ func KeptToplevel(ctx context.Context, dir string) (string, error) {
 // not kept.
 func KeptLag(ctx context.Context, clone string) (Lag, error) {
 	return lags.Get(clone, onDisk("lag", clone, func(l Lag) bool { return l.Behind == 0 && len(l.Dirty) == 0 }, func(began time.Time) (Lag, fingerprint.Print, error) {
+		before := fingerprint.Begin(os.Stat, began, gitFiles(clone))
 		l, err := LagOf(ctx, clone)
 		if err != nil {
 			return Lag{}, fingerprint.Print{}, err
@@ -94,7 +97,7 @@ func KeptLag(ctx context.Context, clone string) (Lag, error) {
 		if l.Merging || len(l.InWay()) > 0 {
 			return l, fingerprint.Print{}, nil
 		}
-		return l, fingerprint.Take(os.Stat, began, gitFiles(clone)), nil
+		return l, before.Take(nil), nil
 	}))
 }
 

@@ -15,6 +15,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // On a real Engine, engine stop --pause-first with a session a person
@@ -27,7 +28,7 @@ import (
 func TestAPauseFirstStopOfARealEngineNamesASessionItWouldLeaveOpen(t *testing.T) {
 	t.Parallel()
 	f := eventFleet(t, `helper  = { kind = "builder", start = "on-demand", repo = "me/tidy" }`, noSafetyRound, nil)
-	engine := engineclient.AtSocket(filepath.Join(f.env["XDG_STATE_HOME"], "skein"))
+	engine := engineclient.AtSocket(filepath.Join(f.env[clitest.VarState], "skein"))
 	helper := filepath.Join(f.agents, "helper")
 	startedByHand(t, f.env, helper)
 	for _, last := range []string{"--dry-run"} {
@@ -94,7 +95,7 @@ func TestAStopOfARealEngineWaitsOutALoopStillEnding(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
+	pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -103,7 +104,7 @@ func TestAStopOfARealEngineWaitsOutALoopStillEnding(t *testing.T) {
 	if r.Code != 0 || !strings.Contains(r.Out(), "waiting for tidy's loop to end, which the Engine gives up to 35s") || !strings.Contains(r.Out(), "the Engine is stopped until") {
 		t.Errorf("engine stop --pause-first with a loop still ending: exit %d, want 0, saying whose loop it waits for:\n%s\nthe Engine said:\n%s", r.Code, r.Out(), enginetest.Output(env))
 	}
-	state := filepath.Join(env["XDG_STATE_HOME"], "skein")
+	state := filepath.Join(env[clitest.VarState], "skein")
 	if err := engineclient.AtSocket(state).Up(t.Context()); !errors.Is(err, spec.ErrEngineDown) {
 		// the stop returns only once the socket refuses and the lock is free, so
 		// who answers or holds it now is what there is to name

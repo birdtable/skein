@@ -14,19 +14,20 @@ import (
 )
 
 // The two lists gate oswords holds the tree to. A product file's row, and one of internal/tooling's,
-// is one word of the table with its count and what removes it; a test file's is its count alone, for
-// all its words, until its words have reasons too. Both are exact, and both only fall: they are held
-// to the lists at the merge base, so a row is no way in.
+// is one word of the table with its count and what removes it; a test file's is one count for all its
+// words, and why they stay. Both are exact, and both only fall: they are held to the lists at the
+// merge base, so a row is no way in.
 
 // An osKey is what a row is for: a file and a word's id, "" for all of a test file's words.
 type osKey struct{ file, id string }
 
-// osRow is a row of the first list: "<file> <id> <count> <ticket or -> <what removes it>". A count of 0
-// is a place a person found and the scan can't see: it allows nothing, and a file may have several.
+// osRow is a row of the first list, "<file> <id> <count> <ticket or -> <what removes it>", or of the
+// second (osCounts). A count of 0 is a place a person found and the scan can't see: it allows nothing,
+// and a file may have several.
 type osRow struct {
 	key   osKey
 	count int
-	rest  string // the ticket and the words
+	rest  string // the ticket and the words, or a test file's reason
 }
 
 // osRows reads the first list, # comments and blank lines left out.
@@ -47,20 +48,28 @@ func osRows(text []byte) ([]osRow, error) {
 	return out, err
 }
 
-// osCounts reads the second list, "<count> <test file>" a line.
-func osCounts(text []byte) ([]osRow, error) {
+// osCounts reads the second list, "<count> <test file> <why its words stay>" a line. A row with no
+// reason is refused, but for the merge base's (base), whose rows may be from before they had one.
+func osCounts(text []byte, base bool) ([]osRow, error) {
 	var out []osRow
 	err := osLines(text, func(l string) error {
-		count, file, ok := strings.Cut(l, " ")
+		count, rest, _ := strings.Cut(l, " ")
+		file, why, _ := strings.Cut(rest, " ")
 		n, err := strconv.Atoi(count)
-		if !ok || err != nil || n < 1 || strings.Contains(file, " ") {
-			return fmt.Errorf("is not \"<count above 0> <test file>\"")
+		if err != nil || n < 1 || file == "" {
+			return fmt.Errorf("is not \"<count above 0> <test file> <why its words stay>\"")
 		}
-		out = append(out, osRow{key: osKey{file: file}, count: n})
+		if !base && (why == "" || why == noReason) {
+			return fmt.Errorf("gives no reason: write why its words stay after the file, or take them out of it")
+		}
+		out = append(out, osRow{osKey{file: file}, n, why})
 		return nil
 	})
 	return out, err
 }
+
+// noReason is what oswords -write puts where a person owes a row its words. The reader refuses it.
+const noReason = "-"
 
 // osLines hands each row of text to read, and names the line of an error.
 func osLines(text []byte, read func(string) error) error {
@@ -100,7 +109,7 @@ func readOSGate(table, list, tests []byte, base bool) (osGate, error) {
 		}
 	}
 	g.rows = slices.DeleteFunc(g.rows, func(r osRow) bool { return r.count == 0 })
-	if g.tests, err = osCounts(tests); err != nil {
+	if g.tests, err = osCounts(tests, base); err != nil {
 		return g, fmt.Errorf("the tests' list: %w", err)
 	}
 	return g, nil
@@ -443,7 +452,7 @@ func (g osGate) heldTo(dir string, found map[osKey][]osHit, files []string, read
 // each row that has no words. The base still holds what it writes: a count that rose is red.
 func osWrite(root string, g osGate, found map[osKey][]osHit, o, e *lines) int {
 	rest := map[osKey]string{}
-	for _, r := range g.rows {
+	for _, r := range slices.Concat(g.rows, g.tests) {
 		rest[r.key] = r.rest
 	}
 	text := map[string]*strings.Builder{osListFile: {}, osTestsFile: {}}
@@ -456,7 +465,6 @@ func osWrite(root string, g osGate, found map[osKey][]osHit, o, e *lines) int {
 		head, _ := listHead(old)
 		b.WriteString(head)
 	}
-	list, tests := text[osListFile], text[osTestsFile]
 	keys, unseen := map[osKey][]osHit{}, map[osKey]string{}
 	maps.Copy(keys, found)
 	for _, r := range g.unseen {
@@ -464,21 +472,25 @@ func osWrite(root string, g osGate, found map[osKey][]osHit, o, e *lines) int {
 		unseen[r.key] += r.key.file + " " + r.key.id + " 0 " + r.rest + "\n"
 	}
 	for _, k := range sortedKeys(keys) {
-		list.WriteString(unseen[k])
+		b := text[osListFile]
+		b.WriteString(unseen[k])
 		if len(found[k]) == 0 {
 			continue
 		}
 		n := strconv.Itoa(len(found[k]))
-		if k.id == "" {
-			tests.WriteString(n + " " + k.file + "\n")
-			continue
-		}
 		words, ok := rest[k]
-		if !ok {
-			o.f("oswords: %s is a new row: write what removes it in %s, or take the word out of the file\n", k, osListFile)
-			words = "-"
+		name, row := osListFile, k.file+" "+k.id+" "+n
+		ask := "write what removes it in %s, or take the word out of the file"
+		if k.id == "" {
+			name, row = osTestsFile, n+" "+k.file
+			ask = "write why its words stay in %s, or take them out of the file"
 		}
-		list.WriteString(k.file + " " + k.id + " " + n + " " + words + "\n")
+		if !ok {
+			words = noReason
+			o.f("oswords: %s is a new row: "+ask+"\n", k, name)
+		}
+		b = text[name]
+		b.WriteString(row + " " + words + "\n")
 	}
 	for name, b := range text {
 		if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(name)), []byte(b.String()), 0o644); err != nil { //nolint:gosec // a tracked file of the clone's, read by everyone

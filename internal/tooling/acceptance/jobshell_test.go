@@ -2,6 +2,7 @@ package acceptance
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -23,16 +24,20 @@ import (
 func TestAJobWithShellRunsTheCallersShellFunctions(t *testing.T) {
 	t.Parallel()
 	_, env, _ := grown(t)
-	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
+	mt := filepath.Join(env[clitest.VarConfig], "skein", "machine.toml")
 	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
 	_ = os.WriteFile(mt, enginetest.Machine("[jobs.build]\nslots = 1\nshell = true\n\n[jobs.plain]\nslots = 1\n"), 0o600)
 	rc := filepath.Join(isolate.TempDir(t), "rc")
 	_ = os.WriteFile(rc, []byte("greet() { printf 'fn:%s|' \"$@\"; echo; }\n"), 0o600)
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Fatal(err)
+	}
 	caller := asCaller(env, "builder-2")
-	caller["SHELL"], caller["ENV"] = "/bin/sh", rc
+	caller["SHELL"], caller["ENV"] = sh, rc
 	for _, args := range [][]string{{"job", "build", "--"}, {"job", "plain", "--shell", "--"}} {
 		r := clitest.RunIn(t, isolate.TempDir(t), caller, append(args, "greet", "a b", "$(nope)")...)
-		if r.Code != 0 || !strings.Contains(r.Stdout, "fn:a b|fn:$(nope)|") || !strings.Contains(r.Stderr, "runs through /bin/sh -i +m") {
+		if r.Code != 0 || !strings.Contains(r.Stdout, "fn:a b|fn:$(nope)|") || !strings.Contains(r.Stderr, "runs through "+sh+" -i +m") {
 			t.Errorf("skein %s greet: exit %d\nstdout:\n%s\nstderr:\n%s", strings.Join(args, " "), r.Code, r.Stdout, r.Stderr)
 		}
 	}
@@ -40,7 +45,7 @@ func TestAJobWithShellRunsTheCallersShellFunctions(t *testing.T) {
 	if plain.Code == 0 || strings.Contains(plain.Stdout, "fn:") || strings.Contains(plain.Stderr, "runs through") {
 		t.Errorf("a job without shell ran the caller's function: exit %d\nstdout:\n%s\nstderr:\n%s", plain.Code, plain.Stdout, plain.Stderr)
 	}
-	caller["SHELL"] = "/usr/local/bin/fish"
+	caller["SHELL"] = "/box/bin/fish"
 	if r := clitest.RunIn(t, isolate.TempDir(t), caller, "job", "build", "--", "greet"); r.Code == 0 || !strings.Contains(r.Stderr, "like sh") {
 		t.Errorf("a job with shell under fish: exit %d\nstderr:\n%s", r.Code, r.Stderr)
 	}

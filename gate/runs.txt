@@ -13,7 +13,6 @@ env internal/adapters/launcher/tmux
 gh internal/adapters/forge/github
 go internal/adapters/hatch internal/tooling/gate
 hatch internal/adapters/hatch
-ioreg internal/adapters/machine
 nvidia-smi internal/adapters/machine
 orca internal/adapters/launcher/orca
 # sh is looked up, never started here (program.go): the path a test's script names in its

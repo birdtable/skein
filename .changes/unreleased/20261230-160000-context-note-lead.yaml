@@ -1,3 +1,0 @@
-body: |-
-  - The note that an agent is near its context limit goes to that agent alone. Its lead hears of it only when it is past its limit, or has not compacted 30 minutes after its warning, and then once an hour at most. It is not pushed to the operator. A fresh session is no longer warned with the context figure of the session before it.
-time: 2026-12-30T16:00:00Z

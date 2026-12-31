@@ -14,6 +14,9 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A GIT_CONFIG_COUNT in skein's own environment names
@@ -98,16 +101,14 @@ func plantedFetch(t *testing.T, key, origin string, hits *atomic.Int32) {
 	mark := filepath.Join(t.TempDir(), "ran")
 	// named ssh, so git takes it for OpenSSH, which is given a port
 	script := filepath.Join(t.TempDir(), "ssh")
-	if err := os.WriteFile(script, []byte("#!/bin/sh\necho \"$0 $*\" >> '"+mark+"'\nexit 1\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	isolate.Script(t, script, "echo \"$0 $*\" >> '"+mark+"'\nexit 1\n")
 	value := script
 	if key == "credential.helper" {
 		value = "!" + script
 	}
 	planted := map[string]string{"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": key, "GIT_CONFIG_VALUE_0": value}
 
-	main := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "repos", "me", "tidy")
+	main := filepath.Join(env[clitest.VarData], "skein", "tidy", "repos", "me", "tidy")
 	if plainGit(t, nil, "init", "-q", "-b", "main", main) != nil || plainGit(t, nil, "-C", main, "commit", "-q", "--allow-empty", "-m", "base") != nil ||
 		plainGit(t, nil, "-C", main, "remote", "add", "origin", origin) != nil {
 		t.Fatal("the main clone could not be made")

@@ -36,7 +36,7 @@ func asCaller(env map[string]string, agent string) map[string]string {
 func heavyTestMachine(t *testing.T) map[string]string {
 	t.Helper()
 	_, env, _ := grown(t)
-	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
+	mt := filepath.Join(env[clitest.VarConfig], "skein", "machine.toml")
 	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
 	_ = os.WriteFile(mt, enginetest.Machine("[jobs.heavy-test]\nslots = 1\ncommands = [\"Bash(npm test *)\"]\n"), 0o600)
 	return env

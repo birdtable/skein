@@ -338,12 +338,12 @@ func GUI(in GUIInput) Decision {
 	default:
 		read = append(read, "unlocked")
 	}
-	if s.Idle != nil {
-		if *s.Idle < in.Rule.Idle {
-			holds = append(holds, fmt.Sprintf("a person used the keyboard or pointer within the last %s", in.Rule.Idle))
-		} else {
-			read = append(read, "idle "+s.Idle.Round(time.Second).String())
-		}
+	switch {
+	case s.Input == nil:
+	case *s.Input:
+		holds = append(holds, fmt.Sprintf("a person used the keyboard or pointer within the last %s", in.Rule.Idle))
+	default:
+		read = append(read, fmt.Sprintf("no input in the last %s", in.Rule.Idle))
 	}
 	advice := "Try again when the screen is free."
 	if bare {

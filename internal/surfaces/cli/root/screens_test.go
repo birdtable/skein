@@ -88,7 +88,7 @@ func pictureTerminal(t *testing.T) {
 // starts in tmux, and passes for the same tree in any other terminal.
 func TestThePicturesTerminalIsNotTheCallers(t *testing.T) {
 	t.Setenv("TERM", "tmux-256color")
-	t.Setenv("TMUX", "/tmp/tmux-501/default,4242,0")
+	t.Setenv("TMUX", "/box/tmux-501/default,4242,0")
 	t.Setenv("TERM_PROGRAM", "tmux")
 	t.Setenv("COLORTERM", "")
 	want := colorprofile.TrueColor

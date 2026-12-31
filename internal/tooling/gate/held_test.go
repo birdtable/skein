@@ -12,11 +12,11 @@ import (
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
-// program writes a program the test runs, through the fork lock.
-func program(t *testing.T, dir, name, text string) string {
+// script writes a shell script the test runs, through the fork lock.
+func script(t *testing.T, dir, name, text string) string {
 	t.Helper()
 	p := filepath.Join(dir, name)
-	isolate.WriteProgram(t, p, []byte(text), 0o700)
+	isolate.Script(t, p, text)
 	return p
 }
 

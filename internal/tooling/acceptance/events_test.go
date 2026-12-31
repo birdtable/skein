@@ -146,7 +146,7 @@ func eventFleet(t *testing.T, more, sweep string, edit func(dir string)) eventsF
 	dir, env, run := unkeptFleetMachine(t)
 	enginetest.Start(t, dir, env)
 	if strings.Contains(more, "scout") {
-		pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "scout"))
+		pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "scout"))
 	}
 	roster, _, agents := leadFleet(t, dir, env, run, more, sweep)
 	if edit != nil {

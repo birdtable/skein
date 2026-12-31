@@ -47,8 +47,8 @@ func runnable(t *testing.T, path string) bool {
 func TestTheMembersRunTheirOwnCopiesOfTheGoTools(t *testing.T) {
 	t.Parallel()
 	cache, dir := t.TempDir(), filepath.Join(t.TempDir(), "bin")
-	// .exe on every system: Windows runs a file by its extension, Unix by its bit
-	src := filepath.Join(cache, "hatch.exe")
+	tool := proc.LocalFileName("hatch") // Windows runs a file by its extension, Unix by its bit
+	src := filepath.Join(cache, tool)
 	if err := os.WriteFile(src, []byte("one"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestTheMembersRunTheirOwnCopiesOfTheGoTools(t *testing.T) {
 	if code := tools(t.Context(), dir, []string{src}, &e); code != 0 {
 		t.Fatalf("tools: exit %d: %s", code, buf.String())
 	}
-	dst := filepath.Join(dir, "hatch.exe")
+	dst := filepath.Join(dir, tool)
 	if got := textOf(t, dst); got != "one" {
 		t.Fatalf("the copy holds %q, not the cache's", got)
 	}

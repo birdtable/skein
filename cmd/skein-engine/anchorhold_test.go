@@ -31,21 +31,20 @@ func (s stuck) Anchor(ctx context.Context, _ spec.Head) (spec.Receipt, error) {
 func (stuck) Verify(context.Context, spec.Head, spec.Receipt) error { return nil }
 
 // nextLine appends a line of acme's on machine box to w, sealed onto its
-// head, and returns the new head.
+// chain, and returns the new head.
 func nextLine(ctx context.Context, t *testing.T, w *store.Writer) spec.Head {
 	t.Helper()
-	head, err := w.Head(ctx, "box")
+	at := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+	b, err := ledger.DownLine("box", "acme", at.Add(-time.Hour), at)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := ledger.Next(head, ledger.Line{Machine: "box", At: time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC),
-		Project: "acme", Agent: "builder-2", Action: "stop", Reason: "on the roster"})
+	if err := w.RecordLine(ctx, "acme", b); err != nil {
+		t.Fatalf("the next line: %v", err)
+	}
+	next, err := w.Head(ctx, "box")
 	if err != nil {
 		t.Fatal(err)
-	}
-	next, err := w.Append(ctx, b)
-	if err != nil {
-		t.Fatalf("the line after %d: %v", head.Seq, err)
 	}
 	return next
 }

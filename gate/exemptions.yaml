@@ -44,31 +44,10 @@ exemptions:
     exit: internal/jobs/stopcmd_test.go
     owner: skein
     expires: "2027-06-30"
-  - id: os-surfaces-cli-ui-nextstep-test
-    rule: arch.ports.24
-    path: internal/surfaces/cli/ui/nextstep_test.go
-    reason: "holds a /proc/ path as data, a fixture's error text or a check's own words; retired when the platform library takes them from the platform's words in one place"
-    exit: internal/surfaces/cli/ui/nextstep_test.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-tooling-acceptance-flags-down-test
-    rule: arch.ports.24
-    path: internal/tooling/acceptance/flags_down_test.go
-    reason: "names an operating system; retired when the platform library runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in"
-    exit: internal/tooling/acceptance/flags_down_test.go
-    owner: skein
-    expires: "2027-06-30"
   - id: os-tooling-acceptance-install-smoke-test
     rule: arch.ports.24
     path: internal/tooling/acceptance/install_smoke_test.go
     reason: "names an operating system or imports its package; retired when skein and its tests build on Windows, where no file may name a Unix call"
     exit: internal/tooling/acceptance/install_smoke_test.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-tooling-acceptance-launchd-test
-    rule: arch.ports.24
-    path: internal/tooling/acceptance/launchd_test.go
-    reason: "names an operating system; retired when the platform library runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in"
-    exit: internal/tooling/acceptance/launchd_test.go
     owner: skein
     expires: "2027-06-30"

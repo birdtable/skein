@@ -1,3 +1,0 @@
-body: |-
-  - `skein agent send` says the note is posted, and exits 0, as soon as the note is stored. It no longer waits for a round, a start or a stop of the fleet, and no longer reads as refused when the note is in the inbox. Where the agent can't read the note yet, the last line says why and where it waits, an open account dialog in Claude Code among the reasons. An idle agent that doesn't take a note is paused and resumed with it at once, not at the fleet's next periodic round.
-time: 2026-12-30T13:51:55Z

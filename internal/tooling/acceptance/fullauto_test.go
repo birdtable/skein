@@ -70,7 +70,7 @@ func fullAutoQuestions(t *testing.T) {
 	t.Parallel()
 	engine := map[string]string{}
 	enginetest.Start(t, isolate.TempDir(t), engine)
-	state, fleet := engine["XDG_STATE_HOME"], isolate.TempDir(t)
+	state, fleet := engine[clitest.VarState], isolate.TempDir(t)
 	roster := "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 3\n[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n" +
 		"[states.night]\nunattended = true\n" +
 		"[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n" +
@@ -95,8 +95,8 @@ func fullAutoQuestions(t *testing.T) {
 	ask := `{"tool_name":"AskUserQuestion","tool_use_id":"toolu_1","tool_input":{"questions":[{"question":"Ship the night's build?"}]}}`
 	asked := time.Now()
 	for _, agent := range []string{"builder-2", "lead-1", "hub"} {
-		env := map[string]string{"XDG_STATE_HOME": state, "XDG_DATA_HOME": isolate.TempDir(t), "XDG_CONFIG_HOME": engine["XDG_CONFIG_HOME"],
-			"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "SKEIN_FLEET": "acme", "SKEIN_AGENT": agent}
+		env := map[string]string{clitest.VarState: state, clitest.VarData: isolate.TempDir(t), clitest.VarConfig: engine[clitest.VarConfig],
+			clitest.VarRun: engine[clitest.VarRun], "SKEIN_FLEET": "acme", "SKEIN_AGENT": agent}
 		r := clitest.RunStdin(t, isolate.TempDir(t), env, ask, "hook", "claude", "PreToolUse", "ask")
 		says, want := brief.Unattended, "refused and sent up the chain"
 		if agent == "hub" {

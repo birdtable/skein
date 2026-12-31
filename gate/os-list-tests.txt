@@ -1,232 +1,101 @@
 # How many times each test file names what a system alone knows, all of gate/os-words.txt's words
-# together: "<count> <test file>", in the order gate oswords -write gives. The count is exact and only
-# falls, as gate/os-list.txt's do, and a test file with no row is allowed none. Its words get reasons,
-# and rows of their own there, in the next step.
-1 cmd/skein-engine/binary_test.go
-1 internal/adapters/anchor/file/file_test.go
-9 internal/adapters/dirs/folders_test.go
-1 internal/adapters/engineclient/log_test.go
-1 internal/adapters/export/otlp/metrics_test.go
-1 internal/adapters/export/otlp/post_test.go
-2 internal/adapters/forge/github/run_test.go
-1 internal/adapters/gitread/hooks_test.go
-2 internal/adapters/launcher/orca/orca_test.go
-5 internal/adapters/launcher/orca/startfile_test.go
-1 internal/adapters/launcher/orca/tabs_test.go
-1 internal/adapters/launcher/ssh/launcher_test.go
-4 internal/adapters/launcher/tmux/exec_unix_test.go
-2 internal/adapters/launcher/tmux/job_test.go
-4 internal/adapters/launcher/tmux/list_unread_test.go
-1 internal/adapters/launcher/tmux/tmux_test.go
-2 internal/adapters/machine/reader_static_test.go
-1 internal/adapters/machine/trusted_test.go
-3 internal/adapters/runtime/claude/floor_test.go
-1 internal/adapters/runtime/claude/read/filetime_test.go
-5 internal/adapters/service/plist_test.go
-4 internal/adapters/service/service_test.go
-4 internal/adapters/service/systemd_test.go
-1 internal/adapters/source/ciforge/runs_test.go
-5 internal/app/doctor/wsl_test.go
-1 internal/app/edges/wrap_service_test.go
-3 internal/app/hooks/gate_folder_test.go
-1 internal/app/host/host_test.go
-2 internal/cli/cmd/app_hand_test.go
-1 internal/cli/cmd/app_mac_test.go
-4 internal/cli/cmd/beside_folder_test.go
-1 internal/cli/cmd/confine_test.go
-4 internal/cli/cmd/doctor_engines_test.go
-7 internal/cli/cmd/doctor_hooks_test.go
-2 internal/cli/cmd/doctor_host_test.go
-1 internal/cli/cmd/enginedoor_test.go
-2 internal/cli/cmd/engineworker_notkept_test.go
-2 internal/cli/cmd/fleet_helpers_test.go
-1 internal/cli/cmd/launchd_down_test.go
-25 internal/cli/cmd/launchd_test.go
-1 internal/cli/cmd/lookafter_test.go
-2 internal/cli/cmd/openline_test.go
-1 internal/cli/cmd/screen_goldens_test.go
-1 internal/cli/cmd/screens_test.go
-3 internal/cli/cmd/takenname_test.go
-11 internal/cli/cmd/watchhost_test.go
-2 internal/database/store/backup_test.go
-3 internal/database/store/databases_test.go
-3 internal/database/store/enginefleets_test.go
-7 internal/database/store/factrows_test.go
-6 internal/database/store/projects_test.go
-3 internal/domain/attribution/internal/cause/cli_test.go
-42 internal/domain/gate/dir/dir_test.go
-3 internal/domain/gate/dir/elsewhere_test.go
-11 internal/domain/gate/named_test.go
-7 internal/domain/gate/program_test.go
-4 internal/domain/roster/roster_test.go
-1 internal/domain/roster/skills_test.go
-3 internal/domain/words/reasons_test.go
-1 internal/engine/host/door/door_test.go
-6 internal/facts/roster/read/machine_test.go
-3 internal/hook/bashdir_test.go
-1 internal/jobs/exerule_test.go
-3 internal/jobs/pool_unix_test.go
-5 internal/jobs/shellname_test.go
-4 internal/jobs/stop_test.go
-1 internal/jobs/stopcmd_test.go
-4 internal/kernel/fingerprint/fingerprint_test.go
-12 internal/kernel/retired/deny_test.go
-1 internal/kernel/retired/retired_test.go
-1 internal/kernel/spec/contract/simple_test.go
-2 internal/kernel/spec/runtime_test.go
-4 internal/machine/install_test.go
-3 internal/surfaces/api/socket/listen_test.go
-3 internal/surfaces/cli/root/agentjson_test.go
-4 internal/surfaces/cli/root/app_test.go
-12 internal/surfaces/cli/root/ask_test.go
-3 internal/surfaces/cli/root/job_test.go
-4 internal/surfaces/cli/root/main_test.go
-3 internal/surfaces/cli/root/runjson_test.go
-2 internal/surfaces/cli/root/runlog_test.go
-1 internal/surfaces/cli/root/screens_test.go
-3 internal/surfaces/cli/ui/nextstep_test.go
-2 internal/surfaces/tui/layout_test.go
-1 internal/surfaces/tui/paste_test.go
-2 internal/surfaces/tui/pty_test.go
-2 internal/tooling/acceptance/access_git_test.go
-2 internal/tooling/acceptance/account_reader_test.go
-9 internal/tooling/acceptance/account_test.go
-1 internal/tooling/acceptance/adopt_closed_test.go
-4 internal/tooling/acceptance/adoption_step1_test.go
-2 internal/tooling/acceptance/badroster_test.go
-4 internal/tooling/acceptance/brief_floor_test.go
-6 internal/tooling/acceptance/budgetrun_test.go
-1 internal/tooling/acceptance/changes_script_test.go
-3 internal/tooling/acceptance/check_security_keys_test.go
-3 internal/tooling/acceptance/command_parity_test.go
-22 internal/tooling/acceptance/commands_test.go
-1 internal/tooling/acceptance/config_deprecated_test.go
-2 internal/tooling/acceptance/config_test.go
-1 internal/tooling/acceptance/context_floor_test.go
-1 internal/tooling/acceptance/detect_crash_test.go
-1 internal/tooling/acceptance/detect_resume_test.go
-1 internal/tooling/acceptance/dispatch_skill_test.go
-1 internal/tooling/acceptance/doctor_edges_test.go
-2 internal/tooling/acceptance/doctor_exit_test.go
-2 internal/tooling/acceptance/doornumber_test.go
-4 internal/tooling/acceptance/dryrun_test.go
-3 internal/tooling/acceptance/edges_test.go
-8 internal/tooling/acceptance/engine_test.go
-3 internal/tooling/acceptance/enginecommand_test.go
-4 internal/tooling/acceptance/enginehook_test.go
-5 internal/tooling/acceptance/engineloops_test.go
-1 internal/tooling/acceptance/enginepast_test.go
-3 internal/tooling/acceptance/engineputaway_test.go
-6 internal/tooling/acceptance/enginerest_test.go
-2 internal/tooling/acceptance/enginerestart_test.go
-3 internal/tooling/acceptance/enginerestore_test.go
-9 internal/tooling/acceptance/engineself_test.go
-2 internal/tooling/acceptance/enginestatus_test.go
-1 internal/tooling/acceptance/engineverify_test.go
-1 internal/tooling/acceptance/events_test.go
-10 internal/tooling/acceptance/flags_down_test.go
-1 internal/tooling/acceptance/flags_init_test.go
-3 internal/tooling/acceptance/flags_park_test.go
-6 internal/tooling/acceptance/flags_plan_test.go
-1 internal/tooling/acceptance/flags_runcmd_test.go
-1 internal/tooling/acceptance/flags_send_test.go
-3 internal/tooling/acceptance/flags_setup_test.go
-3 internal/tooling/acceptance/flags_start_test.go
-2 internal/tooling/acceptance/flags_stop_test.go
-9 internal/tooling/acceptance/fleet_test.go
-3 internal/tooling/acceptance/fullauto_account_test.go
-1 internal/tooling/acceptance/fullauto_budget_test.go
-2 internal/tooling/acceptance/fullauto_context_test.go
-1 internal/tooling/acceptance/fullauto_helpers_test.go
-1 internal/tooling/acceptance/fullauto_limit_test.go
-3 internal/tooling/acceptance/fullauto_notices_test.go
-4 internal/tooling/acceptance/fullauto_prune_floor_test.go
-3 internal/tooling/acceptance/fullauto_prune_test.go
-2 internal/tooling/acceptance/fullauto_quiet_test.go
-1 internal/tooling/acceptance/fullauto_restart_test.go
-2 internal/tooling/acceptance/fullauto_slot_test.go
-2 internal/tooling/acceptance/fullauto_stall_test.go
-3 internal/tooling/acceptance/fullauto_store_test.go
-7 internal/tooling/acceptance/fullauto_test.go
-2 internal/tooling/acceptance/gitconfigenv_test.go
-10 internal/tooling/acceptance/grow_test.go
-1 internal/tooling/acceptance/held_notice_test.go
-1 internal/tooling/acceptance/heldnote_test.go
-3 internal/tooling/acceptance/hookslow_test.go
-1 internal/tooling/acceptance/hookstate_test.go
-8 internal/tooling/acceptance/install_smoke_test.go
-1 internal/tooling/acceptance/jobcatch_test.go
-3 internal/tooling/acceptance/jobquick_test.go
-6 internal/tooling/acceptance/jobshell_test.go
-1 internal/tooling/acceptance/jobsignals_test.go
-1 internal/tooling/acceptance/jobstop_test.go
-1 internal/tooling/acceptance/json_exit_test.go
-3 internal/tooling/acceptance/keptworld_test.go
-32 internal/tooling/acceptance/launchd_test.go
-2 internal/tooling/acceptance/lookafter_test.go
-2 internal/tooling/acceptance/neutral_keys_test.go
-2 internal/tooling/acceptance/newer_database_test.go
-3 internal/tooling/acceptance/notup_test.go
-1 internal/tooling/acceptance/oneworker_test.go
-1 internal/tooling/acceptance/orphans_test.go
-1 internal/tooling/acceptance/out_of_chain_test.go
-1 internal/tooling/acceptance/plan_config_change_test.go
-8 internal/tooling/acceptance/protected_paths_test.go
-4 internal/tooling/acceptance/prune_test.go
-1 internal/tooling/acceptance/remove_retire_test.go
-4 internal/tooling/acceptance/rename_test.go
-2 internal/tooling/acceptance/send_test.go
-2 internal/tooling/acceptance/sendcalls_test.go
-2 internal/tooling/acceptance/servergone_test.go
-4 internal/tooling/acceptance/silentbudget_test.go
-1 internal/tooling/acceptance/standdown_test.go
-2 internal/tooling/acceptance/statefolder_test.go
-2 internal/tooling/acceptance/states_refused_test.go
-2 internal/tooling/acceptance/stophold_test.go
-2 internal/tooling/acceptance/trust_nodamage_start_test.go
-1 internal/tooling/acceptance/unknown_launcher_test.go
-1 internal/tooling/acceptance/unread_test.go
-2 internal/tooling/acceptance/wake_test.go
-1 internal/tooling/acceptance/warm_test.go
-1 internal/tooling/acceptance/withyou_test.go
-1 internal/tooling/acceptance/woken_by_test.go
-2 internal/tooling/clitest/clitest_test.go
-7 internal/tooling/gate/baseline_test.go
-15 internal/tooling/gate/carries_test.go
-3 internal/tooling/gate/fleetlive_test.go
-2 internal/tooling/gate/gatefile/gatefile_test.go
-1 internal/tooling/gate/held_test.go
-3 internal/tooling/gate/lintdirs_test.go
-2 internal/tooling/gate/main_test.go
-7 internal/tooling/gate/osfiles_test.go
-2 internal/tooling/gate/osreach_test.go
-2 internal/tooling/gate/ports_test.go
-18 internal/tooling/gate/push_proof_test.go
-5 internal/tooling/gate/push_test.go
-10 internal/tooling/gate/release_test.go
-1 internal/tooling/gate/releasedry_test.go
-6 internal/tooling/gate/taskfile_test.go
-2 internal/tooling/gate/tools_test.go
-8 internal/tooling/gate/weight_test.go
-1 internal/tooling/isolate/tempdir_test.go
-3 internal/tooling/repo/ciworkflows_test.go
-22 internal/tooling/repo/deb_test.go
-3 internal/tooling/repo/exitcodes_test.go
-11 internal/tooling/repo/gitleaksr7_test.go
-4 internal/tooling/repo/ledgerlock_test.go
-4 internal/tooling/repo/linkunit_test.go
-5 internal/tooling/repo/listener_test.go
-2 internal/tooling/repo/oneworker_test.go
-4 internal/tooling/repo/release_stage_test.go
-1 internal/tooling/repo/release_test.go
-6 internal/tooling/repo/releasearchive_test.go
-4 internal/tooling/repo/releasedocs_test.go
-4 internal/tooling/repo/releasetools_test.go
-1 internal/tooling/repo/runs_machine_test.go
-2 internal/tooling/repo/shellstandins_test.go
-4 internal/tooling/repo/toolpins_test.go
-1 internal/tooling/repo/version_test.go
-1 internal/tooling/repo/windowstests_test.go
-1 internal/tooling/standin/hosts_test.go
-4 internal/tooling/standin/ported_test.go
-3 internal/tooling/standin/standin_test.go
+# together, and why they stay: "<count> <test file> <why>", in the order gate oswords -write gives. The
+# count is exact and only falls, as gate/os-list.txt's do, a row with no reason is refused, and a test
+# file with no row is allowed none.
+1 cmd/skein-engine/binary_test.go stays: this package's own test of the program it builds
+1 internal/adapters/anchor/file/file_test.go stays: a backslash in a name is what the case refuses
+9 internal/adapters/dirs/folders_test.go stays: each system's folder rules, read by name on any machine, are the subject
+1 internal/adapters/engineclient/log_test.go stays: runs the Engine in its own process, its socket in testkit's short folder
+1 internal/adapters/export/otlp/metrics_test.go stays: a URL's path, which has / on every system
+1 internal/adapters/export/otlp/post_test.go stays: a URL's path, which has / on every system
+2 internal/adapters/forge/github/run_test.go stays: the variable gh itself reads on Windows is the subject
+1 internal/adapters/gitread/hooks_test.go stays: lefthook's own file name on Windows is what the case finds
+5 internal/adapters/launcher/orca/startfile_test.go stays: runs the start file by the shell each system gives Orca, and reads that file's own text
+1 internal/adapters/launcher/orca/tabs_test.go stays: wsl is a program a terminal may run, and what runs in it can't be read
+1 internal/adapters/launcher/ssh/launcher_test.go stays: a backslash is one of the characters the quoting must keep
+4 internal/adapters/launcher/tmux/exec_unix_test.go stays: a job's lock is handed down as an open file, which the Unix build alone does; its row is in gate/exemptions.yaml
+2 internal/adapters/launcher/tmux/job_test.go stays: a job's process group and signals are the Unix build's; its row is in gate/exemptions.yaml
+4 internal/adapters/launcher/tmux/list_unread_test.go stays: tmux's and psmux's own messages, word for word
+1 internal/adapters/launcher/tmux/tmux_test.go stays: tmux's own message, word for word
+2 internal/adapters/machine/reader_static_test.go stays: what the reader links for each system a release ships is the subject
+1 internal/adapters/machine/trusted_test.go stays: a Windows path and owner are what the words are about
+3 internal/adapters/runtime/claude/floor_test.go stays: where Claude keeps its managed settings on each system is the subject
+1 internal/adapters/runtime/claude/read/filetime_test.go stays: a record as Claude writes it on Windows
+5 internal/adapters/service/plist_test.go stays: the plist's golden file, and the PATH launchd gives a job
+4 internal/adapters/service/service_test.go stays: launchctl's own output, and launchd's and systemd's names for a job
+4 internal/adapters/service/systemd_test.go stays: a systemd unit's name, folder and command are the subject
+5 internal/app/doctor/wsl_test.go stays: doctor's findings about WSL are the subject
+1 internal/app/edges/wrap_service_test.go stays: a stand-in service answers with one of the port's own values
+3 internal/app/hooks/gate_folder_test.go stays: Git Bash's and Windows' paths in a pushed line are what the gate reads
+1 internal/app/host/host_test.go stays: the words a person is shown when launchd does not answer
+1 internal/cli/cmd/app_mac_test.go stays: Claude's own settings path, in a picture of the screen
+1 internal/cli/cmd/doctor_hooks_test.go stays: lefthook's own shim, word for word
+2 internal/cli/cmd/doctor_host_test.go stays: doctor's words to a person about WSL
+2 internal/cli/cmd/fleet_helpers_test.go stays: the login service's own command, which names its stand-in
+1 internal/cli/cmd/launchd_down_test.go stays: the words a person is shown when launchd does not answer
+1 internal/cli/cmd/launchd_test.go stays: the cases of a machine whose login service is launchd
+2 internal/cli/cmd/openline_test.go stays: a line to type on Windows is the subject
+1 internal/cli/cmd/screens_test.go stays: Claude's own settings path, in a picture of the screen
+3 internal/cli/cmd/watchhost_test.go stays: the cases of a machine whose login service is systemd, and its words to a person
+2 internal/database/store/backup_test.go stays: that a copy is its owner's alone is the subject
+3 internal/database/store/databases_test.go stays: that the folder is its owner's alone is the subject
+42 internal/domain/gate/dir/dir_test.go stays: Unix's, Windows' and Git Bash's paths in a pushed line are what the gate reads
+3 internal/domain/gate/dir/elsewhere_test.go stays: a program named by its Windows path is what the gate reads
+11 internal/domain/gate/named_test.go stays: rules and lines that name a program by its Windows path or command
+7 internal/domain/gate/program_test.go stays: a program named by its Windows path is what the gate reads
+1 internal/domain/roster/skills_test.go stays: a Windows path is one of the absolute ones a roster is refused for
+1 internal/domain/words/reasons_test.go stays: cmd is this repo's folder, not Windows' shell
+1 internal/engine/host/door/door_test.go stays: the permission of the Engine's socket is the subject
+6 internal/facts/roster/read/machine_test.go stays: where machine.toml is on each system, asked by its name, is the subject
+3 internal/hook/bashdir_test.go stays: the folder names Git Bash alone knows are the subject
+1 internal/jobs/exerule_test.go stays: a rule over a program's Windows path is the subject
+3 internal/jobs/pool_unix_test.go stays: ends its helpers' process groups, which the Unix build alone does; its row is in gate/exemptions.yaml
+5 internal/jobs/shellname_test.go stays: a shell named by its Windows path, or fed by /dev/stdin, is what is read
+4 internal/jobs/stop_test.go stays: a job's signals are the Unix build's; its row is in gate/exemptions.yaml
+1 internal/jobs/stopcmd_test.go stays: a job's signals are the Unix build's; its row is in gate/exemptions.yaml
+4 internal/kernel/fingerprint/fingerprint_test.go stays: a changed permission is one of the changes a print sees
+6 internal/kernel/retired/deny_test.go stays: old rules that name skein by its Windows path are the subject
+1 internal/kernel/spec/contract/simple_test.go stays: a stand-in service answers with one of the port's own values
+4 internal/machine/install_test.go stays: which permissions let a program be run is the subject
+3 internal/surfaces/api/socket/listen_test.go stays: the socket's permissions, and Windows' pipe name, are the subject
+2 internal/surfaces/cli/root/ask_test.go stays: the login service's own command, which names its stand-in
+1 internal/surfaces/tui/paste_test.go stays: a pasted Windows path is the subject
+2 internal/tooling/acceptance/command_parity_test.go stays: no path: the d: of a time's pattern reads as a drive
+2 internal/tooling/acceptance/engine_test.go stays: starts the program the case itself built, in the short folder clitest gave
+1 internal/tooling/acceptance/flags_init_test.go stays: cmd is this repo's folder, not Windows' shell
+6 internal/tooling/acceptance/install_smoke_test.go stays: an archive's modes are kept as it is unpacked, and the case's hook is a shell script, which Windows does not run
+2 internal/tooling/acceptance/jobshell_test.go stays: the person's own shell, which SHELL names, is the subject
+1 internal/tooling/acceptance/launchd_test.go stays: the cases of a machine whose login service is launchd
+1 internal/tooling/acceptance/silentbudget_test.go stays: cmd is this repo's folder, not Windows' shell
+2 internal/tooling/clitest/clitest_test.go stays: what a person's own variables may not change in a case's run is the subject
+15 internal/tooling/gate/carries_test.go stays: the names and paths of a release's archives and packages are the subject
+2 internal/tooling/gate/gatefile/gatefile_test.go stays: a members file's list of systems is what is read
+3 internal/tooling/gate/lintdirs_test.go stays: which folders lint reads for each system is the subject
+2 internal/tooling/gate/main_test.go stays: the files a case plants are run as well as read
+7 internal/tooling/gate/osfiles_test.go stays: files built on one system and not another are the subject
+2 internal/tooling/gate/osreach_test.go stays: git's own diff text
+2 internal/tooling/gate/ports_test.go stays: the systems a release ships for are the subject
+2 internal/tooling/gate/push_proof_test.go stays: builds the skein the push hook asks for a proof, and starts no Engine
+4 internal/tooling/gate/push_test.go stays: the systems a push builds for are the subject
+9 internal/tooling/gate/release_test.go stays: the systems a release ships for, a path written with a backslash, and a copied tool's permission are the subjects
+6 internal/tooling/gate/taskfile_test.go stays: the systems the Taskfile builds for are the subject
+1 internal/tooling/isolate/tempdir_test.go stays: a TMPDIR that is a link is the subject
+3 internal/tooling/repo/ciworkflows_test.go stays: the text of a hosted script and of the workflows' labels
+22 internal/tooling/repo/deb_test.go stays: where the Linux packages put their files is the subject
+3 internal/tooling/repo/exitcodes_test.go stays: cmd is this repo's folder, not Windows' shell
+11 internal/tooling/repo/gitleaksr7_test.go stays: a person's home folder on each system is what the secrets rule must find
+4 internal/tooling/repo/ledgerlock_test.go stays: the lock is read in the files each system builds
+4 internal/tooling/repo/linkunit_test.go stays: what a program links on each system is the subject; cmd is this repo's folder
+5 internal/tooling/repo/listener_test.go stays: what listens on each system is the subject; cmd is this repo's folder
+2 internal/tooling/repo/oneworker_test.go stays: names this repo's own files, which git lists with / on every system
+4 internal/tooling/repo/release_stage_test.go stays: the systems a release ships for are the subject
+1 internal/tooling/repo/release_test.go stays: the text of a line in the Taskfile
+6 internal/tooling/repo/releasearchive_test.go stays: the systems a release ships for are the subject
+4 internal/tooling/repo/releasedocs_test.go stays: what the install page says of each system is the subject
+4 internal/tooling/repo/releasetools_test.go stays: the systems a release ships for are the subject
+2 internal/tooling/repo/shellstandins_test.go stays: the login services' own commands, which a script's stand-ins are named for
+4 internal/tooling/repo/toolpins_test.go stays: the systems a pinned tool is fetched for are the subject
+1 internal/tooling/repo/windowstests_test.go stays: the hosted job that runs the tests on Windows is the subject
+1 internal/tooling/standin/hosts_test.go stays: the stand-in's answer is tmux's own message
+4 internal/tooling/standin/ported_test.go stays: the stand-in for systemctl, its unit and its folder are the subject
+3 internal/tooling/standin/standin_test.go stays: the stand-in for launchctl and its plist are the subject, and one case gives the stand-in for claude an empty home

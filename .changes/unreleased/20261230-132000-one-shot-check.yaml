@@ -1,3 +1,0 @@
-body: |-
-  - A paused agent gets its one-shot check at its time: where the session that set a `CronCreate` check, not recurring, is not running when it is due, skein holds a note with its prompt and when it was due. A stand-down, a stop or `CronDelete` drops it, and a check set more than a day ahead is not sent.
-time: 2026-12-30T13:20:00Z

@@ -35,7 +35,7 @@ func fullAutoQuiet(t *testing.T) {
 	if err := os.WriteFile(roster, []byte(readFile(roster)+quiet), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
+	agents := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "builder-1"))
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
@@ -44,7 +44,7 @@ func fullAutoQuiet(t *testing.T) {
 		t.Fatalf("start: exit %d:\n%s", r.Code, r.Out())
 	}
 	// The started agent has no hook event, which the fleet's first round tells the operator.
-	engine := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
+	engine := engineclient.AtSocket(filepath.Join(env[clitest.VarState], "skein"))
 	keptByTheEngine(t, dir, env, run)
 	var held []spec.Notice
 	for end := time.Now().Add(30 * time.Second); time.Now().Before(end) && len(held) == 0; {

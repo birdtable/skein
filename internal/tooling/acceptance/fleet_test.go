@@ -89,7 +89,7 @@ func launchedSession(t *testing.T, env map[string]string, project, agent string)
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	l, ok, err := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein")).Launch(ctx, project, agent)
+	l, ok, err := engineclient.AtSocket(filepath.Join(env[clitest.VarState], "skein")).Launch(ctx, project, agent)
 	if err != nil || !ok || l.Session == "" {
 		t.Fatalf("%s's launch: %+v, kept %v, %v", agent, l, ok, err)
 	}
@@ -130,12 +130,12 @@ func TestTheFleetStartsStopsAndGrowsFromTheRoster(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
+	agents := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "builder-1"))
 	if r := run("fleet", "init"); r.Code != 0 || !strings.Contains(r.Out(), "write") {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	hooks, err := os.ReadFile(filepath.Join(env["XDG_DATA_HOME"], "skein", "plugins", "claude", "hooks", "hooks.json"))
+	hooks, err := os.ReadFile(filepath.Join(env[clitest.VarData], "skein", "plugins", "claude", "hooks", "hooks.json"))
 	if err != nil || !strings.Contains(string(hooks), `"FileChanged"`) || !strings.Contains(string(hooks), `"asyncRewake": true`) {
 		t.Fatalf("the plugin: %v\n%s", err, hooks)
 	}
@@ -235,8 +235,8 @@ func TestTheJobSlotIsHeldForTheCommandsLife(t *testing.T) {
 	t.Parallel()
 	env := heavyTestMachine(t)
 	env["SKEIN_FLEET"], env["SKEIN_AGENT"] = "acme", "builder-3"
-	first := clitest.Start(t, t.TempDir(), env, "job", "heavy-test", "--", "sh", "-c", "echo $$ > "+filepath.Join(env["XDG_STATE_HOME"], "pid")+"; exec sleep 30")
-	pidFile := filepath.Join(env["XDG_STATE_HOME"], "pid")
+	first := clitest.Start(t, t.TempDir(), env, "job", "heavy-test", "--", "sh", "-c", "echo $$ > "+filepath.Join(env[clitest.VarState], "pid")+"; exec sleep 30")
+	pidFile := filepath.Join(env[clitest.VarState], "pid")
 	for i := 0; i < 200 && !fileHas(pidFile); i++ {
 		time.Sleep(20 * time.Millisecond)
 	}
@@ -306,7 +306,7 @@ func TestStopAllStandsTheFleetDownLeavesFirst(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--agents", "3"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
+	agents := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents")
 	for _, a := range []string{"lead", "builder-1", "e2e"} {
 		pushed(t, filepath.Join(agents, a))
 	}
@@ -329,7 +329,7 @@ func TestStopAllStandsTheFleetDownLeavesFirst(t *testing.T) {
 		!strings.Contains(out, "its worktree now: 1 file is changed") || !strings.Contains(out, "3 agents to stand down") {
 		t.Fatalf("dry, leaves first: exit %d:\n%s", r.Code, out)
 	}
-	if reqs, _ := filepath.Glob(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", "*", "standdown")); len(reqs) != 0 {
+	if reqs, _ := filepath.Glob(filepath.Join(env[clitest.VarState], "skein", "tidy", "agents", "*", "standdown")); len(reqs) != 0 {
 		t.Fatalf("a dry run asked: %v", reqs)
 	}
 
@@ -371,7 +371,7 @@ func supersetFleetIn(t *testing.T) (string, map[string]string, func(args ...stri
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
+	agents := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "builder-1"))
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
@@ -576,7 +576,7 @@ func rosterOf(t *testing.T, env map[string]string, project string) string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	es, err := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein")).Projects(ctx)
+	es, err := engineclient.AtSocket(filepath.Join(env[clitest.VarState], "skein")).Projects(ctx)
 	if err != nil {
 		t.Fatalf("the registry through the Engine: %v", err)
 	}

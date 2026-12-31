@@ -4,33 +4,19 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// sweptDB is a chained fleet whose sweep answers swept, noting each
-// cut-off it is asked for, and whose inbox needs the notes in needed.
-type sweptDB struct {
-	chainDB
-	swept   []spec.Swept
-	cutoffs *[]time.Time
-	needed  map[string]bool
+// notedDB is a fleet's database whose inbox needs the notes in needed.
+type notedDB struct {
+	fleetDB
+	needed map[string]bool
 }
 
-func (d sweptDB) Sweep(_ context.Context, cutoff time.Time) ([]spec.Swept, error) {
-	*d.cutoffs = append(*d.cutoffs, cutoff)
-	out := slices.Clone(d.swept)
-	for i := range out {
-		out[i].Cutoff = cutoff
-	}
-	return out, nil
-}
-
-func (d sweptDB) NoteNeeded(_ context.Context, path string, _ time.Time) (bool, error) {
+func (d notedDB) NoteNeeded(_ context.Context, path string, _ time.Time) (bool, error) {
 	return d.needed[path], nil
 }
 
@@ -43,65 +29,73 @@ type notes struct {
 func (n *notes) Old(string, time.Time) ([]string, error) { return n.old, nil }
 func (n *notes) Remove(p string) error                   { n.removed = append(n.removed, p); return nil }
 
-// Each owned fleet's database is swept at its keep_days, a ledger line for
-// each table naming the rule; and a long
-// note's file no note needs is removed.
+// A long note's file no note needs is removed, one a note needs is kept,
+// and under a rule that can't be read none is removed.
 //
-// What it costs when this fails: the Engine never sweeps, or sweeps every
-// minute, or the ledger does not say what went and under which rule.
-func TestTheEngineSweepsEachFleetAtItsKeepDays(t *testing.T) {
+// What it costs when this fails: a note's agent finds its text gone, or the
+// files stay on the disk for good.
+func TestTheEngineRemovesTheNotesFilesNoNoteNeeds(t *testing.T) {
 	t.Parallel()
-	dbs := &chains{opened: &opened{}, lines: map[string][]ledger.Line{}}
-	var cutoffs []time.Time
-	db := sweptDB{all: dbs, name: "acme", cutoffs: &cutoffs,
-		swept:  []spec.Swept{{Table: "events", Deleted: 5}, {Table: "steps", Deleted: 1, Waiting: 2}},
-		needed: map[string]bool{"/s/held.md": true}}
-	n := &notes{old: []string{"/s/done.md", "/s/held.md"}}
-	day := time.Date(2026, 12, 9, 6, 0, 0, 0, time.UTC)
-	clock := day
-	f := NewFleets(func() time.Time { return clock })
-	f.dbs["acme"] = db
-	c := Config{Machine: "box", Swept: ledger.SweptLine, Notes: n, Sweep: func(string) (spec.SweepRule, error) {
-		return spec.SweepRule{KeepDays: 30, From: "machine.toml [store] keep_days", Config: "abc", Every: 24 * time.Hour, NoteKeepDays: 7}, nil
-	}}
-	once := func() {
+	for name, tc := range map[string]struct {
+		unread error
+		want   []string
+	}{
+		"a rule":          {nil, []string{"/s/done.md"}},
+		"a rule not read": {errors.New("unreadable"), nil},
+	} {
+		n := &notes{old: []string{"/s/done.md", "/s/held.md"}}
+		f := NewFleets(time.Now)
+		f.dbs["acme"] = notedDB{needed: map[string]bool{"/s/held.md": true}}
+		c := Config{Notes: n, Sweep: func(string) (spec.SweepRule, error) {
+			return spec.SweepRule{Every: 24 * time.Hour, NoteKeepDays: 7}, tc.unread
+		}}
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
-		f.sweeping(ctx, c, func() time.Time { return clock })
-	}
-	once()
-	if want := []time.Time{day.AddDate(0, 0, -30)}; !slices.Equal(cutoffs, want) {
-		t.Fatalf("cut-offs %v, want %v", cutoffs, want)
-	}
-	lines := dbs.lines["acme"]
-	if len(lines) != 2 || lines[0].Action != ledger.Swept || lines[0].Config != "abc" ||
-		!strings.Contains(lines[0].Reason, "events: 5 rows before 2026-11-09T06:00:00Z deleted, keep_days 30 from machine.toml [store] keep_days") ||
-		!strings.Contains(lines[1].Reason, "2 kept, their session has no total yet") {
-		t.Errorf("the ledger says %+v", lines)
-	}
-	if !slices.Equal(n.removed, []string{"/s/done.md"}) {
-		t.Errorf("removed %v, want only the note no one needs", n.removed)
+		f.sweepingNotes(ctx, c, time.Now)
+		if !slices.Equal(n.removed, tc.want) {
+			t.Errorf("%s: removed %v, want %v", name, n.removed, tc.want)
+		}
 	}
 }
 
-// A sweep of a fleet whose rule can't be read deletes nothing and says so,
-// once.
+// The databases an engine holds are the machine's, first and named for no
+// fleet, and then each fleet's by name; one that holds none names none.
 //
-// What it costs when this fails: a skein.toml that no longer parses sweeps
-// at a default no one set for that fleet.
-func TestASweepWithNoRuleDeletesNothing(t *testing.T) {
+// What it costs when this fails: a fleet is swept under another's name, or
+// an engine whose machine's database did not open sweeps a nil one.
+func TestTheHeldDatabasesAreTheMachinesAndThenEachFleets(t *testing.T) {
 	t.Parallel()
-	dbs := &chains{opened: &opened{}, lines: map[string][]ledger.Line{}}
-	var cutoffs []time.Time
 	f := NewFleets(time.Now)
-	f.dbs["acme"] = sweptDB{all: dbs, name: "acme", cutoffs: &cutoffs}
-	var told []string
-	c := Config{Machine: "box", Swept: ledger.SweptLine, Say: func(format string, a ...any) { told = append(told, format) },
-		Sweep: func(string) (spec.SweepRule, error) { return spec.SweepRule{KeepDays: 400}, errors.New("unreadable") }}
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	f.sweeping(ctx, c, time.Now)
-	if len(cutoffs) != 0 || len(told) != 1 {
-		t.Errorf("swept %v, told %v", cutoffs, told)
+	if got := f.Held(); len(got) != 0 {
+		t.Errorf("an engine with no database open holds %+v", got)
+	}
+	f.machine = &machineDB{}
+	f.dbs["tidy"], f.dbs["acme"] = notedDB{}, notedDB{}
+	var got []string
+	for _, h := range f.Held() {
+		got = append(got, h.Name+" of "+h.Fleet)
+	}
+	if want := []string{"machine of ", "fleet-acme of acme", "fleet-tidy of tidy"}; !slices.Equal(got, want) {
+		t.Errorf("held %q, want %q", got, want)
+	}
+}
+
+// tidier is an Upkeep that tidies while now is true.
+type tidier struct {
+	Upkeep
+	now bool
+}
+
+func (t tidier) Tidying() bool { return t.now }
+
+// The engine's data is being cleaned while its upkeep sweeps, and not once
+// it has ended or where there is none.
+//
+// What it costs when this fails: the engine rests under a compaction.
+func TestTheEngineTidiesWhileItsUpkeepSweeps(t *testing.T) {
+	t.Parallel()
+	f := NewFleets(time.Now)
+	if !f.tidies(Config{Upkeep: tidier{now: true}}) || f.tidies(Config{Upkeep: tidier{}}) || f.tidies(Config{}) {
+		t.Error("tidies does not follow the upkeep's own answer")
 	}
 }

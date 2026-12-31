@@ -11,7 +11,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"maps"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -58,81 +57,28 @@ func keepBinding(ctx context.Context, tx *sql.Tx, b spec.Binding) error {
 // (BindStarts), since its rules are the hook's (hooks.BindAtStart).
 type StartBinder func(e spec.SpoolEvent, old spec.Binding, err error) (b spec.Binding, put bool, note string)
 
-// BindStarts has each session's start this writer takes in keep its agent's
-// binding as b says, in the transaction that writes its event.
+// BindStarts has each session's start this writer is given keep its agent's
+// binding as b says, asked before the write is queued (putStart).
 func (w *Writer) BindStarts(b StartBinder) { w.starts.Store(&b) }
 
 // eventKept is whether an event of id is in the events. Only a start asks:
 // it writes the binding, which a start already kept must not write again; a
 // stamp is not written where its row is kept, as the insert keeps the first
-// row of an id.
+// row of an id (StampEvent).
 func eventKept(ctx context.Context, tx *sql.Tx, id string) (bool, error) {
 	var n int
 	err := tx.QueryRowContext(ctx, `SELECT count(*) FROM events WHERE id = ?`, id).Scan(&n)
 	return n > 0, err
 }
 
-// stamped is e with the run, config and step of binding b, where b is
-// e's session.
-func stamped(e spec.SpoolEvent, b spec.Binding) spec.SpoolEvent {
-	if b.SessionID != e.Session {
-		return e
+// startsBy is the StartBinder that says what e makes of its agent's binding,
+// nil where e is no session's start of an agent, or none was handed in.
+func (w *Writer) startsBy(e spec.SpoolEvent) StartBinder {
+	b := w.starts.Load()
+	if b == nil || e.Kind != spec.SpoolSessionStart || !e.OfAgent() {
+		return nil
 	}
-	e.RunID, e.ConfigVer = b.RunID, b.Config
-	if b.InTurn {
-		e.Step = spec.StepID(e.Session, b.Step)
-	}
-	return e
-}
-
-// takeIn is a hook's event e as it is taken in, with its data's row fields:
-// a session's start keeps its agent's binding as the StartBinder says, its
-// run the binding's (a resume keeps its run) and its data saying what was
-// kept; and an event its hook stamped with no run, config or step, as the
-// hook's own process sends them, is stamped from the agent's binding where
-// that is e's session, in the same transaction, so the hook made no second
-// call to read it. A start already kept is taken in again unchanged, and so
-// is an event that is no agent's; another event kept is stamped again and
-// the insert keeps its first row.
-func (w *Writer) takeIn(ctx context.Context, tx *sql.Tx, e spec.SpoolEvent, fields sql.NullString) (spec.SpoolEvent, sql.NullString, error) {
-	starts := w.starts.Load()
-	start := e.Kind == spec.SpoolSessionStart && starts != nil
-	unstamped := e.Step == "" && e.RunID == "" && e.ConfigVer == ""
-	if e.Src != sourceHook || e.Agent == "" || e.Session == "" || e.InstanceOf != "" || (!start && !unstamped) {
-		return e, fields, nil
-	}
-	if start {
-		if kept, err := eventKept(ctx, tx, e.ID); err != nil || kept {
-			return e, fields, err
-		}
-	}
-	old, err := bindingOf(ctx, tx, e.Project, e.Agent)
-	if !start {
-		if err == nil {
-			e = stamped(e, old)
-		}
-		return e, fields, nil
-	}
-	b, put, note := (*starts)(e, old, err)
-	if put {
-		if err := keepBinding(ctx, tx, b); err != nil {
-			return e, fields, err
-		}
-		e.RunID = b.RunID
-	}
-	if note == "" {
-		return e, fields, nil
-	}
-	noted := e
-	noted.Data = maps.Clone(e.Data)
-	if noted.Data == nil {
-		noted.Data = map[string]any{}
-	}
-	noted.Data["binding"] = note
-	if f, err := eventFields(noted); err == nil {
-		return noted, f, nil
-	}
-	return e, fields, nil
+	return *b
 }
 
 // Binding is spec.BindingRows', read from the database directly:
@@ -221,14 +167,14 @@ func scanBinding(row interface{ Scan(dest ...any) error }, project string, agent
 
 // MoveBinding is spec.BindingRows': from's row becomes to's, in one
 // transaction. A from with no row is nothing to do; a to with one is
-// refused, and nothing moves.
+// refused with a *spec.BindingTaken, and nothing moves.
 func (w *Writer) MoveBinding(ctx context.Context, project, from, to string) error {
 	if project == "" || from == "" || to == "" {
 		return fmt.Errorf("%w: a binding's move names its fleet and both agents", spec.ErrRefusedRow)
 	}
 	return w.queueTo(ctx, "bindings", func(ctx context.Context, tx *sql.Tx) error {
-		if _, err := bindingOf(ctx, tx, project, to); err == nil {
-			return fmt.Errorf("%w: %s has a binding already", spec.ErrRefusedRow, to)
+		if held, err := bindingOf(ctx, tx, project, to); err == nil {
+			return &spec.BindingTaken{Held: held}
 		} else if !errors.Is(err, spec.ErrNoBinding) {
 			return err
 		}

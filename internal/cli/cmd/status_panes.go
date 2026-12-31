@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/app/startconfig"
 	"github.com/birdtable/skein/internal/domain/roster"
@@ -34,21 +35,21 @@ func markPanes(ctx context.Context, f *roster.Formation, r *StatusReport) {
 	if len(at) == 0 {
 		return
 	}
+	names := make([]string, len(at))
+	for i, a := range at {
+		names[i] = a.Name
+	}
+	var panes map[string]observe.Pane
 	_, l, err := statusLaunchers(f, r.dirs)
-	var held []spec.Handle
 	if err == nil {
-		if held, err = l.List(ctx, f.Project); errors.Is(err, spec.ErrNotRun) || errors.Is(err, spec.ErrNotBuilt) {
-			held, err = nil, nil
-		}
+		panes = observe.Panes(ctx, l, f.Project, names)
 	}
 	for _, a := range at {
-		hold, err := spec.Holding{Is: spec.HoldGone}, err
-		if i := slices.IndexFunc(held, func(h spec.Handle) bool { return h.Agent == a.Name }); err == nil && i >= 0 {
-			if hold, _, err = l.State(ctx, held[i]); err == nil && hold.Is == spec.HoldUnread {
-				err = errors.New("it read neither held nor gone")
-			}
+		p := panes[a.Name]
+		if err != nil {
+			p.Err = err
 		}
-		markPane(a, hold, err)
+		markPane(a, p.Hold, p.Err)
 		a.Note = lifecycle.UntilBind(a.State, a.Note, func() (int, error) { return lifecycle.Held(r.dirs, f.Project, a.Name) })
 	}
 }

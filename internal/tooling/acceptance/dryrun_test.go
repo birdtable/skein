@@ -162,7 +162,7 @@ func TestEveryCommandThatActsWritesNothingInADryRun(t *testing.T) {
 	home, config, state, data := t.TempDir(), t.TempDir(), t.TempDir(), t.TempDir()
 	claude := clitest.SignedIn(t, t.TempDir())
 	env := map[string]string{
-		"HOME": home, "XDG_CONFIG_HOME": config, "XDG_STATE_HOME": state, "XDG_DATA_HOME": data,
+		clitest.VarHome: home, clitest.VarConfig: config, clitest.VarState: state, clitest.VarData: data,
 		"CLAUDE_CONFIG_DIR": claude,
 	}
 	run := func(args ...string) clitest.Result { return clitest.RunIn(t, dir, env, args...) }

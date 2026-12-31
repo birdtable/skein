@@ -137,7 +137,6 @@ type restDB struct {
 	chain chainDB
 }
 
-func (d restDB) Head(ctx context.Context, m string) (spec.Head, error) { return d.chain.Head(ctx, m) }
-func (d restDB) Append(ctx context.Context, b []byte) (spec.Head, error) {
-	return d.chain.Append(ctx, b)
+func (d restDB) RecordLine(ctx context.Context, fleet string, b []byte) error {
+	return d.chain.RecordLine(ctx, fleet, b)
 }

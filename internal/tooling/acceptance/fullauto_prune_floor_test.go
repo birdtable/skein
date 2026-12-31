@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // fullAutoPruneOnTheFloor is the other half of the prune part: the last prune
@@ -26,16 +27,16 @@ func fullAutoPruneOnTheFloor(t *testing.T) {
 	if err := os.WriteFile(roster, []byte(readFile(roster)+"\n[sweep]\nevery = \"10s\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
+	pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1"))
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	state := filepath.Join(env["XDG_STATE_HOME"], "skein")
+	state := filepath.Join(env[clitest.VarState], "skein")
 	mark := time.Now().Add(-10*time.Minute).UTC().Format(time.RFC3339Nano) + "\n"
 	if err := os.WriteFile(filepath.Join(state, "pruned"), []byte(mark), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
+	mt := filepath.Join(env[clitest.VarConfig], "skein", "machine.toml")
 	body := readFile(mt)
 	if !strings.Contains(body, enginetest.DiskOff) {
 		t.Fatalf("machine.toml has no %s to raise:\n%s", enginetest.DiskOff, body)
@@ -90,7 +91,7 @@ func fullAutoPruneOnTheFloor(t *testing.T) {
 // whether its bound cut it, which is what a red wait on the mark needs to
 // name its cause. A folder that does not read is said, never left out.
 func besideKept(env map[string]string) string {
-	root := env["XDG_CACHE_HOME"]
+	root := env[clitest.VarCache]
 	if root == "" {
 		return "(XDG_CACHE_HOME is not set)"
 	}

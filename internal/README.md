@@ -64,6 +64,11 @@ If you're looking for something, start here.
                  opened with OpenWriter, its one writer: one goroutine that commits the writes
                  waiting at once in one transaction, a failed write failing alone. fleet.go
                  puts and reads a fleet's Orchestrator, queue and timers rows through it
+    database/upkeep/ the care of the databases: a backup, a restore with its gap line in the
+                 ledger, an export and the bytes each takes; and keeper.go's standing backup,
+                 sweep of old rows, size limit, compaction and measures over the databases a
+                 program holds. It imports the store and the ledger's lines and nothing of the
+                 Engine, whose one port (engine/host/process Upkeep) its Keeper fills
     kernel/tickets/ a ticket state read through a seam the binary fills in (B-631)
     kernel/forgelimit/ until when the login's calls of the forge are used up, kept in the state
                  folder: the forge asks nothing before it, status and doctor say it (B-732)
@@ -71,6 +76,8 @@ If you're looking for something, start here.
                  skein.toml's check and the launcher share (G-618)
     kernel/fact/ the facts a reader hands on, and the file they came from: a leaf (L0) the parser imports; the file's dev and ino come from its
                  caller, read through go-files' fileid
+    kernel/agentmarks/ an agent's agent_state row as the fold of what the Engine is told of it,
+                 worked out before the row is sent to the database
     kernel/lines/ whole lines from an offset: a torn last line waits, one past the cap is
                  passed over and counted, for the ledger, the spool and the rounds
     view/read/   what fills app/query/shape for status, capacity and the TUI

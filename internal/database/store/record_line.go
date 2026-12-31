@@ -14,6 +14,7 @@ import (
 	"encoding/json/jsontext"
 	"fmt"
 
+	"github.com/birdtable/skein/internal/kernel/agentmarks"
 	redact "github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -37,18 +38,19 @@ func (s *Store) RecordLine(ctx context.Context, project string, line []byte) err
 // once chain in the order their writes run.
 //
 // A start, resume, adoption, park or close moves its agent's agent_state row
-// in the same transaction (agent_moves.go).
+// in the same transaction, worked out before it (agent_moves.go).
 func (w *Writer) RecordLine(ctx context.Context, project string, line []byte) error {
-	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
-		members, err := unsealed(project, line)
-		if err != nil {
-			return fmt.Errorf("%w: %w", spec.ErrRefusedRow, err)
-		}
-		m, agent, moves := lineMark(members)
-		if err := chainMembers(ctx, tx, members); err != nil || !moves {
-			return err
-		}
-		return w.move(ctx, tx, project, agent, m)
+	members, err := unsealed(project, line)
+	if err != nil {
+		return fmt.Errorf("%w: %w", spec.ErrRefusedRow, err)
+	}
+	wr := recordWrite(project, line)
+	m, agent, moves := agentmarks.OfLine(members)
+	if !moves {
+		return w.queue(ctx, wr)
+	}
+	return w.changing(ctx, []agentMove{{project, agent, m}}, func(states []spec.AgentStateChange, told func(error)) error {
+		return w.queueTold(ctx, "", changingStates(states, wr), told)
 	})
 }
 

@@ -82,11 +82,11 @@ func slowAt(t *testing.T, state string) {
 func TestThirtyOneToolCallsAtOnceAreNoneRefusedWhileTheEngineIsSlow(t *testing.T) {
 	t.Parallel()
 	dir, env, _ := unkeptFleetMachine(t)
-	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the socket's path is held to its length
+	env[clitest.VarState] = testkit.ShortDir(t) // the socket's path is held to its length
 	writtenFleet(t, dir, "tidy", "me/tidy")     // no Engine: slowAt takes its lock
-	folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1")
+	folder := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1")
 	pushed(t, folder)
-	slowAt(t, filepath.Join(env["XDG_STATE_HOME"], "skein"))
+	slowAt(t, filepath.Join(env[clitest.VarState], "skein"))
 	agent := map[string]string{"SKEIN_FLEET": "tidy", "SKEIN_AGENT": "builder-1", "SKEIN_ROSTER": filepath.Join(dir, "skein.toml"), "CLAUDE_PID": ""} // builder's session, as skein starts it
 	maps.Copy(agent, env)
 	clitest.Binary(t) // built once, before the askers start

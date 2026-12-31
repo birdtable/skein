@@ -57,17 +57,17 @@ func TestAUnitTakesTheMachinesRestart(t *testing.T) {
 		body := string(Host{Kind: c.m}.Unit(u))
 		for _, w := range c.holds {
 			if !strings.Contains(body, w) {
-				t.Errorf("%s %+v lacks %q:\n%s", c.m, c.restart, w, body)
+				t.Errorf("%s %+v lacks %q:\n%s", gp.HostManager(), c.restart, w, body)
 			}
 		}
 		for _, w := range c.lacks {
 			if strings.Contains(body, w) {
-				t.Errorf("%s %+v holds %q:\n%s", c.m, c.restart, w, body)
+				t.Errorf("%s %+v holds %q:\n%s", gp.HostManager(), c.restart, w, body)
 			}
 		}
 	}
 	if ran == 0 {
-		t.Skipf("go-proc/service drives %q here, which no case is of", manager()) //nolint:forbidigo // tests.admission.5: a unit of another system is not rendered here
+		t.Skipf("go-proc/service drives %s here, which no case is of", gp.HostManager()) //nolint:forbidigo // tests.admission.5: a unit of another system is not rendered here
 	}
 }
 

@@ -30,8 +30,10 @@ func (Port) Derive(a observed.Agent, p observed.Project, alive spec.Liveness, d 
 	return Derive(a, p, alive, d)
 }
 
-// Session is the package's Session.
-func (Port) Session(rd spec.SessionRead, alive spec.Tri) contract.Derived { return Session(rd, alive) }
+// Others is the package's Others.
+func (Port) Others(reads []spec.SessionRead, alive func(spec.SessionRead) spec.Tri) []observed.Other {
+	return Others(reads, alive)
+}
 
 // HookOf is the package's HookOf.
 func (Port) HookOf(hooks map[string]*contract.HookReading, rds []spec.SessionRead) *contract.HookReading {
