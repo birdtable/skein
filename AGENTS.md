@@ -462,7 +462,8 @@ funny. The CLI can't.
                            one database per fleet and a small one for the machine. Opened
                            through OpenWriter, its one writer, which commits the writes
                            waiting at once in one transaction (TestTheRecordHasOneWriter)
-    internal/database/upkeep/  the care of those databases' files: backup, restore, export and
+    internal/database/upkeep/  the care of those databases: backup, restore, export, the
+                           sweep of old rows, the size limit, the compaction and
                            their sizes; it imports the store and nothing of the Engine
     internal/kernel/fact/  the facts a reader hands on and the file they came from (FileID):
                            an L0 leaf the parser imports
