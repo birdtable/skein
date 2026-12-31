@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/birdtable/go-files/confine"
 	atomicfile "github.com/birdtable/go-files/write"
 	"github.com/birdtable/go-sql/migrate"
 
@@ -137,7 +138,7 @@ func keepBefore(path string, at int) (kept string, err error) {
 // putBefore gives the copy kept the place of the closed database at path. The
 // log goes first: left behind, it would be replayed onto the copy.
 func putBefore(kept, path string) error {
-	if err := os.Remove(path + ".wal"); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := removeFile(path + ".wal"); err != nil {
 		return err
 	}
 	return move(kept, path)
@@ -163,9 +164,23 @@ func dropBefore(path string, made int) error {
 	}
 	slices.Sort(others)
 	for _, n := range others[:max(0, len(others)-1)] {
-		if err := os.Remove(path + beforeStep + strconv.Itoa(n)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := removeFile(path + beforeStep + strconv.Itoa(n)); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// removeFile removes the file at path, where one is there. One another
+// process holds open is tried again for a moment (confine.Remove).
+func removeFile(path string) (err error) {
+	in, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, in.Close()) }()
+	if err := confine.Remove(in, filepath.Base(path)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
 	}
 	return nil
 }
