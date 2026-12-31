@@ -1,6 +1,7 @@
 package door
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -95,6 +96,8 @@ func TestAStopNobodyReadsStillEnds(t *testing.T) {
 
 func (k *keeper) Sizes() (spec.DatabaseSizes, error) { return &k.rows, nil }
 
+func (k *keeper) DatabaseSchemas(context.Context) ([]spec.HeldSchema, error) { return nil, k.fail }
+
 // sizeless is a keeper whose engine opened no machine's database.
 type sizeless struct{ keeper }
 
@@ -147,5 +150,21 @@ func TestTheSizesReachTheMachinesDatabase(t *testing.T) {
 	}
 	if code, _ := ask(Handler(&sizeless{}), "box"); code != http.StatusInternalServerError {
 		t.Errorf("no machine's database: %d, want 500", code)
+	}
+}
+
+// The databases' layouts are read through the door, none being an empty
+// list, and a read that fails is refused.
+//
+// What it costs when this fails: doctor reads a failed read as an Engine
+// that knows no database.
+func TestTheSchemasAreReadThroughTheDoor(t *testing.T) {
+	t.Parallel()
+	want := fmt.Sprintf(`{"contract":%d,"schemas":[]}`, spec.DoorVersion)
+	if code, out := call(t, Handler(&keeper{}), http.MethodGet, spec.EngineDatabaseSchemasPath, ""); code != http.StatusOK || strings.TrimSpace(out) != want {
+		t.Errorf("none: %d %s, want 200 %s", code, out, want)
+	}
+	if code, out := call(t, Handler(&keeper{fail: errors.New("the disk is away")}), http.MethodGet, spec.EngineDatabaseSchemasPath, ""); code != http.StatusInternalServerError || !strings.Contains(out, "the disk is away") {
+		t.Errorf("a failed read: %d %s, want 500 saying why", code, out)
 	}
 }

@@ -83,13 +83,20 @@ type MachineKeeper interface {
 	MachineEventSums() (spec.MachineEventSums, error)
 	OwnRun(ctx context.Context) (spec.EngineOwnRun, error)
 	Room() (spec.MachineRoom, error)
-	Sizes() (spec.DatabaseSizes, error)
+	DatabaseKeeper
 	JobHistory() (spec.JobHistory, error)
 	ProjectRows() (spec.ProjectRows, error)
 	// Keeping is each listed fleet's keeping state (keeping.go).
 	Keeping() []spec.Keeping
 	// Jobs is what the background jobs are doing (jobs.go).
 	Jobs() spec.EngineJobs
+}
+
+// A DatabaseKeeper is what the Engine says of the databases themselves: their
+// sizes a day, and the layout of each as it is open.
+type DatabaseKeeper interface {
+	Sizes() (spec.DatabaseSizes, error)
+	spec.DatabaseSchemasReader
 }
 
 // Handler answers the socket's calls, the fleets kept by k: GET UpPath and
@@ -262,8 +269,17 @@ func answer(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v) //nolint:errcheck // the status is sent; a write that fails has no one left to tell
 }
 
-// sizesRoute adds the read of the databases' sizes to mux, reaching k's.
+// sizesRoute adds the reads of the databases' sizes and of their layouts to
+// mux, reaching k's.
 func sizesRoute(mux *http.ServeMux, k Keeper) {
+	mux.HandleFunc("GET "+spec.EngineDatabaseSchemasPath, func(w http.ResponseWriter, r *http.Request) {
+		got, err := k.DatabaseSchemas(r.Context())
+		if err != nil {
+			refused(w, err)
+			return
+		}
+		answer(w, http.StatusOK, spec.EngineSchemas{Contract: spec.DoorVersion, Schemas: append([]spec.HeldSchema{}, got...)})
+	})
 	mux.HandleFunc("POST "+spec.EngineDatabaseSizesPath, func(w http.ResponseWriter, r *http.Request) {
 		var m spec.EngineSizesAsk
 		if !read(w, r, &m, &m.Contract) {

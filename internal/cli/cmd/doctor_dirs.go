@@ -23,7 +23,7 @@ import (
 func readDisk(d paths.Dirs, file, project string, r *DoctorReport) {
 	disk, past := diskPast(d, project)
 	r.Warnings = append(r.Warnings, past...)
-	r.Disk = slices.Concat(prune.DoctorDisk(disk, project), readBackups(context.Background(), d, r), doctorSizes(d, r)) //nolint:forbidigo // the command has no context of its own
+	r.Disk = slices.Concat(prune.DoctorDisk(disk, project), readBackups(context.Background(), d, r), doctorSizes(d, r), doctorSchemas(d)) //nolint:forbidigo // the command has no context of its own
 	got, missed := prune.Folders(doctor.Registry{}, d)
 	r.Dirs = make([]doctor.Folder, 0, len(got))
 	for _, f := range slices.Concat(got, prune.Claims(doctor.Registry{}, d, file, project)) {
@@ -84,6 +84,27 @@ func doctorSizes(d paths.Dirs, r *DoctorReport) []string {
 	lines, warnings := doctor.SizeLines(rows, c.StoreGrowth())
 	r.Warnings = append(r.Warnings, warnings...)
 	return append(prune.WatchLines(c.Watch()), lines...)
+}
+
+// EngineSchemas reads each database's record version, tables and views from
+// skein-engine under a state folder, as the binary wires it; nil reads
+// nothing, said.
+var EngineSchemas func(state string) spec.DatabaseSchemasReader //nolint:gochecknoglobals // the binary's wiring, as EngineSizes
+
+// doctorSchemas is doctor's line for each database's record: its version,
+// tables and views as the Engine reads them from the open database, or what
+// kept them all unread, which is not doctor's failure.
+func doctorSchemas(d paths.Dirs) []string {
+	err := errNoEngineHere
+	if EngineSchemas != nil && d.State != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), sizesWait) //nolint:forbidigo // bounded by sizesWait; doctor takes no context
+		defer cancel()
+		var held []spec.HeldSchema
+		if held, err = EngineSchemas(d.State).DatabaseSchemas(ctx); err == nil {
+			return doctor.SchemaLines(held)
+		}
+	}
+	return []string{"databases: record versions unread: " + err.Error()}
 }
 
 // reportSizes is the report's growth line, or what kept it unread.

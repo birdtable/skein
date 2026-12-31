@@ -1,7 +1,9 @@
 package engineclient
 
 import (
+	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -13,6 +15,18 @@ import (
 func (k *rowsKeeper) Room() (spec.MachineRoom, error) { return k, nil }
 
 func (k *rowsKeeper) Sizes() (spec.DatabaseSizes, error) { return k, nil }
+
+func (*rowsKeeper) DatabaseSchemas(context.Context) ([]spec.HeldSchema, error) {
+	return heldSchemas(), nil
+}
+
+func heldSchemas() []spec.HeldSchema {
+	return []spec.HeldSchema{
+		{Database: "machine", Open: true, Schema: spec.DatabaseSchema{Version: 5, Tables: 12, Views: 1}},
+		{Database: "fleet-acme"},
+		{Database: "fleet-tidy", Open: true, Unread: "the disk is away"},
+	}
+}
 
 // The client over the socket keeps the room's contract the machine's
 // database keeps, so a holding is not lost or changed on the way, and a
@@ -55,6 +69,23 @@ func TestTheClientReadsTheDatabasesSizes(t *testing.T) {
 		t.Errorf("none kept: %+v (%v), want an empty read", got, err)
 	}
 	if _, err := AtSocket(testkit.ShortDir(t)).DatabaseSizes(t.Context(), "box", since); !errors.Is(err, spec.ErrEngineDown) {
+		t.Errorf("nothing listening: %v, want ErrEngineDown", err)
+	}
+}
+
+// The client reads each database's layout through the door as the Engine
+// says it, one that is not open among them, and a socket nothing listens on
+// is ErrEngineDown.
+//
+// What it costs when this fails: doctor says a database that is not open
+// holds 0 tables, or says nothing of the databases while the Engine is down.
+func TestTheClientReadsTheDatabasesSchemas(t *testing.T) {
+	t.Parallel()
+	got, err := keptClient(t).DatabaseSchemas(t.Context())
+	if err != nil || !slices.Equal(got, heldSchemas()) {
+		t.Errorf("%+v (%v), want %+v", got, err, heldSchemas())
+	}
+	if _, err := AtSocket(testkit.ShortDir(t)).DatabaseSchemas(t.Context()); !errors.Is(err, spec.ErrEngineDown) {
 		t.Errorf("nothing listening: %v, want ErrEngineDown", err)
 	}
 }

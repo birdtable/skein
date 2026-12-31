@@ -150,6 +150,11 @@ report says them in one line: all of them together, their growth a day and the f
 that could not be read is said unread, never 0, and so is the growth of a database measured on
 one day only.
 
+**Which layout each database has.** `skein doctor` says each database's record version, the last
+step that brought its tables to their layout, and how many tables and views it holds, all read
+from the database while the Engine holds it open. The Engine closes a quiet fleet's database, and
+doctor doesn't open it to look: it says that one is not open.
+
 **Exporting.** `skein data export --fleet <fleet>` has `skein-engine` write each table to a Parquet
 file of its own, in a new folder under `exports` beside the database, with a manifest of the
 rows and a sum of the files. The Engine checks the folder against its sum before it answers. The

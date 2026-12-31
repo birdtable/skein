@@ -1,0 +1,4 @@
+kind: Added
+body: |-
+  - Added: `skein doctor` says each database's record version and how many tables and views it holds, read from the database while the Engine holds it open. One that is not open is said to be not open.
+time: 2026-12-31T14:00:00Z
