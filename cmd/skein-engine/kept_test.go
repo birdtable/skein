@@ -199,7 +199,7 @@ func TestAFleetsListsAreAskedForOnceWhateverItsSize(t *testing.T) {
 			if again := a.sent(); len(again) != 0 {
 				t.Errorf("%d agents: asked %v again with nothing moved", n, again)
 			}
-			a.db.Moved([]spec.Moved{{Project: "acme", Table: table}, {Project: "acme", Table: "ledger"}})
+			a.db.Moved([]spec.Moved{{Project: "acme", Table: table}, {Project: "acme", Table: spec.MovedHostTimers}})
 			heldAnswers(t, a.db, names)
 			if after := a.sent(); !slices.Equal(after, []string{list}) {
 				t.Errorf("%d agents: after %s moved it asked %v, want %s alone", n, table, after, list)
@@ -273,6 +273,8 @@ func TestAWriteDropsWhatItsCommitMovedBeforeItsCallerIsAnswered(t *testing.T) {
 		"an event":      a.db.PutEvent(ctx, event, nil),
 		"a round": a.db.PutAgentRound(ctx, spec.AgentRound{Project: "acme", Machine: "box", Rows: []spec.AgentState{{Project: "acme",
 			Agent: "builder-2", Machine: "box", State: spec.AgentStopped, Launcher: "tmux", Since: at, Seen: at}}}),
+		"a note that answers an ask": a.db.HoldNote(ctx, spec.HeldNote{Project: "acme", Machine: "box", Agent: "builder-1", ID: "n-answer", At: at,
+			From: "hub", Text: "yes", Decides: "a-builder-1"}),
 		"a session's end": a.db.EndSession(ctx, "acme", "builder-1", "s-builder-1", at),
 		"a rename":        a.db.MoveBinding(ctx, "acme", "builder-1", "builder-3"),
 		"its configs":     a.db.MoveConfigs(ctx, "acme", "builder-1", "builder-3"),
@@ -294,11 +296,14 @@ func TestAWriteDropsWhatItsCommitMovedBeforeItsCallerIsAnswered(t *testing.T) {
 		k.bindings.rows, k.agents.rows, k.shown.rows = map[string][]spec.Binding{}, map[string][]spec.AgentState{}, map[string][]spec.AgentShown{}
 		k.notes.rows, k.launches.rows = map[string][]spec.HeldNote{}, map[string][]spec.Launch{}
 		k.configs.rows, k.holds.rows = map[string][]spec.ConfigRow{}, map[string][]spec.StopHold{}
+		k.ledger.rows, k.hooks.rows, k.ends.rows = map[string][]tailRead{}, map[string][]hooksRead{}, map[string][]spec.EventCursor{}
+		k.counts.rows, k.kinds.rows = map[string][]int{}, map[string][]eventsRead{}
 		k.tables().tried(movedBy, write)
 		for table, held := range map[string]bool{
 			spec.MovedBindings: k.bindings.rows != nil, spec.MovedAgentStates: k.agents.rows != nil, spec.MovedAgentShown: k.shown.rows != nil,
 			spec.MovedInbox: k.notes.rows != nil, spec.MovedLaunches: k.launches.rows != nil, spec.MovedConfigs: k.configs.rows != nil,
-			spec.MovedHolds: k.holds.rows != nil,
+			spec.MovedHolds: k.holds.rows != nil, spec.MovedLedger: k.ledger.rows != nil,
+			spec.MovedEvents: k.hooks.rows != nil || k.ends.rows != nil || k.counts.rows != nil || k.kinds.rows != nil,
 		} {
 			if tables[table] && held {
 				t.Errorf("%s moved %s, and what was held of it is held still", write, table)

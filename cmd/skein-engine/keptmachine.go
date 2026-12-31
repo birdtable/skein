@@ -2,8 +2,8 @@ package main
 
 // What the Engine asks the machine's database again and again, held as a
 // fleet's lists are (kept.go): the registry of projects, which every hook call
-// looks one up in, the fleets the Engine owns, the machine's room and the
-// databases' upkeep settings.
+// looks one up in, the fleets the Engine owns, the machine's room, the
+// databases' upkeep settings and the job runs (kepttimed.go).
 
 import (
 	"context"
@@ -20,6 +20,7 @@ type machineDatabase struct {
 	fleets   heldRows[spec.Fleet]
 	room     heldRows[spec.RoomHolding]
 	settings heldRows[spec.UpkeepSettings]
+	runs     heldRows[runsRead]
 }
 
 // The machine's lists held. Its writes are the Engine's own, which alone drop
@@ -29,10 +30,11 @@ const (
 	fleetsHeld   = "engine_fleets"
 	roomHeld     = "machine_room"
 	settingsHeld = "upkeep_settings"
+	runsHeld     = "job_runs"
 )
 
 func (m *machineDatabase) tables() heldTables {
-	return heldTables{projectsHeld: &m.projects, fleetsHeld: &m.fleets, roomHeld: &m.room, settingsHeld: &m.settings}
+	return heldTables{projectsHeld: &m.projects, fleetsHeld: &m.fleets, roomHeld: &m.room, settingsHeld: &m.settings, runsHeld: &m.runs}
 }
 
 // machineMovedBy is the machine's lists each write may move. A write it does
@@ -40,11 +42,12 @@ func (m *machineDatabase) tables() heldTables {
 //
 //nolint:gochecknoglobals // a table, read only
 var machineMovedBy = map[string][]string{
-	"CountSend": {}, "KeepJobRun": {}, "PutEngineRun": {}, "PutMachineEvents": {}, "ShowAccountWindows": {},
+	"CountSend": {}, "PutEngineRun": {}, "PutMachineEvents": {}, "ShowAccountWindows": {},
 	"PutProject": {projectsHeld}, "ForgetProject": {projectsHeld},
 	"HandFleet": {fleetsHeld}, "TakeFleet": {fleetsHeld},
 	"HoldRoom": {roomHeld}, "ReleaseRoom": {roomHeld}, "ShowSlots": {roomHeld},
 	"PutUpkeepSettings": {settingsHeld},
+	"KeepJobRun":        {runsHeld},
 }
 
 // holdsProjects is db as the machine's database, its registry of projects held
