@@ -142,11 +142,11 @@ func putLineContent(ctx context.Context, tx *sql.Tx, digest string, payload []by
 	return err
 }
 
-// dropContent deletes at most sweepChunk rows c of content that cond, a
+// dropContent deletes at most contentChunk rows c of content that cond, a
 // condition on c, holds, and says how many went.
 func dropContent(ctx context.Context, tx *sql.Tx, cond string) (int64, error) {
 	return affected(tx.ExecContext(ctx, fmt.Sprintf(`DELETE FROM content WHERE rowid IN (SELECT c.rowid FROM content c WHERE %s LIMIT %d)`,
-		cond, sweepChunk)))
+		cond, contentChunk)))
 }
 
 // eraseContent deletes the piece of content digest names.

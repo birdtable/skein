@@ -104,9 +104,18 @@ func sweeps() []ageOut {
 	}
 }
 
-// sweepChunk is the most rows one job of the sweep deletes: the writer is
-// held for one chunk, never a whole table.
-const sweepChunk = 10000
+// sweepChunk is the most rows one job of the sweep deletes, and contentChunk
+// the most pieces of large content: the writer is held for one chunk, never a
+// whole table, and a request that comes meanwhile waits for it within the
+// hook's 300 ms. The time goes to the commit, which takes each row out of the
+// table's keys: of 90,000 rows a table, on a busy Mac, 10,000 took 500 to 690
+// ms and 1,000 took 76 to 106, so smaller chunks make the whole sweep hardly
+// longer. Pieces of content are fewer and dear to find: 10,000 of 25,000
+// went in 86 ms.
+const (
+	sweepChunk   = 1_000
+	contentChunk = 10_000
+)
 
 // Sweep deletes each detail table's rows dated before cutoff whose
 // session's total is written or that have no session, keeping a row a kept
@@ -228,7 +237,7 @@ func (w *Writer) sweepContent(ctx context.Context, has func(string) bool, cutoff
 			return s, err
 		}
 		s.Deleted += n
-		if n < sweepChunk {
+		if n < contentChunk {
 			return s, nil
 		}
 	}
