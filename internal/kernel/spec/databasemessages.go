@@ -38,7 +38,7 @@ func DatabaseWrites() []string {
 		// a fleet's database
 		"AddNotice", "BindSession", "DenyDecision", "DoneQueued", "DropHostTimer", "DropNotes", "DropShown",
 		"DropStart", "EndSession", "HandNotes", "HoldMessage", "HoldNote", "HoldQueued", "HoldStart", "MoveBinding",
-		"MoveConfigs", "PutAgentState", "PutAnchor", "PutAppLook", "PutBinding", "PutConfig", "PutDecision",
+		"MoveConfigs", "PutAgentRound", "PutAgentState", "PutAnchor", "PutAppLook", "PutBinding", "PutConfig", "PutDecision",
 		"PutEvent", "PutEventLater", "PutFacts", "PutGiven", "PutHolds", "PutHostTimer", "PutInstance",
 		"PutLaunch", "PutMessage", "PutNotice", "PutOrchestrator", "PutProbe", "PutQueued", "PutTimer", "PutWait",
 		"RecordLine", "ReleaseHolds", "RemoveWait", "SeeAgent", "ShowAgents",

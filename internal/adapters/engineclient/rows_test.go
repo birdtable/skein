@@ -155,6 +155,23 @@ func (k *rowsKeeper) PutAgentState(_ context.Context, a spec.AgentState) error {
 	return nil
 }
 
+// PutAgentRound keeps a round's rows, a sign of life moving a held row's Seen.
+func (k *rowsKeeper) PutAgentRound(_ context.Context, a spec.AgentRound) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	for _, row := range a.Rows {
+		k.rows[row.Agent+"@"+row.Machine] = row
+	}
+	for _, row := range a.Seen {
+		if held, ok := k.rows[row.Agent+"@"+row.Machine]; ok {
+			held.Seen = row.Seen
+			row = held
+		}
+		k.rows[row.Agent+"@"+row.Machine] = row
+	}
+	return nil
+}
+
 func (k *rowsKeeper) SeeAgent(_ context.Context, _, machine, agent string, at time.Time) error {
 	k.mu.Lock()
 	defer k.mu.Unlock()

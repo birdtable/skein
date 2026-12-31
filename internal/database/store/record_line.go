@@ -49,7 +49,7 @@ func (w *Writer) RecordLine(ctx context.Context, project string, line []byte) er
 	if !moves {
 		return w.queue(ctx, wr)
 	}
-	return w.changing(ctx, []agentMove{{project, agent, m}}, func(states []spec.AgentStateChange, told func(error)) error {
+	return w.changing(ctx, []agentMove{{project: project, agent: agent, mark: m}}, func(states []spec.AgentStateChange, told func(error)) error {
 		return w.queueTold(ctx, "", changingStates(states, wr), told)
 	})
 }
