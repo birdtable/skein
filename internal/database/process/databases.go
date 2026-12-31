@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -48,6 +49,8 @@ type database struct {
 	busy   bool
 	db     io.Closer
 	err    error // why the last open failed, kept while the next one runs
+	used   time.Time
+	idle   bool // closed as unused: it was open, so a reader reads it again
 }
 
 func newDatabases(ctx context.Context, o Opener, hold func() func(), moved func(string, []spec.Moved)) *databases {
@@ -75,7 +78,7 @@ func (d *databases) projects() []string {
 	defer d.mu.Unlock()
 	var out []string
 	for name, one := range d.all {
-		if one.db != nil {
+		if one.db != nil || one.idle {
 			out = append(out, projectOf(name))
 		}
 	}
@@ -156,7 +159,7 @@ func (d *databases) opening(name string) (*database, error) {
 		}
 		d.mu.Lock()
 		defer d.mu.Unlock()
-		next.busy, next.db, next.err = false, db, err
+		next.busy, next.db, next.err, next.used = false, db, err, time.Now()
 		if err != nil {
 			next.db = nil
 		}

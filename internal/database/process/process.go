@@ -52,6 +52,7 @@ type Config struct {
 	Footprints func(ctx context.Context, held spec.HeldDatabases) []spec.EngineDatabase
 	Waiting    func() (int, error) // how many files of events wait to be taken in
 	Rest       time.Duration       // how long it stays after its last connection, spec.DatabaseRest where 0
+	IdleClose  time.Duration       // how long a fleet's database stays open unused, idleClose where 0
 	Step       func(step string)   // told each step of the start, once it is done
 	// Say takes a line for the program's log; nil says nothing.
 	Say func(format string, a ...any)
@@ -126,6 +127,7 @@ func (c Config) serve(ctx context.Context, h *held, l *listen.Listener) error {
 		return err
 	}
 	c.told(StepServing)
+	c.closingIdle(opens, all)
 	keep := sync.OnceFunc(func() { c.keeping(opens, all, eng) })
 	err := listen.Serve(ctx, []*listen.Listener{l}, listen.Same(eng.says(c.Waiting, c.answers(all, stream, eng, keep))),
 		listen.Options{Idle: idle, Grace: grace, ReadHeaderTimeout: headerWait, KeepAlive: quietConnection, ConnContext: peerContext})

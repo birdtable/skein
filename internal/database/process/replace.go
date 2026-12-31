@@ -154,7 +154,10 @@ func (d *databases) use(ctx context.Context, name string) (io.Closer, error) {
 		if err := calls.Acquire(ctx, 1); err != nil {
 			return nil, err
 		}
-		u[name] = func() { calls.Release(1) }
+		u[name] = func() {
+			d.touch(name)
+			calls.Release(1)
+		}
 	}
 	return d.database(ctx, name)
 }
