@@ -20,7 +20,6 @@ internal/adapters/launcher/orca/startfile.go prog-cmd 1 - stays: the script skei
 internal/adapters/launcher/superset/status.go path-bin 3 - stays: words for a person about one system, or another program's own script
 internal/adapters/launcher/superset/status.go path-dev 1 - stays: words for a person about one system, or another program's own script
 internal/adapters/launcher/tmux/tmuxexec.go code-separator 1 - stays: a pane has its server's umask, so its command carries the words that narrow it, and Windows has no umask and may have no sh; go-proc's NarrowUmaskBy narrows the process that calls it, no pane's
-internal/adapters/machine/screen.go prog-ioreg 1 - asked of platform 23 Dec: go-proc to say whether a person is at the screen
 internal/adapters/runtime/claude/floor.go code-drive 1 - stays: Claude Code's documented managed settings folders
 internal/adapters/runtime/claude/floor.go path-etc 1 - stays: Claude Code's documented managed settings folders
 internal/adapters/runtime/claude/floor.go path-library 1 - stays: Claude Code's documented managed settings folders

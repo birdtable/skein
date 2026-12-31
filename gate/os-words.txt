@@ -70,7 +70,7 @@ prog-powershell | program | powershell | first | - | Windows's shell | go-shell
 prog-pwsh | program | pwsh | first | - | Windows's shell | go-shell
 prog-cmd | program | cmd | first | - | Windows's shell | go-shell
 prog-osascript | program | osascript | first | - | macOS's scripting | a call of go-proc's
-prog-ioreg | program | ioreg | first | - | macOS's devices | a call of go-proc's
+prog-ioreg | program | ioreg | first | - | macOS's devices | go-proc screen
 prog-lsappinfo | program | lsappinfo | first | - | macOS's apps | a call of go-proc's
 prog-plutil | program | plutil | first | - | macOS's property lists | go-proc service
 prog-codesign | program | codesign | first | - | macOS's signatures | a call of go-proc's

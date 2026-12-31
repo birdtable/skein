@@ -1,22 +1,20 @@
 package spec
 
-import (
-	"context"
-	"time"
-)
+import "time"
 
-// A Screen is the machine's screen as the OS reader last read it, for the
-// GUI guard: whether it is locked and how long since a person last
-// typed or moved the pointer. A figure the OS did not
-// give is nil and its reason is in Unread, never a guess (R5).
+// A Screen is what the OS says of the machine's screen, for the
+// GUI guard: whether it is locked and whether a person used it lately. An
+// answer the OS did not give is nil and its reason is in Unread, never a
+// guess (R5).
 type Screen struct {
 	// Locked is whether the console session's screen is locked.
 	Locked *bool
-	// Idle is the time since the last keyboard or pointer input.
-	Idle *time.Duration
+	// Input is whether a key or the pointer was used within the time the
+	// reader was given.
+	Input *bool
 	// Unread says what the OS did not give, and why.
 	Unread []string
 }
 
-// A ScreenReader reads the Screen.
-type ScreenReader func(ctx context.Context) Screen
+// A ScreenReader reads the Screen, its Input as used within the time given.
+type ScreenReader func(within time.Duration) Screen

@@ -17,17 +17,17 @@ const aimedClick = "xdotool windowactivate 7 && cliclick c:200,300"
 
 // plant is a GUI call as an agent sends it: a click by cliclick, under a
 // rule that names it and wants a minute away from the keyboard.
-func plant(locked bool, idle time.Duration, measure bool) GUIInput {
+func plant(locked, input, measure bool) GUIInput {
 	return GUIInput{
 		Tool: BashTool, Command: aimedClick,
 		Rule:   GUIRule{On: true, Measure: measure, Commands: []string{`\bcliclick\b`}, Idle: time.Minute},
-		Screen: spec.Screen{Locked: &locked, Idle: &idle},
+		Screen: spec.Screen{Locked: &locked, Input: &input},
 	}
 }
 
 // The GUI guard's gate: a plant GUI call is held while the screen is locked, and
-// held while the idle reading says a person typed under the rule's minute
-// ago; the same call passes when idle and unlocked; measure mode lets the
+// held while a person typed within the rule's minute; the same call passes
+// when nobody did and it is unlocked; measure mode lets the
 // held call through and marks it, so its count per agent reads from the
 // spool.
 //
@@ -42,11 +42,11 @@ func TestTheGUIGuardHoldsAScreenThatIsNotFree(t *testing.T) {
 		deny, held bool
 		says       string
 	}{
-		{"locked", plant(true, time.Hour, false), true, true, "the screen is locked"},
-		{"a person typed 5s ago", plant(false, 5*time.Second, false), true, true, "a person used the keyboard or pointer within the last 1m0s"},
-		{"idle and unlocked", plant(false, 90*time.Second, false), false, true, "the screen is free: unlocked, idle 1m30s"},
-		{"measure, locked", plant(true, time.Hour, true), false, true, MeasureWords + "the screen is locked"},
-		{"measure, free", plant(false, time.Hour, true), false, true, "the screen is free"},
+		{"locked", plant(true, false, false), true, true, "the screen is locked"},
+		{"a person typed", plant(false, true, false), true, true, "a person used the keyboard or pointer within the last 1m0s"},
+		{"unlocked, no input", plant(false, false, false), false, true, "the screen is free: unlocked, no input in the last 1m0s"},
+		{"measure, locked", plant(true, false, true), false, true, MeasureWords + "the screen is locked"},
+		{"measure, free", plant(false, false, true), false, true, "the screen is free"},
 	} {
 		d := GUI(tc.in)
 		if d.Deny != tc.deny || d.Held != tc.held || !strings.Contains(d.Reason, tc.says) {
@@ -56,7 +56,7 @@ func TestTheGUIGuardHoldsAScreenThatIsNotFree(t *testing.T) {
 }
 
 // R9: the GUI guard fails open. A reading it does not have lets the call
-// through and says it was unread, never "unlocked" or "idle"; the payload
+// through and says it was unread, never "unlocked" or "no input"; the payload
 // or machine.toml unread passes too, recorded. A call the rule does not
 // name, or no rule, passes unrecorded.
 //
@@ -64,9 +64,9 @@ func TestTheGUIGuardHoldsAScreenThatIsNotFree(t *testing.T) {
 // every screen tool forever, or a locked Mac reads as a free one.
 func TestTheGUIGuardLetsThroughWhatItCannotRead(t *testing.T) {
 	t.Parallel()
-	unread := plant(false, 0, false)
-	unread.Screen = spec.Screen{Unread: []string{"the lock: its program is not on PATH"}}
-	if d := GUI(unread); d.Deny || !d.Held || strings.Contains(d.Reason, "unlocked") || !strings.Contains(d.Reason, "its program is not on PATH") {
+	unread := plant(false, false, false)
+	unread.Screen = spec.Screen{Unread: []string{"the lock: no console session"}}
+	if d := GUI(unread); d.Deny || !d.Held || strings.Contains(d.Reason, "unlocked") || strings.Contains(d.Reason, "no input") || !strings.Contains(d.Reason, "no console session") {
 		t.Errorf("unread screen: %+v", d)
 	}
 	for name, in := range map[string]GUIInput{
@@ -77,9 +77,9 @@ func TestTheGUIGuardLetsThroughWhatItCannotRead(t *testing.T) {
 			t.Errorf("%s unread: %+v", name, d)
 		}
 	}
-	other := plant(true, 0, false)
+	other := plant(true, true, false)
 	other.Command = "go test ./..."
-	off := plant(true, 0, false)
+	off := plant(true, true, false)
 	off.Rule.On = false
 	for name, in := range map[string]GUIInput{"another line": other, "no [guards.gui]": off} {
 		if d := GUI(in); d != (Decision{}) {
@@ -97,10 +97,10 @@ func TestTheGUIGuardLetsThroughWhatItCannotRead(t *testing.T) {
 // one a person has in front (1 Dec).
 func TestTheGUIGuardHoldsEveryKeyOrClickLineThatDoesNotFirstActivateItsApp(t *testing.T) {
 	t.Parallel()
-	idle, unlocked := time.Hour, false
+	input, locked := false, false
 	r := GUIRule{On: true, Commands: roster.GUICommands(), Idle: time.Minute}
 	gui := func(line string) Decision {
-		return GUI(GUIInput{Tool: BashTool, Command: line, Rule: r, Screen: spec.Screen{Locked: &unlocked, Idle: &idle}})
+		return GUI(GUIInput{Tool: BashTool, Command: line, Rule: r, Screen: spec.Screen{Locked: &locked, Input: &input}})
 	}
 	for _, line := range guiLines(t, "gui-held.txt") {
 		if d := gui(line); !d.Deny || !strings.Contains(d.Reason, "does not first activate the app") || !strings.Contains(d.Reason, "to activate") {

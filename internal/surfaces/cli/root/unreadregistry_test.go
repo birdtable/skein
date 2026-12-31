@@ -39,6 +39,10 @@ type awayEngine struct {
 	waits      *int
 }
 
+func (e awayEngine) Up(context.Context) error { return spec.ErrEngineDown }
+
+func (e awayEngine) LastStop() (spec.EngineStop, bool, error) { return spec.EngineStop{}, false, nil }
+
 func (e awayEngine) Restarting(time.Time) bool { return e.restarting }
 
 func (e awayEngine) Await(context.Context, time.Time) error { *e.waits++; return spec.ErrEngineDown }

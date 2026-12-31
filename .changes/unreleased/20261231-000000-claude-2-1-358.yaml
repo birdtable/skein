@@ -1,2 +1,0 @@
-body: '- skein reads Claude Code 2.1.358 as tested: its interactive sessions have the keys and types of 2.1.355, so `skein fleet show` and `doctor` no longer call a machine that runs it untested.'
-time: 2026-12-31T00:00:00Z

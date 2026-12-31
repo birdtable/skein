@@ -1,4 +1,0 @@
-body: |-
-  - **`skein fleet remove` waits for the fleet's agents.** It is refused, exit 5, while any of them runs, and names each. Before, the fleet left the list and its agents ran on.
-  - `skein agent run` of a kind the fleet does not declare, and `skein agent add` with a kind's name it can't take, name the command that lists the kinds: `skein kind`.
-time: 2026-12-30T15:20:00Z
