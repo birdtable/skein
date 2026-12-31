@@ -242,7 +242,8 @@ func repoRoot(t *testing.T) string {
 }
 
 // pack is a .tar.gz in t's temp folder that holds skein, skein-engine and
-// skein-database, as a release does.
+// skein-database, as a release does. It is not compressed: skein-database is
+// large, and under the race detector squeezing it took most of the test.
 func pack(t *testing.T, skein, engine, database []byte) string {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "skein.tar.gz")
@@ -250,7 +251,10 @@ func pack(t *testing.T, skein, engine, database []byte) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gz := gzip.NewWriter(f)
+	gz, err := gzip.NewWriterLevel(f, gzip.NoCompression)
+	if err != nil {
+		t.Fatal(err)
+	}
 	tw := tar.NewWriter(gz)
 	for _, p := range []struct {
 		name string
