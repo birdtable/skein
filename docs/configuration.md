@@ -44,7 +44,9 @@ runs, so `which cliclick` and an install pass. A program that `xargs`, `find -ex
 runs counts as run. A program given no script of its own, as `osascript` at the end of a pipe or
 before a heredoc, is matched against the whole line, and so are one that `xargs` runs, a shell
 reading a pipe and a program that is a variable. A
-reading the system doesn't give doesn't hold a call, and the event record says what was unread. Set `mode = "measure"` first: every call goes through, and each one that would have
+reading the system doesn't give doesn't hold a call, and the event record says what was unread: macOS
+gives both, Windows gives them to a program of the session at the machine's own screen, and Linux gives
+neither. Keys and clicks an agent sends may count as input. Set `mode = "measure"` first: every call goes through, and each one that would have
 been held is recorded as `measure` under the agent's name, so you can count what holding would
 cost.
 
