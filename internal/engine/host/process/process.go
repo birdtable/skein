@@ -279,18 +279,7 @@ func Run(ctx context.Context, c Config) (err error) {
 		ended := err
 		err = errors.Join(err, endCloses(c, fl, closeDatabases, func(what string) bool { return left.cuts(ended, what) }))
 	}()
-	if c.HandRows != nil {
-		c.HandRows(fl.Ledger)
-	}
-	if c.HandTakeIn != nil {
-		c.HandTakeIn(fl.TakeIn)
-	}
-	if c.HandOwned != nil {
-		c.HandOwned(fl.Rows)
-	}
-	if c.HandMachine != nil {
-		c.HandMachine(fl)
-	}
+	handOver(c, fl)
 	seen, stopped, leaves := fl.recordsRun(ctx, c, now)
 	left.leavesBy(leaves)
 	defer func() { // before the databases close
@@ -461,4 +450,20 @@ func said(say func(format string, a ...any)) func(format string, a ...any) {
 		return func(string, ...any) {}
 	}
 	return say
+}
+
+// handOver gives c's program the ways to what fl keeps, each that asks.
+func handOver(c Config, fl *Fleets) {
+	if c.HandRows != nil {
+		c.HandRows(fl.Ledger)
+	}
+	if c.HandTakeIn != nil {
+		c.HandTakeIn(fl.TakeIn)
+	}
+	if c.HandOwned != nil {
+		c.HandOwned(fl.Rows)
+	}
+	if c.HandMachine != nil {
+		c.HandMachine(fl)
+	}
 }
