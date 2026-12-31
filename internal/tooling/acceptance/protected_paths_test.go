@@ -165,7 +165,7 @@ func protectedMachine(t *testing.T) protected {
 	for name, body := range map[string]string{
 		"skein/skein.toml":  string(roster),
 		"skein/notes.ipynb": "{}\n",
-		"hooks/pre-push":    "#!/bin/sh\nexit 1\n",
+		"hooks/pre-push":    "exit 1\n",
 		"src/main.go":       "package main\n",
 		"README.md":         "# acme\n",
 	} {

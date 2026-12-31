@@ -7,16 +7,17 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	goruntime "runtime"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/birdtable/go-proc/proc"
+	gp "github.com/birdtable/go-proc/service"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
+	"github.com/birdtable/skein/internal/adapters/service"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
@@ -43,9 +44,7 @@ import (
 // every fleet's hooks ask.
 func TestAStartAndAStopLeaveTheLaunchdAgentAsItIs(t *testing.T) {
 	t.Parallel()
-	if goruntime.GOOS != "darwin" {
-		t.Skip("launchd is macOS's")
-	}
+	onlyLaunchd(t)
 	dir, env, run := unkeptFleetMachine(t)
 	engineBesideSkein(t, env)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"] = t.TempDir()
@@ -67,7 +66,7 @@ func TestAStartAndAStopLeaveTheLaunchdAgentAsItIs(t *testing.T) {
 			t.Fatalf("fleet start left the Engine with %v, want tidy", owned)
 		}
 	})
-	if _, err := os.Stat(filepath.Join(clitest.Home(t), "Library", "LaunchAgents", "dev.skein.engine.plist")); err == nil {
+	if _, err := os.Stat(enginePlist(t)); err == nil {
 		t.Error("fleet start wrote the Engine's login unit, which only engine enable does")
 	}
 	if r := run("doctor"); strings.Contains(r.Out(), "the Engine isn't looking after tidy") {
@@ -185,6 +184,40 @@ func launchdsEngine(t *testing.T, dir string, env map[string]string) (stop func(
 	return enginetest.AsService(t, dir, env)
 }
 
+// onlyLaunchd skips t where go-proc/service drives another login service: the
+// case has skein talk to a fake launchctl, which only launchd's host runs.
+func onlyLaunchd(t *testing.T) {
+	t.Helper()
+	if service.New().Manager() != spec.ManagerLaunchd {
+		t.Skipf("go-proc/service drives %s here, and launchctl is launchd's", gp.HostManager()) //nolint:forbidigo // tests.admission.5: go-proc/service drives the manager it runs under alone
+	}
+}
+
+// enginePlist is the file of the Engine's login unit in the case's own home, by
+// the name the login service gives it.
+func enginePlist(t *testing.T) string {
+	t.Helper()
+	unit, err := service.New().UnitFile(spec.EngineLaunchAgent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Join(clitest.Home(t), "Library", "LaunchAgents", filepath.Base(unit))
+}
+
+// tempAt has a run under env keep its temp files in dir, by whichever
+// variables this system reads for it.
+func tempAt(t *testing.T, env map[string]string, dir string) {
+	t.Helper()
+	vars, err := proc.TempEnv(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, kv := range vars {
+		k, v, _ := strings.Cut(kv, "=")
+		env[k] = v
+	}
+}
+
 // atLogin turns start at login on, and has the fake launchctl hold the
 // Engine's unit loaded as the next login does, its Engine running as pid, 0
 // for one that does not run. It is the unit's plist.
@@ -193,7 +226,7 @@ func atLogin(t *testing.T, env map[string]string, run func(args ...string) clite
 	if r := run("engine", "enable"); r.Code != 0 {
 		t.Fatalf("engine enable: exit %d:\n%s", r.Code, r.Out())
 	}
-	plist := filepath.Join(clitest.Home(t), "Library", "LaunchAgents", "dev.skein.engine.plist")
+	plist := enginePlist(t)
 	if _, err := os.Stat(plist); err != nil {
 		t.Fatalf("engine enable wrote no plist: %v", err)
 	}
@@ -279,9 +312,7 @@ func plistEnv(plist string) []string {
 // fleet's agents don't, on any fleet off tmux's default server.
 func TestALaunchdWatchStartsAPrivateTmuxFleetsAgents(t *testing.T) {
 	t.Parallel()
-	if goruntime.GOOS != "darwin" {
-		t.Skip("launchd is macOS's")
-	}
+	onlyLaunchd(t)
 	dir, env, run := unkeptFleetMachine(t)
 	engineBesideSkein(t, env)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"] = t.TempDir()
@@ -409,15 +440,13 @@ func settle(t *testing.T, c *exec.Cmd, root string, said *strings.Builder, log s
 // hand-over while the unit's Engine answers (e2e, on the v0.4.0 binary).
 func TestAStartHandsOverToAnEngineWhoseTMPDIRIsNotTheShells(t *testing.T) {
 	t.Parallel()
-	if goruntime.GOOS != "darwin" { //nolint:forbidigo // launchd is macOS's, and the case drives its fake launchctl
-		t.Skip("launchd is macOS's") //nolint:forbidigo // launchd is macOS's: no other system loads its unit
-	}
+	onlyLaunchd(t)
 	dir, env, run := unkeptFleetMachine(t)
 	engineBesideSkein(t, env)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"] = testkit.ShortDir(t)
 	env[clitest.VarState] = testkit.ShortDir(t) // the socket's record is in it
 	env[clitest.VarRun] = ""                    // none, as on macOS, so the socket's folder is under TMPDIR
-	env["TMPDIR"] = testkit.ShortDir(t)         // the shell's, short enough for a socket's path
+	tempAt(t, env, testkit.ShortDir(t))         // the shell's, short enough for a socket's path
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -427,12 +456,13 @@ func TestAStartHandsOverToAnEngineWhoseTMPDIRIsNotTheShells(t *testing.T) {
 	}
 	launchdsEngine(t, dir, env)() // a command's Engine, under the shell's TMPDIR, stopped: its record stays
 	unit := maps.Clone(env)
-	unit["TMPDIR"] = testkit.ShortDir(t) // launchd's
+	unitTemp := testkit.ShortDir(t) // launchd's
+	tempAt(t, unit, unitTemp)
 	launchdsEngine(t, dir, unit)
 	handedOver(t, env, run)
 	rec, err := os.ReadFile(door.RecordFile(filepath.Join(env[clitest.VarState], "skein")))
-	if err != nil || !strings.Contains(string(rec), filepath.Base(unit["TMPDIR"])) {
-		t.Errorf("the socket's record %q (%v) does not name the unit's TMPDIR %s: the case did not move the socket", rec, err, unit["TMPDIR"])
+	if err != nil || !strings.Contains(string(rec), filepath.Base(unitTemp)) {
+		t.Errorf("the socket's record %q (%v) does not name the unit's TMPDIR %s: the case did not move the socket", rec, err, unitTemp)
 	}
 	if owned := engineFleets(t, env); len(owned) != 1 || owned[0].Name != "tidy" {
 		t.Errorf("the Engine owns %+v, want tidy handed over", owned)

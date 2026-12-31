@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A GIT_CONFIG_COUNT in skein's own environment names
@@ -100,9 +101,7 @@ func plantedFetch(t *testing.T, key, origin string, hits *atomic.Int32) {
 	mark := filepath.Join(t.TempDir(), "ran")
 	// named ssh, so git takes it for OpenSSH, which is given a port
 	script := filepath.Join(t.TempDir(), "ssh")
-	if err := os.WriteFile(script, []byte("#!/bin/sh\necho \"$0 $*\" >> '"+mark+"'\nexit 1\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	isolate.Script(t, script, "echo \"$0 $*\" >> '"+mark+"'\nexit 1\n")
 	value := script
 	if key == "credential.helper" {
 		value = "!" + script
