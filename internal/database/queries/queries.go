@@ -52,11 +52,11 @@ type Databases struct {
 	Now   func() time.Time
 }
 
-// Ask is one question, and Answer what it read.
-type (
-	Ask    = spec.Question
-	Answer = spec.QuestionAnswer
-)
+// Ask is one question.
+type Ask = spec.Question
+
+// Answer is what a question read.
+type Answer = spec.QuestionAnswer
 
 // A question is one of the named questions.
 type question struct {
