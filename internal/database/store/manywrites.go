@@ -24,7 +24,8 @@ type EventPut struct {
 // does: DuckDB lays out one statement of many rows differently from one
 // run to the next, and a made-up fleet is the same file for the same seed.
 // One PutEvent would refuse refuses them all before the transaction, as
-// spec.ErrRefusedRow.
+// spec.ErrRefusedRow. A session's start among them binds no agent: its
+// binding is a message of its own (BindSession).
 func (w *Writer) PutEvents(ctx context.Context, puts []EventPut) error {
 	writes := make([]write, 0, len(puts))
 	for _, p := range puts {

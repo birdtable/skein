@@ -49,6 +49,9 @@ func (w *Writer) PutEventLater(ctx context.Context, e spec.SpoolEvent, payload [
 
 // putEvent is PutEvent, queued on q.
 func (w *Writer) putEvent(ctx context.Context, q chan job, l *lane, e spec.SpoolEvent, payload []byte) error {
+	if binder := w.startsBy(e); binder != nil {
+		return w.putStart(ctx, q, l, binder, e, payload)
+	}
 	wr, err := w.eventWrite(e, payload)
 	if err != nil {
 		return err
@@ -83,26 +86,28 @@ func (w *Writer) eventWrite(e spec.SpoolEvent, payload []byte) (write, error) {
 		return nil, err
 	}
 	return func(ctx context.Context, tx *sql.Tx) error {
-		if len(payload) > 0 {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO content (digest, bytes) VALUES (?, ?)
-				ON CONFLICT (digest) DO NOTHING`, e.DataBlob, payload); err != nil {
-				return fmt.Errorf("put the content %s of the event %s: %w", e.DataBlob, e.ID, err)
-			}
-		}
-		e, fields, err := w.takeIn(ctx, tx, e, fields)
-		if err != nil {
-			return err
-		}
-		if err := insertEvent(ctx, tx, e, fields); err != nil {
-			return err
-		}
-		m := spec.Moved{Table: eventsTable, Agent: e.Agent, What: e.Kind, At: e.TS}
-		if e.Kind == spec.SpoolSessionStart {
-			m.Source = e.Str("source")
-		}
-		mark(ctx, m)
-		return nil
+		return putEventRow(ctx, tx, stamp(ctx, tx, e), fields, payload)
 	}, nil
+}
+
+// putEventRow puts e's row in tx, its data fields, and the content it names,
+// and marks what it moved.
+func putEventRow(ctx context.Context, tx *sql.Tx, e spec.SpoolEvent, fields sql.NullString, payload []byte) error {
+	if len(payload) > 0 {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO content (digest, bytes) VALUES (?, ?)
+			ON CONFLICT (digest) DO NOTHING`, e.DataBlob, payload); err != nil {
+			return fmt.Errorf("put the content %s of the event %s: %w", e.DataBlob, e.ID, err)
+		}
+	}
+	if err := insertEvent(ctx, tx, e, fields); err != nil {
+		return err
+	}
+	m := spec.Moved{Table: eventsTable, Agent: e.Agent, What: e.Kind, At: e.TS}
+	if e.Kind == spec.SpoolSessionStart {
+		m.Source = e.Str("source")
+	}
+	mark(ctx, m)
+	return nil
 }
 
 var _ spec.MachineEvents = (*Writer)(nil)
