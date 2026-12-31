@@ -128,10 +128,27 @@ func TestTheReleaseBuildsOnlyAProvedTreeTwiceAndInstalls(t *testing.T) {
 	if n := len(regexp.MustCompile(`(?m)^[ \t]+- \{src: .*\binfo: \{[^}]*\bmtime: '\{\{ \.CommitDate \}\}'`).FindAllString(g, -1)); len(files) == 0 || n != len(files) {
 		t.Errorf("%d of the archive's %d files take the commit's time: two builds of a tag would differ", n, len(files))
 	}
-	// skein-engine is built outside GoReleaser, on each system's runner, twice: with no path of the
-	// runner in it, no symbols, and only the commit's own stamp, so the two passes are the same bytes
+	// skein-engine and skein-database are built outside GoReleaser, on each system's runner, twice:
+	// with no path of the runner in them, no symbols, and only the commit's own stamp, so the two passes are the same bytes
 	tf := readRepoFile(t, "Taskfile.yml")
 	if want := `go build -trimpath -ldflags "-s -w`; !strings.Contains(tf[strings.Index(tf, "\n  release-engine:\n"):], want) {
 		t.Errorf("the Taskfile's release-engine lacks %q: the engine's two builds would differ", want)
+	}
+}
+
+// The Taskfile's release-engine builds each program the archives carry beside
+// skein, and engine-table measures each one's table of addresses.
+//
+// What it costs when this fails: a release's build stops at a program its
+// engine jobs never made, or a program outgrows what its libraries reach and
+// the release is the first to say so.
+func TestTheReleaseBuildsAndMeasuresBothCgoPrograms(t *testing.T) {
+	t.Parallel()
+	for task, does := range map[string]string{"release-engine": "/{{.ITEM}} ./cmd/{{.ITEM}}", "engine-table": "engine-table .tools/engine/{{.TARGET}}/{{.ITEM}} "} {
+		for _, want := range []string{"- for: [skein-engine, skein-database]", does} {
+			if !strings.Contains(ciTaskBlock(t, task), want) {
+				t.Errorf("the Taskfile's %s lacks %q: a program the archives carry is not built, or not measured", task, want)
+			}
+		}
 	}
 }

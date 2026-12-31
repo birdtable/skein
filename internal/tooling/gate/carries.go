@@ -18,12 +18,17 @@ import (
 	kernelspec "github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// carries holds what GoReleaser made in dist to carrying skein-engine, which
-// the release's engine jobs build outside it and it joins: each of the four
-// archives holds skein and skein-engine at its top, each .deb and .rpm puts
-// skein-engine at /usr/bin/skein-engine, and each Linux archive's skein-engine
-// is statically linked, so the packages depend on no glibc or libstdc++. It
-// reads every file itself and starts nothing.
+// joined is the programs the release's engine jobs build outside GoReleaser,
+// with cgo, and it joins into each archive and package.
+func joined() []string {
+	return []string{kernelspec.EngineProgram, kernelspec.DatabaseProgram}
+}
+
+// carries holds what GoReleaser made in dist to carrying the joined programs:
+// each of the four archives holds skein and each of them at its top, each .deb
+// and .rpm puts each in /usr/bin, and each one in a Linux archive is statically
+// linked, so the packages depend on no glibc or libstdc++. It reads every file
+// itself and starts nothing.
 func carries(dist string, o, e *lines) int {
 	var faults []string
 	archives, _ := filepath.Glob(filepath.Join(dist, "*.tar.gz")) //nolint:errcheck // the pattern is fixed and well formed
@@ -31,17 +36,7 @@ func carries(dist string, o, e *lines) int {
 		faults = append(faults, fmt.Sprintf("%s holds %d archives, want 4", dist, len(archives)))
 	}
 	for _, a := range archives {
-		names, engine, err := tarGz(a, kernelspec.EngineProgram)
-		switch {
-		case err != nil:
-			faults = append(faults, fmt.Sprintf("%s: %v", a, err))
-		case !slices.Contains(names, "skein") || !slices.Contains(names, kernelspec.EngineProgram):
-			faults = append(faults, a+" does not carry skein and skein-engine at its top")
-		case strings.Contains(filepath.Base(a), "_linux_"):
-			if why := notStatic(engine); why != "" {
-				faults = append(faults, a+"'s skein-engine is not statically linked: "+why)
-			}
-		}
+		faults = append(faults, archiveFaults(a)...)
 	}
 	packages := 0
 	for _, kind := range []struct {
@@ -52,11 +47,7 @@ func carries(dist string, o, e *lines) int {
 		for _, p := range got {
 			packages++
 			files, err := kind.files(p)
-			if err != nil {
-				faults = append(faults, fmt.Sprintf("%s: %v", p, err))
-			} else if !slices.Contains(files, "/usr/bin/skein-engine") {
-				faults = append(faults, p+" puts no /usr/bin/skein-engine")
-			}
+			faults = append(faults, packageFaults(p, files, err)...)
 		}
 	}
 	if packages != 4 {
@@ -68,29 +59,70 @@ func carries(dist string, o, e *lines) int {
 	if len(faults) > 0 {
 		return 1
 	}
-	o.f("carries: %d archives and %d packages each carry skein-engine; each Linux one is statically linked\n", len(archives), packages)
+	o.f("carries: %d archives and %d packages each carry %s; each Linux one is statically linked\n", len(archives), packages, strings.Join(joined(), " and "))
 	return 0
 }
 
+// archiveFaults is what the archive at path a lacks: skein or a joined program
+// at its top, or, in a Linux one, a joined program that is static.
+func archiveFaults(a string) []string {
+	names, programs, err := tarGz(a, joined()...)
+	if err != nil {
+		return []string{fmt.Sprintf("%s: %v", a, err)}
+	}
+	var faults []string
+	if !slices.Contains(names, "skein") {
+		faults = append(faults, a+" does not carry skein at its top")
+	}
+	for _, p := range joined() {
+		if !slices.Contains(names, p) {
+			faults = append(faults, a+" does not carry "+p+" at its top")
+			continue
+		}
+		if !strings.Contains(filepath.Base(a), "_linux_") {
+			continue
+		}
+		if why := notStatic(programs[p]); why != "" {
+			faults = append(faults, a+"'s "+p+" is not statically linked: "+why)
+		}
+	}
+	return faults
+}
+
+// packageFaults is each joined program the package at path p does not put in
+// /usr/bin, from the files it holds, or that they could not be read.
+func packageFaults(p string, files []string, err error) []string {
+	if err != nil {
+		return []string{fmt.Sprintf("%s: %v", p, err)}
+	}
+	var faults []string
+	for _, program := range joined() {
+		if !slices.Contains(files, "/usr/bin/"+program) {
+			faults = append(faults, p+" puts no /usr/bin/"+program)
+		}
+	}
+	return faults
+}
+
 // tarGz is the name of each entry of the .tar.gz at path, without a leading
-// ./, and the bytes of the one named keep.
-func tarGz(path, keep string) ([]string, []byte, error) {
+// ./, and the bytes of each one keep names.
+func tarGz(path string, keep ...string) ([]string, map[string][]byte, error) {
 	f, err := os.Open(path) //nolint:gosec // an archive the release built, named by the caller
 	if err != nil {
 		return nil, nil, err
 	}
 	defer f.Close() //nolint:errcheck // read only
-	return tarOf(f, keep)
+	return tarOf(f, keep...)
 }
 
 // tarOf reads the gzipped tar in r, as tarGz does.
-func tarOf(r io.Reader, keep string) ([]string, []byte, error) {
+func tarOf(r io.Reader, keep ...string) ([]string, map[string][]byte, error) {
 	z, err := gzip.NewReader(r)
 	if err != nil {
 		return nil, nil, err
 	}
 	var names []string
-	var kept []byte
+	kept := map[string][]byte{}
 	t := tar.NewReader(z)
 	for {
 		h, err := t.Next()
@@ -102,8 +134,8 @@ func tarOf(r io.Reader, keep string) ([]string, []byte, error) {
 		}
 		name := strings.TrimPrefix(h.Name, "./")
 		names = append(names, name)
-		if name == keep {
-			if kept, err = io.ReadAll(io.LimitReader(t, 512<<20)); err != nil {
+		if slices.Contains(keep, name) {
+			if kept[name], err = io.ReadAll(io.LimitReader(t, 512<<20)); err != nil {
 				return nil, nil, err
 			}
 		}
@@ -147,7 +179,7 @@ func debFiles(path string) ([]string, error) {
 		}
 		body := rest[60 : 60+size]
 		if name == "data.tar.gz" {
-			names, _, err := tarOf(bytes.NewReader(body), "")
+			names, _, err := tarOf(bytes.NewReader(body))
 			var out []string
 			for _, n := range names {
 				out = append(out, "/"+n)
