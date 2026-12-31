@@ -309,13 +309,6 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	if !strings.Contains(readRepoFile(t, "docs/repo-settings.md"), "carries `ci:race-all` with it") {
 		t.Error("docs/repo-settings.md does not say that ci:full carries ci:race-all")
 	}
-	const update = `{"task": "ci-update", "systems": ["ubuntu-latest", "macos-latest", "windows-latest"]}`
-	if !strings.Contains(call, update) {
-		t.Errorf("test.yml's ci job lacks %s: the update from the last release and back is proven on each system", update)
-	}
-	if strings.Contains(strings.Replace(call, update, "", 1), "windows-latest") {
-		t.Error("test.yml's ci job runs a test on Windows beside ci-update: it is WSL's, as Linux")
-	}
 	// skein's own checks are tasks of the Taskfile, each of which exists
 	tasks := readRepoFile(t, "Taskfile.yml")
 	for _, task := range []string{"ci-hook-gate", "ci-linked-tmp", "ci-licences", "ci-new-tests-1", "ci-os-files", "ci-update", "ci-engine-link", "ci-lint"} {
@@ -537,6 +530,35 @@ func TestADrainLinksTheArmEngineAsTheReleaseDoes(t *testing.T) {
 		if !strings.Contains(link, want) {
 			t.Errorf("Taskfile.yml's ci-engine-link lacks %q", want)
 		}
+	}
+}
+
+// A drain updates a running fleet from the last release to its tree and back on each system, and no
+// other test of it runs on Windows, which is WSL's, as Linux. The test is behind a build tag and go
+// test exits 0 where nothing matches, so the task gives the tag and reads the test's own PASS line.
+//
+// What it costs when this fails: an update no drain has made reaches a person's machine, and the
+// first to learn that it loses an agent, or can't go back, is that person.
+func TestADrainUpdatesFromTheLastReleaseOnEachSystem(t *testing.T) {
+	t.Parallel()
+	call := strings.Join(ciJobs(readRepoFile(t, ".github/workflows/test.yml"))["ci"], "\n")
+	const update = `{"task": "ci-update", "systems": ["ubuntu-latest", "macos-latest", "windows-latest"]}`
+	if !strings.Contains(call, update) {
+		t.Errorf("test.yml's ci job lacks %s", update)
+	}
+	if strings.Contains(strings.Replace(call, update, "", 1), "windows-latest") {
+		t.Error("test.yml's ci job runs a test on Windows beside ci-update")
+	}
+	const name = "TestAnUpdateFromTheReleaseBeforeKeepsTheFleet"
+	task := ciTaskBlock(t, "ci-update")
+	for _, want := range []string{"-tags update", "-run '^" + name + "$'", "'^--- PASS: " + name + " '"} {
+		if !strings.Contains(task, want) {
+			t.Errorf("Taskfile.yml's ci-update lacks %q", want)
+		}
+	}
+	test := readRepoFile(t, "internal/tooling/acceptance/update_test.go")
+	if !strings.HasPrefix(test, "//go:build cgo && update\n") || !strings.Contains(test, "\nfunc "+name+"(") {
+		t.Errorf("internal/tooling/acceptance/update_test.go holds no %s behind the tag update", name)
 	}
 }
 
