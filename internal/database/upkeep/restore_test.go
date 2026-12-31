@@ -4,6 +4,9 @@ package upkeep
 
 import (
 	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
 	"io"
 	"path/filepath"
 	"strings"
@@ -13,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/database/store"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -135,5 +139,71 @@ func TestTheMachinesDatabaseIsRestoredOnlyFromItsOwnBackup(t *testing.T) {
 	}
 	if err := again.Close(); err != nil {
 		t.Error(err)
+	}
+}
+
+// A backup ordered while 1,000 writes go on restores to one whole state: every
+// line written before it was taken, none missing in between, and the gap.
+//
+// What it costs when this fails: a backup of a fleet at work, the only kind
+// there is, brings back a history with holes in it.
+func TestABackupTakenWhileWritesGoOnRestoresWhole(t *testing.T) {
+	t.Parallel()
+	const writes, before = 1_000, 100
+	dir := isolate.TempDir(t)
+	b := Databases{Dirs: paths.Dirs{State: filepath.Join(dir, "state")}, Host: "box"}
+	db, err := store.OpenFleetWriter(t.Context(), b.Dirs, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	begun, written := make(chan struct{}), make(chan error, 1)
+	go func() {
+		for i := range writes {
+			if i == before {
+				close(begun)
+			}
+			line, err := json.Marshal(ledger.Line{Machine: "box", Project: "acme", At: time.Unix(int64(i), 0).UTC(), Action: ledger.Started})
+			if err == nil {
+				err = db.RecordLine(context.WithoutCancel(t.Context()), "acme", line)
+			}
+			if err != nil {
+				written <- err
+				return
+			}
+		}
+		written <- nil
+	}()
+	select {
+	case <-begun:
+	case err := <-written:
+		t.Fatal(err)
+	}
+	a, _ := ordered(t, &Keeper{Disk: b, Host: b.Host}, "fleet-acme", "Backup", opening{db: db}, filepath.Join(dir, "backups"), 1)
+	if err := errors.Join(<-written, db.Close()); err != nil {
+		t.Fatal(err)
+	}
+	made := resultOf[spec.DatabaseBackup](t, a)
+	if made.Error != "" {
+		t.Fatal(made.Error)
+	}
+	if _, err := b.Restore(t.Context(), "acme", made.Path); err != nil {
+		t.Fatal(err)
+	}
+	again, err := store.OpenFleetWriter(t.Context(), b.Dirs, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = again.Close() })
+	var out bytes.Buffer
+	if err := again.LedgerAfter(t.Context(), b.Host, 0, &out); err != nil {
+		t.Fatal(err)
+	}
+	report, err := ledger.Verify(bytes.NewReader(out.Bytes()))
+	if err != nil || report.First != nil {
+		t.Fatalf("the restored chain: %+v, %v", report, err)
+	}
+	t.Logf("%d of %d lines were in the backup", report.Lines-1, writes)
+	if report.Lines < before+1 || report.Lines > writes+1 {
+		t.Errorf("the restored history has %d lines, want the %d written before the backup at least, and the gap", report.Lines, before)
 	}
 }

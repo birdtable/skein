@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"strings"
@@ -44,11 +45,17 @@ type Config struct {
 	// none, nobody writes.
 	Installed func(ctx context.Context, pid int) (bool, error)
 	// Upkeep does the upkeep ordered of it; nil, every order is refused.
-	Upkeep  socket.Upkeep
+	Upkeep  Upkeep
 	Waiting func() (int, error) // how many files of events wait to be taken in
 	Rest    time.Duration       // how long it stays after its last connection, spec.DatabaseRest where 0
 	Step    func(step string)   // told each step of the start, once it is done
 }
+
+// An Upkeep does what one message of spec.DatabaseUpkeep orders for the
+// database name, "machine" or "fleet-<name>", and answers it. open opens that
+// database, which no end of the process closes before the Upkeep is back; its
+// context ends with the process.
+type Upkeep func(ctx context.Context, name string, open func(context.Context) (io.Closer, error), m spec.DatabaseMessage) spec.DatabaseAnswer
 
 const (
 	grace      = 5 * time.Second // what a call open as it stops gets
@@ -166,15 +173,41 @@ func (c Config) answers(all *databases, stream spec.EngineStream, eng *engine) h
 		}
 		return err
 	}))
-	mux.Handle("POST "+spec.DatabaseUpkeepPath+"{"+spec.DatabaseAskName+"}", socket.Orders(c.Upkeep))
+	mux.Handle("POST "+spec.DatabaseUpkeepPath+"{"+spec.DatabaseAskName+"}", socket.Orders(c.orders(all)))
 	return mux
+}
+
+// orders is c.Upkeep as the socket hands it an order, nil where there is none.
+func (c Config) orders(all *databases) socket.Upkeep {
+	if c.Upkeep == nil {
+		return nil
+	}
+	return func(ctx context.Context, name string, m spec.DatabaseMessage) spec.DatabaseAnswer {
+		if err := named(name); err != nil {
+			return spec.DatabaseAnswer{Refused: spec.RefusalOf(err)}
+		}
+		ctx, done, err := all.order(ctx)
+		if err != nil {
+			return spec.DatabaseAnswer{Refused: spec.RefusalOf(err)}
+		}
+		defer done()
+		return c.Upkeep(ctx, name, func(ctx context.Context) (io.Closer, error) { return all.database(ctx, name) }, m)
+	}
+}
+
+// named refuses a name that is no database's.
+func named(name string) error {
+	if fleet, ok := strings.CutPrefix(name, "fleet-"); name != "machine" && (!ok || fleet == "") {
+		return fmt.Errorf("%q names no database: machine, or fleet-<name>", name)
+	}
+	return nil
 }
 
 // opened is name's database, open. Where there is none to give, the request
 // is refused with why.
 func opened(all *databases, w http.ResponseWriter, r *http.Request, name string) (any, bool) {
-	if fleet, ok := strings.CutPrefix(name, "fleet-"); name != "machine" && (!ok || fleet == "") {
-		refuse(w, http.StatusBadRequest, fmt.Errorf("%q names no database: machine, or fleet-<name>", name))
+	if err := named(name); err != nil {
+		refuse(w, http.StatusBadRequest, err)
 		return nil, false
 	}
 	db, err := all.database(r.Context(), name)

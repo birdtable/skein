@@ -3,7 +3,9 @@
 package store
 
 import (
+	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -328,5 +330,57 @@ func TestSweepDeletesATableInChunks(t *testing.T) {
 	}
 	if jobs := w.commits.Load() - before; jobs < 3 {
 		t.Errorf("the sweep took %d commits for %d rows, want one per chunk, at least 3", jobs, rows)
+	}
+}
+
+// A request waits behind one job of the sweep at most, and that job is
+// short: while 20,000 old rows of a table of 100,000 are deleted, the writes
+// the CLI and the hooks make go through within the hook's budget.
+//
+// What it costs when this fails: each tool call made while a fleet's old
+// history is deleted waits half a second, or is let through unasked.
+func TestARequestWaitsBehindOneShortJobOfTheSweepAtMost(t *testing.T) {
+	t.Parallel()
+	w := fleetWriter(t)
+	const rows, kept = 20_000, 80_000
+	sqlExec(t, w, `INSERT INTO events (id, "at", kind, src) SELECT 'e-' || i, CASE WHEN i < ? THEN ?::TIMESTAMPTZ ELSE ?::TIMESTAMPTZ END, 'engine', 'skein' FROM range(?) t(i)`,
+		rows, old(), fresh(), rows+kept)
+	// a row costs most to delete from a big table that is in its file, as old
+	// history is: one still in memory goes in a tenth of the time
+	sqlExec(t, w, `CHECKPOINT`)
+	swept := make(chan error, 1)
+	go func() {
+		_, err := w.Sweep(context.WithoutCancel(t.Context()), cutoff())
+		swept <- err
+	}()
+	tick := time.NewTicker(2 * time.Millisecond)
+	defer tick.Stop()
+	var waits []time.Duration
+	for {
+		select {
+		case err := <-swept:
+			if err != nil {
+				t.Fatal(err)
+			}
+			if n := rowCount(t, w, "events", "true"); n != kept {
+				t.Errorf("%d rows are left, want the %d fresh ones", n, kept)
+			}
+			slices.Sort(waits)
+			if len(waits) < 10 {
+				t.Fatalf("%d requests went through while the sweep ran: each waited for the whole of it", len(waits))
+			}
+			longest := waits[len(waits)-1] // a few long jobs among many requests: a p99 would miss them
+			t.Logf("%d requests while %d rows were swept: p50 %v, longest %v", len(waits), rows, waits[len(waits)/2], longest)
+			if longest > 300*time.Millisecond {
+				t.Errorf("a request waited %v behind the sweep, want under 300ms", longest)
+			}
+			return
+		case <-tick.C:
+			asked := time.Now()
+			if err := w.queue(t.Context(), func(context.Context, *sql.Tx) error { return nil }); err != nil {
+				t.Fatal(err)
+			}
+			waits = append(waits, time.Since(asked))
+		}
 	}
 }

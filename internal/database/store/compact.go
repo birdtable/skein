@@ -38,6 +38,7 @@ const compactSuffix = ".compact-part"
 // what it holds. It holds the writer, and every read that asks for a
 // connection, for one job at the end, never longer than rule.Hold: past it,
 // or past rule.MaxReplay statements committed during the copy, it gives up.
+// It waits first for any other backup or compaction to end.
 // A compaction that does not run says why in Skipped; one that fails
 // before the swap leaves the file as it was. Close stops one under way.
 func (w *Writer) Compact(ctx context.Context, rule spec.CompactRule) (out spec.Compacted, err error) {
@@ -67,6 +68,11 @@ func (w *Writer) Compact(ctx context.Context, rule spec.CompactRule) (out spec.C
 		out.Skipped = fmt.Sprintf("%d of its %d blocks are free, under %.0f%%", out.Free, out.Blocks, rule.MinFree*100)
 		return out, nil
 	}
+	done, err := copyTurn(ctx)
+	if err != nil {
+		return out, err
+	}
+	defer done()
 	if why := noRoom(rule, out); why != "" {
 		out.Skipped = why
 		return out, nil
@@ -185,22 +191,33 @@ func (c *compaction) copyOut(ctx context.Context) error {
 
 // finish, in one job of the writer, stops the recording, runs what the
 // writer committed during the copy again on it, compares the two, and puts
-// the copy in the file's place: every step within the rule's hold, or the
-// file stays as it was. It answers how many statements it ran again.
+// the copy in the file's place: every step within the rule's hold, the
+// replay and the comparison cut short at its end, or the file stays as it
+// was. It answers how many statements it ran again.
 func (c *compaction) finish(ctx context.Context) (replayed int, err error) {
 	err = c.w.alone(ctx, "compaction: replay and swap", func(context.Context) error {
 		held := time.Now()
+		hold, cancel := context.WithDeadline(ctx, held.Add(c.rule.Hold))
+		defer cancel()
+		// a statement cut short answers the driver's own error: the hold's
+		// end is what it is said as
+		cut := func(err error) error {
+			if !errors.Is(hold.Err(), context.DeadlineExceeded) {
+				return err
+			}
+			return fmt.Errorf("the copy took %s of the writer, past its hold of %s: %w", time.Since(held).Round(time.Millisecond), c.rule.Hold, context.DeadlineExceeded)
+		}
 		c.w.s.hot.rec.CompareAndSwap(c.rec, nil)
 		stmts, over := c.rec.take()
 		if over {
 			return fmt.Errorf("the writer committed more than %d statements while the copy was made", c.rule.MaxReplay)
 		}
 		replayed = len(stmts)
-		if err := replay(ctx, c.fresh, stmts); err != nil {
-			return fmt.Errorf("run the writer's statements again on the copy: %w", err)
+		if err := replay(hold, c.fresh, stmts); err != nil {
+			return cut(fmt.Errorf("run the writer's statements again on the copy: %w", err))
 		}
-		if err := holdsTheSame(ctx, c.w.s.db, c.fresh, c.name); err != nil {
-			return err
+		if err := holdsTheSame(hold, c.w.s.db, c.fresh, c.name); err != nil {
+			return cut(err)
 		}
 		fresh := c.fresh
 		c.fresh = nil

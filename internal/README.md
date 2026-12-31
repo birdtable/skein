@@ -70,7 +70,8 @@ If you're looking for something, start here.
     database/upkeep/ the care of the databases: a backup, a restore with its gap line in the
                  ledger, an export and the bytes each takes; and keeper.go's standing backup,
                  sweep of old rows, size limit, compaction and measures over the databases a
-                 program holds. It imports the store and the ledger's lines and nothing of the
+                 program holds; and order.go, a backup, the newest backup or a compaction as
+                 skein-database is ordered one. It imports the store and the ledger's lines and nothing of the
                  Engine, whose one port (engine/host/process Upkeep) its Keeper fills
     kernel/tickets/ a ticket state read through a seam the binary fills in (B-631)
     kernel/forgelimit/ until when the login's calls of the forge are used up, kept in the state
@@ -252,7 +253,8 @@ same session.
                  where.go, the one place a transcript's path is made
     database/process/   skein-database's life: the user's one database lock, its socket through
                  go-socket's listen, an open of each database once for all who ask, a broken one
-                 named with its reason, and its end once its rest has passed with no connection
+                 named with its reason, no database closed under an order of upkeep, and its
+                 end once its rest has passed with no connection
     engine/host/   skein-engine's (cmd/skein-engine): door/, its socket, engine.sock in
                  the engine/ folder of skein's sockets folder (adapters/dirs' Sockets: the run
                  folder, else the Engine's own temp folder for skein, short enough for a

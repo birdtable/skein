@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/skein/internal/database/process"
 	"github.com/birdtable/skein/internal/database/store"
+	"github.com/birdtable/skein/internal/database/upkeep"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -36,6 +37,10 @@ func (d databases) Open(ctx context.Context, name string) (io.Closer, error) {
 	}
 	return w, nil
 }
+
+// disk is what the upkeep reaches those databases' files through, on the
+// machine host.
+func (d databases) disk(host string) upkeep.Disk { return upkeep.Databases{Dirs: d.dirs, Host: host} }
 
 // sizeOf is the size a share grows from: 0, the floor, where it can't be read.
 func sizeOf(path string, err error) int64 {

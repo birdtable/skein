@@ -208,6 +208,7 @@ func (p *project) common(live bool) []api.Unread {
 	if p.w.acctsErr != nil {
 		out = append(out, unread("the accounts", api.FromAccounts, p.w.acctsErr.Error()))
 	}
+	out = append(out, p.contextsUnread()...)
 	for _, ag := range p.agents {
 		if ag.filesErr != nil {
 			out = append(out, unread(ag.a.Name+"'s transcripts", api.FromTranscript, ag.filesErr.Error()))
