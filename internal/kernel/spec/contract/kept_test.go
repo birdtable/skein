@@ -13,5 +13,6 @@ func TestKeptKeepsBothContracts(t *testing.T) {
 	MachineRoom(t, func(*testing.T) spec.MachineRoom { return &Kept{} })
 	DatabaseSizes(t, func(*testing.T) spec.DatabaseSizes { return &Kept{} })
 	JobHistory(t, func(*testing.T) spec.JobHistory { return &Kept{} })
+	ShownAgents(t, func(*testing.T) spec.ShownAgents { return &Kept{} })
 	Projects(t, func(*testing.T) spec.ProjectRows { return &Kept{} })
 }

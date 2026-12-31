@@ -80,8 +80,9 @@ type ChainRows interface {
 type HostRows interface {
 	// GivenCopies keeps what the Host was last given (given.go).
 	spec.GivenCopies
-	spec.WaitRecord // the CI waits kept (kept.go)
-	spec.AppLooks   // when a person last looked at it in the app (applook.go)
+	spec.WaitRecord  // the CI waits kept (kept.go)
+	spec.ShownAgents // what a screen shows of each agent (agentshown.go)
+	spec.AppLooks    // when a person last looked at it in the app (applook.go)
 	// The starts the Host holds, and the Orchestrator's queue rows of them
 	// (hostqueue.go).
 	spec.HostQueue
@@ -103,6 +104,7 @@ func rowRoutes(mux *http.ServeMux, k Keeper) {
 	noticeRoutes(mux, k)
 	keptRoutes(mux, k)
 	appLookRoutes(mux, k)
+	agentShownRoutes(mux, k)
 	eventRoute(mux, k)
 	eventsOfKindRoute(mux, k)
 	lastHooksRoute(mux, k)
