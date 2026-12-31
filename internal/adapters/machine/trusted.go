@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"al.essio.dev/pkg/shellescape"
@@ -50,6 +51,24 @@ func (e *Untrusted) Unwrap() error { return e.Unsafe }
 // that is not there matches fs.ErrNotExist; a refusal is an *Untrusted.
 func ReadTrusted(path string, limit int64) ([]byte, error) {
 	return readTrusted(path, limit, trusting())
+}
+
+// TrustedLoad reads the config files of one load as ReadTrusted reads one:
+// every name on each file's way is judged at its own read, and only whom
+// they may belong to is looked up once, at the first. A caller lets it go
+// with the load, so a group that changed is seen by the next.
+type TrustedLoad struct{ who func() trust.Who }
+
+// NewTrustedLoad is a load that has looked nothing up yet.
+func NewTrustedLoad() TrustedLoad { return loadTrusting(trusting) }
+
+// loadTrusting is a load whose files may belong to whom who answers, asked
+// at the first read alone.
+func loadTrusting(who func() trust.Who) TrustedLoad { return TrustedLoad{sync.OnceValue(who)} }
+
+// Read is ReadTrusted, by the load's one lookup.
+func (l TrustedLoad) Read(path string, limit int64) ([]byte, error) {
+	return readTrusted(path, limit, l.who())
 }
 
 // ownGroupWait is how long trusting reads the records of this account's

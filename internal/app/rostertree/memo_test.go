@@ -46,6 +46,22 @@ func (r *reads) Read(path string, limit int64) ([]byte, error) {
 	return r.ConfigFiles.Read(path, limit)
 }
 
+// ForOneLoad counts the reads of one load as Read does.
+func (r *reads) ForOneLoad() spec.ConfigFiles {
+	return loadReads{ConfigFiles: r.ConfigFiles.ForOneLoad(), of: r}
+}
+
+// loadReads is one load's reader, each Read counted by of.
+type loadReads struct {
+	spec.ConfigFiles
+	of *reads
+}
+
+func (l loadReads) Read(path string, limit int64) ([]byte, error) {
+	l.of.count(path)
+	return l.ConfigFiles.Read(path, limit)
+}
+
 // under is how many reads were made of files under root, by the path's
 // part below it.
 func (r *reads) under(root string) map[string]int {
@@ -131,6 +147,68 @@ func TestARoundReadsTheConfigOnceWhileNoFileChanges(t *testing.T) {
 	}
 	if moved["builder-2"] != first["builder-2"] {
 		t.Error("builder-2's hash moved with another agent's instruction file")
+	}
+}
+
+// loads is the wired reader, which counts the loads begun and the reads made
+// in one and outside any.
+type loads struct {
+	spec.ConfigFiles
+	begun, in, outside int
+}
+
+func (l *loads) Read(path string, limit int64) ([]byte, error) {
+	l.outside++
+	return l.ConfigFiles.Read(path, limit)
+}
+
+func (l *loads) ForOneLoad() spec.ConfigFiles {
+	l.begun++
+	return inLoad{ConfigFiles: l.ConfigFiles.ForOneLoad(), of: l}
+}
+
+type inLoad struct {
+	spec.ConfigFiles
+	of *loads
+}
+
+func (i inLoad) Read(path string, limit int64) ([]byte, error) {
+	i.of.in++
+	return i.ConfigFiles.Read(path, limit)
+}
+
+// Load and LoadRoster each read every file, the roster, the kinds' and
+// agents' files beside it and machine.toml, through one ForOneLoad reader,
+// so whom a file may belong to is looked up once for them all; the next
+// load begins one of its own.
+//
+// What it costs when this fails: a quiet fleet's Engine looks this
+// account's group up again for every file of the roster, a third of its CPU.
+func TestALoadReadsEveryFileThroughOneReader(t *testing.T) { //nolint:paralleltest // serial: it swaps the wired config reader
+	p, _ := keptRepo(t, map[string]string{
+		"skein.toml": roster, "skein.md": "# acme\n", "kinds/builder.toml": "model = \"sonnet\"\n", "kinds/builder.md": "# Builder\n",
+		"kinds/orchestrator.md": "# Orchestrator\n", "agents/hub.toml": "effort = \"high\"\n", "agents/hub.md": "# Hub\n",
+		"machine.toml": "", "machine.md": "# box\n",
+	})
+	p.Dirs.Config = filepath.Dir(p.Machine)
+	files, err := spec.WiredConfigFiles()
+	must(t, err)
+	for name, load := range map[string]func() error{
+		"Load":       func() error { _, err := Load(p); return err },
+		"LoadRoster": func() error { _, err := LoadRoster(p.Dirs, p.Roster); return err },
+	} {
+		l := &loads{ConfigFiles: files}
+		restore := spec.RegisterConfigFiles(l)
+		t.Cleanup(restore)
+		must(t, load())
+		if l.begun != 1 || l.outside != 0 || l.in < 3 {
+			t.Errorf("%s began %d loads, with %d reads in one and %d outside: want one that holds every read", name, l.begun, l.in, l.outside)
+		}
+		must(t, load())
+		if l.begun != 2 {
+			t.Errorf("%s twice began %d loads, want each its own", name, l.begun)
+		}
+		restore()
 	}
 }
 
