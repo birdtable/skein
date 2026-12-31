@@ -23,6 +23,7 @@ config_versions - no statement writes it yet
 content internal/database/store/events.go
 cost_lines internal/database/store/sweep.go
 cursors internal/database/store/commit.go
+database_copy internal/database/store/copyname.go
 database_sizes internal/database/store/databases.go
 decisions internal/database/store/decisions.go
 deliveries internal/database/store/link.go
