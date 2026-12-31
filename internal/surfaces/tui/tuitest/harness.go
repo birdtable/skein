@@ -7,9 +7,12 @@
 package tuitest
 
 import (
+	"reflect"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -38,21 +41,30 @@ const untilFor = 30 * time.Second
 
 // Until sizes s w by h and runs its first commands, and those they lead to, as
 // its program does, however long each takes, until done says so of its frame.
-// It returns the last frame, stripped of its styling.
+// It returns the last frame, stripped of its styling, once every command it
+// started has ended, but for the timers, so no read of the screen's is still
+// running when it returns.
 func Until(s Screen, w, h int, done func(frame string) bool) string {
 	msgs := make(chan tea.Msg)
 	over := make(chan struct{})
-	defer close(over)
+	var reads sync.WaitGroup
+	defer reads.Wait() // one that never ends is a hang, which go test's timeout reports
+	defer close(over)  // runs first: a command that has answered is not kept waiting
 	run := func(c tea.Cmd) {
 		if c == nil {
 			return
 		}
-		go func() {
+		send := func() {
 			select {
 			case msgs <- c():
 			case <-over:
 			}
-		}()
+		}
+		if timer(c) {
+			go send() // it is left to fire: waiting for it would hold every screen test its interval
+			return
+		}
+		reads.Go(send)
 	}
 	run(s.Init())
 	run(s.Update(tea.WindowSizeMsg{Width: w, Height: h}))
@@ -72,6 +84,13 @@ func Until(s Screen, w, h int, done func(frame string) bool) string {
 		}
 	}
 	return ansi.Strip(s.View())
+}
+
+// timer is whether c waits for a time and reads nothing: tea.Tick's and
+// tea.Every's, told by the name of the function, wherever it was inlined.
+func timer(c tea.Cmd) bool {
+	name := runtime.FuncForPC(reflect.ValueOf(c).Pointer()).Name()
+	return strings.Contains(name, ".Tick.") || strings.Contains(name, ".Every.")
 }
 
 // Check holds the screen name: at 80 by 24 against testdata/<name>-80.golden, and

@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	look "github.com/birdtable/go-console/ui"
-	"github.com/birdtable/go-console/uitest"
 
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -34,7 +33,7 @@ func TestTheAppOpensBeforeTheFleetsAreRead(t *testing.T) { // serial: it changes
 	t.Setenv("LOCALAPPDATA", state) // where Windows keeps it
 	t.Setenv("SKEIN_AGENT", "")
 	t.Chdir(dir)
-	rows := &silentRows{release: make(chan struct{})}
+	rows := &silentRows{asking: make(chan struct{}, 1), release: make(chan struct{})}
 	t.Cleanup(spec.RegisterProjectRows(func(string) spec.ProjectRows { return rows }))
 	var out strings.Builder
 	useConsole(t, cmd.NewConsole(look.On(look.Terminal{Interactive: true, Unicode: true, Colour: true, Width: 96}), look.In(strings.NewReader("")), look.Out(&out), look.Err(&out)))
@@ -49,18 +48,25 @@ func TestTheAppOpensBeforeTheFleetsAreRead(t *testing.T) { // serial: it changes
 		if n := rows.asked.Load(); n != 0 {
 			t.Errorf("the app opened after the list of fleets was asked for %d times", n)
 		}
-		// the list is asked for and doesn't answer
-		first := uitest.Run(uitest.ModelScreen(m), 80, 24).Frame
+		go func() {
+			<-rows.asking // the list is asked for and has not answered
+			close(rows.release)
+		}()
+		first := ""
+		failed := tuitest.Until(m, 80, 24, func(f string) bool {
+			if first == "" {
+				first = f // before any read has answered
+			}
+			return strings.Contains(f, "Couldn't read your fleets")
+		})
 		for _, w := range []string{"skein", "Fleets", "reading your fleets…", "quit"} {
 			if !strings.Contains(first, w) {
 				t.Errorf("no %q on the first frame:\n%s", w, first)
 			}
 		}
-		close(rows.release)
 		words := func(frame string) string { // without the panel's rim, at which they wrap
 			return strings.Join(strings.Fields(strings.ReplaceAll(frame, "│", "")), " ")
 		}
-		failed := tuitest.Until(m, 80, 24, func(f string) bool { return strings.Contains(f, "Couldn't read your fleets") })
 		if f := words(failed); !strings.Contains(f, "Couldn't read your fleets") || !strings.Contains(f, "run skein doctor") {
 			t.Errorf("a list that fails is not said with what to do:\n%s", failed)
 		}
@@ -82,11 +88,16 @@ func TestTheAppOpensBeforeTheFleetsAreRead(t *testing.T) { // serial: it changes
 type silentRows struct {
 	spec.ProjectRows
 	asked   atomic.Int32
+	asking  chan struct{} // holds one once the list is asked for
 	release chan struct{}
 }
 
 func (r *silentRows) Projects(ctx context.Context) ([]spec.ProjectEntry, error) {
 	r.asked.Add(1)
+	select {
+	case r.asking <- struct{}{}:
+	default:
+	}
 	select {
 	case <-r.release:
 	case <-ctx.Done():
