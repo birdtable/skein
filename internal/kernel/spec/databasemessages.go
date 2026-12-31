@@ -31,8 +31,10 @@ func DatabaseReads() []string {
 
 // DatabaseWrites are the Engine's writes. One sent again is stored once
 // (SentWrite) and answers as it first did: the database keeps the answer of a
-// write that has one beside the message's number. A refused write stored
-// nothing, so it is made again, and its refusal carries what stood in its way.
+// write that has one beside the message's number. SealLine's alone is not
+// kept twice: the ledger holds the line, and one sent again answers none. A
+// refused write stored nothing, so it is made again, and its refusal carries
+// what stood in its way.
 func DatabaseWrites() []string {
 	return []string{
 		// a fleet's database
@@ -41,7 +43,7 @@ func DatabaseWrites() []string {
 		"MoveConfigs", "PutAgentRound", "PutAgentState", "PutAnchor", "PutAppLook", "PutBinding", "PutConfig", "PutDecision",
 		"PutEvent", "PutEventLater", "PutFacts", "PutGiven", "PutHolds", "PutHostTimer", "PutInstance",
 		"PutLaunch", "PutMessage", "PutNotice", "PutOrchestrator", "PutProbe", "PutQueued", "PutTimer", "PutWait",
-		"RecordLine", "ReleaseHolds", "RemoveWait", "SeeAgent", "ShowAgents",
+		"ReleaseHolds", "RemoveWait", "SealLine", "SeeAgent", "ShowAgents",
 		// the machine's
 		"CountSend", "ForgetProject", "HandFleet", "HoldRoom", "KeepJobRun", "PutEngineRun", "PutMachineEvents", "PutProject",
 		"PutUpkeepSettings", "ReleaseRoom", "ShowAccountWindows", "ShowSlots", "TakeFleet",

@@ -1,19 +1,15 @@
 package main
 
-// What a round asks with a time that moves: the ledger past its last line, the
-// events past the last one read, each session's last hook event over the last
-// day and the job runs of the last minutes. The words of the ask are never the
-// same twice, so what is held is the rows and the span they were read over,
-// and an ask inside that span is cut from them. An ask that reaches further
-// back is read again, and held in their place. They are dropped as kept.go's
-// lists are.
+// What a round asks with a time that moves: the events past the last one read,
+// each session's last hook event over the last day and the job runs of the
+// last minutes. The words of the ask are never the same twice, so what is held
+// is the rows and the span they were read over, and an ask inside that span is
+// cut from them. An ask that reaches further back is read again, and held in
+// their place. They are dropped as kept.go's lists are.
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"slices"
 	"time"
 
@@ -21,11 +17,10 @@ import (
 )
 
 const (
-	// heldMost is how many events or job runs, and heldLedger how much of the
-	// ledger, one held answer is at most: a command's read of a month is not
-	// kept in memory for a round that reads an hour.
-	heldMost   = 2000
-	heldLedger = 64 << 10
+	// heldMost is how many events or job runs one held answer is at most: a
+	// command's read of a month is not kept in memory for a round that reads an
+	// hour.
+	heldMost = 2000
 	// hooksBack is how far back an ask of the last hook events may reach and
 	// be held, inside what skein-database answers from its own memory.
 	hooksBack = 7 * 24 * time.Hour
@@ -36,67 +31,6 @@ const (
 //
 //nolint:gochecknoglobals // a moment, read only
 var ahead = time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)
-
-// tailRead is a machine's ledger lines past the seq after.
-type tailRead struct {
-	after uint64
-	lines []byte
-}
-
-// past is the lines of r past seq after, and whether r holds them all: it was
-// read from no later a seq, and each of its lines says its own.
-func (r tailRead) past(after uint64) ([]byte, bool) {
-	if after < r.after {
-		return nil, false
-	}
-	rest := r.lines
-	for len(rest) > 0 {
-		line, next, _ := bytes.Cut(rest, []byte("\n"))
-		var at struct {
-			Seq uint64 `json:"seq"`
-		}
-		if err := json.Unmarshal(line, &at); err != nil || at.Seq == 0 {
-			return nil, false
-		}
-		if at.Seq > after {
-			break // the lines are in their seqs' order
-		}
-		rest = next
-	}
-	return rest, true
-}
-
-// LedgerAfter is the client's, the end of a machine's chain as held. The whole
-// chain is not held, nor every machine's.
-func (f *fleetDatabase) LedgerAfter(ctx context.Context, machine string, after uint64, w io.Writer) error {
-	if after == 0 || machine == "" {
-		return f.Client.LedgerAfter(ctx, machine, after, w)
-	}
-	held, ok, drops := f.kept.ledger.held(machine)
-	if ok {
-		if lines, whole := held[0].past(after); whole {
-			_, err := w.Write(lines)
-			return err
-		}
-	}
-	var read chunk
-	if err := f.Client.LedgerAfter(ctx, machine, after, &read); err != nil {
-		return err
-	}
-	if len(read) <= heldLedger {
-		f.kept.ledger.hold(machine, []tailRead{{after: after, lines: read}}, drops)
-	}
-	_, err := w.Write(read)
-	return err
-}
-
-// chunk is what was written to it.
-type chunk []byte
-
-func (c *chunk) Write(b []byte) (int, error) {
-	*c = append(*c, b...)
-	return len(b), nil
-}
 
 // hooksRead is each session's last hook event from from on, whenever stamped.
 type hooksRead struct {

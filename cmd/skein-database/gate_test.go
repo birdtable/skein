@@ -57,7 +57,7 @@ const (
 // one received.
 func writeSteps() []string {
 	steps := []string{stepOpened, stepGranted}
-	for _, name := range []string{"PutDecision", "CountSend", "RecordLine"} {
+	for _, name := range []string{"PutDecision", "CountSend", "SealLine"} {
 		steps = append(steps, received+name, stored+name)
 	}
 	return steps
@@ -97,10 +97,14 @@ func (s stepping) RecordLine(ctx context.Context, project string, line []byte) e
 		s.at(stepGranted)
 		return err
 	}
-	s.at(received + "RecordLine")
-	err := s.Writer.RecordLine(ctx, project, line)
-	s.at(stored + "RecordLine")
-	return err
+	return s.Writer.RecordLine(ctx, project, line)
+}
+
+func (s stepping) SealLine(ctx context.Context, project string, line []byte) ([]byte, error) {
+	s.at(received + "SealLine")
+	as, err := s.Writer.SealLine(ctx, project, line)
+	s.at(stored + "SealLine")
+	return as, err
 }
 
 // steppingOpener opens the databases as stepping ones.

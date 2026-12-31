@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"reflect"
@@ -59,6 +60,7 @@ type recordingAsks interface {
 	PutDecision(context.Context, spec.Decision) error
 	DenyDecision(context.Context, spec.Decision) error
 	RecordLine(context.Context, string, []byte) error
+	SealLine(context.Context, string, []byte) ([]byte, error)
 	LedgerAfter(context.Context, string, uint64, io.Writer) error
 }
 
@@ -87,7 +89,9 @@ func clientOf(w *store.Writer) *databaseclient.Client {
 	}, "run-1")
 }
 
-// A write sent again answers as it first did, and is not made again.
+// A write sent again answers as it first did, and is not made again. A ledger
+// line's answer is the line, which the ledger holds, so sent again it answers
+// with none.
 //
 // What it costs when this fails: a resend counts a send twice, says a release
 // freed nobody, or puts a line on the ledger a second time.
@@ -126,6 +130,11 @@ func TestAWriteSentTwiceAnswersAsItFirstDid(t *testing.T) {
 	}
 	before := ledger()
 	for i, m := range sent {
+		if m.Name == sealLine {
+			none, err := spec.WriteDatabaseValue([]byte(nil))
+			check(err)
+			first[i].Results = []json.RawMessage{none}
+		}
 		if a := answer.Message(ctx, w, m); !reflect.DeepEqual(a, first[i]) {
 			t.Errorf("%s sent again answered %s %+v, first %s %+v", m.Name, a.Results, a.Refused, first[i].Results, first[i].Refused)
 		}
@@ -275,6 +284,7 @@ func recordedRows(ctx context.Context, db recordingAsks, at time.Time, say func(
 	say(db.PutDecision(ctx, decision))
 	say(db.DenyDecision(ctx, decision))
 	say(db.RecordLine(ctx, "acme", []byte(`{"project":"acme","machine":"box","action":"sent","at":"2026-01-02T03:04:05Z"}`)))
+	say(db.SealLine(ctx, "acme", []byte(`{"project":"acme","machine":"box","action":"sent","at":"2026-01-02T03:04:06Z"}`)))
 	var ledger bytes.Buffer
 	say(db.LedgerAfter(ctx, "box", 0, &ledger))
 	say(ledger.String())

@@ -230,7 +230,7 @@ func (w *Writer) changeWrite(c spec.AgentChange) (write, string, error) {
 		}
 		return w.keepingHooks(changingStates(states, wr), *c.Event), eventsTable, nil
 	case c.Line != nil:
-		return changingStates(states, recordWrite(c.State.To.Project, c.Line)), "", nil
+		return changingStates(states, recordWrite(c.State.To.Project, c.Line, nil)), "", nil
 	}
 	return changingStates(states, nil), agentStateTable, nil
 }

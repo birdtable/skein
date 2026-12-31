@@ -223,9 +223,15 @@ func (c *Client) PutWait(ctx context.Context, project string, wait spec.Wait) er
 	return c.write(ctx, "PutWait", project, wait)
 }
 
-// RecordLine is the message of its name.
+// RecordLine is SealLine for a caller with no use for the line's answer.
 func (c *Client) RecordLine(ctx context.Context, project string, line []byte) error {
-	return c.write(ctx, "RecordLine", project, line)
+	_, err := c.SealLine(ctx, project, line)
+	return err
+}
+
+// SealLine is the message of its name.
+func (c *Client) SealLine(ctx context.Context, project string, line []byte) ([]byte, error) {
+	return one[[]byte](ctx, c, "SealLine", project, line)
 }
 
 // ReleaseHolds is the message of its name.

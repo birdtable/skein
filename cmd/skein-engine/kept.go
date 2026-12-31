@@ -9,8 +9,9 @@ package main
 // own drops what it may have moved before its caller is answered (tried),
 // skein-database's stream drops what any commit moved (Moved), and a restore,
 // a close and an open drop all of it (database.dropHeld). A read that failed
-// is never held. What is asked with a time that moves each round, the ledger's
-// end and the events, is in kepttimed.go.
+// is never held. The ledger's end, which a write of the Engine's own is added
+// to and does not drop, is in keptledger.go, and what is asked with a time that
+// moves each round in kepttimed.go.
 
 import (
 	"context"
@@ -33,7 +34,7 @@ type kept struct {
 	queue    heldRows[spec.Queued]
 	starts   heldRows[spec.HostQueued]
 
-	ledger heldRows[tailRead]         // the end of a machine's chain
+	ledger heldLedger                 // the end of each machine's chain
 	hooks  heldRows[hooksRead]        // each session's last hook event
 	ends   heldRows[spec.EventCursor] // where the events of a kind end
 	counts heldRows[int]              // the events up to a cursor
@@ -67,6 +68,9 @@ func (s several) drop() {
 	}
 }
 
+// sealLine is the write of a ledger line, whose answer is the line as stored.
+const sealLine = "SealLine"
+
 // movedBy is the held tables each write may move. A write it does not name may
 // move any of them.
 //
@@ -75,9 +79,9 @@ var movedBy = map[string][]string{
 	"DropHostTimer": {}, "PutFacts": {}, "PutHostTimer": {}, "PutTimer": {},
 	"EndSession": {spec.MovedAgentStates}, "PutAgentRound": {spec.MovedAgentStates}, "PutAgentState": {spec.MovedAgentStates},
 	"PutEvent": {spec.MovedAgentStates, spec.MovedEvents}, "PutEventLater": {spec.MovedAgentStates, spec.MovedEvents},
-	"RecordLine": {spec.MovedAgentStates, spec.MovedLedger},
-	"SeeAgent":   {spec.MovedAgentStates},
-	"DropShown":  {spec.MovedAgentShown}, "ShowAgents": {spec.MovedAgentShown},
+	sealLine:    {spec.MovedAgentStates, spec.MovedLedger},
+	"SeeAgent":  {spec.MovedAgentStates},
+	"DropShown": {spec.MovedAgentShown}, "ShowAgents": {spec.MovedAgentShown},
 	"DropNotes": {spec.MovedInbox}, "HandNotes": {spec.MovedInbox}, "HoldNote": {spec.MovedInbox, spec.MovedLedger}, // one that answers an ask is a line too
 	"PutLaunch":   {spec.MovedLaunches},
 	"MoveConfigs": {spec.MovedConfigs}, "PutConfig": {spec.MovedConfigs},
@@ -90,15 +94,21 @@ var movedBy = map[string][]string{
 // heldTables are lists held of one database, each by its table.
 type heldTables map[string]interface{ drop() }
 
-// tried drops what the write named write may have moved, as by says: all of
-// it for a write by does not name.
-func (h heldTables) tried(by map[string][]string, write string) {
+// tried drops what a try of the write named write may have moved, as by says:
+// all of it for a write by does not name. The list a adds its own row to stays;
+// a is empty where the try got no answer.
+func (h heldTables) tried(by map[string][]string, write string, a spec.DatabaseAnswer) {
 	moved, known := by[write]
 	if !known {
 		h.dropAll()
 		return
 	}
 	for _, t := range moved {
+		if l, ok := h[t].(interface {
+			answered(write string, a spec.DatabaseAnswer) bool
+		}); ok && l.answered(write, a) {
+			continue
+		}
 		h[t].drop()
 	}
 }
@@ -109,10 +119,14 @@ func (h heldTables) dropAll() {
 	}
 }
 
-// Moved drops what a commit moved.
+// Moved drops what a commit moved; the ledger's end is told of the line.
 func (f *fleetDatabase) Moved(moved []spec.Moved) {
 	tables := f.kept.tables()
 	for _, m := range moved {
+		if m.Table == spec.MovedLedger {
+			f.kept.ledger.moved(m)
+			continue
+		}
 		if h, ok := tables[m.Table]; ok {
 			h.drop()
 		}

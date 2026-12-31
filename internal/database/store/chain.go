@@ -64,37 +64,39 @@ func chainWrite(ctx context.Context, tx *sql.Tx, project string, e spec.LedgerEn
 	if err := json.Unmarshal(b, &members); err != nil {
 		return err
 	}
-	return chainMembers(ctx, tx, members)
+	_, err = chainMembers(ctx, tx, members)
+	return err
 }
 
 // chainMembers writes the line members are, which name its machine, as the
 // next link of that machine's chain in tx: its seq set, then its payload
-// and its ledger row.
-func chainMembers(ctx context.Context, tx *sql.Tx, members map[string]jsontext.Value) error {
+// and its ledger row. It is the line as sealed.
+func chainMembers(ctx context.Context, tx *sql.Tx, members map[string]jsontext.Value) (sealedLine, error) {
 	var machine string
 	if err := json.Unmarshal(members[memberMachine], &machine); err != nil {
-		return fmt.Errorf("%w: a ledger line's machine is no string", ErrRefusedLine)
+		return sealedLine{}, fmt.Errorf("%w: a ledger line's machine is no string", ErrRefusedLine)
 	}
 	was, err := headOf(ctx, tx, machine)
 	if err != nil {
-		return err
+		return sealedLine{}, err
 	}
 	members[memberSeq] = jsontext.Value(strconv.FormatUint(was.Seq+1, 10))
 	b, err := json.Marshal(members)
 	if err != nil {
-		return err
+		return sealedLine{}, err
 	}
 	payload := jsontext.Value(b)
 	if err := payload.Canonicalize(); err != nil {
-		return err
+		return sealedLine{}, err
 	}
 	row, err := rowOf(members)
 	if err != nil {
-		return err
+		return sealedLine{}, err
 	}
 	prev := chainedOnto(was)
 	digest, hash := sealOnto(unhex(prev), payload)
-	return putRow(ctx, tx, sealedLine{payload: payload, digest: digest, prev: prev, hash: hash, row: row})
+	l := sealedLine{payload: payload, digest: digest, prev: prev, hash: hash, row: row}
+	return l, putRow(ctx, tx, l)
 }
 
 // sealOnto is a line's payload_digest and hash, as lowercase hex: sha256 of
