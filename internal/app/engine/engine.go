@@ -13,27 +13,26 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/birdtable/go-proc/proc"
-
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/programs"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // Program is the Engine's program, which a release carries beside skein.
-const Program = names.Tool + "-engine"
+const Program = spec.EngineProgram
 
-// Beside is the Engine's program in the folder of skein, the running
-// skein's full path: where a release puts it, and the only place the
-// Engine's unit looks, never PATH.
+// Beside is the Engine's program beside skein, the running skein's full
+// path: where a release puts it, and the only place the Engine's unit
+// looks, never PATH.
 func Beside(skein string) string {
-	return filepath.Join(filepath.Dir(skein), proc.LocalFileName(Program))
+	return programs.Beside(skein, programs.Engine)
 }
 
 // DatabaseBeside is skein-database in the folder of engine, the Engine's
 // program: a release puts the two beside skein.
 func DatabaseBeside(engine string) string {
-	return filepath.Join(filepath.Dir(engine), proc.LocalFileName(spec.DatabaseProgram))
+	return programs.Beside(engine, programs.Database)
 }
 
 // DatabaseArgs are the arguments skein-database is started with, by the Engine
@@ -120,7 +119,7 @@ type Programs struct{ Skein, Engine, GitFolder string }
 // Engine's program by its full path, with no argument, in the Engine's
 // folder of skein's state folder state, its streams to the panic file there
 // (the Engine sends its own to its day log as it starts), with env and a PATH
-// that starts at the folder of skein and keeps at.GitFolder, and the
+// that starts at the folder skein is typed from and keeps at.GitFolder, and the
 // variable by which the Engine knows its unit started it, started again as
 // restart says.
 func Unit(svc spec.Service, state string, at Programs, env map[string]string, restart spec.ServiceRestart) (string, spec.ServiceUnit, error) {
@@ -133,7 +132,7 @@ func Unit(svc spec.Service, state string, at Programs, env map[string]string, re
 		return "", spec.ServiceUnit{}, errors.New("skein's state folder is not known, where the Engine logs")
 	}
 	dir := filepath.Join(state, names.Engine)
-	env["PATH"] = svc.UnitPath(at.Skein, at.GitFolder)
+	env["PATH"] = svc.UnitPath(programs.Typed(at.Skein), at.GitFolder)
 	env[spec.EngineServiceEnv] = "1"
 	env[spec.EngineDayLogEnv] = "1"
 	return path, spec.ServiceUnit{Label: label, Skein: at.Engine, Dir: dir, Log: filepath.Join(dir, spec.EnginePanicFile), Env: env,

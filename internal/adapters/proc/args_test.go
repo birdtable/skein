@@ -12,6 +12,7 @@ import (
 
 	gp "github.com/birdtable/go-proc/proc"
 
+	"github.com/birdtable/skein/internal/kernel/programs"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -104,8 +105,8 @@ func TestANodeLineCountsOnlyWithClaudesEntry(t *testing.T) {
 		}
 	}
 	for name, want := range map[string]bool{gp.LocalFileName("claude"): true, strings.ToUpper(gp.LocalFileName("claude")): true, "claude": true, gp.LocalFileName("claude-code"): false, node: false} {
-		if isImage(name, "claude") != want {
-			t.Errorf("isImage(%q, claude) = %v", name, !want)
+		if programs.Named(name, "claude") != want {
+			t.Errorf("%q is claude's: %v", name, !want)
 		}
 	}
 }

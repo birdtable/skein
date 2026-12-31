@@ -15,13 +15,12 @@ import (
 	"slices"
 	"time"
 
-	"github.com/birdtable/go-proc/proc"
-
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/registry"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/programs"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -170,7 +169,7 @@ func dropOldUnit(ctx context.Context, project string) {
 		con.Info("%s", con.Attn(label+" is left as it is: what it runs could not be read: "+err.Error()))
 		return
 	}
-	if proc.LocalProgramName(program) != names.Tool {
+	if !programs.Named(program, names.Tool) {
 		return
 	}
 	con.Change("remove %s  %s's own unit from before the Engine, which does its work now", label, project)

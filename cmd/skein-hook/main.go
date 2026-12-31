@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -23,7 +22,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/app/hookask"
-	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/programs"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -100,16 +99,12 @@ func lineOf(args []string) (event, guard string) {
 	return event, guard
 }
 
-// beside is skein in the folder of this program, with its extension, as a
-// release puts the two side by side; a link to this program is followed
-// first, so a link in a PATH folder finds the release's skein.
+// beside is the skein that runs a hook line for this program, which a
+// release puts beside it.
 func beside() (string, error) {
 	exe, err := os.Executable()
 	if err != nil {
 		return "", err
 	}
-	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
-		exe = resolved
-	}
-	return filepath.Join(filepath.Dir(exe), names.Tool+filepath.Ext(exe)), nil
+	return programs.Beside(exe, programs.Skein), nil
 }
