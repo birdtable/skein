@@ -182,10 +182,9 @@ func appendWrite(line []byte, head *spec.Head) write {
 	}
 }
 
-// contentRow keeps a payload by its digest, and ledgerInsert is a ledger line's
-// row, both hot (hot.go): every decision a hook records writes one of each.
+// ledgerInsert is a ledger line's row, hot (hot.go): every decision a hook
+// records writes one.
 var (
-	contentRow   = hot(`INSERT INTO content (digest, bytes) VALUES (?, ?) ON CONFLICT DO NOTHING`)                                   //nolint:gochecknoglobals // a statement's text, hot (hot.go)
 	ledgerInsert = hot(ledgerRowText())                                                                                              //nolint:gochecknoglobals // a statement's text, hot (hot.go)
 	headRead     = hot(`SELECT seq, hash FROM ledger WHERE machine = $1 AND seq = (SELECT max(seq) FROM ledger WHERE machine = $1)`) //nolint:gochecknoglobals // a statement's text, hot (hot.go)
 )
@@ -203,7 +202,7 @@ func ledgerRowText() string {
 // putRow writes l's payload and its ledger row.
 func putRow(ctx context.Context, tx *sql.Tx, l sealedLine) error {
 	r := l.row
-	if _, err := tx.ExecContext(ctx, contentRow, l.digest, l.payload); err != nil {
+	if err := putLineContent(ctx, tx, l.digest, l.payload); err != nil {
 		return fmt.Errorf("keep ledger line %d's payload: %w", r.seq, err)
 	}
 	vals := []any{r.machine, r.seq, r.at.UTC(), r.action, r.class, unhex(l.digest), unhex(l.prev), unhex(l.hash)}

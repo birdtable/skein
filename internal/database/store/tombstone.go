@@ -97,7 +97,7 @@ func tombstoneWrite(line []byte, head *spec.Head) write {
 		if err := appendWrite(line, head)(ctx, tx); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM content WHERE digest = ?`, t.EntityID); err != nil {
+		if err := eraseContent(ctx, tx, t.EntityID); err != nil {
 			return fmt.Errorf("remove the content %s: %w", t.EntityID, err)
 		}
 		// The line's hash names this one erasure, so it is the row's id.

@@ -226,3 +226,18 @@ func timeOf(t sql.NullTime) time.Time {
 	}
 	return t.Time.UTC()
 }
+
+// holdQueued marks agent's waiting start or wake in project's queue held,
+// on machine.
+func holdQueued(ctx context.Context, tx *sql.Tx, project, agent, machine string) error {
+	_, err := tx.ExecContext(ctx, `UPDATE queue SET state = 'held', machine = ?
+		WHERE project = ? AND agent = ? AND action IN ('start', 'wake') AND state = 'waiting'`, machine, project, agent)
+	return err
+}
+
+// doneQueued marks agent's held start or wake in project's queue done.
+func doneQueued(ctx context.Context, tx *sql.Tx, project, agent string) error {
+	_, err := tx.ExecContext(ctx, `UPDATE queue SET state = 'done'
+		WHERE project = ? AND agent = ? AND state = 'held'`, project, agent)
+	return err
+}
