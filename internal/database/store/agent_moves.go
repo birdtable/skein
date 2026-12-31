@@ -257,7 +257,7 @@ func sessionMark(e spec.SpoolEvent) (agentMark, bool) {
 	default:
 		return m, false
 	}
-	return m, e.Src == sourceHook && e.Project != "" && e.Agent != "" && e.Session != "" && e.InstanceOf == ""
+	return m, e.OfAgent()
 }
 
 // lineMark is the mark a ledger line's members give its agent, and whether

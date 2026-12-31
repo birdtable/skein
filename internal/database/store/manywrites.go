@@ -29,7 +29,7 @@ type EventPut struct {
 func (w *Writer) PutEvents(ctx context.Context, puts []EventPut) error {
 	writes := make([]write, 0, len(puts))
 	for _, p := range puts {
-		wr, err := w.eventWrite(p.Event, p.Payload)
+		wr, err := eventWrite(p.Event, p.Payload)
 		if err != nil {
 			return err
 		}
