@@ -13,8 +13,9 @@ import (
 
 // ShownAgents checks spec.ShownAgents: nothing told is no row, a value is
 // held as told, one left out stays, an unread count stays unread with its
-// why, an agent that can't be kept is named and the rest kept, and a dropped
-// one is held no more, though a stop of it then tells its unsaved work.
+// why, a pane is held for the run it was read in, an agent that can't be kept
+// is named and the rest kept, and a dropped one is held no more, though a
+// stop of it then tells its unsaved work.
 func ShownAgents(t *testing.T, factory func(*testing.T) spec.ShownAgents) {
 	t.Helper()
 	r, ctx := factory(t), t.Context()
@@ -26,7 +27,8 @@ func ShownAgents(t *testing.T, factory func(*testing.T) spec.ShownAgents) {
 		State:   &spec.ShownState{State: "waiting on you", Note: "permission prompt", Asks: "Bash: make", Source: "hook", Since: since},
 		Context: &spec.ShownContext{Used: &used, Limit: 160000},
 		Work:    &spec.ShownWork{Dirty: &dirty, Why: "no upstream"},
-		Need:    &spec.ShownNeed{Need: "permission", Why: "permission prompt"}}
+		Need:    &spec.ShownNeed{Need: "permission", Why: "permission prompt"},
+		Pane:    &spec.ShownPane{Why: "its state was read without its pane"}}
 	if err := r.ShowAgents(ctx, "acme", []spec.AgentShown{lead, {Agent: builder, Context: &spec.ShownContext{Why: "no transcript"}}}); err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +36,7 @@ func ShownAgents(t *testing.T, factory func(*testing.T) spec.ShownAgents) {
 	if _, moved := got[hub].With(lead, time.Now()); moved || got[hub].State == nil || got[hub].State.At.IsZero() {
 		t.Errorf("hub is held as %+v, want what was told, with the time it was written", got[hub])
 	}
-	if b := got[builder]; b.State != nil || b.Work != nil || b.Need != nil || b.Context == nil || b.Context.Used != nil || b.Context.Why != "no transcript" {
+	if b := got[builder]; b.State != nil || b.Work != nil || b.Need != nil || b.Pane != nil || b.Context == nil || b.Context.Used != nil || b.Context.Why != "no transcript" {
 		t.Errorf("builder-2 is held as %+v, want its context alone, unread and saying why", b)
 	}
 	err := r.ShowAgents(ctx, "acme", []spec.AgentShown{{Agent: builder, Context: &spec.ShownContext{}}, {Agent: hub, Need: &spec.ShownNeed{}}})
@@ -44,7 +46,28 @@ func ShownAgents(t *testing.T, factory func(*testing.T) spec.ShownAgents) {
 	if s := heldShown(t, r)[hub]; s.Need == nil || s.Need.Need != "" || s.State == nil || s.State.Asks != "Bash: make" {
 		t.Errorf("hub is held as %+v, want its need gone and the rest as it was", s)
 	}
+	keepsPanes(t, r, since)
 	dropsShown(t, r)
+}
+
+// keepsPanes is ShownAgents' part on a pane, of an r that holds a row of hub.
+func keepsPanes(t *testing.T, r spec.ShownAgents, started time.Time) {
+	t.Helper()
+	exit, other := 1, 2
+	for _, p := range []spec.ShownPane{{Pane: spec.PaneHeld, Started: started}, {Pane: spec.PaneGone, Exit: &exit, Started: started}, {Pane: spec.PaneGone, Exit: &other, Started: started}} {
+		if err := r.ShowAgents(t.Context(), "acme", []spec.AgentShown{{Agent: hub, Pane: &p}}); err != nil {
+			t.Fatal(err)
+		}
+		got := heldShown(t, r)[hub].Pane
+		if got == nil || got.Pane != p.Pane || (got.Exit == nil) != (p.Exit == nil) || got.Exit != nil && *got.Exit != *p.Exit || got.At.IsZero() || !got.Of(started) || got.Of(started.Add(time.Second)) {
+			t.Errorf("a pane told as %+v is held as %+v, want it as told, of the run begun then alone", p, got)
+		}
+	}
+	for _, p := range []spec.ShownPane{{}, {Pane: "open"}, {Pane: spec.PaneHeld, Exit: &exit}, {Why: "no answer", Exit: &exit}} {
+		if err := r.ShowAgents(t.Context(), "acme", []spec.AgentShown{{Agent: hub, Pane: &p}}); !errors.Is(err, spec.ErrRefusedRow) {
+			t.Errorf("a pane told as %+v gave %v, want it refused", p, err)
+		}
+	}
 }
 
 // heldShown is what r holds of acme's agents, by name.

@@ -99,6 +99,11 @@ func init() {
 			{Name: "need", Type: Text, Nullable: true, Writer: observe, Note: "what it needs of a person, in domain/state's words; NULL for nothing"},
 			{Name: "need_why", Type: Text, Nullable: true, Writer: observe, Note: "the reason"},
 			{Name: "need_at", Type: Time, Nullable: true, Writer: observe, Note: "when the need was written"},
+			{Name: "pane", Type: Text, Nullable: true, Writer: observe, Note: "held or gone, as its launcher said it; NULL for unread. No CHECK here or below: DuckDB adds a column with none"},
+			{Name: "pane_exit", Type: Integer, Nullable: true, Writer: observe, Note: "how its process exited; NULL where that was not read"},
+			{Name: "pane_why", Type: Text, Nullable: true, Writer: observe, Note: "why it was not read"},
+			{Name: "pane_started", Type: Time, Nullable: true, Writer: observe, Note: "when the run it was read in began"},
+			{Name: "pane_at", Type: Time, Nullable: true, Writer: observe, Note: "when the pane was written"},
 		},
 	})
 	Register(Table{

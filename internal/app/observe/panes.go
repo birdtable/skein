@@ -1,10 +1,12 @@
 package observe
 
 import (
+	"cmp"
 	"context"
 	"errors"
-	"slices"
+	"fmt"
 	"sync"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/step"
@@ -25,31 +27,54 @@ type Pane struct {
 	Err  error
 }
 
-// Panes is each of agents' panes as l says it, by name. One l holds nothing
-// of is gone with no exit. Where l could not list, every pane is unread with
-// l's error, never gone (R5).
-func Panes(ctx context.Context, l spec.Launcher, project string, agents []string) map[string]Pane {
-	out := make(map[string]Pane, len(agents))
-	held, err := Held(ctx, l, project)
-	for _, a := range agents {
-		out[a] = Pane{Hold: spec.Holding{Is: spec.HoldGone}, Err: err}
+// ErrPaneRow is a pane unread for what its agent's stored row says or lacks,
+// and not for the launcher's own word; ErrNoRound is one no round has read in
+// its agent's run.
+var (
+	ErrPaneRow = errors.New("its stored row does not say")
+	ErrNoRound = fmt.Errorf("%w: no round has read its pane in this run", ErrPaneRow)
+)
+
+// ShownPane is what a round's launcher said of a pane, as the agent's row
+// holds it: of the run begun at started.
+func ShownPane(hold spec.Holding, err error, started time.Time) *spec.ShownPane {
+	p := &spec.ShownPane{Started: started}
+	switch {
+	case err == nil && hold.Is == spec.HoldHeld:
+		p.Pane = spec.PaneHeld
+	case err == nil && hold.Is == spec.HoldGone:
+		p.Pane, p.Exit = spec.PaneGone, hold.Exit
+	default:
+		p.Why = cmp.Or(err, errNeither).Error()
 	}
-	if err != nil {
-		return out
+	return p
+}
+
+// A Round is when a fleet's last round ended, and how long ago that may be
+// before a pane it read as running is not known to run.
+type Round struct {
+	Ended time.Time
+	Late  time.Duration
+}
+
+// StoredPane is what p, a pane as its agent's row holds it, says at now of
+// the run begun at started. One gone in that run is gone however old the word
+// is; one held is taken only while the fleet's rounds go on, since a pane that
+// ends after the last round is in no row (R5).
+func StoredPane(p *spec.ShownPane, started time.Time, last Round, now time.Time) Pane {
+	switch {
+	case !p.Of(started):
+		return Pane{Err: ErrNoRound}
+	case p.Pane == spec.PaneGone:
+		return Pane{Hold: spec.Holding{Is: spec.HoldGone, Exit: p.Exit}}
+	case p.Pane != spec.PaneHeld:
+		return Pane{Err: errors.New(cmp.Or(p.Why, errNeither.Error()))}
+	case last.Ended.IsZero():
+		return Pane{Err: fmt.Errorf("%w: it was running, and no round is known to have ended", ErrPaneRow)}
+	case now.Sub(last.Ended) > last.Late:
+		return Pane{Err: fmt.Errorf("%w: it was running, and no round has ended since %s", ErrPaneRow, last.Ended.UTC().Format(time.RFC3339))}
 	}
-	var ask []spec.Handle
-	for _, a := range agents {
-		if i := slices.IndexFunc(held, func(h spec.Handle) bool { return h.Agent == a }); i >= 0 {
-			ask = append(ask, held[i])
-		}
-	}
-	for i, p := range PanesOf(ctx, l, ask) {
-		if p.Err == nil && p.Hold.Is == spec.HoldUnread {
-			p.Err = errNeither
-		}
-		out[ask[i].Agent] = p
-	}
-	return out
+	return Pane{Hold: spec.Holding{Is: spec.HoldHeld}}
 }
 
 // Held is what l holds of project. A launcher this build does not run has
