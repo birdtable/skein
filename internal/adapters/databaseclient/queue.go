@@ -22,6 +22,9 @@ const (
 	// that is not reached: it doubles from the first to the most.
 	retryFirst = 100 * time.Millisecond
 	retryMost  = 2 * time.Second
+	// retryTries is how many failures in a row end the tries until the next
+	// event.
+	retryTries = 5
 	// setAsideKept is how many refused writes are kept to be shown, the newest.
 	setAsideKept = 100
 )
@@ -41,10 +44,16 @@ type queued struct {
 	left bool          // its caller stopped waiting
 }
 
-// A Queue is the writes of one database in the order they came, each sent
+// A Queue is the writes of one database in the order they came, each kept
 // until the database answers it, so that after a break the unconfirmed ones go
-// first. A message that writes nothing goes straight through.
+// first. A message that writes nothing goes straight through. After
+// retryTries failures in a row it says why and stops trying until the next
+// event: a message handed to Send, or Wake.
 type Queue struct {
+	// Say, where set before Run, is told once why the tries stopped, and once
+	// that the database answers again.
+	Say func(format string, args ...any)
+
 	send    Send
 	most    int
 	added   chan struct{}
@@ -65,20 +74,19 @@ func NewQueue(send Send, most int) *Queue {
 // sent.
 func (q *Queue) Send(ctx context.Context, m spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
 	if !slices.Contains(spec.DatabaseWrites(), m.Name) {
+		defer q.Wake()
 		return q.send(ctx, m)
 	}
 	w := &queued{m: m, done: make(chan struct{})}
 	q.mu.Lock()
 	if len(q.waiting) >= q.most {
 		q.mu.Unlock()
+		q.Wake()
 		return spec.DatabaseAnswer{}, fmt.Errorf("%w: %d", ErrQueueFull, q.most)
 	}
 	q.waiting = append(q.waiting, w)
 	q.mu.Unlock()
-	select {
-	case q.added <- struct{}{}:
-	default: // Run already has word
-	}
+	q.Wake()
 	select {
 	case <-w.done:
 		return w.a, nil
@@ -89,6 +97,14 @@ func (q *Queue) Send(ctx context.Context, m spec.DatabaseMessage) (spec.Database
 		return spec.DatabaseAnswer{}, fmt.Errorf("%w: it is queued and will be sent", ctx.Err())
 	case <-q.stopped:
 		return spec.DatabaseAnswer{}, errStopped
+	}
+}
+
+// Wake is an event: a queue that stopped trying tries once more.
+func (q *Queue) Wake() {
+	select {
+	case q.added <- struct{}{}:
+	default: // Run already has word
 	}
 }
 
@@ -110,27 +126,54 @@ func (q *Queue) leave(w *queued) (answered bool) {
 // once.
 func (q *Queue) Run(ctx context.Context) {
 	defer close(q.stopped)
-	wait := retryFirst
+	wait, failed := retryFirst, 0
 	for ctx.Err() == nil {
 		w := q.first()
 		if w == nil {
-			select {
-			case <-q.added:
-			case <-ctx.Done():
-			}
+			q.event(ctx)
 			continue
+		}
+		select {
+		case <-q.added: // an event before this try is not the next one
+		default:
 		}
 		a, err := q.send(ctx, w.m)
-		if err != nil {
-			select {
-			case <-time.After(wait):
-			case <-ctx.Done():
+		switch {
+		case err == nil:
+			if failed >= retryTries {
+				q.say("skein-database answers again")
 			}
-			wait = min(2*wait, retryMost)
-			continue
+			wait, failed = retryFirst, 0
+			q.answered(w, a)
+		case ctx.Err() != nil:
+		default:
+			if failed++; failed < retryTries {
+				select {
+				case <-time.After(wait):
+				case <-ctx.Done():
+				}
+				wait = min(2*wait, retryMost)
+				continue
+			}
+			if failed == retryTries {
+				q.say("skein-database did not answer %d times in a row, so %d writes wait for the next event: %v", failed, q.Waiting(), err)
+			}
+			q.event(ctx)
 		}
-		wait = retryFirst
-		q.answered(w, a)
+	}
+}
+
+// event waits for the next one, or for ctx to end.
+func (q *Queue) event(ctx context.Context) {
+	select {
+	case <-q.added:
+	case <-ctx.Done():
+	}
+}
+
+func (q *Queue) say(format string, args ...any) {
+	if q.Say != nil {
+		q.Say(format, args...)
 	}
 }
 
