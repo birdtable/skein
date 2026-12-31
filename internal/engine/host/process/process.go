@@ -112,6 +112,10 @@ type Config struct {
 	// start, so the program's own code, a loop inside it too, records
 	// without a request to its own door.
 	HandRows func(rows func(ctx context.Context, fleet string, write bool) (door.Rows, error))
+	// HandTakeIn, when not nil, is given the take-in of a fleet's unsent
+	// events with HandRows, so a read in the program's own code comes after
+	// them as one at the door does.
+	HandTakeIn func(takeIn func(ctx context.Context, fleet string))
 	// Decide answers a hook's question; nil answers none, so each hook
 	// refuses its tool call.
 	Decide Decide
@@ -270,6 +274,9 @@ func Run(ctx context.Context, c Config) (err error) {
 	}()
 	if c.HandRows != nil {
 		c.HandRows(fl.Ledger)
+	}
+	if c.HandTakeIn != nil {
+		c.HandTakeIn(fl.TakeIn)
 	}
 	seen, stopped, leaves := fl.recordsRun(ctx, c, now)
 	left.leavesBy(leaves)
