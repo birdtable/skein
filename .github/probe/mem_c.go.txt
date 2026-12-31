@@ -1,0 +1,60 @@
+//go:build cgo
+
+package main
+
+/*
+#include <malloc.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+extern int duckdb_je_mallctl(const char *name, void *oldp, size_t *oldlenp, void *newp, size_t newlen) __attribute__((weak));
+extern void duckdb_je_malloc_stats_print(void (*write_cb)(void *, const char *), void *cbopaque, const char *opts) __attribute__((weak));
+#define duckdb_je_mallctl(...) (duckdb_je_mallctl ? duckdb_je_mallctl(__VA_ARGS__) : 1)
+static size_t je_size(const char *name) { size_t v = 0, n = sizeof v; if (duckdb_je_mallctl(name, &v, &n, NULL, 0)) return (size_t)-1; return v; }
+static void je_epoch(void) { uint64_t e = 1; size_t n = sizeof e; duckdb_je_mallctl("epoch", &e, &n, &e, n); }
+static int je_bool(const char *name) { bool v = 0; size_t n = sizeof v; if (duckdb_je_mallctl(name, &v, &n, NULL, 0)) return -1; return v; }
+static long je_long(const char *name) { long v = 0; size_t n = sizeof v; if (duckdb_je_mallctl(name, &v, &n, NULL, 0)) return -99; return v; }
+static unsigned je_unsigned(const char *name) { unsigned v = 0; size_t n = sizeof v; if (duckdb_je_mallctl(name, &v, &n, NULL, 0)) return 9999; return v; }
+static int je_purge(void) { return duckdb_je_mallctl("arena.4096.purge", NULL, NULL, NULL, 0); }
+static void put(void *f, const char *s) { fputs(s, (FILE *)f); }
+static void je_print(const char *path) { FILE *f = fopen(path, "w"); if (!f) return; if (duckdb_je_malloc_stats_print) duckdb_je_malloc_stats_print(put, f, "bl"); fputs("\n==== glibc\n", f); malloc_info(0, f); fclose(f); }
+static void trim(void) { malloc_trim(0); }
+*/
+import "C"
+
+import (
+	"fmt"
+	"path/filepath"
+	"time"
+)
+
+func init() {
+	mb := func(v C.size_t) float64 {
+		if v == ^C.size_t(0) {
+			return -1
+		}
+		return float64(v) / (1 << 20)
+	}
+	memC = func() map[string]float64 {
+		C.je_epoch()
+		g := C.mallinfo2()
+		C.je_print(C.CString(filepath.Join(memOut, fmt.Sprintf("alloc-%s-%d.txt", memName, time.Now().UnixMilli()))))
+		return map[string]float64{
+			"glibc in use": mb(g.uordblks) + mb(g.hblkhd), "glibc free": mb(g.fordblks), "glibc mmapped": mb(g.hblkhd), "glibc arenas": mb(g.arena),
+			"je allocated": mb(C.je_size(C.CString("stats.allocated"))), "je active": mb(C.je_size(C.CString("stats.active"))),
+			"je metadata": mb(C.je_size(C.CString("stats.metadata"))), "je resident": mb(C.je_size(C.CString("stats.resident"))),
+			"je mapped": mb(C.je_size(C.CString("stats.mapped"))), "je retained": mb(C.je_size(C.CString("stats.retained"))),
+			"je stats on": float64(C.je_bool(C.CString("config.stats"))), "je background": float64(C.je_bool(C.CString("background_thread"))),
+			"je dirty ms": float64(C.je_long(C.CString("opt.dirty_decay_ms"))), "je muzzy ms": float64(C.je_long(C.CString("opt.muzzy_decay_ms"))),
+			"je arenas": float64(C.je_unsigned(C.CString("opt.narenas"))),
+		}
+	}
+	memPurge = func(what string) {
+		if what == "trim" {
+			C.trim()
+			return
+		}
+		C.je_purge()
+	}
+}

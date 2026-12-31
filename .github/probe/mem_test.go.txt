@@ -1,0 +1,110 @@
+//go:build cgo
+
+package acceptance
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/adapters/engineclient"
+)
+
+const memOut = "/tmp/skein-probe/out"
+
+// probeMem has each program read its own memory, after it did what do says,
+// and prints the split with DuckDB's own tags.
+func probeMem(t *testing.T, client engineclient.Client, label, do string) {
+	t.Helper()
+	if err := os.WriteFile("/tmp/skein-probe/memstep", []byte(label+" "+do), 0o644); err != nil {
+		t.Logf("MEM %s: %v", label, err)
+		return
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	pids := probePids()
+	for _, name := range slices.Sorted(maps.Keys(pids)) {
+		if err := syscall.Kill(pids[name], syscall.SIGUSR1); err != nil {
+			t.Logf("MEM %s %s: %v", label, name, err)
+		}
+		path := filepath.Join(memOut, "mem-"+name+"-"+label+".json")
+		for range 200 {
+			if _, err := os.Stat(path); err == nil {
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		memPrint(t, path)
+	}
+	own, err := client.OwnRun(ctx)
+	if err != nil {
+		t.Logf("MEM %s duckdb unread: %v", label, err)
+		return
+	}
+	for _, d := range own.Databases {
+		var tags []string
+		var sum int64
+		for _, g := range d.Memory {
+			sum += g.Bytes
+			tags = append(tags, fmt.Sprintf("%s %.1f", g.Tag, float64(g.Bytes)/(1<<20)))
+		}
+		file := int64(0)
+		if d.FileBytes != nil {
+			file = *d.FileBytes
+		}
+		t.Logf("MEM %-9s duckdb %-12s %.1f MB of a file of %.1f MB: %s %v", label, d.Name, float64(sum)/(1<<20), float64(file)/(1<<20), strings.Join(tags, ", "), d.Unread)
+	}
+}
+
+func memPrint(t *testing.T, path string) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Logf("MEM unread: %v", err)
+		return
+	}
+	var m map[string]float64
+	_ = json.Unmarshal(b, &m)
+	out := ""
+	for _, k := range slices.Sorted(maps.Keys(m)) {
+		if m[k] != 0 {
+			out += fmt.Sprintf(" | %s %.1f", k, m[k])
+		}
+	}
+	t.Logf("MEM %s%s", strings.TrimSuffix(strings.TrimPrefix(filepath.Base(path), "mem-"), ".json"), out)
+}
+
+// memEnd gives back what each step can, one after the other, and reads what is left.
+func memEnd(t *testing.T, client engineclient.Client) {
+	for _, do := range []string{"gc", "purge", "trim"} {
+		probeMem(t, client, "z"+do, do)
+	}
+	starts, _ := filepath.Glob(memOut + "/mem-*-start*.json")
+	slices.SortFunc(starts, func(a, b string) int {
+		x, _ := os.Stat(a)
+		y, _ := os.Stat(b)
+		return x.ModTime().Compare(y.ModTime())
+	})
+	for _, p := range starts {
+		memPrint(t, p)
+	}
+}
+
+// probeMemRest reads the quiet fleet's programs as they rest, and says whether it did.
+func probeMemRest(t *testing.T, client engineclient.Client) bool {
+	if probeInt("PROBE_MEMREST", 0) == 0 {
+		return false
+	}
+	probeMem(t, client, "rest1", "read")
+	probeWindow(t, "rest", time.Duration(probeInt("PROBE_WINDOW", 600))*time.Second)
+	probeMem(t, client, "rest2", "read")
+	memEnd(t, client)
+	return true
+}

@@ -1,0 +1,165 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"runtime/debug"
+	"runtime/pprof"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+)
+
+// The probe's: what holds this program's memory, read from inside it on
+// SIGUSR1. The step's name is in /tmp/skein-probe/memstep, "<label> <do>".
+const memOut = "/tmp/skein-probe/out"
+
+var (
+	memName  = filepath.Base(os.Args[0])
+	memC     func() map[string]float64 // the C allocators' own counts, where the program links any
+	memPurge = func(string) {}
+)
+
+func init() {
+	if os.Getenv("SKEIN_PROBE_AGAIN") == "" && len(os.Args) > 0 {
+		if exe, err := os.Executable(); err == nil { // glibc names its maps, and PROBE_ENV holds from the start
+			env := append(os.Environ(), "SKEIN_PROBE_AGAIN=1", "GLIBC_TUNABLES=glibc.mem.decorate_maps=1")
+			env = append(env, strings.Fields("PROBE_ENV")...)
+			_ = syscall.Exec(exe, os.Args, env)
+		}
+	}
+	if len(os.Args) > 1 && os.Args[1] == "--version" {
+		return
+	}
+	c := make(chan os.Signal, 4)
+	signal.Notify(c, syscall.SIGUSR1)
+	go func() {
+		for range c {
+			b, _ := os.ReadFile("/tmp/skein-probe/memstep")
+			label, do, _ := strings.Cut(strings.TrimSpace(string(b)), " ")
+			switch do {
+			case "gc":
+				debug.FreeOSMemory()
+			case "purge", "trim":
+				memPurge(do)
+			}
+			memRead(label)
+		}
+	}()
+	go memPeak()
+}
+
+// memPeak reads the split each time the program's memory passes its last
+// highest by a third, for its first three minutes.
+func memPeak() {
+	most, n := 60.0, 0
+	for began := time.Now(); time.Since(began) < 3*time.Minute; time.Sleep(50 * time.Millisecond) {
+		b, _ := os.ReadFile("/proc/self/statm")
+		f := strings.Fields(string(b))
+		if len(f) < 2 {
+			return
+		}
+		pages, _ := strconv.ParseFloat(f[1], 64)
+		if now := pages * 4096 / (1 << 20); now > most*4/3 {
+			most, n = now, n+1
+			memRead(fmt.Sprintf("start%d-%dms", os.Getpid(), time.Since(began).Milliseconds()))
+		}
+	}
+}
+
+var memHead = regexp.MustCompile(`^[0-9a-f]+-[0-9a-f]+ `)
+
+// memMaps is the resident, proportional and huge-page MB of each kind of
+// mapping, from the text of smaps.
+func memMaps(smaps string) map[string]float64 {
+	out := map[string]float64{}
+	exe, _ := os.Executable()
+	kind := ""
+	for line := range strings.Lines(smaps) {
+		if memHead.MatchString(line) {
+			f := strings.Fields(line)
+			name := strings.Join(f[5:], " ")
+			switch {
+			case strings.HasPrefix(name, "[anon: Go: heap"):
+				kind = "go heap"
+			case strings.HasPrefix(name, "[anon: Go"):
+				kind = "go runtime"
+			case strings.Contains(name, "stack"):
+				kind = "c stacks"
+			case name == "[heap]" || strings.HasPrefix(name, "[anon: glibc"):
+				kind = "glibc malloc"
+			case name == "":
+				kind = "unnamed"
+				if strings.HasPrefix(f[0], "c0") {
+					kind = "go heap"
+				}
+			case strings.TrimSuffix(name, " (deleted)") == exe:
+				kind = "program file"
+			case strings.HasPrefix(name, "/"):
+				kind = "libraries"
+			default:
+				kind = "other"
+			}
+			continue
+		}
+		f := strings.Fields(line)
+		if len(f) != 3 {
+			continue
+		}
+		kb, _ := strconv.ParseFloat(f[1], 64)
+		switch f[0] {
+		case "Rss:":
+			out["rss "+kind] += kb / 1024
+			out["rss"] += kb / 1024
+		case "Pss:":
+			out["pss "+kind] += kb / 1024
+			out["pss"] += kb / 1024
+		case "Anonymous:":
+			out["anon "+kind] += kb / 1024
+		case "AnonHugePages:":
+			out["huge "+kind] += kb / 1024
+		}
+	}
+	return out
+}
+
+func memRead(label string) {
+	smaps, err := os.ReadFile("/proc/self/smaps") // first: what follows allocates
+	if err != nil {
+		return
+	}
+	var m runtime.MemStats
+	runtime.ReadMemStats(&m)
+	out := memMaps(string(smaps))
+	mb := func(b uint64) float64 { return float64(b) / (1 << 20) }
+	for k, v := range map[string]uint64{
+		"go alloc": m.HeapAlloc, "go inuse": m.HeapInuse, "go free kept": m.HeapIdle - m.HeapReleased, "go stacks": m.StackInuse,
+		"go other": m.MSpanSys + m.MCacheSys + m.BuckHashSys + m.GCSys + m.OtherSys, "go buckhash": m.BuckHashSys, "go sys": m.Sys, "go next gc": m.NextGC,
+	} {
+		out[k] = mb(v)
+	}
+	out["go gcs"], out["go routines"] = float64(m.NumGC), float64(runtime.NumGoroutine())
+	if tasks, err := os.ReadDir("/proc/self/task"); err == nil {
+		out["threads"] = float64(len(tasks))
+	}
+	if memC != nil {
+		for k, v := range memC() {
+			out[k] = v
+		}
+	}
+	base := filepath.Join(memOut, "mem-"+memName+"-"+label)
+	_ = os.WriteFile(base+".smaps", smaps, 0o644)
+	if f, err := os.Create(base + ".heap"); err == nil {
+		_ = pprof.Lookup("heap").WriteTo(f, 0)
+		_ = f.Close()
+	}
+	b, _ := json.Marshal(out)
+	_ = os.WriteFile(base+".tmp", b, 0o644)
+	_ = os.Rename(base+".tmp", base+".json")
+}

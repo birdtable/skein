@@ -15,6 +15,10 @@ on:
         description: "busy=prof alone: the days of history filled, a JSON list"
         type: string
         default: "[3]"
+      runs:
+        description: "busy=mem alone: a JSON list, one runner each; SIDE SETTINGS; SIDE SETTINGS, one after the other"
+        type: string
+        default: "[]"
 permissions:
   contents: read
 concurrency:
@@ -62,8 +66,49 @@ jobs:
         with:
           name: prof-${{ matrix.side }}-${{ matrix.days }}d
           path: /tmp/skein-probe/out
+  mem:
+    if: inputs.busy == 'mem'
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ${{ fromJSON(inputs.runs) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: mem
+        env:
+          RUNS: ${{ matrix.run }}
+        run: |
+          lscpu | grep 'Model name'; nproc; free -m | head -2; uname -r; ldd --version | head -1
+          grep ANON_VMA_NAME "/boot/config-$(uname -r)" || true; cat /sys/kernel/mm/transparent_hugepage/enabled
+          export GOPROXY=https://proxy.golang.org GOFLAGS=-mod=mod SKEIN_TEST=all SKEIN_BENCH=1 SKEIN_ACCEPT_TIMEOUT=80m
+          n=0; IFS=';' read -ra all <<<"$RUNS"
+          for one in "${all[@]}"; do
+            n=$((n + 1)); read -r side sets <<<"$one"
+            ref=$side; git rev-parse -q --verify "$ref^{commit}" >/dev/null || ref=origin/$side
+            dir=/tmp/side-${side//\//-}; [ -d "$dir" ] || git worktree add -f "$dir" "$ref" >/dev/null 2>&1
+            rm -rf /tmp/skein-probe/out; mkdir -p /tmp/skein-probe/out /tmp/skein-probe/kept
+            echo "######## $n: $side $(git -C "$dir" rev-parse --short HEAD) $sets"
+            env $sets bash .github/probe/apply-mem.sh "$dir" "$GITHUB_WORKSPACE/.github/probe" || { echo "not applied"; continue; }
+            ( cd "$dir"; go test ./internal/tooling/acceptance -run '^TestTheSilentBudgetHoldsAQuietFleet$' -count=1 -v -timeout 80m 2>&1 | cut -c1-1500 )
+            ls /tmp/skein-probe/out | grep -v start | head -40
+            for f in /tmp/skein-probe/out/mem-*-{rest2,busy2,after}.heap; do [ ! -f "$f" ] || { echo "== $f"; go tool pprof -sample_index=inuse_space -top -nodecount=45 "$f" 2>&1 | cut -c1-180; }; done
+            mv /tmp/skein-probe/out "/tmp/skein-probe/kept/$n"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mem-${{ strategy.job-index }}
+          path: /tmp/skein-probe/kept
   probe:
-    if: inputs.busy != 'prof'
+    if: inputs.busy != 'prof' && inputs.busy != 'mem'
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:

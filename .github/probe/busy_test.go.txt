@@ -206,6 +206,10 @@ func probeBusy(t *testing.T, dir string, env map[string]string) bool {
 	mu.Unlock()
 
 	client := engineclient.AtSocket(filepath.Join(env[clitest.VarState], "skein"))
+	mem := probeInt("PROBE_MEM", 0) != 0
+	if mem {
+		probeMem(t, client, "settled", "read")
+	}
 	began := time.Now()
 	end := began.Add(window)
 	var wg sync.WaitGroup
@@ -266,6 +270,14 @@ func probeBusy(t *testing.T, dir string, env map[string]string) bool {
 		out, err := exec.Command("/bin/bash", args...).CombinedOutput()
 		profiled <- fmt.Sprintf("%v\n%s", err, out)
 	}()
+	if mem {
+		wg.Go(func() {
+			for k := range 3 {
+				time.Sleep(window * 3 / 10)
+				probeMem(t, client, fmt.Sprintf("busy%d", k+1), "read")
+			}
+		})
+	}
 	probeWindow(t, "busy", window)
 	wg.Wait()
 	_ = syscall.Getrusage(syscall.RUSAGE_CHILDREN, &is)
@@ -310,5 +322,9 @@ func probeBusy(t *testing.T, dir string, env map[string]string) bool {
 	}
 	time.Sleep(90 * time.Second)
 	probeWindow(t, "after", time.Duration(probeInt("PROBE_AFTER", 180))*time.Second)
+	if mem {
+		probeMem(t, client, "after", "read")
+		memEnd(t, client)
+	}
 	return true
 }
