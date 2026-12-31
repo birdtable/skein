@@ -52,6 +52,7 @@ type Config struct {
 	Footprints func(ctx context.Context, held spec.HeldDatabases) []spec.EngineDatabase
 	Waiting    func() (int, error) // how many files of events wait to be taken in
 	Rest       time.Duration       // how long it stays after its last connection, spec.DatabaseRest where 0
+	IdleClose  time.Duration       // how long a fleet's database stays open unused, idleClose where 0
 	Step       func(step string)   // told each step of the start, once it is done
 	// Say takes a line for the program's log; nil says nothing.
 	Say func(format string, a ...any)
@@ -126,6 +127,7 @@ func (c Config) serve(ctx context.Context, h *held, l *listen.Listener) error {
 		return err
 	}
 	c.told(StepServing)
+	c.closingIdle(opens, all)
 	keep := sync.OnceFunc(func() { c.keeping(opens, all, eng) })
 	err := listen.Serve(ctx, []*listen.Listener{l}, listen.Same(eng.says(c.Waiting, c.answers(all, stream, eng, keep))),
 		listen.Options{Idle: idle, Grace: grace, ReadHeaderTimeout: headerWait, KeepAlive: quietConnection, ConnContext: peerContext})
@@ -155,16 +157,6 @@ func (c Config) answers(all *databases, stream spec.EngineStream, eng *engine, k
 		}
 		answer(w, http.StatusOK, out)
 	})
-	mux.HandleFunc("POST "+spec.DatabaseOpenPath, func(w http.ResponseWriter, r *http.Request) {
-		var ask spec.DatabaseOpen
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxAsk)).Decode(&ask); err != nil {
-			refuse(w, http.StatusBadRequest, fmt.Errorf("this ask can't be read: %w", err))
-			return
-		}
-		if _, ok := opened(all, w, r, ask.Database); ok {
-			answer(w, http.StatusOK, ask)
-		}
-	})
 	open := func(w http.ResponseWriter, r *http.Request, name string) (any, bool) { return opened(all, w, r, name) }
 	installed := c.Installed
 	if installed == nil {
@@ -181,6 +173,7 @@ func (c Config) answers(all *databases, stream spec.EngineStream, eng *engine, k
 			eng.unsettle()
 		}
 	}
+	mux.HandleFunc("POST "+spec.DatabaseOpenPath, opens(all, writers))
 	mux.Handle("POST "+spec.DatabaseQuestionPath, socket.Questions(c.asked(all)))
 	mux.HandleFunc("GET "+spec.DatabaseFootprintsPath, c.footprints(all))
 	mux.Handle("GET "+spec.DatabaseStreamPath, socket.Streams(stream))
@@ -200,6 +193,38 @@ func (c Config) answers(all *databases, stream spec.EngineStream, eng *engine, k
 	}))
 	mux.Handle("POST "+spec.DatabaseUpkeepPath+"{"+spec.DatabaseAskName+"}", socket.Orders(c.orders(all)))
 	return letGo(mux)
+}
+
+// opens answers a DatabaseOpen once its database is open. One to be made is
+// made for the writer alone.
+func opens(all *databases, writers *grants) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var ask spec.DatabaseOpen
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxAsk)).Decode(&ask); err != nil {
+			refuse(w, http.StatusBadRequest, fmt.Errorf("this ask can't be read: %w", err))
+			return
+		}
+		if ask.Make && named(ask.Database) == nil {
+			pid, err := socket.WriterOf(r)
+			if err == nil {
+				_, err = writers.writer(r.Context(), pid)
+			}
+			if err != nil {
+				refuse(w, http.StatusForbidden, err)
+				return
+			}
+			if err = all.keep(r.Context(), ask.Database); err == nil {
+				err = all.make(r.Context(), ask.Database)
+			}
+			if err != nil {
+				refuse(w, http.StatusServiceUnavailable, err)
+				return
+			}
+		}
+		if _, ok := opened(all, w, r, ask.Database); ok {
+			answer(w, http.StatusOK, ask)
+		}
+	}
 }
 
 // orders is c.Upkeep as the socket hands it an order, nil where there is none.

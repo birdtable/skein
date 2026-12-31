@@ -74,6 +74,7 @@ func flagMeanings() map[string]flagMeaning {
 		"name":        {"string", "the name of what is made", []string{names.Init}},
 		"opinion":     {"string", "the agent whose opinion was taken", []string{names.Send}},
 		"past-limit":  {"bool", "start though the account is at its limit", []string{names.Run, names.Start, names.Up}},
+		"back-to":     {"string", "the older release a person goes back to", []string{names.EngineStop}},
 		"pause-first": {"bool", "pause the idle agents first", []string{names.EngineStop}},
 		"pin":         {"string", "the skein version a fleet pins", []string{names.Init}},
 		"repo":        {"string", "a repo, as owner/name", []string{names.Add, names.Adopt, names.Init}},

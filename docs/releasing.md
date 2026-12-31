@@ -192,7 +192,9 @@ Each long check has a place:
   size and by `internal/tooling/perf`'s files. Only its `comment` job writes, and it runs none of the ref.
 - **The update from the release before**, before the tag, on ubuntu and on macOS:
   `gh workflow run flake-hunt.yml -f test=TestAnUpdateFromTheReleaseBeforeKeepsTheFleet -f package=./internal/tooling/acceptance -f count=2`,
-  and again with `-f os=macos-latest`. It updates a running fleet from the latest release to this tree and back.
+  and again with `-f os=macos-latest`. It updates a running fleet from the latest release to this tree, goes back
+  with `skein engine stop --back-to`, and updates again. Once a release is out, give it a row in `databaseLayouts`
+  (`internal/kernel/spec/databaselayout.go`): without one there is no way back to it, and this test is red.
   The job's page shows what a person reads between the two programs.
 - **One test, many times:** `flake-hunt.yml`, started by hand, runs one test on one system at one
   commit. The week's flaky tests and the long fuzz are birdtable/ci's go-flake-hunt and go-nightly.

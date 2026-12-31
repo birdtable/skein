@@ -29,9 +29,9 @@ func WithPeer(ctx context.Context, pid int) context.Context {
 	return context.WithValue(ctx, peerKey{}, pid)
 }
 
-// writerOf is the process that asks: the one the system named, and on a system
+// WriterOf is the process that asks: the one the system named, and on a system
 // that names none the one the request says it is, taken on its word.
-func writerOf(r *http.Request) (int, error) {
+func WriterOf(r *http.Request) (int, error) {
 	if pid, ok := r.Context().Value(peerKey{}).(int); ok {
 		if pid <= 0 {
 			return 0, fmt.Errorf("%w: the system names no process for this connection", ErrNotWriter)
@@ -90,7 +90,7 @@ func Settled(open Open, grant Grant, tell func(databases []string)) http.Handler
 // granted is the database name, open, where grant lets the process that asks
 // write to it; where not, it has answered why.
 func granted(w http.ResponseWriter, r *http.Request, name string, open Open, grant Grant) (any, bool) {
-	pid, err := writerOf(r)
+	pid, err := WriterOf(r)
 	if err != nil {
 		refused(w, err.Error())
 		return nil, false

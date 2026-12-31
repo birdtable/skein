@@ -66,6 +66,9 @@ const (
 	DatabaseSettledPath = "/settled"
 	// DatabaseFootprintsPath answers a DatabaseFootprints.
 	DatabaseFootprintsPath = "/footprints"
+	// DatabaseQuestionPath takes a Question and answers a QuestionAnswer.
+	// Anyone of the same user may ask.
+	DatabaseQuestionPath = "/question"
 	// DatabaseStreamPath streams its commits, one JSON line each: first a
 	// DatabaseStreamOpen, then a Moved for each, from after the cursor the
 	// query's run and seq name. Anyone of the same user may follow it.
@@ -129,9 +132,12 @@ type BrokenDatabase struct {
 	Reason string `json:"reason"`
 }
 
-// DatabaseOpen names a database to open: "machine", or "fleet-<name>".
+// DatabaseOpen names a database to open: "machine", or "fleet-<name>". Make
+// has a fleet's made where there is none, which the program that may write
+// alone may ask.
 type DatabaseOpen struct {
 	Database string `json:"database"`
+	Make     bool   `json:"make,omitempty"`
 }
 
 // DatabaseSettled is the Engine's word on the upkeep settings: Databases are

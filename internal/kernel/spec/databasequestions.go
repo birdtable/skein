@@ -6,10 +6,6 @@ import (
 	"time"
 )
 
-// DatabaseQuestionPath takes a Question and answers a QuestionAnswer. Anyone
-// of the same user may ask.
-const DatabaseQuestionPath = "/question"
-
 // The names of the shared questions.
 const (
 	QuestionFleets   = "fleets"
