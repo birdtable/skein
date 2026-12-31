@@ -169,7 +169,7 @@ func Again(t *testing.T, dir string, env map[string]string) (stop func()) {
 		if now, err := gp.StartOf(pid); err == nil && now.Equal(born) { // the same process, not a later one with its pid
 			stopEngine(t, at, pid, born)
 		}
-		endDatabase(t, stateOf(at))
+		EndDatabase(t, stateOf(at))
 	})
 	if pid != 0 && bornErr == nil {
 		t.Cleanup(stop)
@@ -267,10 +267,10 @@ func stopEngine(t *testing.T, env map[string]string, pid int, born gp.Born) {
 	}
 }
 
-// endDatabase ends the skein-database that runs on state, which starts
+// EndDatabase ends the skein-database that runs on state, which starts
 // outside the Engine's process tree, and fails t where it does not end. One a
 // killed run leaves is the reaper's.
-func endDatabase(t *testing.T, state string) {
+func EndDatabase(t *testing.T, state string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), time.Minute) // t's own has ended by its cleanups
 	defer cancel()
@@ -338,7 +338,7 @@ func AsServiceOf(t *testing.T, program, dir string, env map[string]string) (stop
 		t.Fatalf("the Engine that ran before the service's: %v\n%s", err, Output(env))
 	}
 	at := maps.Clone(env) // cleanups run last first: the database ends after its Engine
-	t.Cleanup(func() { endDatabase(t, stateOf(at)) })
+	t.Cleanup(func() { EndDatabase(t, stateOf(at)) })
 	p := clitest.StartOther(t, program, dir, env)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()

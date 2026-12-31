@@ -60,11 +60,11 @@ func openWindow(tb testing.TB, d paths.Dirs, fleet string) *windowRows {
 		tb.Fatal(err)
 	}
 	tb.Cleanup(func() { _ = db.Close() })
-	b, ok := db.(startsBound)
+	b, ok := db.(storeFleet)
 	if !ok {
 		tb.Fatalf("%s's database is a %T", fleet, db)
 	}
-	return &windowRows{Writer: b.Writer}
+	return &windowRows{Writer: b.w}
 }
 
 // wireWindow hands the fleets' rows to an Engine's own readers, as its start

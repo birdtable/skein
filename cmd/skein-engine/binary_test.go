@@ -30,7 +30,8 @@ import (
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
-// program is the program as it is built, compiled once for the package.
+// program is the program, compiled once for the package, in its place beside
+// skein-database once TestMain has run (placeBoth).
 var program = testkit.Build("cmd/skein-engine") //nolint:gochecknoglobals // one build per process
 
 // listenSaid opens the line the Engine says once it listens, before its
@@ -57,7 +58,7 @@ func listening(t *testing.T, b *testkit.Binary) (*testkit.Running, string) {
 
 // listened reads s, p's error stream, to its listening line, and is the
 // socket's path and the lines said before it. A system the program can't
-// start on, with no Unix socket or no cgo, skips the test; any other start
+// start on, with no Unix socket or no cgo for skein-database, skips the test; any other start
 // that ends before it listens fails it, with what it said.
 func listened(t *testing.T, p *testkit.Running, s *bufio.Scanner) (string, []string) {
 	t.Helper()

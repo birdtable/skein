@@ -62,10 +62,7 @@ func TestTwentyFleetsStayUnderTheBudget(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		m, ok := rows.(memory)
-		if !ok {
-			t.Fatalf("%s's database says nothing of its memory", name)
-		}
+		var m memory = rows.(storeFleet).w //nolint:forcetypeassert // databases opens no other
 		if _, _, err := m.Memory(ctx); err != nil {
 			t.Fatalf("%s's memory: %v", name, err)
 		}

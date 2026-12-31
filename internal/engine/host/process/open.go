@@ -59,9 +59,10 @@ func (f *Fleets) openOne(name string) (FleetDatabase, error) {
 }
 
 // wire gives the fleet name's database db a memory, which each write db
-// confirms drops what it may have moved from. One that says no write of its
-// own is read every time.
+// confirms drops what it may have moved from, and hears of a restore from it.
+// One that says no write of its own is read every time.
 func (f *Fleets) wire(name string, db FleetDatabase) {
+	f.tellsReplaced(name, db)
 	if c, ok := db.(confirmer); ok {
 		m := &memory{}
 		f.memories[name] = m

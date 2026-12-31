@@ -15,7 +15,7 @@ import (
 
 // clientCommands are the client's programs, which link no C code: skein,
 // and skein-plain, the build that holds the vendor out of the core. The
-// engine, skein-engine, links DuckDB through cgo and is not the client.
+// engine, skein-engine, is not the client.
 func clientCommands() []string { return []string{"cmd/skein", "cmd/skein-plain", "cmd/skein-hook"} }
 
 // cgoFaults is each package of module, under dir, that one of starts

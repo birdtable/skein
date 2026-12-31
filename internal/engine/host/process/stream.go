@@ -27,6 +27,20 @@ type confirmer interface {
 	Confirmed(tell func(write string))
 }
 
+// A replaceable is a database that says when an answer first came of another
+// copy of it than the one read before: a restore replaced it. It refuses until
+// it is reopened (reopener).
+type replaceable interface {
+	OnReplaced(tell func())
+}
+
+// tellsReplaced has db say so to f, project's database, the machine's for "".
+func (f *Fleets) tellsReplaced(project string, db any) {
+	if r, ok := db.(replaceable); ok {
+		r.OnReplaced(func() { f.replaced(project, false) })
+	}
+}
+
 var _ spec.EngineStream = (*Fleets)(nil)
 
 // Follow is spec.EngineStream's, over the owned fleets' commits.

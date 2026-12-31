@@ -12,7 +12,9 @@ import (
 
 	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/database/store"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A startAsks is a fleet's database as a start is put into it, and an
@@ -102,15 +104,16 @@ func TestAStartIsBoundByCallAndByMessage(t *testing.T) {
 // skein's own note, and its agent is bound to nobody.
 func TestAStartWithNoRoomForItsNoteIsKeptWithoutIt(t *testing.T) {
 	t.Parallel()
-	ctx, w, at := t.Context(), fleetWriter(t), time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	ctx, at := t.Context(), time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	f := fleetOf(t, paths.Dirs{State: isolate.TempDir(t)})
 	full := startAt("e-a", "s-a", at.Add(-time.Minute))
 	full.Data["title"] = strings.Repeat("x", 8<<10-60)
 	for _, e := range []spec.SpoolEvent{startAt("e-b", "s-b", at), full} {
-		if err := (startsBound{w}).PutEvent(ctx, e, nil); err != nil {
+		if err := f.PutEvent(ctx, e, nil); err != nil {
 			t.Fatalf("%s: %v", e.ID, err)
 		}
 	}
-	if note := noteOf(t, w, "e-a"); note != "" {
+	if note := noteOf(t, f.w, "e-a"); note != "" {
 		t.Errorf("the full start carries the note %q", note)
 	}
 }

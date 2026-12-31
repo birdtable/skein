@@ -410,6 +410,7 @@ func openDatabases(ctx context.Context, c Config, fl *Fleets) (func() error, err
 	}
 	fl.sends = m
 	fl.machine = m
+	fl.tellsReplaced("", m)
 	fl.upkeep = c.Upkeep
 	fl.Opens(ctx, c.Databases)
 	fl.copyWait = cmp.Or(c.CloseLimit, closeLimit) / 4

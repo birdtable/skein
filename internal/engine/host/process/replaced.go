@@ -1,5 +1,7 @@
 package process
 
+import "github.com/birdtable/skein/internal/kernel/spec"
+
 // A reopener is a database reached through skein-database, whose reads and
 // writes are refused from the first answer of a restored copy until Reopen
 // (databaseclient.Queue).

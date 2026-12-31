@@ -43,9 +43,7 @@ func TestTheProgramStartedAgainSaysItWasDown(t *testing.T) {
 		said := &syncBuffer{wrote: make(chan struct{}, 1)}
 		done := make(chan int, 1)
 		go func() { done <- run(ctx, nil, getenv, said, noLoop) }()
-		if !listens(t, said, done) {
-			t.Fatal("no database in this build")
-		}
+		listens(t, said, done)
 		addr := listeningAt(said.String())
 		return addr, func() { cancel(); stopped(t, done, said, addr) }
 	}

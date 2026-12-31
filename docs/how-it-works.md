@@ -63,11 +63,14 @@ paused for anything else stays off until its own start or a note.
 
 The unit runs the `skein-engine` in the folder `skein` is in, and never looks for it on
 `PATH`; where it is not there, `skein fleet init` and `skein fleet start` say so by name.
-Each fleet's record is a DuckDB database in skein's state folder, written through one writer,
-and the machine has one of its own.
+Each fleet's record is a DuckDB database in skein's state folder, and the machine has one of its own.
+`skein-database` alone opens them, and writes each through one writer.
 
 skein is three programs and a hook. Beside `skein` and the Engine, `skein-database` is one per user
-too: it changes the databases' layout when an upgrade asks for it, and `skein engine stop` ends it.
+too: it holds the databases, takes writes from the Engine alone, changes their layout when an
+upgrade asks for it, and `skein engine stop` ends it. The Engine starts it, and starts it again where it
+ends. What it had not confirmed is sent again, each write kept once. After three starts in a row the Engine
+waits ten seconds before each further one, and its log says why.
 The hook Claude Code calls is `skein` itself, installed by the `.deb` and `.rpm` as `skein-hook` too.
 
 **When the Engine isn't running.** A person's `skein fleet start`, `skein agent start`, `skein agent run`, `skein agent pause` or `skein agent send` hands its round

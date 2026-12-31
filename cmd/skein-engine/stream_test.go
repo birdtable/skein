@@ -12,19 +12,26 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// moved is the next commit on the stream, or fails t after a while.
+// moved is the next commit on the stream, or fails t after a while. The line
+// skein-database keeps of whom it lets write is passed over: it is of the
+// first write, whichever that is.
 func moved(t *testing.T, s <-chan spec.Moved) spec.Moved {
 	t.Helper()
-	select {
-	case m, ok := <-s:
-		if !ok {
-			t.Fatal("the stream ended")
+	late := time.After(30 * time.Second)
+	for {
+		select {
+		case m, ok := <-s:
+			if !ok {
+				t.Fatal("the stream ended")
+			}
+			if m.What == spec.LedgerWriteGranted {
+				continue
+			}
+			return m
+		case <-late:
+			t.Fatal("no commit came on the stream")
 		}
-		return m
-	case <-time.After(30 * time.Second):
-		t.Fatal("no commit came on the stream")
 	}
-	return spec.Moved{}
 }
 
 // The program as it is built streams its commits through the socket: a

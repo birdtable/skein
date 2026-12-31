@@ -41,12 +41,13 @@ func (f *Fleets) streamed() []string {
 
 // heard is what the engine does with one move of skein-database's stream, of
 // any of its databases: the one place that hears them. Where all of a database
-// is to be read again, what was kept of it goes first (replaced), so whoever
-// is told next reads the rows there are. No lock of f's is held.
+// is to be read again, replaced does it all. Otherwise what was kept of it goes
+// first, so whoever is told next reads the rows there are. No lock of f's is
+// held.
 func (f *Fleets) heard(m spec.Moved) {
-	whole := m.Table == ""
-	if whole {
+	if m.Table == "" {
 		f.replaced(m.Project, m.What != spec.MovedReplaced)
+		return
 	}
 	if m.Project == "" {
 		return // the machine's: its readers ask each time
@@ -56,7 +57,7 @@ func (f *Fleets) heard(m spec.Moved) {
 		held.moved(moved)
 	}
 	f.stream.Moved(m.Project, moved)
-	if whole || m.Table == spec.MovedHostTimers {
+	if m.Table == spec.MovedHostTimers {
 		f.timersMoved()
 	}
 }

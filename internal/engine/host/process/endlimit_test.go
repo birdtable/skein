@@ -103,11 +103,6 @@ func TestAnEndingEngineLeavesACloseThatDoesNotReturn(t *testing.T) {
 	}
 }
 
-// unclosing is a fleet database whose Close says it has not returned.
-type unclosing struct{ FleetDatabase }
-
-func (unclosing) Close() error { return spec.ErrNotClosed }
-
 // An Engine told to stop while a let-go's close holds the fleets' databases
 // ends all the same: its stop waits for them before it reaches its own closes.
 //
