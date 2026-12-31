@@ -24,6 +24,18 @@ func newCapture(ctx context.Context, fl *crew) *appcapture.Feed {
 		Bound: func() time.Duration { return fl.Roster.FeedFor() }, Now: fl.Now, Cache: fl.Dirs.Cache})
 }
 
+// feedHeard is heard, with feed begun afresh at a word to read the whole
+// fleet again: its database may be a restored one, which holds less of the
+// transcripts than feed has read.
+func feedHeard(feed *appcapture.Feed, heard func(spec.Moved)) func(spec.Moved) {
+	return func(m spec.Moved) {
+		if m.Table == "" {
+			feed.Afresh()
+		}
+		heard(m)
+	}
+}
+
 // feedRound is one pass of feed over the agents' folders, what it left
 // unread kept in the round's status.
 func feedRound(ctx context.Context, feed *appcapture.Feed, fl *crew) {

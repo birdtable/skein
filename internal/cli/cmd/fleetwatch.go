@@ -49,7 +49,9 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	// one timer for each rule on a clock and each agent, set again by every
 	// round, so by the first from the record (fleetwatch_timers.go)
 	clocks := newClocks(ctx, fl)
-	triggers := []plan.Trigger{ledgerTrigger(ctx, fl, book, onRoom.Load, clocks.heard), clocks.timers.Trigger, clocks.turns.Trigger, plan.Moves(watchPoll(), printed.Load)}
+	// what the agents' transcripts say, put in the fleet's record for the spend an item's budget reads
+	feed := newCapture(ctx, fl)
+	triggers := []plan.Trigger{ledgerTrigger(ctx, fl, book, onRoom.Load, feedHeard(feed, clocks.heard)), clocks.timers.Trigger, clocks.turns.Trigger, plan.Moves(watchPoll(), printed.Load)}
 	if m := machineOf(fl.Tree.Machine).Memory; m != nil && m.Available != "" {
 		if floor, err := roster.ParseSize(m.Available); err == nil {
 			triggers = append(triggers, plan.Freed(10*time.Second, MachineInfo, fl.Dirs.State, floor, onMemory.Load))
@@ -71,8 +73,6 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	var stuck stuckRoster
 	// the held notes each agent was nudged for, and what its rounds could not tell
 	nudged, untold := map[string]int{}, &loop.Untold{}
-	// what the agents' transcripts say, put in the fleet's record for the spend an item's budget reads
-	feed := newCapture(ctx, fl)
 	planted := fl.planted // fl is another each round
 	// the slow work the rounds hand off, the Engine's prune: it runs beside
 	// them, and the watch ends once it has

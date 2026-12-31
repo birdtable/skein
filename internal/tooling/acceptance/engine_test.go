@@ -35,6 +35,7 @@ func installedEngine(t *testing.T, skein func(folder string)) string {
 	t.Helper()
 	folder := isolate.TempDir(t)
 	engine := enginetest.Program.Install(t, folder, "skein-engine")
+	enginetest.Database.Install(t, folder, spec.DatabaseProgram)
 	if skein == nil {
 		skeinProgram.Install(t, folder, "skein")
 	} else {

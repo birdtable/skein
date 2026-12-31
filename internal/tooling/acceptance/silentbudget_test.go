@@ -21,6 +21,7 @@ import (
 	"github.com/birdtable/skein/internal/database/store"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/perf"
@@ -199,6 +200,7 @@ func plantedEngine(t *testing.T) string {
 			t.Fatalf("build the planted %s: exit %d:\n%s", p, code, out)
 		}
 	}
+	enginetest.Database.Install(t, folder, spec.DatabaseProgram)
 	return filepath.Join(folder, programs[0])
 }
 
