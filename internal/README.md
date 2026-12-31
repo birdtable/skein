@@ -213,6 +213,9 @@ same session.
     adapters/filenotice/   the system's notice that a file or a folder's entries moved, through
                  fsnotify, its one importer; skein-engine waits on it for an unsent event and for
                  its own program replaced, and looks on its own once a minute too
+    adapters/databaseclient/   what the Engine asks of skein-database, one method a message
+                 (spec.DatabaseMessage), over a send it is handed; nothing calls it yet
+    database/answer/   the database's side of those messages: it calls the method one names
     adapters/engineclient/   spec.EngineDoor, spec.EngineRows and spec.EngineReads: a client of
                  skein-engine's socket, one request a call (Up, Own, LetGo, Await, the wait
                  after a start, PutOrchestrator, PutAgentState, SeeAgent and AgentStates), each
