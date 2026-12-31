@@ -1,4 +1,4 @@
 kind: Fixed
 body: |-
-  - `skein data restore --machine-db`, where nobody is there to answer, names the line to run with `--machine-db`. It named `--machine`, which the command refuses.
+  - Fixed: `skein data restore --machine-db`, where nobody is there to answer, names the line to run with `--machine-db`. It named `--machine`, which the command refuses.
 time: 2026-12-31T15:30:00Z

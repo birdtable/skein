@@ -25,9 +25,9 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// ErrNoAnswer is a skein-database that did not answer: none runs, or it is
-// starting, ending or hung. Any other error is one asking again won't mend.
-var ErrNoAnswer = errors.New("skein-database gave no answer")
+// ErrNoAnswer is spec.ErrDatabaseDown. Any other error is one asking again
+// won't mend.
+var ErrNoAnswer = spec.ErrDatabaseDown
 
 const (
 	healthWait = 3 * time.Second // answered from memory

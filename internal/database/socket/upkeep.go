@@ -17,7 +17,8 @@ type Upkeep func(ctx context.Context, name string, m spec.DatabaseMessage) spec.
 // Orders hands one order of upkeep for the database its path names to upkeep,
 // which may be nil: the program does none. An order out of an agent's session
 // is refused, and upkeep does not see it: that guards against mistakes, not
-// against a program that leaves the header out.
+// against a program that leaves the header out. LastBackup changes nothing,
+// so an agent's doctor may ask it.
 func Orders(upkeep Upkeep) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var m spec.DatabaseMessage
@@ -29,7 +30,7 @@ func Orders(upkeep Upkeep) http.Handler {
 		switch {
 		case !slices.Contains(spec.DatabaseUpkeep(), m.Name):
 			refused(w, fmt.Sprintf("%q is no upkeep of skein-database's socket", m.Name))
-		case agent != "":
+		case agent != "" && m.Name != "LastBackup":
 			refused(w, fmt.Sprintf("%s is a person's to order, and this ran in %s's session: run it from a terminal outside any agent session", m.Name, agent))
 		case upkeep == nil:
 			refused(w, fmt.Sprintf("%s: this skein-database does no upkeep yet", m.Name))
