@@ -105,7 +105,7 @@ func allFacts(t *testing.T, s *Store) [][]string {
 // events and messages, and the machine's database the machine's live
 // tables and its events, each with the record's columns in its order, made once: a reopen
 // makes nothing again and keeps the rows, and a table's key is enforced.
-// machine_room, engine_runs and job_runs, keyed by machine and not by fleet, and
+// machine_room, account_windows, engine_runs and job_runs, keyed by machine and not by fleet, and
 // sends, which the record marks, are the machine's alone; but for events,
 // neither database holds a table of the other's.
 //
@@ -123,14 +123,14 @@ func TestTheLiveTablesSitInTheFleetsDatabaseOrTheMachines(t *testing.T) {
 		case tb.Name == "events", tb.Name == "decisions", tb.Name == "messages", tb.Name == "sources": // what the Writer writes: the fleet's
 			fleets = append(fleets, tb)
 		case tb.Kind != record.Live:
-		case tb.Name == "machine_room", tb.Name == "sends", tb.Name == "engine_runs", tb.Name == "job_runs", tb.Name == "engine_fleets", tb.Name == "projects", tb.Name == "upkeep_settings":
+		case tb.Name == "machine_room", tb.Name == "sends", tb.Name == "engine_runs", tb.Name == "job_runs", tb.Name == "engine_fleets", tb.Name == "projects", tb.Name == "upkeep_settings", tb.Name == "account_windows":
 			machines = append(machines, tb)
 		default:
 			fleets = append(fleets, tb)
 		}
 	}
-	if len(fleets) != 30 || len(machines) != 7 {
-		t.Fatalf("the record's tables made here are %d of a fleet and %d of the machine, want its 26 live ones with events, decisions, messages and sources, and machine_room, sends, engine_runs, job_runs, engine_fleets, projects and upkeep_settings", len(fleets), len(machines))
+	if len(fleets) != 30 || len(machines) != 8 {
+		t.Fatalf("the record's tables made here are %d of a fleet and %d of the machine, want its 26 live ones with events, decisions, messages and sources, and machine_room, sends, engine_runs, job_runs, engine_fleets, projects, upkeep_settings and account_windows", len(fleets), len(machines))
 	}
 
 	acme, err := OpenFleet(ctx, d, "acme")

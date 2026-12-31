@@ -11,7 +11,9 @@ type reopener interface{ Reopen() }
 // dropped, and only then is it reopened, so nothing read before a restore
 // decides anything after it. Then its timers are read again, and for the
 // machine's the list of fleets, whose upkeep settings are to be written again
-// too. It waits on no database; neither lock is held.
+// too. Once it is reopened the Engine's own stream tells its followers, the
+// fleet's worker among them: they follow no stream but that one, and a restore
+// is no commit of the Engine's. It waits on no database; neither lock is held.
 func (f *Fleets) replaced(project string, again bool) {
 	f.mu.Lock()
 	db, say := any(f.dbs[project]), f.say
@@ -24,6 +26,11 @@ func (f *Fleets) replaced(project string, again bool) {
 	if r, ok := db.(reopener); ok {
 		r.Reopen()
 	}
+	told := spec.Moved{What: spec.MovedReplaced}
+	if again {
+		told.What = "" // what moved is not known, so it is read again and no more is said
+	}
+	f.stream.Moved(project, []spec.Moved{told})
 	if project == "" {
 		f.settleAgain()
 		f.listMoved()

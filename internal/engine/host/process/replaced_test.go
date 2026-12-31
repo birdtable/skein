@@ -2,6 +2,7 @@ package process
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -26,6 +27,23 @@ func (d *behindQueue) Bindings(ctx context.Context, project string) ([]spec.Bind
 	return d.countedDB.Bindings(ctx, project)
 }
 
+// openTold is a stream that keeps what it is told, and whether it was told
+// while db was closed.
+type openTold struct {
+	noStream
+	db    *behindQueue
+	moved []spec.Moved
+	early bool
+}
+
+func (s *openTold) Moved(project string, moved []spec.Moved) {
+	s.early = s.early || s.db.closed
+	for _, m := range moved {
+		m.Project = project
+		s.moved = append(s.moved, m)
+	}
+}
+
 // closedFleet hands out d.
 type closedFleet struct {
 	*opened
@@ -38,11 +56,13 @@ func (c closedFleet) Fleet(context.Context, string) (FleetDatabase, error) { ret
 
 // A fleet's database a restore replaced is reopened only once what was read
 // of the one before is let go, at a "read again" as at the word that says
-// replaced: the next decision reads the restored one, and the fleet's timers
-// are read again.
+// replaced: the next decision reads the restored one, the fleet's timers are
+// read again, and the Engine's followers are told once it is open.
 //
 // What it costs when this fails: an approval spent since the backup, or a
-// session's binding, decides on in memory after the restore that took it back.
+// session's binding, decides on in memory after the restore that took it back;
+// or the fleet's worker never hears of the restore, and the transcripts the
+// restored database lacks are not read into it again.
 func TestAReplacedDatabaseIsReopenedOnceWhatWasReadIsLetGo(t *testing.T) {
 	t.Parallel()
 	for _, again := range []bool{false, true} {
@@ -52,6 +72,8 @@ func TestAReplacedDatabaseIsReopenedOnceWhatWasReadIsLetGo(t *testing.T) {
 		db.closer = closer{o: o, name: "acme"}
 		db.bindings = []spec.Binding{{Project: "acme", Agent: "hub", SessionID: "s-1", At: at}}
 		f := NewFleets(func() time.Time { return at })
+		told := &openTold{db: db}
+		f.stream = told
 		f.Opens(t.Context(), closedFleet{opened: o, db: db})
 		f.mu.Lock()
 		_, err := f.openOne("acme")
@@ -84,6 +106,13 @@ func TestAReplacedDatabaseIsReopenedOnceWhatWasReadIsLetGo(t *testing.T) {
 		f.replaced("acme", again)
 		if got := session(); got != "s-0" || db.early {
 			t.Errorf("again %v: the binding is %q, reopened early %v; want the restored s-0", again, got, db.early)
+		}
+		want := spec.Moved{Project: "acme", What: spec.MovedReplaced}
+		if again {
+			want.What = ""
+		}
+		if !slices.Equal(told.moved, []spec.Moved{want}) || told.early {
+			t.Errorf("again %v: the followers heard %+v, before it was open %v; want %+v", again, told.moved, told.early, want)
 		}
 		if len(f.timed) != 1 {
 			t.Errorf("again %v: the fleet's timers are not read again", again)
