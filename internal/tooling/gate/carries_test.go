@@ -7,6 +7,7 @@ import (
 	"debug/elf"
 	"encoding/binary"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -34,6 +35,9 @@ func elfProgram(t *testing.T, typ elf.ProgType) []byte {
 	return b.Bytes()
 }
 
+// linkTo is an entry of tarBytes that is a link, by where it leads.
+const linkTo = "link to "
+
 // tarBytes is a gzipped tar of files, each name with its bytes.
 func tarBytes(t *testing.T, files map[string][]byte) []byte {
 	t.Helper()
@@ -41,7 +45,11 @@ func tarBytes(t *testing.T, files map[string][]byte) []byte {
 	z := gzip.NewWriter(&b)
 	w := tar.NewWriter(z)
 	for name, body := range files {
-		if err := w.WriteHeader(&tar.Header{Name: name, Mode: 0o755, Size: int64(len(body))}); err != nil {
+		h := &tar.Header{Name: name, Mode: 0o755, Size: int64(len(body))}
+		if to, ok := strings.CutPrefix(string(body), linkTo); ok {
+			h.Typeflag, h.Linkname, h.Size, body = tar.TypeSymlink, to, 0, nil
+		}
+		if err := w.WriteHeader(h); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := w.Write(body); err != nil {
@@ -136,11 +144,35 @@ func rpm(paths ...string) []byte {
 	return append(append(lead, sig...), rpmHeaderBytes(paths)...)
 }
 
+// macArchive is what a Mac's archive holds: Skein.app, with packaging's own
+// list, icon and links and a stand-in for each program.
+func macArchive(t *testing.T) map[string][]byte {
+	t.Helper()
+	from := filepath.Join("..", "..", "..", "packaging", "darwin")
+	files := map[string][]byte{"README.md": nil}
+	for _, rel := range []string{"skein-app/Skein.app/Contents/Info.plist", "skein-app/Skein.app/Contents/Resources/Skein.icns"} {
+		b, err := os.ReadFile(filepath.Join(from, filepath.FromSlash(rel)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[rel] = b
+	}
+	for name, program := range map[string]string{"skein": "Skein", "skein-engine": "Skein Engine", "skein-database": "Skein Database"} {
+		at := "skein-app/Skein.app/Contents/MacOS/" + program
+		if to, err := os.Readlink(filepath.Join(from, "links", name)); err != nil || filepath.ToSlash(to) != at {
+			t.Errorf("packaging's link %s leads to %q, want %q: %v", name, to, at, err)
+		}
+		files[at], files[name] = []byte("mach-o"), []byte(linkTo+at)
+	}
+	return files
+}
+
 // A release carries skein-engine, which GoReleaser builds, and skein-database,
 // built on each system's runner and joined in, and gate carries holds it: four
 // archives each with skein and both at the top, each Linux one statically
 // linked, and a .deb and an .rpm for each Linux arch putting both in /usr/bin.
-// The plants, for each of the two: an archive without it, a Linux one that
+// A Mac's holds the three in Skein.app, with its name, icon and identifier,
+// and a link to each at its top. The plants, for each of the two: an archive without it, a Linux one that
 // names an interpreter, a .deb and an .rpm without it; and an archive without
 // skein, and a package missing.
 //
@@ -155,10 +187,10 @@ func TestEveryArchiveAndPackageCarriesBothProgramsAndLinuxsAreStatic(t *testing.
 	}
 	hook, engine := "/usr/bin/skein-hook", "/usr/bin/skein-engine"
 	database := path.Join(path.Dir(engine), "skein-database")
-	mach := []byte("mach-o")
+	mac := macArchive(t)
 	whole := map[string][]byte{
-		"skein_1.0.0_darwin_amd64.tar.gz": tarBytes(t, map[string][]byte{"skein": nil, "skein-engine": mach, "skein-database": mach, "README.md": nil}),
-		"skein_1.0.0_darwin_arm64.tar.gz": tarBytes(t, map[string][]byte{"skein": nil, "skein-engine": mach, "skein-database": mach}),
+		"skein_1.0.0_darwin_amd64.tar.gz": tarBytes(t, mac),
+		"skein_1.0.0_darwin_arm64.tar.gz": tarBytes(t, mac),
 		"skein_1.0.0_linux_amd64.tar.gz":  tarBytes(t, map[string][]byte{"skein": nil, "skein-engine": static, "skein-database": static}),
 		"skein_1.0.0_linux_arm64.tar.gz":  tarBytes(t, map[string][]byte{"./skein": nil, "./skein-engine": static, "./skein-database": static}),
 		"skein_1.0.0_linux_amd64.deb":     deb(t, hook, engine, database),
@@ -197,17 +229,34 @@ func TestEveryArchiveAndPackageCarriesBothProgramsAndLinuxsAreStatic(t *testing.
 		want   string
 	}
 	plants := []plant{
-		{"an archive without skein", map[string][]byte{"skein_1.0.0_darwin_arm64.tar.gz": tarBytes(t, map[string][]byte{"skein-engine": mach, "skein-database": mach})}, "darwin_arm64.tar.gz does not carry skein at its top"},
+		{"an archive without skein", map[string][]byte{"skein_1.0.0_linux_arm64.tar.gz": tarBytes(t, map[string][]byte{"skein-engine": static, "skein-database": static})}, "linux_arm64.tar.gz does not carry skein at its top"},
 		{"an .rpm missing", map[string][]byte{"skein_1.0.0_linux_arm64.rpm": nil}, "holds 3 .deb and .rpm, want 4"},
 	}
 	for _, two := range [][2]string{{engine, database}, {database, engine}} {
 		gone, kept := path.Base(two[0]), path.Base(two[1])
 		plants = append(plants,
-			plant{"an archive without " + gone, map[string][]byte{"skein_1.0.0_darwin_arm64.tar.gz": tarBytes(t, map[string][]byte{"skein": nil, kept: mach})}, "arm64.tar.gz does not carry " + gone + " at its top"},
+			plant{"an archive without " + gone, map[string][]byte{"skein_1.0.0_linux_arm64.tar.gz": tarBytes(t, map[string][]byte{"skein": nil, kept: static})}, "arm64.tar.gz does not carry " + gone + " at its top"},
 			plant{"a Linux " + gone + " with an interpreter", map[string][]byte{"skein_1.0.0_linux_amd64.tar.gz": tarBytes(t, map[string][]byte{"skein": nil, gone: dynamic, kept: static})}, "amd64.tar.gz's " + gone + " is not statically linked: it names an interpreter"},
 			plant{"a .deb without " + gone, map[string][]byte{"skein_1.0.0_linux_arm64.deb": deb(t, hook, two[1])}, "arm64.deb puts no " + two[0]},
 			plant{"an .rpm without " + gone, map[string][]byte{"skein_1.0.0_linux_amd64.rpm": rpm(hook, two[1])}, "amd64.rpm puts no " + two[0]})
 	}
+	// each part of Skein.app and each link beside it, taken out of a Mac's archive or changed in it
+	without := func(name string, instead []byte) map[string][]byte {
+		files := maps.Clone(mac)
+		if delete(files, name); instead != nil {
+			files[name] = instead
+		}
+		return map[string][]byte{"skein_1.0.0_darwin_arm64.tar.gz": tarBytes(t, files)}
+	}
+	list := mac["skein-app/Skein.app/Contents/Info.plist"]
+	plants = append(plants,
+		plant{"no Engine in the app", without("skein-app/Skein.app/Contents/MacOS/Skein Engine", nil), "does not carry skein-app/Skein.app/Contents/MacOS/Skein Engine"},
+		plant{"no link for an old login item", without("skein-engine", nil), "does not carry skein-engine at its top as a link"},
+		plant{"a link that leads elsewhere", without("skein", []byte(linkTo+"Skein")), `it leads to "Skein"`},
+		plant{"no icon", without("skein-app/Skein.app/Contents/Resources/Skein.icns", nil), "does not carry an icon"},
+		plant{"no list", without("skein-app/Skein.app/Contents/Info.plist", nil), "Info.plist can't be read"},
+		plant{"another identifier", without("skein-app/Skein.app/Contents/Info.plist", bytes.Replace(list, []byte("dev.skein"), []byte("dev.other"), 1)), `CFBundleIdentifier is "dev.other"`},
+		plant{"another name", without("skein-app/Skein.app/Contents/Info.plist", bytes.Replace(list, []byte("<key>CFBundleName</key><string>Skein"), []byte("<key>CFBundleName</key><string>skein"), 1)), `CFBundleName is "skein"`})
 	for _, plant := range plants {
 		if code, said := run(plant.name, plant.change); code != 1 || !strings.Contains(said, plant.want) || strings.Count(said, "\n") != 1 {
 			t.Errorf("%s: exit %d, want 1 naming %q and nothing else:\n%s", plant.name, code, plant.want, said)

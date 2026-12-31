@@ -33,7 +33,7 @@ func TestEachProgramFindsTheOthersInItsFolder(t *testing.T) {
 	t.Parallel()
 	root := isolate.TempDir(t)
 	plain := filled(t, filepath.Join(root, "bin"), "skein", "skein-engine", "skein-database")
-	app := filled(t, filepath.Join(root, "Skein.app", "Contents", "MacOS"), "Skein", "Skein Engine", "Skein Database")
+	app := filled(t, filepath.Join(root, "skein-app", "Skein.app", "Contents", "MacOS"), "Skein", "Skein Engine", "Skein Database")
 	for _, from := range All() {
 		for _, to := range All() {
 			at := func(dir, name string) string { return filepath.Join(dir, proc.LocalFileName(name)) }
@@ -55,20 +55,20 @@ func TestEachProgramFindsTheOthersInItsFolder(t *testing.T) {
 func TestALinkToAProgramLeadsToItsApp(t *testing.T) {
 	t.Parallel()
 	root := isolate.TempDir(t)
-	app := filled(t, filepath.Join(root, "Skein.app", "Contents", "MacOS"), "Skein", "Skein Engine", "Skein Database")
+	app := filled(t, filepath.Join(root, "skein-app", "Skein.app", "Contents", "MacOS"), "Skein", "Skein Engine", "Skein Database")
 	link := filepath.Join(root, "skein-engine")
-	if err := os.Symlink(filepath.Join("Skein.app", "Contents", "MacOS", proc.LocalFileName("Skein Engine")), link); err != nil {
+	if err := os.Symlink(filepath.Join("skein-app", "Skein.app", "Contents", "MacOS", proc.LocalFileName("Skein Engine")), link); err != nil {
 		t.Fatal(err)
 	}
 	skein := filepath.Join(app, proc.LocalFileName("Skein"))
-	if got := Typed(skein); got != skein {
+	if got := Typed(skein, Skein); got != skein {
 		t.Errorf("with no link to skein beside the app it is typed as %s", got)
 	}
 	typed := filepath.Join(root, proc.LocalFileName("skein"))
 	if err := os.Symlink(skein, typed); err != nil {
 		t.Fatal(err)
 	}
-	if got := Typed(skein); got != typed {
+	if got := Typed(skein, Skein); got != typed {
 		t.Errorf("skein is typed as %s, want the link %s", got, typed)
 	}
 	for _, p := range []string{typed, skein} {
@@ -102,6 +102,24 @@ func TestAProgramIsKnownByEitherName(t *testing.T) {
 	} {
 		if got := Named(c.path, c.program); got != c.want {
 			t.Errorf("%s is %s: %t, want %t", c.path, c.program, got, c.want)
+		}
+	}
+}
+
+// The folder a release was unpacked in is read off a program's path, in an
+// app or out of one, whether the program is there or gone.
+//
+// What it costs when this fails: a login item left by another release in the
+// same folder is taken for some other skein's, and goes on starting it.
+func TestTheFolderAReleaseIsIn(t *testing.T) {
+	t.Parallel()
+	bin := filepath.Join("box", "bin")
+	for _, path := range []string{
+		filepath.Join(bin, "skein-engine"),
+		filepath.Join(bin, "skein-app", "Skein.app", "Contents", "MacOS", "Skein Engine"),
+	} {
+		if got := Folder(path); got != bin {
+			t.Errorf("%s is in %s, want %s", path, got, bin)
 		}
 	}
 }

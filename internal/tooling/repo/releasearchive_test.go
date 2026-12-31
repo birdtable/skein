@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/programs"
 )
 
 // releaseBuild is one entry of .goreleaser.yaml's builds, the fields this test reads.
@@ -68,7 +70,21 @@ func archiveContentsFaults(cfg string) []string {
 	if !slices.Contains(files, ".tools/engine/{{ .Os }}_{{ .Arch }}/skein-database*") {
 		out = append(out, ".goreleaser.yaml's archive does not carry skein-database, from .tools/engine/<os>_<arch>, where task release-engine builds it")
 	}
+	for _, want := range macFiles {
+		if !slices.Contains(files, want) {
+			out = append(out, ".goreleaser.yaml's archive for a Mac does not carry "+want)
+		}
+	}
 	return out
+}
+
+// macFiles is what .goreleaser.yaml has a Mac's archive alone take: the
+// rest of Skein.app and the links beside it.
+var macFiles = []string{
+	".tools/engine/{{ .Os }}_{{ .Arch }}/Skein Database*",
+	"packaging/{{ .Os }}/skein-app/Skein.app/Contents/*.plist",
+	"packaging/{{ .Os }}/skein-app/Skein.app/Contents/Resources/*",
+	"packaging/{{ .Os }}/links/*",
 }
 
 // buildFaults is what cfg's build of ./cmd/<program> would leave out of an archive: the program
@@ -82,8 +98,9 @@ func buildFaults(cfg, program string) []string {
 	}
 	b := builds[i]
 	var out []string
-	if b.binary != program {
-		out = append(out, ".goreleaser.yaml names ./cmd/"+program+"'s binary "+b.binary+", not "+program)
+	want := `'{{ if eq .Os "darwin" }}skein-app/Skein.app/Contents/MacOS/` + programs.Part(program).Shown() + "{{ else }}" + program + "{{ end }}'"
+	if b.binary != want {
+		out = append(out, ".goreleaser.yaml names ./cmd/"+program+"'s binary "+b.binary+", not "+want)
 	}
 	_, entry, _ := strings.Cut(cfg, "\n  - main: ./cmd/"+program+"\n")
 	entry, _, _ = strings.Cut(entry, "\n  - ")
@@ -125,6 +142,12 @@ func TestArchiveContents(t *testing.T) {
 		}
 		if f := archiveContentsFaults(noBuild); len(f) != 1 || !strings.Contains(f[0], "builds no ./cmd/"+program+",") {
 			t.Errorf("a release with no %s build: %v", program, f)
+		}
+	}
+	for _, file := range macFiles {
+		without := regexp.MustCompile(`(?m)^[ \t]+- \{src: '`+regexp.QuoteMeta(file)+`'[^\n]*\n`).ReplaceAllString(cfg, "")
+		if f := archiveContentsFaults(without); len(f) != 1 || !strings.Contains(f[0], "does not carry "+file) {
+			t.Errorf("a Mac's archive without %s: %v", file, f)
 		}
 	}
 	before, after, _ := strings.CutLast(cfg, "CGO_ENABLED=0")

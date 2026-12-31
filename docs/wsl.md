@@ -15,7 +15,7 @@ Open the distro's shell, not PowerShell, and follow the README's
 `darwin_arm64`, or `linux_arm64` on an Arm machine. The archive holds three programs, `skein`,
 the Engine `skein-engine` and, from v0.8.0 on, `skein-database`, which keeps the
 databases. The hook is `skein` itself under another name, which the `.deb` and `.rpm` install as
-`skein-hook`. Put `skein` and each `skein-*` program in `~/.local/bin` and check it:
+`skein-hook`. The README's `tar` line puts them in `~/.local/bin`; check it:
 
 ```bash
 skein version

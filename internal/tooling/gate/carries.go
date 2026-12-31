@@ -26,7 +26,8 @@ func joined() []string {
 }
 
 // carries holds what GoReleaser made in dist to carrying the joined programs:
-// each of the four archives holds skein and each of them at its top, each .deb
+// each of the four archives holds skein and each of them at its top, a Mac's as
+// links into the Skein.app it holds whole (macapp.go), each .deb
 // and .rpm puts each in /usr/bin, and each one in a Linux archive is statically
 // linked, so the packages depend on no glibc or libstdc++. It reads every file
 // itself and starts nothing.
@@ -64,13 +65,17 @@ func carries(dist string, o, e *lines) int {
 	return 0
 }
 
-// archiveFaults is what the archive at path a lacks: skein or a joined program
-// at its top, or, in a Linux one, a joined program that is static.
+// archiveFaults is what the archive at path a lacks: in a Linux one, skein or a
+// joined program at its top, or one that is static; any other is a Mac's.
 func archiveFaults(a string) []string {
-	names, programs, err := tarGz(a, joined()...)
+	if !strings.Contains(filepath.Base(a), "_linux_") {
+		return macFaults(a)
+	}
+	held, err := tarGz(a, joined()...)
 	if err != nil {
 		return []string{fmt.Sprintf("%s: %v", a, err)}
 	}
+	names, programs := held.names, held.kept
 	var faults []string
 	if !slices.Contains(names, "skein") {
 		faults = append(faults, a+" does not carry skein at its top")
@@ -78,9 +83,6 @@ func archiveFaults(a string) []string {
 	for _, p := range joined() {
 		if !slices.Contains(names, p) {
 			faults = append(faults, a+" does not carry "+p+" at its top")
-			continue
-		}
-		if !strings.Contains(filepath.Base(a), "_linux_") {
 			continue
 		}
 		if why := notStatic(programs[p]); why != "" {
@@ -105,39 +107,51 @@ func packageFaults(p string, files []string, err error) []string {
 	return faults
 }
 
-// tarGz is the name of each entry of the .tar.gz at path, without a leading
-// ./, and the bytes of each one keep names.
-func tarGz(path string, keep ...string) ([]string, map[string][]byte, error) {
+// packed is what a .tar.gz holds: the name of each entry, without a leading
+// ./, the bytes of each one asked for, where each link leads, and the names of
+// the files a person may run.
+type packed struct {
+	names []string
+	kept  map[string][]byte
+	links map[string]string
+	runs  map[string]bool
+}
+
+// tarGz reads the .tar.gz at path, keeping the bytes of each entry keep names.
+func tarGz(path string, keep ...string) (packed, error) {
 	f, err := os.Open(path) //nolint:gosec // an archive the release built, named by the caller
 	if err != nil {
-		return nil, nil, err
+		return packed{}, err
 	}
 	defer f.Close() //nolint:errcheck // read only
 	return tarOf(f, keep...)
 }
 
 // tarOf reads the gzipped tar in r, as tarGz does.
-func tarOf(r io.Reader, keep ...string) ([]string, map[string][]byte, error) {
+func tarOf(r io.Reader, keep ...string) (packed, error) {
 	z, err := gzip.NewReader(r)
 	if err != nil {
-		return nil, nil, err
+		return packed{}, err
 	}
-	var names []string
-	kept := map[string][]byte{}
+	p := packed{kept: map[string][]byte{}, links: map[string]string{}, runs: map[string]bool{}}
 	t := tar.NewReader(z)
 	for {
 		h, err := t.Next()
 		if errors.Is(err, io.EOF) {
-			return names, kept, nil
+			return p, nil
 		}
 		if err != nil {
-			return nil, nil, err
+			return packed{}, err
 		}
 		name := strings.TrimPrefix(h.Name, "./")
-		names = append(names, name)
+		p.names = append(p.names, name)
+		p.runs[name] = h.Typeflag == tar.TypeReg && h.Mode&0o111 == 0o111
+		if h.Typeflag == tar.TypeSymlink {
+			p.links[name] = h.Linkname
+		}
 		if slices.Contains(keep, name) {
-			if kept[name], err = io.ReadAll(io.LimitReader(t, 512<<20)); err != nil {
-				return nil, nil, err
+			if p.kept[name], err = io.ReadAll(io.LimitReader(t, 512<<20)); err != nil {
+				return packed{}, err
 			}
 		}
 	}
@@ -180,9 +194,9 @@ func debFiles(path string) ([]string, error) {
 		}
 		body := rest[60 : 60+size]
 		if name == "data.tar.gz" {
-			names, _, err := tarOf(bytes.NewReader(body))
+			held, err := tarOf(bytes.NewReader(body))
 			var out []string
-			for _, n := range names {
+			for _, n := range held.names {
 				out = append(out, "/"+n)
 			}
 			return out, err

@@ -41,17 +41,21 @@ lists who runs, those that wait for you first.
 
 Download the archive for your system from the
 [releases page](https://github.com/birdtable/skein/releases): `darwin_arm64`, `darwin_amd64`,
-`linux_amd64` or `linux_arm64`. It holds `skein`, `skein-engine` and, in a release
-after v0.7.0, `skein-database`, which must sit in the same folder on your `PATH`.
+`linux_amd64` or `linux_arm64`. It holds `skein`, `skein-engine` and, from v0.8.0 on,
+`skein-database`, which must sit in the same folder on your `PATH`. On a Mac they lie in
+`skein-app/Skein.app`, so the system shows them as Skein, Skein Engine and Skein Database, and
+`skein`, `skein-engine` and `skein-database` are links into it: keep `skein-app` beside the links.
 
 ```bash
 curl -fLO https://github.com/birdtable/skein/releases/download/v0.6.6/skein_0.6.6_darwin_arm64.tar.gz
 curl -fLO https://github.com/birdtable/skein/releases/download/v0.6.6/checksums.txt
 shasum -a 256 -c --ignore-missing checksums.txt   # sha256sum on Linux
-tar -xzf skein_0.6.6_darwin_arm64.tar.gz
-mv ./skein ./skein-* ~/.local/bin/
+mkdir -p ~/.local/bin
+tar -xzf skein_0.6.6_darwin_arm64.tar.gz -C ~/.local/bin --exclude '*.md' --exclude 'LICENSE' --exclude '*NOTICE*'
 skein version
 ```
+
+The same `tar` line updates skein in place; then run `skein engine restart`.
 
 Upgrading from 0.5 or older? Read "Before you update" in [v0.6.0's notes](CHANGELOG.md#v060-23-december-2026) before the first start.
 
@@ -87,7 +91,7 @@ skein engine stop      # ends skein-engine, then skein-database
 `engine stop` is refused while an agent runs, and names them: stop them first, or add
 `--with-agents`, which stands each one down. Then remove the programs: `sudo apt remove skein`
 or `sudo dnf remove skein` for a package, and for an archive or a build, delete `skein`,
-`skein-engine` and `skein-database` from where you put them. Removing a package does not stop
+`skein-engine`, `skein-database` and, on a Mac, `skein-app` from where you put them. Removing a package does not stop
 a program that runs, so stop first. Your history stays in `~/.local/state/skein` and your
 settings in `~/.config/skein`; delete them too if you want none of it.
 
