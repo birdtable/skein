@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -118,5 +119,60 @@ func TestARestoreOverADamagedDatabaseSaysTheStopsAreUnread(t *testing.T) {
 				t.Errorf("the ledger does not say the stops are unread:\n%s", lines)
 			}
 		})
+	}
+}
+
+// An approval the backup holds is not in the restored database: it may be
+// spent since, and only the giver knows. The other copies stay, and the
+// history says what was taken out after its gap.
+//
+// What it costs when this fails: a restore hands a spent approval back, to be
+// spent a second time.
+func TestARestoreHandsNoApprovalBack(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	b := Databases{Dirs: paths.Dirs{State: filepath.Join(dir, "state")}, Host: "box"}
+	db, err := store.OpenFleetWriter(t.Context(), b.Dirs, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Unix(30, 0).UTC()
+	limits := []spec.GivenLimit{{Name: "cap", Amount: 3, At: at}}
+	if err := db.PutGiven(t.Context(), "acme", "box", spec.Given{
+		Limits: limits, Approvals: []spec.GivenApproval{{Decision: "d-1", Outcome: "approve", BoundTo: "abc123", At: at}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	backup, err := store.BackupInto(t.Context(), db, filepath.Join(dir, "backups"), "fleet-acme", time.Unix(60, 0), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	spent := spec.Given{Approvals: []spec.GivenApproval{}}
+	if err := errors.Join(db.PutGiven(t.Context(), "acme", "box", spent), db.Close()); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := b.Restore(t.Context(), "acme", backup); err != nil {
+		t.Fatal(err)
+	}
+	again, err := store.OpenFleetWriter(t.Context(), b.Dirs, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = again.Close() })
+	got, err := again.LastGiven(t.Context(), "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Approvals) != 0 || !slices.Equal(got.Limits, limits) {
+		t.Errorf("the restored database was given %+v, want the limits alone", got)
+	}
+	var lines bytes.Buffer
+	if err := again.LedgerAfter(t.Context(), b.Host, 0, &lines); err != nil {
+		t.Fatal(err)
+	}
+	gap, cleared := strings.Index(lines.String(), `"gap"`), strings.Index(lines.String(), "approvals 0")
+	if gap < 0 || cleared < gap {
+		t.Errorf("the ledger does not say the approvals went after its gap:\n%s", lines.String())
 	}
 }
