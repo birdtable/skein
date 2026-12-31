@@ -296,10 +296,10 @@ func TestADryRunAsksNothingAndEndsDone(t *testing.T) {
 	was := cmd.EngineBackups
 	t.Cleanup(func() { cmd.EngineBackups = was })
 	cmd.EngineBackups = func(string) spec.EngineBackups { return heldNothing{} }
-	restores, ledgers := cmd.EngineRestores, cmd.EngineLedger
-	t.Cleanup(func() { cmd.EngineRestores, cmd.EngineLedger = restores, ledgers })
+	restores, ledgers := cmd.EngineRestores, cmd.RestoreLedger
+	t.Cleanup(func() { cmd.EngineRestores, cmd.RestoreLedger = restores, ledgers })
 	cmd.EngineRestores = func(string) spec.EngineRestores { return noRestore{} }
-	cmd.EngineLedger = func(string) spec.EngineLedger { return noRestore{} }
+	cmd.RestoreLedger = func(string) spec.EngineLedger { return noRestore{} }
 	launches, rows := cmd.EngineLaunches, &launchfake.Launches{} // send and park read the launched session from the fleet's database
 	t.Cleanup(func() { cmd.EngineLaunches = launches })
 	cmd.EngineLaunches = func(string) spec.LaunchRows { return rows }
@@ -426,13 +426,13 @@ func TestApplyIsRefused(t *testing.T) { //nolint:paralleltest // serial: it sets
 // ends on needs_yes at every run.
 func TestYesReachesTheCommandsThatAskForAWord(t *testing.T) {
 	t.Setenv("SKEIN_AGENT", "")
-	was, backups, restores, ledger := stopEngine, cmd.EngineBackups, cmd.EngineRestores, cmd.EngineLedger
+	was, backups, restores, ledger := stopEngine, cmd.EngineBackups, cmd.EngineRestores, cmd.RestoreLedger
 	t.Cleanup(func() {
-		stopEngine, cmd.EngineBackups, cmd.EngineRestores, cmd.EngineLedger = was, backups, restores, ledger
+		stopEngine, cmd.EngineBackups, cmd.EngineRestores, cmd.RestoreLedger = was, backups, restores, ledger
 	})
 	cmd.EngineBackups = func(string) spec.EngineBackups { return heldNothing{} }
 	cmd.EngineRestores = func(string) spec.EngineRestores { return noRestore{} }
-	cmd.EngineLedger = func(string) spec.EngineLedger { return noRestore{} }
+	cmd.RestoreLedger = func(string) spec.EngineLedger { return noRestore{} }
 	var got cmd.EngineStopOptions
 	stopEngine = func(_ context.Context, _ paths.Dirs, o cmd.EngineStopOptions) int { got = o; return 0 }
 	for flag, want := range map[string]bool{"--yes": true, "-y": true, "--no-input": false} {
@@ -440,7 +440,7 @@ func TestYesReachesTheCommandsThatAskForAWord(t *testing.T) {
 			t.Errorf("engine stop --with-agents %s: exit %d, told %+v, want yes %t\n%s", flag, code, got, want, errOut)
 		}
 		if !want {
-			continue // data restore would go on to wake an Engine
+			continue // data restore would go on to start skein-database
 		}
 		if _, errOut, code := runStreams(t, []string{"data", "restore", "--machine-db", "--from", isolate.TempDir(t), "--json", flag}); code != 2 || !strings.Contains(errOut, "drop --yes") {
 			t.Errorf("data restore --json %s: exit %d, want its --yes refused beside the plan's form\n%s", flag, code, errOut)

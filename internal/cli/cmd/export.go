@@ -1,9 +1,9 @@
 package cmd
 
-// export: an owned fleet's database written to Parquet by skein-engine,
-// which alone has it open, into a new folder beside the database, and
-// checked before it answers. --dry-run names the fleet
-// and the new folder.
+// export: a fleet's database written to Parquet by skein-database, which
+// alone has it open, into a new folder beside the database, and checked
+// before it answers. --dry-run names the fleet and the new folder. Only a
+// person has one made.
 
 import (
 	"context"
@@ -18,8 +18,8 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// EngineExports is the export of an owned fleet's database by the engine
-// whose state folder is state, as cmd/skein wires it; nil asks no engine.
+// EngineExports is the export of a fleet's database of state, a state folder,
+// as cmd/skein wires it; nil asks nothing.
 var EngineExports func(state string) spec.EngineExports //nolint:gochecknoglobals // the binary's wiring, as EngineDoor
 
 // exportStamp is the layout of an export's name: the
@@ -45,10 +45,15 @@ type exportPlan struct {
 }
 
 // Export plans an export of a fleet's database, and without --dry-run has
-// skein-engine write it, check it and say what it holds.
+// skein-database write it, check it and say what it holds.
 func Export(ctx context.Context, d paths.Dirs, o ExportOptions) int {
 	if o.JSON && !con.DryRun() {
 		return jsonActs("add --dry-run")
+	}
+	if !con.DryRun() {
+		if code := refuseFlagForAgent(ctx, "an export"); code != 0 {
+			return code
+		}
 	}
 	if o.Fleet == "" {
 		f, code := load(d, o.File) //nolint:contextcheck // the registry bounds its own wait on the Engine
@@ -68,7 +73,7 @@ func Export(ctx context.Context, d paths.Dirs, o ExportOptions) int {
 		return printJSON(exportPlan{Fleet: o.Fleet, Folder: name})
 	}
 	con.Change("export %s's database to Parquet, one file a table, as %s", o.Fleet, ui.Name(name))
-	con.Info("%s", con.Note("skein-engine writes it "+where+" and checks it before it answers; a fleet it does not own is not exported"))
+	con.Info("%s", con.Note(spec.DatabaseProgram+" writes it "+where+" and checks it before it answers"))
 	if con.DryRun() {
 		return dryRan("nothing written")
 	}
@@ -90,18 +95,18 @@ func exportFolder(o ExportOptions) (name, where string, code int) {
 	return filepath.Join(to, o.Fleet+"-"+name), "there", 0
 }
 
-// exported has the Engine export fleet's database as name, and says what the
+// exported has skein-database export fleet's database as name, and says what the
 // export holds.
 func exported(ctx context.Context, d paths.Dirs, fleet, name string) int {
 	if EngineExports == nil || d.State == "" {
-		return ending.As(ending.Failed, ui.Die("no skein-engine is reached from here, so nothing is exported"))
+		return ending.As(ending.Failed, ui.Die("%v, so nothing is exported", errNoDatabaseHere))
 	}
-	if code := wakeForPast(ctx, d, "to read the records", false); code != 0 {
+	if code := wakeDatabase(ctx, d, "to read the records", false); code != 0 {
 		return code
 	}
 	made, err := EngineExports(d.State).Export(ctx, fleet, name)
-	if errors.Is(err, spec.ErrEngineDown) {
-		return because(engineCause(err), ending.As(ending.Failed, ui.Die("skein-engine does not answer, and the database is open to it alone, so nothing is exported: %v", err)))
+	if errors.Is(err, spec.ErrDatabaseDown) {
+		return because(engineCause(err), ending.As(ending.Failed, ui.Die("%s does not answer, so nothing is exported: %v", spec.DatabaseProgram, err)))
 	}
 	if err != nil {
 		return because(engineCause(err), ending.As(ending.Failed, ui.Die("the export was not made: %v", err)))

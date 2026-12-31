@@ -1,7 +1,7 @@
 package cmd
 
-// A read of the past (job history, usage, report, export) has no source but
-// the Engine's databases, which only the Engine opens. A person's starts a
+// A read of the past (job history, usage, report) has no source but what the
+// Engine answers. A person's starts a
 // stopped Engine as one step and says so in one line on stderr, before the
 // answer; an agent's starts nothing and says the past is unread. A read of
 // the present never starts it, and says nothing of it while nothing needs it.

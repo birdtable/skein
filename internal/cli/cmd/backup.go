@@ -1,8 +1,9 @@
 package cmd
 
-// backup: the machine's database and each owned fleet's, written by
-// skein-engine, which alone has them open, into a folder. --dry-run
-// names each database and where it goes (R1).
+// backup: the machine's database and each fleet's on this machine, written by
+// skein-database, which alone has them open, into a folder. --dry-run names
+// each database and where it goes, from the files alone (R1). Only a person
+// has one made.
 
 import (
 	"context"
@@ -16,8 +17,8 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// EngineBackups is the backup of the databases of the engine whose state
-// folder is state, as cmd/skein wires it; nil asks no engine.
+// EngineBackups is the backup of the databases of state, a state folder, as
+// cmd/skein wires it; nil asks nothing.
 var EngineBackups func(state string) spec.EngineBackups //nolint:gochecknoglobals // the binary's wiring, as EngineDoor
 
 // BackupOptions are backup's arguments: To is the folder, "" for
@@ -36,29 +37,28 @@ type backupPlan struct {
 	Databases []string `json:"databases"`
 }
 
-// Backup has skein-engine back up every database it holds, and under
+// Backup has skein-database back up every database on this machine, and under
 // --dry-run plans it.
 func Backup(ctx context.Context, d paths.Dirs, o BackupOptions) int {
 	if o.JSON && !con.DryRun() {
 		return jsonActs("add --dry-run")
+	}
+	if !con.DryRun() {
+		if code := refuseFlagForAgent(ctx, "a backup"); code != 0 {
+			return code
+		}
 	}
 	folder, keep, code := backupTo(d, "--to", o)
 	if code != 0 {
 		return code
 	}
 	if EngineBackups == nil || d.State == "" {
-		return ending.As(ending.Failed, ui.Die("no skein-engine is reached from here, so nothing is backed up"))
+		return ending.As(ending.Failed, ui.Die("%v, so nothing is backed up", errNoDatabaseHere))
 	}
-	engine := EngineBackups(d.State)
-	if !o.JSON {
-		engine = woke(ctx, d, "", "nothing is backed up", engine)
-	}
-	held, err := engine.Held(ctx)
-	if errors.Is(err, spec.ErrEngineDown) {
-		return because(engineCause(err), ending.As(ending.Failed, ui.Die("skein-engine does not answer, and its databases are open to it alone, so nothing is backed up: %v", err)))
-	}
+	databases := EngineBackups(d.State)
+	held, err := databases.Held(ctx)
 	if err != nil {
-		return because(engineCause(err), ending.As(ending.Failed, ui.Die("what skein-engine holds could not be read: %v", err)))
+		return ending.As(ending.Failed, ui.Die("which databases are on this machine could not be read, so nothing is backed up: %v", err))
 	}
 	if o.JSON {
 		return printJSON(backupPlan{To: folder, Keep: keep, Databases: databasesOf(held)})
@@ -67,11 +67,17 @@ func Backup(ctx context.Context, d paths.Dirs, o BackupOptions) int {
 	for _, f := range held.Fleets {
 		con.Change("copy %s's database into %s", f.Name, ui.Name(folder))
 	}
-	con.Info("%s", con.Note("the newest "+strconv.Itoa(keep)+" of each database are kept there; a fleet the Engine does not own is not backed up"))
+	con.Info("%s", con.Note("the newest "+strconv.Itoa(keep)+" of each database are kept there"))
 	if con.DryRun() {
 		return dryRan("nothing written")
 	}
-	made, err := engine.Backup(ctx, folder, keep)
+	if code := wakeDatabase(ctx, d, "to back the databases up", false); code != 0 {
+		return code
+	}
+	made, err := databases.Backup(ctx, folder, keep)
+	if errors.Is(err, spec.ErrDatabaseDown) {
+		return because(engineCause(err), ending.As(ending.Failed, ui.Die("%s does not answer, so nothing is backed up: %v", spec.DatabaseProgram, err)))
+	}
 	if err != nil {
 		return because(engineCause(err), ending.As(ending.Failed, ui.Die("the backup was not made: %v", err)))
 	}

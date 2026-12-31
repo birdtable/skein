@@ -39,7 +39,7 @@ func TestTheCommandsNeedNoEngine(t *testing.T) {
 	if err := made.Close(); err != nil {
 		t.Fatal(err)
 	}
-	all := databaseclient.Databases{Dirs: h.dirs, Program: databaseclient.At(h.dirs.State)}
+	all := databaseclient.Databases{Dirs: h.dirs}
 	folder := filepath.Join(filepath.Dir(h.dirs.State), "backups")
 	if held, err := all.Held(t.Context()); err != nil || len(held.Fleets) != 1 || held.Fleets[0].Name != "acme" {
 		t.Errorf("with no program running, the fleets are %+v, %v, want acme", held.Fleets, err)
@@ -48,7 +48,7 @@ func TestTheCommandsNeedNoEngine(t *testing.T) {
 		t.Errorf("with no program running, the newest backups are %+v, %v, want that it is down", got, err)
 	}
 
-	all.Program, _ = up(t, h.starter(t))
+	up(t, h.starter(t))
 	backups, err := all.Backup(t.Context(), folder, 1)
 	if err != nil || len(backups) != 2 || backups[0].Database != "machine" || backups[1].Database != "fleet-acme" || backups[0].Error+backups[1].Error != "" {
 		t.Fatalf("the backups are %+v, %v, want the machine's and acme's", backups, err)
@@ -100,8 +100,8 @@ func TestADamagedFleetStopsNoOtherBackup(t *testing.T) {
 	if err := os.WriteFile(file, []byte(strings.Repeat("not a database\n", 1000)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	p, _ := up(t, h.starter(t))
-	got, err := databaseclient.Databases{Dirs: h.dirs, Program: p}.Backup(t.Context(), filepath.Join(filepath.Dir(h.dirs.State), "backups"), 1)
+	up(t, h.starter(t))
+	got, err := databaseclient.Databases{Dirs: h.dirs}.Backup(t.Context(), filepath.Join(filepath.Dir(h.dirs.State), "backups"), 1)
 	if err != nil || len(got) != 2 || got[0].Path == "" || got[0].Error != "" || got[1].Database != "fleet-acme" || got[1].Error == "" {
 		t.Errorf("the backups are %+v, %v, want the machine's made and acme's named with why", got, err)
 	}

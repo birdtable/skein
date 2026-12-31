@@ -1,7 +1,7 @@
 package cmd
 
 // restore: a fleet's database, or with --machine-db the machine's, put back from its newest backup, by
-// skein-engine, which alone has it open. It names the backup, its age and
+// skein-database, which alone has it open. It names the backup, its age and
 // what was written since, and goes on once the backup's name is given (R1).
 // Only a person restores: the lines written since leave the record.
 
@@ -17,9 +17,13 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// EngineRestores is the restore of a fleet's database by the engine whose
-// state folder is state, as cmd/skein wires it; nil asks no engine.
+// EngineRestores is the restore of a database of state, a state folder, as
+// cmd/skein wires it; nil asks nothing.
 var EngineRestores func(state string) spec.EngineRestores //nolint:gochecknoglobals // the binary's wiring, as EngineDoor
+
+// RestoreLedger is a fleet's ledger as a restore reads it, from
+// skein-database, so a restore needs no Engine; cmd/skein wires it.
+var RestoreLedger func(state string) spec.EngineLedger //nolint:gochecknoglobals // the binary's wiring, as EngineDoor
 
 // RestoreOptions are restore's arguments: File is the roster, From the
 // folder of the backups, "" for machine.toml's [backup] to, and Backup the
@@ -37,12 +41,12 @@ type RestoreOptions struct {
 	JSON    bool
 }
 
-// A restoreTarget is the database a restore is of: the engine's name for it,
-// "" for the machine's, its name among the backups, and what it is called.
+// A restoreTarget is the database a restore is of: its fleet, "" for
+// the machine's, its name among the backups, and what it is called.
 type restoreTarget struct{ name, database, of string }
 
 // Restore plans the restore of the database from a backup, and once its name
-// is given has the engine make it, then checks a fleet's ledger chain. The
+// is given has skein-database make it, then checks a fleet's ledger chain. The
 // machine's database holds no ledger.
 func Restore(ctx context.Context, d paths.Dirs, o RestoreOptions) int {
 	if code := refuseFlagForAgent(ctx, "a restore"); code != 0 {
@@ -60,8 +64,8 @@ func Restore(ctx context.Context, d paths.Dirs, o RestoreOptions) int {
 	if code != 0 {
 		return code
 	}
-	if EngineBackups == nil || EngineRestores == nil || EngineLedger == nil || d.State == "" {
-		return ending.As(ending.Failed, ui.Die("no skein-engine is reached from here, so nothing is restored"))
+	if EngineBackups == nil || EngineRestores == nil || RestoreLedger == nil || d.State == "" {
+		return ending.As(ending.Failed, ui.Die("%v, so nothing is restored", errNoDatabaseHere))
 	}
 	return askedRestore(ctx, d, t, folder, o)
 }
@@ -79,7 +83,7 @@ func linesSince(ctx context.Context, d paths.Dirs, t restoreTarget, found spec.D
 	if t.name == "" {
 		return written{why: "the machine's database keeps no history"}
 	}
-	n, err := ledgercheck.Since(ctx, EngineLedger(d.State), t.name, found.Taken)
+	n, err := ledgercheck.Since(ctx, RestoreLedger(d.State), t.name, found.Taken)
 	if err != nil {
 		return written{why: err.Error()}
 	}
@@ -101,7 +105,7 @@ func sayRestore(t restoreTarget, found spec.DatabaseBackup, since written) {
 	}
 }
 
-// restored has the engine restore t from backup, says where the replaced one
+// restored has skein-database restore t from backup, says where the replaced one
 // is, and in a fleet's restored one says what its history says of the
 // restore, the work set aside among it, and checks the history's chain.
 func restored(ctx context.Context, d paths.Dirs, t restoreTarget, backup string) int {
@@ -116,11 +120,11 @@ func restored(ctx context.Context, d paths.Dirs, t restoreTarget, backup string)
 	if project == "" {
 		return ui.End(ui.Done("restored " + t.of))
 	}
-	chains, err := ledgercheck.Check(ctx, EngineLedger(d.State), project, "")
+	chains, err := ledgercheck.Check(ctx, RestoreLedger(d.State), project, "")
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("%s's database is restored, and its history's chain could not be checked: %v", project, err))
 	}
-	gap, err := ledgercheck.Gap(ctx, EngineLedger(d.State), project, asked)
+	gap, err := ledgercheck.Gap(ctx, RestoreLedger(d.State), project, asked)
 	switch {
 	case err != nil:
 		con.Info("%s", con.Attn("what the restore kept and set aside can't be read: "+err.Error()))

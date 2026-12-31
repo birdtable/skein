@@ -67,6 +67,7 @@ func Tokens() map[reasons.Token]TokenSays {
 		reasons.CauseEngineRestarting: {RetrySafe, "skein's Engine is restarting and did not answer in the wait, and nothing needs starting"},
 		reasons.CauseEngineUnread:     {RetrySafe, "skein's Engine did not answer, and whether it runs could not be read"},
 		reasons.CauseDoorMismatch:     {RetryNo, "skein and its Engine are of two releases, and a person restarts the Engine"},
+		reasons.CauseDatabaseDown:     {RetryNo, "skein-database is not running, and a person's command starts it"},
 		reasons.CauseNotSetUp:         {RetryNo, "skein's Engine keeps no database for the fleet on this machine"},
 		reasons.CauseEventUnread:      {RetryNo, "the runtime's event could not be read, so nothing was asked"},
 	}

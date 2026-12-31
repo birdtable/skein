@@ -27,10 +27,10 @@ var (
 
 // Databases are the databases of one state folder as a command asks after
 // them, with an Engine or none. A program that does not answer is
-// spec.ErrDatabaseDown.
+// spec.ErrDatabaseDown. No call leaves a connection open: the app asks for as
+// long as it is up, and an open one keeps the program from its rest.
 type Databases struct {
-	Dirs    paths.Dirs
-	Program *Program
+	Dirs paths.Dirs
 }
 
 // Held is every fleet with a database on disk, by name. It asks the program
@@ -65,10 +65,12 @@ func (d Databases) each(ctx context.Context, ask func(*Client) (spec.DatabaseBac
 	if err != nil {
 		return nil, err
 	}
+	p := At(d.Dirs.State)
+	defer p.Close()
 	var out []spec.DatabaseBackup
 	for _, fleet := range slices.Insert(held.Fleets, 0, spec.EngineFleet{}) {
 		name := databaseOf(fleet.Name)
-		b, err := ask(d.of(name))
+		b, err := ask(of(p, name))
 		switch {
 		case err != nil && ctx.Err() != nil, errors.Is(err, ErrNoAnswer) && len(out) == 0:
 			return out, err
@@ -83,12 +85,16 @@ func (d Databases) each(ctx context.Context, ask func(*Client) (spec.DatabaseBac
 // Restore puts backup in the place of the fleet name's database, the
 // machine's where name is "".
 func (d Databases) Restore(ctx context.Context, name, backup string) (kept string, err error) {
-	return d.of(databaseOf(name)).Restore(ctx, backup)
+	p := At(d.Dirs.State)
+	defer p.Close()
+	return of(p, databaseOf(name)).Restore(ctx, backup)
 }
 
 // Export is spec.EngineExports'.
 func (d Databases) Export(ctx context.Context, fleet, name string) (spec.EngineExported, error) {
-	return d.of(databaseOf(fleet)).Export(ctx, name)
+	p := At(d.Dirs.State)
+	defer p.Close()
+	return of(p, databaseOf(fleet)).Export(ctx, name)
 }
 
 // Ledger is spec.EngineLedger's.
@@ -115,16 +121,20 @@ func (d Databases) ledger(project string, read func(*Client) error) error {
 	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
-	return read(d.of(databaseOf(project)))
+	p := At(d.Dirs.State)
+	defer p.Close()
+	return read(of(p, databaseOf(project)))
 }
 
 // DatabaseSizes is spec.DatabaseSizeReader's.
 func (d Databases) DatabaseSizes(ctx context.Context, machine string, since time.Time) ([]spec.DatabaseSize, error) {
-	return d.of(spec.MachineDatabaseName).DatabaseSizes(ctx, machine, since)
+	p := At(d.Dirs.State)
+	defer p.Close()
+	return of(p, spec.MachineDatabaseName).DatabaseSizes(ctx, machine, since)
 }
 
 // of asks and orders alone, and only a write is told apart by its run.
-func (d Databases) of(database string) *Client { return New(d.Program.To(database), "") }
+func of(p *Program, database string) *Client { return New(p.To(database), "") }
 
 // databaseOf is what fleet's database is called, the machine's for "".
 func databaseOf(fleet string) string {

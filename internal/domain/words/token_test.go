@@ -28,6 +28,7 @@ func TestEveryFailureEndsOnItsReasonLine(t *testing.T) {
 		reasons.CauseNotIdle:       "reason: not_idle · retry: safe",
 		reasons.CauseFleetMoved:    "reason: fleet_moved · retry: safe",
 
+		reasons.CauseDatabaseDown:     "reason: database_down · retry: no",
 		reasons.CauseEngineDown:       "reason: engine_down · retry: no",
 		reasons.CauseEngineRested:     "reason: engine_rested · retry: no",
 		reasons.CauseEngineSlow:       "reason: engine_slow · retry: safe",

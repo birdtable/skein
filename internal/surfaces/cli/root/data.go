@@ -14,10 +14,10 @@ func dataCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:   names.Data,
 		Short: "The record's size, last backup and whether it answers",
-		Long: names.Expand(`Says each database the Engine holds, its size and how old its newest backup
-is. It asks nothing and changes nothing. Only the Engine opens the databases,
-so a person's command starts a stopped Engine and says so; an agent's says the
-data is unread and exits 4.
+		Long: names.Expand(`Says each database on this machine, its size and how old its newest backup
+is. It asks nothing and changes nothing. skein-database keeps the databases
+and needs no Engine: a person's command starts it where it isn't running and
+says so; an agent's says the data is unread and exits 4.
 
   skein {data}
   skein {backup} --to ~/backups
@@ -73,10 +73,10 @@ func dataExportCmd() *cobra.Command {
 	c := acts(&cobra.Command{
 		Use:   names.Last(names.Export),
 		Short: "Write a fleet's database to Parquet",
-		Long: names.Expand(`The Engine writes every table of the fleet's database to a Parquet file of its
-own, in a new folder named for the fleet and the time, with a manifest of the
-rows and a sum of the files, and checks it before it answers. The folder is in
---to, or else beside the database.
+		Long: names.Expand(`Writes every table of the fleet's database to a Parquet file of its own, in a
+new folder named for the fleet and the time, with a manifest of the rows and a
+sum of the files, and checks it before it answers. The folder is in --to, or
+else beside the database. An agent's is refused.
 
   skein {export} --to ~/exports
   skein {export} --fleet acme --to ~/exports`),
