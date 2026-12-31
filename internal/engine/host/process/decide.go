@@ -51,6 +51,8 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 	if f.decide == nil {
 		return none, door.ErrHooksOwn
 	}
+	f.asking.Add(1)
+	defer f.asking.Add(-1)
 	if ask.ID == "" {
 		return none, fmt.Errorf("%w: a question has an id", door.ErrInvalid)
 	}
@@ -114,6 +116,10 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 	}
 	return a, nil
 }
+
+// ToolWaiting is whether Decide is answering a hook's question now, of any
+// fleet. Every question counts: one too many only puts a compaction off.
+func (f *Fleets) ToolWaiting() bool { return f.asking.Load() > 0 }
 
 // hookRows is the database a hook's question of the fleet name is answered
 // and recorded in: the one it has, or one made for a fleet this machine has
