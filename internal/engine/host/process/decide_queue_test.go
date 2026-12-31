@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -112,10 +113,13 @@ func TestAnAllowAFullQueueTookIsStillDenied(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		back := make(chan struct{})
+		var mu sync.Mutex // a read is sent by its caller, a write by the queue
 		var stored []string
 		q := databaseclient.NewQueue(func(_ context.Context, m spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
 			select {
 			case <-back:
+				mu.Lock()
+				defer mu.Unlock()
 				stored = append(stored, m.Name)
 				return spec.DatabaseAnswer{}, nil
 			default:
@@ -139,7 +143,8 @@ func TestAnAllowAFullQueueTookIsStillDenied(t *testing.T) {
 		close(back)
 		_, _ = q.Send(t.Context(), spec.DatabaseMessage{Name: "Bindings"}) // an event: it tries again
 		<-time.After(time.Minute)
-		synctest.Wait() // the queue's goroutine has written what is read here
+		mu.Lock()
+		defer mu.Unlock()
 		if want := []string{"Bindings", "PutDecision", "DenyDecision"}; !slices.Equal(slices.Sorted(slices.Values(stored)), slices.Sorted(slices.Values(want))) {
 			t.Errorf("sent %q, want %q", stored, want)
 		}
