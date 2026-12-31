@@ -311,3 +311,39 @@ func TestAQuestionAskedAloneTouchesNoDatabase(t *testing.T) {
 		t.Errorf("it answered %+v, %v", a, err)
 	}
 }
+
+// The engine says a tool call is waiting from a hook's question's arrival to
+// its answer, and no longer.
+//
+// What it costs when this fails: a database holds everything for its
+// compaction's end while a tool call waits on the engine.
+func TestTheEngineSaysWhetherAToolCallWaits(t *testing.T) {
+	t.Parallel()
+	fl := NewFleets(time.Now)
+	fl.open = func(string) (FleetDatabase, error) { return &decided{o: &opened{}, name: "acme"}, nil }
+	h := door.Handler(fl)
+	waiting := func() bool {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, spec.EngineToolWaitingPath, nil))
+		var a spec.EngineToolWaiting
+		if err := json.Unmarshal(w.Body.Bytes(), &a); err != nil || w.Code != http.StatusOK || a.Contract != spec.DoorVersion {
+			t.Fatalf("%d %s (%v)", w.Code, w.Body, err)
+		}
+		return a.Waiting
+	}
+	var during bool
+	fl.decide = func(context.Context, spec.HookAsk, spec.Fleet, PutEvent, spec.BindingRows) (spec.HookAnswer, error) {
+		during = waiting()
+		return spec.HookAnswer{}, errors.New("no answer")
+	}
+	if waiting() {
+		t.Error("a tool call waits before any was asked about")
+	}
+	// answered alone, so the question reads no row; its end is an error's
+	if _, err := fl.Decide(t.Context(), spec.HookAsk{ID: "q1", Event: "PreToolUse", AloneAfter: time.Second}); err == nil {
+		t.Fatal("the question was answered")
+	}
+	if !during || waiting() {
+		t.Errorf("waiting while asked %v, after %v; want true, false", during, waiting())
+	}
+}

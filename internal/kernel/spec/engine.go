@@ -21,6 +21,7 @@ const (
 	EngineSocketName       = "engine.sock"
 	EngineSocketRecord     = "socket"
 	EngineUpPath           = "/up"
+	EngineToolWaitingPath  = "/tool-waiting"
 	EngineFleetsPath       = "/fleets"
 	EngineOwnPath          = "/own"
 	EngineLetGoPath        = "/let-go"
@@ -262,4 +263,12 @@ type EngineReads interface { //nolint:iface // port: the engine's client impleme
 	EngineContexts  // each agent's context, from its transcripts (enginecontexts.go)
 	// OpenNotices is the fleet's notice rows that are not closed.
 	OpenNotices(ctx context.Context, project string) ([]Notice, error)
+}
+
+// EngineToolWaiting answers EngineToolWaitingPath: whether a hook's question
+// is at the engine now, its tool call waiting for the answer. A database holds
+// everything for a moment at a compaction's end, so it compacts while none is.
+type EngineToolWaiting struct {
+	Contract int  `json:"contract"`
+	Waiting  bool `json:"waiting"`
 }

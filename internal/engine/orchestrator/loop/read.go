@@ -41,6 +41,8 @@ type Bound struct {
 type Seen struct {
 	Name, State, Why, Note, Session          string
 	Adopted, Several, BoundRuns, AdoptedDown bool
+	// Gone is plan.Observed's.
+	Gone bool
 	// Busy is plan.Observed's.
 	Busy      bool
 	IdleSince time.Time
@@ -318,7 +320,7 @@ func (c *Crew) observeStates(ctx context.Context, w *plan.World, h Host, listErr
 		c.observeSession(&o, a.Name, h, l.Reads)
 		o.Adopted = a.Adopted && !o.Held && !o.Dead
 		o.Several = a.Several
-		o.BoundRuns = a.BoundRuns
+		o.BoundRuns, o.Gone = a.BoundRuns, a.Gone
 		o.AdoptedDown = a.AdoptedDown
 		o.IdleSince, o.Busy = a.IdleSince, a.Busy
 		o.Job, o.JobEnded = a.Job, a.JobEnded

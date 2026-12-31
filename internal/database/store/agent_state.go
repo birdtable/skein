@@ -41,6 +41,7 @@ func putStateRow(ctx context.Context, tx *sql.Tx, a spec.AgentState) error {
 	if err != nil {
 		return fmt.Errorf("put the state of %s: %w", a.Agent, err)
 	}
+	mark(ctx, spec.Moved{Table: spec.MovedAgentStates})
 	return nil
 }
 

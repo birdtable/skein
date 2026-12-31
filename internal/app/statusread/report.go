@@ -12,8 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dustin/go-humanize/english"
-
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/observe"
 	observed "github.com/birdtable/skein/internal/app/observe/contract"
@@ -83,8 +81,8 @@ type Agent struct {
 	Model, Effort     string
 	PID, ContextLimit int
 	Adopted           bool
-	// Several, BoundRuns and AdoptedDown are observed.Answer's, for the plan.
-	Several, BoundRuns, AdoptedDown bool
+	// Several, BoundRuns, AdoptedDown and Gone are observed.Answer's, for the plan.
+	Several, BoundRuns, AdoptedDown, Gone bool
 	// Busy is a record of a session of it that says busy, for the plan.
 	Busy bool
 	// NoSession is that no session record matched it and every record read:
@@ -164,7 +162,7 @@ func (r Reader) agent(ctx context.Context, in Input, f facts, m Member) Agent {
 	a, project := in.Gathered.Agents[m.Name], in.Gathered.Project
 	ans := observe.Derive(a, project, r.Alive, in.Drift)
 	d := ans.Derived
-	s.BoundRuns, s.Several, s.AdoptedDown = ans.BoundRuns, ans.Several, ans.AdoptedDown
+	s.BoundRuns, s.Several, s.AdoptedDown, s.Gone = ans.BoundRuns, ans.Several, ans.AdoptedDown, ans.Gone
 	s.NoSession = len(a.Records) == 0 && project.Unreadable == 0
 	s.LedgerDown = ledgerDown(a, in.Gathered.LedgerErr)
 	if ans.Unended {
@@ -312,8 +310,7 @@ func LastStart(lines []ledger.Line, agent string) time.Time {
 // StatusDrift is status's side of each question it and the view decide
 // apart today (observed.Drift): each is a ticket.
 func StatusDrift() observed.Drift {
-	return observed.Drift{BoundRuns: true, AdoptedDown: true, DeadUnlogged: true,
-		Count: func(n int) string { return english.Plural(n, "session record", "session records") }}
+	return observed.Drift{AdoptedDown: true}
 }
 
 // folds is the fleet's index where in carries the round's ledger and the

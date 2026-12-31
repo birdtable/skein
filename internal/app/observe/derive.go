@@ -6,6 +6,7 @@ import (
 	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/domain/words"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -23,18 +24,15 @@ func Derive(a observed.Agent, p observed.Project, alive spec.Liveness, d observe
 	case n > 1:
 		ans.Derived = contract.Derived{State: contract.Unknown, Why: fmt.Sprintf("%d sessions match this agent", n)}
 		ans.Several = true
-	case n == 0 && d.BoundRuns && a.Binding != nil && state.Runs(*a.Binding, alive) != spec.No:
+	case n == 0 && a.Binding != nil && state.Runs(*a.Binding, alive) != spec.No:
 		// A record the runtime could not write or we could not read says
-		// nothing of a process that still runs.
+		// nothing of a process that still runs, and the ledger's last line
+		// is no word on it either (R5).
 		ans.Derived = contract.Derived{State: contract.Unknown, Why: fmt.Sprintf("no session record was read, and its bound session %s may still run as pid %d", short(a.Binding.SessionID), *a.Binding.PID)}
 		ans.BoundRuns = true
 	case n == 0 && p.Unreadable > 0:
 		// A record that could not be read could be this agent's.
-		count := fmt.Sprintf("%d session records", p.Unreadable)
-		if d.Count != nil {
-			count = d.Count(p.Unreadable)
-		}
-		ans.Derived = contract.Derived{State: contract.Unknown, Why: count + " here could not be read, and may be this agent's"}
+		ans.Derived = contract.Derived{State: contract.Unknown, Why: words.RecordsUnread(p.Unreadable)}
 	case n == 1:
 		rd := a.Records[0]
 		f := state.Facts{Record: &rd, Alive: a.Alive, HasTurn: a.HasTurn, EverRan: spec.Yes, Held: a.Held, Queued: a.Queued, Hook: a.Hook}
@@ -42,16 +40,18 @@ func Derive(a observed.Agent, p observed.Project, alive spec.Liveness, d observe
 			// The record outlived its process and says nothing now: the
 			// ledger does, as it does for an agent with no record, so a
 			// start of the same conversation in flight reads starting
-			// and not stopped.
-			switch {
-			case a.Ran == spec.Yes:
+			// and not stopped. The record is of a run, so a ledger with no
+			// start of it leaves how it ended unknown, never not started.
+			if a.Ran == spec.Yes {
 				f.EndedClean = a.Clean
 				ans.Unended = a.Clean != spec.Yes
-			case d.DeadUnlogged:
-				f.EverRan = a.Ran
 			}
 		}
 		ans.Derived = state.Derive(f)
+		if a.Alive == spec.No && ans.State == contract.Unknown && ans.Why == state.NoWord {
+			ans.Why = "its last session has ended, and " + words.EndUnread(a.LedgerRead, a.LedgerErr)
+			ans.Gone = a.BindingErr == nil && (a.Binding == nil || state.Runs(*a.Binding, alive) == spec.No)
+		}
 		if a.BindingErr != nil {
 			ans.Note = joinNote(ans.Note, "its binding could not be read, so its run, step and account are unread: "+a.BindingErr.Error())
 		}

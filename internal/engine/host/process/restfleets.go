@@ -98,12 +98,12 @@ func (f *Fleets) fleetNeeds(ctx context.Context, name string, owned bool, alive 
 	if !ok {
 		return "", fmt.Errorf("%s's database: %w", name, errors.New("it does not say what waits there"))
 	}
-	agents, err := rows.AgentStates(ctx, name)
+	agents, err := f.memory(name).AgentStates(ctx, rows, name)
 	if err != nil {
 		return "", fmt.Errorf("%s's agents: %w", name, err)
 	}
 	agents = slices.DeleteFunc(slices.Clone(agents), func(a spec.AgentState) bool { return a.Machine != f.host })
-	if why, err := sessionNeeds(ctx, rows, name, agents, alive); err != nil || why != "" || !owned {
+	if why, err := sessionNeeds(ctx, f.memory(name), rows, name, agents, alive); err != nil || why != "" || !owned {
 		return why, err
 	}
 	if why := agentNeeds(agents, name); why != "" {
@@ -139,8 +139,8 @@ func (f *Fleets) peek(name string) (FleetDatabase, error) {
 // sessionNeeds is a session of the fleet whose process runs, or may: a
 // binding is never taken out, so one that names no process may run until
 // agents, this machine's rows, say its agent parked or stopped since.
-func sessionNeeds(ctx context.Context, rows needRows, name string, agents []spec.AgentState, alive spec.Liveness) (string, error) {
-	bound, err := rows.Bindings(ctx, name)
+func sessionNeeds(ctx context.Context, m *memory, rows needRows, name string, agents []spec.AgentState, alive spec.Liveness) (string, error) {
+	bound, err := m.Bindings(ctx, rows, name)
 	if err != nil {
 		return "", fmt.Errorf("%s's sessions: %w", name, err)
 	}

@@ -129,6 +129,8 @@ type AgentStatus struct {
 	// adoptedDown is an adopted agent that does not run
 	// (plan.Observed.AdoptedDown).
 	adoptedDown bool
+	// gone is an unknown one whose process is gone (plan.Observed.Gone).
+	gone bool
 	// noSession is no session record matching it, with every record read
 	// (statusread.Agent.NoSession).
 	noSession bool
@@ -314,7 +316,7 @@ func ReadStatus(ctx context.Context, d paths.Dirs, file string) (StatusReport, i
 		markDrift(ctx, f, &r)
 		markPanes(ctx, f, &r)
 		markOrca(ctx, d, f, &r)
-		observe.MarkQueued(d, f.Project, r.Agents, func(a *AgentStatus) (string, *string, *string, *string) { return a.Name, &a.State, &a.Why, &a.Note })
+		observe.MarkQueued(d, f.Project, r.Agents, queuedRow)
 		markAsked(f, &r)
 		r.Unread = append(r.Unread, observe.MarkDenied(d, f.Project, fleetNow(), r.Agents, func(a *AgentStatus) (string, *[]observe.Denial) { return a.Name, &a.Denied })...)
 		r.Unarmed = lifecycle.PointsOffWired(ctx, f.ClonesIn(d))

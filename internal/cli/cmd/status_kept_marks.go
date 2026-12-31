@@ -46,13 +46,18 @@ func markKept(ctx context.Context, d paths.Dirs, f *roster.Formation, r *StatusR
 	statusStep("the focus", func() { markTalking(f, r, fleetNow()) })
 	statusStep("the config", func() { markDrift(ctx, f, r) })
 	statusStep("the queued", func() {
-		observe.MarkQueued(d, f.Project, r.Agents, func(a *AgentStatus) (string, *string, *string, *string) { return a.Name, &a.State, &a.Why, &a.Note })
+		observe.MarkQueued(d, f.Project, r.Agents, queuedRow)
 		markAsked(f, r)
 	})
 	statusStep("the refused calls", func() {
 		r.Unread = append(r.Unread, observe.MarkDenied(d, f.Project, fleetNow(), r.Agents, func(a *AgentStatus) (string, *[]observe.Denial) { return a.Name, &a.Denied })...)
 	})
 	statusStep("Orca", func() { markOrca(ctx, d, f, r) })
+}
+
+// queuedRow is a as observe.MarkQueued takes a row.
+func queuedRow(a *AgentStatus) (name string, gone bool, state, why, note *string) {
+	return a.Name, a.gone, &a.State, &a.Why, &a.Note
 }
 
 // statusStep runs one step of status's own, its time said under --debug.

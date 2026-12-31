@@ -264,11 +264,11 @@ func (t *teller) with(ctx context.Context, project string, do func(db FleetDatab
 // live is project's agents whose bound process runs and whose row does not
 // say they were parked or stopped since. A process not read is not live.
 func (t *teller) live(ctx context.Context, rows needRows, project string) (map[string]bool, error) {
-	bound, err := rows.Bindings(ctx, project)
+	bound, err := t.f.memory(project).Bindings(ctx, rows, project)
 	if err != nil {
 		return nil, fmt.Errorf("%s's sessions: %w", project, err)
 	}
-	agents, err := rows.AgentStates(ctx, project)
+	agents, err := t.f.memory(project).AgentStates(ctx, rows, project)
 	if err != nil {
 		return nil, fmt.Errorf("%s's agents: %w", project, err)
 	}

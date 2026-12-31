@@ -37,9 +37,13 @@ const DatabaseHungAfter = 30 * time.Second
 
 // What it answers: DatabaseHealthPath a DatabaseHealth, from memory, and
 // DatabaseOpenPath, a DatabaseOpen put to it, once that database is open.
+// DatabaseAskPath, followed by a database's name as DatabaseOpen names it,
+// takes a DatabaseMessage that asks and answers a DatabaseAnswer.
 const (
 	DatabaseHealthPath = "/health"
 	DatabaseOpenPath   = "/open"
+	DatabaseAskPath    = "/ask/"
+	DatabaseAskName    = "database" // the name in the path, as a mux calls it
 )
 
 // DatabaseHold is what its lock's note says of the process that holds it:

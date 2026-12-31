@@ -15,25 +15,30 @@ import (
 // unexpectedly or exited, while plan said "queued 1st: cap 4 reached"
 // (G-353). Status's own read alone: the plan's report keeps the run's end,
 // which its restart reads. A person's stop, a live session, an unread state
-// and a pane the launcher read are left as they are, and so is every row
-// while the ledger is unread. row is a row's name, and its state, why and
-// note to write in place. The ledger is read as Holds reads it.
-func MarkQueued[T any](d paths.Dirs, project string, rows []T, row func(*T) (name string, state, why, note *string)) {
+// of one that may run and a pane the launcher read are left as they are, and
+// so is every row while the ledger is unread. row is a row's name, whether its process is
+// gone though its state is unknown (observed.Answer.Gone), and its state,
+// why and note to write in place. The ledger is read as Holds reads it.
+func MarkQueued[T any](d paths.Dirs, project string, rows []T, row func(*T) (name string, gone bool, state, why, note *string)) {
 	holding, err := Holds(d, project)
 	if err != nil {
 		return
 	}
 	for i := range rows {
-		name, st, why, note := row(&rows[i])
-		switch contract.State(*st) {
-		case contract.StoppedUnexpectedly, contract.Exited, contract.NotStarted:
-		default:
+		name, gone, st, why, note := row(&rows[i])
+		if !down(contract.State(*st), gone) {
 			continue
 		}
 		if reason, ok := holding(name); ok {
 			*st, *why, *note = string(contract.Queued), StatusWhy(reason), ""
 		}
 	}
+}
+
+// down is whether a row at st runs nothing, so a held start of it reads
+// queued: an unknown one only where its process is gone.
+func down(st contract.State, gone bool) bool {
+	return st == contract.StoppedUnexpectedly || st == contract.Exited || st == contract.NotStarted || gone && st == contract.Unknown
 }
 
 // Holds is the reason of the hold on an agent of project's that the ledger

@@ -51,6 +51,8 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 	if f.decide == nil {
 		return none, door.ErrHooksOwn
 	}
+	f.asking.Add(1)
+	defer f.asking.Add(-1)
 	if ask.ID == "" {
 		return none, fmt.Errorf("%w: a question has an id", door.ErrInvalid)
 	}
@@ -114,6 +116,10 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 	}
 	return a, nil
 }
+
+// ToolWaiting is whether Decide is answering a hook's question now, of any
+// fleet. Every question counts: one too many only puts a compaction off.
+func (f *Fleets) ToolWaiting() bool { return f.asking.Load() > 0 }
 
 // hookRows is the database a hook's question of the fleet name is answered
 // and recorded in: the one it has, or one made for a fleet this machine has
@@ -181,10 +187,10 @@ type takesIn struct {
 // Binding is the agent's binding, read again after a take-in where it was
 // not there.
 func (t takesIn) Binding(ctx context.Context, project, agent string) (spec.Binding, error) {
-	b, err := t.BindingRows.Binding(ctx, project, agent)
+	b, err := t.f.memory(t.project).Binding(ctx, t.BindingRows, project, agent)
 	if !errors.Is(err, spec.ErrNoBinding) {
 		return b, err
 	}
 	t.f.TakeIn(ctx, t.project)
-	return t.BindingRows.Binding(ctx, project, agent)
+	return t.f.memory(t.project).Binding(ctx, t.BindingRows, project, agent)
 }

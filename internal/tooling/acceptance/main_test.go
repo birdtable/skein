@@ -36,7 +36,7 @@ func (w warmed) Run() int {
 	wg.Go(func() { warm.standin = standin.Warm() != "" })
 	wg.Wait()
 	warm.beside = enginetest.WarmBeside()
-	return w.m.Run()
+	return enginetest.Reaped(w.m.Run())
 }
 
 // warm is what TestMain built before the tests.

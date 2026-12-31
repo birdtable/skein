@@ -252,6 +252,8 @@ func TestEngineStopCountsWhatItCannotRead(t *testing.T) { //nolint:paralleltest 
 	}{
 		{o: plan.Observed{}, want: true},
 		{o: plan.Observed{State: statecontract.Unknown}, want: true},
+		{o: plan.Observed{State: statecontract.Unknown, Gone: true}},
+		{o: plan.Observed{State: statecontract.Unknown, Gone: true, Held: true}, want: true},
 		{o: plan.Observed{State: statecontract.Queued}},
 		{o: plan.Observed{State: statecontract.Queued, Launching: true}, want: true},
 		{o: plan.Observed{State: statecontract.Held}},
