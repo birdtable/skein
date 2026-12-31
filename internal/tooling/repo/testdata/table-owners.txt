@@ -3,6 +3,7 @@
 # given as it runs.
 * internal/database/store/sweep.go
 agent_configs internal/database/store/configs.go
+agent_shown internal/database/store/agentshown.go
 agent_state internal/database/store/agent_state.go
 agent_versions - no statement writes it yet
 anchors internal/database/store/anchors.go
@@ -65,6 +66,7 @@ queue internal/database/store/fleet.go
 received internal/database/store/factrows.go
 runs - no statement writes it yet
 sends internal/database/store/kept.go
+sent_writes internal/database/store/sentwrites.go
 session_totals internal/database/store/factrows.go
 sessions internal/database/store/factwrite.go
 source_precedence - no statement writes it yet

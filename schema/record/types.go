@@ -80,6 +80,9 @@ type Column struct {
 	Check string
 	// Note says what the column holds, for a reader of the schema.
 	Note string
+	// Writer is the one domain that writes the column, in a table more than
+	// one writes: once a column names its writer, each outside the key does.
+	Writer string
 }
 
 // An Index is one index over a table's columns, in order.
@@ -132,6 +135,13 @@ func (t Table) Check() error {
 		}
 		if c.Type == Bool && c.Check != "" {
 			errs = append(errs, fmt.Errorf("table %s: column %s is a bool with a CHECK, which its type holds", t.Name, c.Name))
+		}
+	}
+	if slices.ContainsFunc(t.Columns, func(c Column) bool { return c.Writer != "" }) {
+		for _, c := range t.Columns {
+			if key := slices.Contains(t.PrimaryKey, c.Name); key == (c.Writer != "") {
+				errs = append(errs, fmt.Errorf("table %s: column %s names writer %q: each column outside the key names one, and none in it", t.Name, c.Name, c.Writer))
+			}
 		}
 	}
 	for _, k := range t.PrimaryKey {

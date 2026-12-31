@@ -11,7 +11,7 @@ package record
 // roster gives it; engine_fleets names those handed to the Engine and is
 // no key of the rest.
 
-// init registers fleet_orchestrator, queue, timers, agent_state, sends,
+// init registers fleet_orchestrator, queue, timers, agent_state, agent_shown, sends,
 // ci_waits, probe_runs, app_looks, host_timers, host_queue, machine_room, engine_fleets, projects, engine_runs and job_runs, as registry.go asks of each table's file. Their column
 // names repeat because tables share them.
 //
@@ -72,6 +72,33 @@ func init() {
 			{Name: "since", Type: Time, Note: "when it came to this state"},
 			{Name: "seen_at", Type: Time, Note: "the last time it was seen alive"},
 			{Name: "wake_at", Type: Time, Nullable: true, Note: "when to wake it"},
+		},
+	})
+	const observe, standdown = "app/observe", "standdown"
+	Register(Table{
+		Name: "agent_shown", Kind: Live, PrimaryKey: []string{"project", "agent"},
+		Note: "what a screen shows of one agent: each value written when it changes, never once a round, by the one domain it names; an _at that is NULL is a value not told yet",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "agent", Type: Text},
+			{Name: "state", Type: Text, Nullable: true, Writer: observe, Note: "domain/state's word: working, waiting on you, idle and others; no CHECK, since DuckDB widens none in place"},
+			{Name: "state_why", Type: Text, Nullable: true, Writer: observe, Note: "why it is so, or was not read"},
+			{Name: "state_note", Type: Text, Nullable: true, Writer: observe, Note: "what the runtime adds: what a waiting agent waits on"},
+			{Name: "state_asks", Type: Text, Nullable: true, Writer: observe, Note: "what a permission prompt asks for"},
+			{Name: "state_source", Type: Text, Nullable: true, Writer: observe, Note: "the runtime's reader that said it"},
+			{Name: "state_since", Type: Time, Nullable: true, Writer: observe, Note: "when it came to this state"},
+			{Name: "state_at", Type: Time, Nullable: true, Writer: observe, Note: "when the state was written"},
+			{Name: "context_used", Type: Integer, Nullable: true, Check: "context_used >= 0", Writer: observe, Note: "tokens; NULL for unread"},
+			{Name: "context_limit", Type: Integer, Nullable: true, Check: "context_limit > 0", Writer: observe, Note: "tokens; NULL for no limit"},
+			{Name: "context_why", Type: Text, Nullable: true, Writer: observe, Note: "why it was not read"},
+			{Name: "context_at", Type: Time, Nullable: true, Writer: observe, Note: "when the context was written"},
+			{Name: "dirty", Type: Integer, Nullable: true, Check: "dirty >= 0", Writer: standdown, Note: "changed files in its folder; NULL for unread"},
+			{Name: "unpushed", Type: Integer, Nullable: true, Check: "unpushed >= 0", Writer: standdown, Note: "commits no remote holds; NULL for unread"},
+			{Name: "work_why", Type: Text, Nullable: true, Writer: standdown, Note: "why it was not read"},
+			{Name: "work_at", Type: Time, Nullable: true, Writer: standdown, Note: "when the unsaved work was written"},
+			{Name: "need", Type: Text, Nullable: true, Writer: observe, Note: "what it needs of a person, in domain/state's words; NULL for nothing"},
+			{Name: "need_why", Type: Text, Nullable: true, Writer: observe, Note: "the reason"},
+			{Name: "need_at", Type: Time, Nullable: true, Writer: observe, Note: "when the need was written"},
 		},
 	})
 	Register(Table{
