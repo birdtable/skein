@@ -70,7 +70,7 @@ func askedOf(t *testing.T, w *store.Writer) (*asked, *database) {
 		}
 		return out, nil
 	})
-	t.Cleanup(db.stop)
+	ends(t, db)
 	return a, db
 }
 
