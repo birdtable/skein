@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"reflect"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // timedReads are the reads of a fleet a round asks with a time that moves.
@@ -155,6 +157,44 @@ func TestTheHookEventsAreAskedForOnceAMove(t *testing.T) {
 	}
 	// the hour has left e-0 and e-1 behind
 	round("an hour that starts later", now.Add(2*time.Minute))
+}
+
+// An event stamped after the moment a round asks about, and in the database
+// already, is seen by the next round whose moment is past it, with no other
+// event to drop what is held; the round before it is answered up to its own.
+//
+// What it costs when this fails: the last turn's end of a fleet gone quiet is
+// never seen, and its agent reads as working until some other event comes.
+func TestAnEventStampedAfterARoundsMomentIsSeenByTheNext(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	working := spec.LastHook{Session: "s-1", Agent: "builder-1", Kind: spec.SpoolToolBefore, At: now.Add(-time.Minute)}
+	ended := spec.LastHook{Session: "s-1", Agent: "builder-1", Kind: spec.SpoolTurnEnd, At: now.Add(3 * time.Second)}
+	asks := 0
+	db := wired(t, isolate.TempDir(t), t.Logf, func(m spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
+		asks++
+		var q spec.LastHooksAsk
+		if err := spec.ReadDatabaseValue(m.Args[0], &q); err != nil {
+			return spec.DatabaseAnswer{}, err
+		}
+		last := working
+		if !q.To.Before(ended.At) { // the rows up to To, as they are read once the ask is late
+			last = ended
+		}
+		raw, err := spec.WriteDatabaseValue([]spec.LastHook{last})
+		return spec.DatabaseAnswer{Results: []json.RawMessage{raw}}, err
+	}).asFleet()
+	t.Cleanup(db.stop)
+	for i, want := range []spec.LastHook{working, ended, ended} {
+		to := now.Add(time.Duration(i) * 5 * time.Second)
+		got, err := db.LastHooks(t.Context(), spec.LastHooksAsk{Project: "acme", Kinds: []string{spec.SpoolToolBefore, spec.SpoolTurnEnd}, From: now.Add(-time.Hour), To: to})
+		if err != nil || !reflect.DeepEqual(got, []spec.LastHook{want}) {
+			t.Errorf("round %d, up to %s: %+v (%v), want %+v", i+1, to, got, err, want)
+		}
+	}
+	if asks != 2 {
+		t.Errorf("three rounds asked %d times, want the read held and the one that ends before its last event", asks)
+	}
 }
 
 // The job runs of the last minutes are asked for once, though each round's

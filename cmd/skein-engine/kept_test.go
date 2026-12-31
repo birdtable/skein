@@ -273,6 +273,8 @@ func TestAWriteDropsWhatItsCommitMovedBeforeItsCallerIsAnswered(t *testing.T) {
 		"an event":      a.db.PutEvent(ctx, event, nil),
 		"a round": a.db.PutAgentRound(ctx, spec.AgentRound{Project: "acme", Machine: "box", Rows: []spec.AgentState{{Project: "acme",
 			Agent: "builder-2", Machine: "box", State: spec.AgentStopped, Launcher: "tmux", Since: at, Seen: at}}}),
+		"a note that answers an ask": a.db.HoldNote(ctx, spec.HeldNote{Project: "acme", Machine: "box", Agent: "builder-1", ID: "n-answer", At: at,
+			From: "hub", Text: "yes", Decides: "a-builder-1"}),
 		"a session's end": a.db.EndSession(ctx, "acme", "builder-1", "s-builder-1", at),
 		"a rename":        a.db.MoveBinding(ctx, "acme", "builder-1", "builder-3"),
 		"its configs":     a.db.MoveConfigs(ctx, "acme", "builder-1", "builder-3"),

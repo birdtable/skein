@@ -26,10 +26,8 @@ const (
 	// kept in memory for a round that reads an hour.
 	heldMost   = 2000
 	heldLedger = 64 << 10
-	// hooksNow is how near an ask's To is to now for it to ask for what is
-	// there now, and hooksBack how far back its From may be, inside what
-	// skein-database answers from its own memory whatever To is.
-	hooksNow  = 10 * time.Second
+	// hooksBack is how far back an ask of the last hook events may reach and
+	// be held, inside what skein-database answers from its own memory.
 	hooksBack = 7 * 24 * time.Hour
 )
 
@@ -100,38 +98,51 @@ func (c *chunk) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 
-// hooksRead is the last hook events an ask from from to to was answered.
+// hooksRead is each session's last hook event from from on, whenever stamped.
 type hooksRead struct {
-	from, to time.Time
-	rows     []spec.LastHook
+	from time.Time
+	rows []spec.LastHook
 }
 
-// answers is whether r is what an ask from from to to is answered while no
-// event comes: one that starts and ends no earlier, with no event of r's
-// before it. A session's agent may be from an event before it.
-func (r hooksRead) answers(from, to time.Time) bool {
-	return !from.Before(r.from) && !to.Before(r.to) && !slices.ContainsFunc(r.rows, func(h spec.LastHook) bool {
-		return slices.ContainsFunc([]time.Time{h.At, h.Tool, h.TurnAt}, func(t time.Time) bool { return !t.IsZero() && t.Before(from) })
+// any is whether a time of r's rows is one is says so of.
+func (r hooksRead) any(is func(time.Time) bool) bool {
+	return slices.ContainsFunc(r.rows, func(h spec.LastHook) bool {
+		return slices.ContainsFunc([]time.Time{h.At, h.Tool, h.TurnAt}, func(t time.Time) bool { return !t.IsZero() && is(t) })
 	})
 }
 
-// LastHooks is the client's, an ask up to now as held. What a row's Refused
-// points to is held too, so it is read and never changed.
+// reaches is whether r is what a read from from on is answered while no event
+// comes: one that starts no earlier, with no event of r's before it. A
+// session's agent may be from an event before it.
+func (r hooksRead) reaches(from time.Time) bool {
+	return !from.Before(r.from) && !r.any(func(t time.Time) bool { return t.Before(from) })
+}
+
+// LastHooks is the client's, as held. An event may be stamped after the ask's
+// To, by a clock a little ahead: it is held with the rest, so a later round
+// sees it, and an ask that ends before it, which it hides an earlier event
+// from, is asked as it is. What a row's Refused points to is held too, so it
+// is read and never changed.
 func (f *fleetDatabase) LastHooks(ctx context.Context, q spec.LastHooksAsk) ([]spec.LastHook, error) {
-	if time.Since(q.To) > hooksNow || time.Since(q.From) > hooksBack {
+	if time.Since(q.From) > hooksBack {
 		return f.Client.LastHooks(ctx, q)
 	}
 	key := fmt.Sprintf("%q", [][]string{{q.Project}, q.Sessions, q.Kinds, q.After, q.Turns})
 	held, ok, drops := f.kept.hooks.held(key)
-	if ok && held[0].answers(q.From, q.To) {
-		return slices.Clone(held[0].rows), nil
+	if !ok || !held[0].reaches(q.From) {
+		all := q
+		all.To = ahead
+		rows, err := f.Client.LastHooks(ctx, all)
+		if err != nil {
+			return nil, err
+		}
+		held = []hooksRead{{from: q.From, rows: rows}}
+		f.kept.hooks.hold(key, held, drops)
 	}
-	rows, err := f.Client.LastHooks(ctx, q)
-	if err != nil {
-		return nil, err
+	if held[0].any(func(t time.Time) bool { return t.After(q.To) }) {
+		return f.Client.LastHooks(ctx, q)
 	}
-	f.kept.hooks.hold(key, []hooksRead{{from: q.From, to: q.To, rows: rows}}, drops)
-	return slices.Clone(rows), nil
+	return slices.Clone(held[0].rows), nil
 }
 
 // startOf is the place in the events' order that a read from from, past after
