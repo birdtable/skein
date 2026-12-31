@@ -4,12 +4,24 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/database/socket"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
+
+// TestMain keeps the run's environment out of the tests.
+func TestMain(m *testing.M) {
+	code, err := testkit.Main(m)
+	if err != nil {
+		panic(err) // the isolation could not be made or taken down
+	}
+	os.Exit(code)
+}
 
 // A message that writes is refused before any database is opened for it.
 //
@@ -26,7 +38,7 @@ func TestAWriteOpensNoDatabase(t *testing.T) {
 			t.Fatal(err)
 		}
 		w := httptest.NewRecorder()
-		asks.ServeHTTP(w, httptest.NewRequest(http.MethodPost, spec.DatabaseAskPath+"machine", strings.NewReader(string(b))))
+		asks.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost, spec.DatabaseAskPath+"machine", strings.NewReader(string(b))))
 		var a spec.DatabaseAnswer
 		if err := json.Unmarshal(w.Body.Bytes(), &a); err != nil || a.Refused == nil {
 			t.Errorf("%s came to %s, %v, want it refused", name, w.Body, err)
