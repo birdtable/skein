@@ -58,12 +58,20 @@ func copyTurn(ctx context.Context) (func(), error) {
 // is written to on its way into the copy.
 const exportSuffix = ".export"
 
+// exportRows is the rows of one Parquet row group an export writes, one
+// vector of DuckDB's. Each thread holds the group it writes whole, and in
+// the rows' order more than one waits: at the 122,880 rows Parquet takes
+// when unsaid, a table of 512-byte rows ran a database out of 96 MiB. At
+// 2,048 one of 4 KiB rows fits it; one of 8 KiB rows still ran out of 118.
+const exportRows = 2048
+
 // exportDatabase writes what tx's snapshot of its database holds, its
 // tables, sequences and keys, to the folder dir as Parquet, in what the
-// database's own bound gives it.
+// database's own bound gives it. The rows keep their order, which reads that
+// settle a tie by rowid need (factpast.go), so PRESERVE_ORDER stays on.
 func exportDatabase(ctx context.Context, tx *sql.Tx, dir string) error {
 	// EXPORT takes no bound value: the path is quoted as a string literal.
-	if _, err := tx.ExecContext(ctx, "EXPORT DATABASE '"+strings.ReplaceAll(dir, "'", "''")+"' (FORMAT parquet)"); err != nil {
+	if _, err := tx.ExecContext(ctx, "EXPORT DATABASE '"+strings.ReplaceAll(dir, "'", "''")+"' (FORMAT parquet, ROW_GROUP_SIZE "+strconv.Itoa(exportRows)+")"); err != nil {
 		return fmt.Errorf("write the database out to %s: %w", dir, err)
 	}
 	return nil

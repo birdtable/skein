@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -102,6 +104,62 @@ func TestACompactionOfAKeyPastTheBoundCompletes(t *testing.T) {
 	}
 	if got := boundOf(t, w); got != want {
 		t.Errorf("the database's bound reads %s after the backup, want %s", got, want)
+	}
+}
+
+// A copy of wide rows is written out in what a fleet's database is given by
+// default, while the writes beside it go on: 44,000 rows of 2 KiB, 14,000 of
+// them deleted. The rows keep their order, shown on 400,000 narrow ones, which the
+// two threads machine.toml may give it write out side by side.
+//
+// What it costs when this fails: a fleet whose events carry a lot is never
+// backed up nor made smaller, and a write beside the copy is lost for want
+// of memory; or a session's calls read back in another order than they ran.
+func TestACopyOfWideRowsFitsTheDefaultBoundAndKeepsTheirOrder(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	share := spec.DatabaseShare{Threads: 2, Memory: spec.DefaultFleetDatabaseMemory}
+	w, err := OpenFleetWriterOn(ctx, paths.Dirs{State: isolate.TempDir(t)}, "acme", share)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := w.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	writeSQL(t, w, `CREATE SEQUENCE kept_id`)
+	writeSQL(t, w, `CREATE TABLE calls (id BIGINT DEFAULT nextval('kept_id'), ts TIMESTAMP, kind VARCHAR, data VARCHAR)`)
+	const made, batch, deleted = 44_000, 4_000, 14_000
+	for from := 0; from < made; from += batch {
+		writeSQL(t, w, `INSERT INTO calls (ts, kind, data) SELECT TIMESTAMP '2026-12-01' + to_microseconds(i * 1000), 'edge',
+			array_to_string([md5(i::VARCHAR || '-' || j::VARCHAR) FOR j IN range(64)], '') FROM range($1::BIGINT, $2::BIGINT) t(i)`, from, from+batch)
+	}
+	writeSQL(t, w, `DELETE FROM calls WHERE id <= $1`, deleted)
+	writeSQL(t, w, `CREATE TABLE steps_run AS SELECT i AS id, md5(i::VARCHAR) || md5((i + 1)::VARCHAR) AS data FROM range(400000) t(i)`)
+	if _, err := w.s.db.ExecContext(ctx, `CHECKPOINT`); err != nil {
+		t.Fatal(err)
+	}
+	beside := writeOn(t, w)
+	if err := w.Backup(ctx, filepath.Join(isolate.TempDir(t), "acme.bak")); err != nil {
+		t.Errorf("back up wide rows: %v", err)
+	}
+	rule := compactRule()
+	rule.MinFree = 0.1
+	if out, err := w.Compact(ctx, rule); err != nil || out.Skipped != "" {
+		t.Errorf("compact wide rows: %+v, %v", out, err)
+	}
+	beside.end(t)
+	var wide, back int64
+	if err := w.s.db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM calls WHERE kind = 'edge'), count(*) FILTER (WHERE id < before)
+		FROM (SELECT id, lag(id) OVER (ORDER BY rowid) AS before FROM steps_run)`).Scan(&wide, &back); err != nil {
+		t.Fatal(err)
+	}
+	if wide != made-deleted {
+		t.Errorf("the compacted database holds %d wide rows, want %d", wide, made-deleted)
+	}
+	if back != 0 {
+		t.Errorf("the compacted database's rows go back %d times, want them in the order they were written", back)
 	}
 }
 
