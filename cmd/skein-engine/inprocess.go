@@ -42,6 +42,7 @@ type ownRows struct {
 	takeIn atomic.Pointer[func(context.Context, string)]
 	owns   atomic.Pointer[func(context.Context, string) (door.Rows, error)]
 	kept   atomic.Pointer[process.Machine]
+	inside atomic.Pointer[door.Inside]
 }
 
 // hand gives r the way to the fleets' rows.

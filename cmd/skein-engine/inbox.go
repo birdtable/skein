@@ -23,7 +23,7 @@ func useInbox(rows *ownRows, state, machine string) {
 func answersInbox(rows *ownRows, state, machine string) inbox.Rows {
 	open := func(at, _ string) (spec.InboxRows, error) {
 		if at == state {
-			return &ownInbox{rows: rows, waits: engineclient.AtSocket(at)}, nil
+			return &ownInbox{rows: rows}, nil
 		}
 		return engineclient.AtSocket(at), nil
 	}

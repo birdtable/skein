@@ -123,6 +123,10 @@ type Config struct {
 	// with HandRows, so the program's own code reaches it without a request
 	// to its own door.
 	HandMachine func(Machine)
+	// HandInside, when not nil, is given what the door holds in memory once it
+	// is open, so the program's own code reaches it without a request to its
+	// own socket.
+	HandInside func(*door.Inside)
 	// Decide answers a hook's question; nil answers none, so each hook
 	// refuses its tool call.
 	Decide Decide
@@ -305,6 +309,9 @@ func Run(ctx context.Context, c Config) (err error) {
 	d, err := door.Open(ctx, c.Folder, keeper(c, fl, now), opts...)
 	if err != nil {
 		return err
+	}
+	if c.HandInside != nil {
+		c.HandInside(d.Inside())
 	}
 	if c.Record != nil {
 		if err := c.Record(d.Addr()); err != nil {
