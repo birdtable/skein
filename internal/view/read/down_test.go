@@ -22,7 +22,7 @@ func (downRows) FactsHeld(context.Context, string, fact.FileID, spec.FactRead) (
 // transcript is read from its start, as the view read it with no store.
 //
 // What it costs when this fails: a machine whose engine is down, or that
-// runs none, shows no agent's context, turn or model.
+// runs none, shows no agent's compactions, turn or model.
 func TestADownEngineHoldsNothingAndTheTranscriptIsReadWhole(t *testing.T) { //nolint:paralleltest // serial: readtest.Config sets the state folder with t.Setenv
 	cfg := readtest.Config(t)
 	cfg.Owners = read.NewSessionOwners()
@@ -34,7 +34,7 @@ func TestADownEngineHoldsNothingAndTheTranscriptIsReadWhole(t *testing.T) { //no
 	if err != nil {
 		t.Fatal(err)
 	}
-	if hub := agents(t, s)["hub"]; hub.Context == nil || hub.Context.Used == nil {
-		t.Errorf("hub's context with the engine down is unread: %+v; unread %+v", hub.Context, s.Unread)
+	if hub := agents(t, s)["hub"]; hub.Context == nil || hub.Context.Compactions == nil {
+		t.Errorf("hub's transcript with the engine down is unread: %+v; unread %+v", hub.Context, s.Unread)
 	}
 }

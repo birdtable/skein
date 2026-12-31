@@ -237,10 +237,24 @@ func Config(t testing.TB) read.Config {
 		Git:          Git,
 		Machine:      Machine,
 		Phase:        Phase,
+		Shown:        Shown,
 		ProcTTL:      time.Second,
 		GitTTL:       time.Second,
 		HomeGitTTL:   time.Second,
 	}
+}
+
+// Shown is the made-up machine's rows of its agents: the contexts acme's
+// transcripts hold, as a round of its fleet reads them.
+func Shown(_ context.Context, project string) ([]spec.AgentShown, error) {
+	if project != "acme" {
+		return nil, nil
+	}
+	return []spec.AgentShown{
+		{Agent: "hub", Context: &spec.ShownContext{Used: new(161408), Limit: 400_000}},
+		{Agent: "shop-lead", Context: &spec.ShownContext{Used: new(31106), Limit: 300_000}},
+		{Agent: "builder-2", Context: &spec.ShownContext{Used: new(26009), Limit: 200_000}},
+	}, nil
 }
 
 // Exists is whether path is there: the fixtures must be, or a test reads

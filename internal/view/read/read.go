@@ -107,6 +107,10 @@ type Config struct {
 	// they do, and why the rows were not read where they were not. A nil
 	// Notices reads none.
 	Notices func(ctx context.Context, project string) (*spec.NoticesFailing, error)
+	// Shown is what skein-engine holds of a project's agents for a screen,
+	// the one place a live context comes from: the fleet's round reads it,
+	// for status and for this row. Nil, or an error, leaves each unread.
+	Shown func(ctx context.Context, project string) ([]spec.AgentShown, error)
 	// Stalled is the machine's heavy-job slots at now, every holder's: the
 	// runs that read stalled (jobs.Stalled, never judged again here), the
 	// holders that could not be read, and why the slots were not read, ""

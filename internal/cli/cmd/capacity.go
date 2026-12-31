@@ -25,9 +25,14 @@ import (
 var capacityConfig = machineReaderConfig //nolint:gochecknoglobals // the seam the tests swap for their made-up machine
 
 // machineReaderConfig is the reader over this machine, under d: the reader's
-// defaults, with machine.toml's readers, the machine file's, handed in.
+// defaults, with machine.toml's readers, the machine file's, and the agents'
+// rows in skein-engine handed in.
 func machineReaderConfig(d paths.Dirs) (read.Config, error) {
-	return read.Default(d, read.MachineFiles{Path: machine.ConfigPath, Read: rostertree.ReadMachineView})
+	cfg, err := read.Default(d, read.MachineFiles{Path: machine.ConfigPath, Read: rostertree.ReadMachineView})
+	if err == nil && EngineShown != nil {
+		cfg.Shown = EngineShown(d.State).AgentsShown
+	}
+	return cfg, err
 }
 
 // CapacityPlan prints the plan for one machine.toml profile over the
