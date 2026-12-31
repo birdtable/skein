@@ -20,14 +20,11 @@ func TestTheRowSaysARefusedLastCall(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 3, 9, 1, 0, 0, time.UTC)
 	at := now.Add(-time.Minute)
-	in := Input{Ledger: &ledger.Taken{}, Untrusted: func(string) string { return "" },
-		Members:    []Member{{Name: "a1"}},
-		Candidates: []contract.Candidate{{Agent: "a1", MintedID: "s1"}},
-		Reads:      []spec.SessionRead{{Record: spec.Session{SessionID: "s1", PID: 7, Status: spec.StatusIdle}, Source: spec.SourceList}},
-		Hooks: func(paths.Dirs, string, map[string][]spec.SessionRead) (map[string]*contract.HookReading, error) {
-			return map[string]*contract.HookReading{"s1": {Session: "s1", Turn: contract.HookTurnEnd, TurnAt: at, Asked: now,
-				Refused: &spec.RefusedCall{Tool: "Bash", Rule: "acme-rule", At: at}}}, nil
-		}}
+	in := Input{Ledger: &ledger.Taken{}, Members: []Member{{Name: "a1"}}}
+	in.Gathered = gathered(t, in,
+		[]spec.SessionRead{{Record: spec.Session{SessionID: "s-a1", PID: 7, Status: spec.StatusIdle}, Source: spec.SourceList}},
+		map[string]*contract.HookReading{"s-a1": {Session: "s-a1", Turn: contract.HookTurnEnd, TurnAt: at, Asked: now,
+			Refused: &spec.RefusedCall{Tool: "Bash", Rule: "acme-rule", At: at}}})
 	alive := func(int, string) spec.Tri { return spec.Yes }
 	got := Reader{Dirs: paths.Dirs{State: isolate.TempDir(t)}, Project: "tidy", Alive: alive, Holder: alive,
 		Now: func() time.Time { return now }}.Report(t.Context(), in)
