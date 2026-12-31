@@ -54,6 +54,15 @@ func EngineRestart(ctx context.Context, d paths.Dirs) int {
 	return engineStop(ctx, d, os.Getenv("SKEIN_AGENT"), true, EngineStopOptions{}) //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
 }
 
+// verbOf is what a stop does to the Engine, and has done, in words, and a
+// restart where again.
+func verbOf(again bool) (verb, past string) {
+	if again {
+		return "restart", "restarted"
+	}
+	return "stop", "stopped"
+}
+
 // engineStop is EngineStop, and EngineRestart where again, with who, the
 // command's SKEIN_AGENT, read. A restart is refused before anything stops
 // where the Engine's unit could not be read; with none installed it starts
@@ -65,10 +74,7 @@ func EngineRestart(ctx context.Context, d paths.Dirs) int {
 // same, spoken to in its own number (runningEngine). A stop with BackTo
 // sets the databases back once no Engine runs (databasesBack).
 func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o EngineStopOptions) int {
-	verb, past := "stop", "stopped"
-	if again {
-		verb, past = "restart", "restarted"
-	}
+	verb, past := verbOf(again)
 	if who != "" {
 		return ending.As(ending.Refused, ui.End(ui.Refused("the Engine was not "+past+": "+who+" is an agent, and only a person runs the Engine")))
 	}
@@ -114,8 +120,11 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 		return stopped(stay)
 	}
 	con.Change("%s the Engine", verb)
+	if again {
+		tidyItems(ctx, d)
+	}
 	sayStopPlan(ctx, d, again, fleets)
-	sayDatabases(d, again, o.BackTo)
+	sayDatabases(ctx, d, again, o.BackTo)
 	if con.DryRun() {
 		return dryRan("nothing " + past)
 	}
