@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/edges"
 	"github.com/birdtable/skein/internal/cli/cmd"
+	"github.com/birdtable/skein/internal/kernel/folder"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -23,12 +24,19 @@ func wireDatabase() {
 	if err != nil {
 		panic(err)
 	}
-	step, err := edges.WrapDatabaseStep(stepDatabases, recorder, databaseStepLink())
+	step, err := edges.WrapDatabaseStep(func(ctx context.Context, state, program string, databases []string) ([]spec.BrokenDatabase, error) {
+		log := filepath.Join(state, names.Engine, spec.DatabasePanicFile)
+		return databaseclient.Starter{
+			State: state,
+			Start: func() (spec.EngineStarted, error) { return proc.StartDatabase(program, log, nil) },
+			End:   proc.EndDatabase,
+		}.Step(ctx, databases, proc.StopDatabase)
+	}, recorder, databaseStepLink())
 	if err != nil {
 		panic(err)
 	}
 	cmd.Database = cmd.DatabaseProgram{
-		OnDisk: databaseclient.OnDisk,
+		OnDisk: folder.Databases,
 		Step:   step,
 		Held:   databaseclient.Held,
 		Stop:   stop,
@@ -38,16 +46,6 @@ func wireDatabase() {
 			return p.Health(ctx)
 		},
 	}
-}
-
-// stepDatabases has program step the databases names of state.
-func stepDatabases(ctx context.Context, state, program string, databases []string) ([]spec.BrokenDatabase, error) {
-	log := filepath.Join(state, names.Engine, spec.DatabasePanicFile)
-	return databaseclient.Starter{
-		State: state,
-		Start: func() (spec.EngineStarted, error) { return proc.StartDatabase(program, log, nil) },
-		End:   proc.EndDatabase,
-	}.Step(ctx, databases, proc.StopDatabase)
 }
 
 // databaseStepLink is the databases' step's row: skein-database started,
