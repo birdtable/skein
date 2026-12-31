@@ -15,16 +15,6 @@ const (
 	week = 7 * day
 )
 
-// Machine is this computer.
-type Machine struct {
-	Machine string             `json:"machine"`
-	Held    []spec.RoomHolding `json:"held,omitempty"`
-	Fleets  int                `json:"fleets"` // those it lists
-}
-
-// A Line is one ledger line, as it was sealed.
-type Line = json.RawMessage
-
 func computer(ctx context.Context, db Databases, _ Ask, out *Answer) error {
 	listed, err := db.Machine.Projects(ctx)
 	if err != nil {
@@ -34,7 +24,7 @@ func computer(ctx context.Context, db Databases, _ Ask, out *Answer) error {
 	if err != nil {
 		return fmt.Errorf("read what is held of this computer: %w", err)
 	}
-	out.Computer = &Machine{Machine: db.Host, Held: held, Fleets: len(listed)}
+	out.Computer = &spec.ComputerShown{Machine: db.Host, Held: held, Fleets: len(listed)}
 	return nil
 }
 
@@ -53,7 +43,7 @@ func history(ctx context.Context, db Databases, a Ask, out *Answer) error {
 	}
 	for line := range bytes.Lines(b.Bytes()) {
 		if line = bytes.TrimSpace(line); len(line) > 0 {
-			out.History = append(out.History, Line(line))
+			out.History = append(out.History, json.RawMessage(line))
 		}
 	}
 	return nil

@@ -108,6 +108,22 @@ func (p *Program) Settled(ctx context.Context, databases []string) error {
 	return nil
 }
 
+// Question asks one shared question. A name nothing has is refused with
+// spec.ErrUnknownName, beside the answer's standing.
+func (p *Program) Question(ctx context.Context, q spec.Question) (spec.QuestionAnswer, error) {
+	var a spec.QuestionAnswer
+	if err := p.call(ctx, openWait, http.MethodPost, spec.DatabaseQuestionPath, q, &a); err != nil {
+		return a, err
+	}
+	switch {
+	case a.Unknown:
+		return a, fmt.Errorf("%w: %s", spec.ErrUnknownName, a.Refused)
+	case a.Refused != "":
+		return a, fmt.Errorf("skein-database refused: %s", a.Refused)
+	}
+	return a, nil
+}
+
 func (p *Program) call(ctx context.Context, limit time.Duration, method, path string, ask, into any) error {
 	next, err := p.transport()
 	if err != nil {
@@ -135,7 +151,10 @@ func (p *Program) call(ctx context.Context, limit time.Duration, method, path st
 		return unanswered(ctx, err)
 	}
 	defer resp.Body.Close() //nolint:errcheck // read whole below
-	if a, ok := into.(*spec.DatabaseAnswer); ok {
+	switch a := into.(type) {
+	case *spec.DatabaseAnswer:
+		defer func() { a.Standing = standing(resp.Header) }()
+	case *spec.QuestionAnswer:
 		defer func() { a.Standing = standing(resp.Header) }()
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
