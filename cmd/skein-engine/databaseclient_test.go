@@ -51,6 +51,10 @@ type agentAsks interface {
 	PutOrchestrator(context.Context, spec.Orchestrator) error
 	PutAppLook(context.Context, string, time.Time) error
 	AppLooked(context.Context, string) (time.Time, error)
+	givenAsks
+}
+
+type givenAsks interface {
 	PutGiven(context.Context, string, string, spec.Given) error
 	LastGiven(context.Context, string) (spec.Given, error)
 }
@@ -310,7 +314,7 @@ func queueRows(ctx context.Context, db queueAsks, at time.Time, say func(...any)
 
 func noteRows(ctx context.Context, db noteAsks, at time.Time, say func(...any)) {
 	note := spec.HeldNote{Project: "acme", Machine: "box", Agent: "hub",
-		InboxNote: spec.InboxNote{ID: "n-1", At: at, From: "lead", Text: "look"}}
+		ID: "n-1", At: at, From: "lead", Text: "look"}
 	say(db.HoldNote(ctx, note))
 	say(db.HandNotes(ctx, "acme", "box", "hub", []string{"n-1"}, at))
 	held, err := db.HeldNotes(ctx, "acme", "box", "hub")
