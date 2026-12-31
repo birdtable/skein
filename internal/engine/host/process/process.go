@@ -119,6 +119,10 @@ type Config struct {
 	// HandOwned, when not nil, is given the way to the rows of the fleets
 	// owned, with HandRows, for what the door serves of those alone.
 	HandOwned func(rows func(ctx context.Context, fleet string) (door.Rows, error))
+	// HandMachine, when not nil, is given what the machine's database keeps,
+	// with HandRows, so the program's own code reaches it without a request
+	// to its own door.
+	HandMachine func(Machine)
 	// Decide answers a hook's question; nil answers none, so each hook
 	// refuses its tool call.
 	Decide Decide
@@ -275,15 +279,7 @@ func Run(ctx context.Context, c Config) (err error) {
 		ended := err
 		err = errors.Join(err, endCloses(c, fl, closeDatabases, func(what string) bool { return left.cuts(ended, what) }))
 	}()
-	if c.HandRows != nil {
-		c.HandRows(fl.Ledger)
-	}
-	if c.HandTakeIn != nil {
-		c.HandTakeIn(fl.TakeIn)
-	}
-	if c.HandOwned != nil {
-		c.HandOwned(fl.Rows)
-	}
+	handOver(c, fl)
 	seen, stopped, leaves := fl.recordsRun(ctx, c, now)
 	left.leavesBy(leaves)
 	defer func() { // before the databases close
@@ -454,4 +450,20 @@ func said(say func(format string, a ...any)) func(format string, a ...any) {
 		return func(string, ...any) {}
 	}
 	return say
+}
+
+// handOver gives c's program the ways to what fl keeps, each that asks.
+func handOver(c Config, fl *Fleets) {
+	if c.HandRows != nil {
+		c.HandRows(fl.Ledger)
+	}
+	if c.HandTakeIn != nil {
+		c.HandTakeIn(fl.TakeIn)
+	}
+	if c.HandOwned != nil {
+		c.HandOwned(fl.Rows)
+	}
+	if c.HandMachine != nil {
+		c.HandMachine(fl)
+	}
 }
