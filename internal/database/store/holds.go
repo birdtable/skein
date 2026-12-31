@@ -21,7 +21,12 @@ var _ spec.HoldRows = (*Writer)(nil)
 
 // Holds is spec.HoldRows', read from the database directly.
 func (w *Writer) Holds(ctx context.Context, project string) ([]spec.StopHold, error) {
-	rows, err := w.s.db.QueryContext(ctx, `SELECT agent, held_by, "at", reason, made_for FROM holds WHERE project = ? ORDER BY agent`, project)
+	return readHolds(ctx, w.s.db, project)
+}
+
+// readHolds are project's holds in db, sorted by agent.
+func readHolds(ctx context.Context, db *sql.DB, project string) ([]spec.StopHold, error) {
+	rows, err := db.QueryContext(ctx, `SELECT agent, held_by, "at", reason, made_for FROM holds WHERE project = ? ORDER BY agent`, project)
 	if err != nil {
 		return nil, fmt.Errorf("read %s's holds: %w", project, err)
 	}
