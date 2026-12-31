@@ -32,8 +32,9 @@ func (f *Fleets) replaced(project string, again bool) {
 	if again {
 		told.What = "" // what moved is not known, so it is read again and no more is said
 	}
-	f.stream.Moved(project, []spec.Moved{told})
-	if project == "" {
+	if project != "" {
+		f.stream.Moved(project, []spec.Moved{told})
+	} else { // the stream is of the fleets alone
 		f.settleAgain()
 		f.listMoved()
 	}

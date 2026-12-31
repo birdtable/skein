@@ -99,9 +99,10 @@ func (x *exits) run(ctx context.Context) {
 	}
 }
 
-// binds is whether m may have changed which process an agent's session is.
+// binds is whether m may have changed which process an agent's session is. One
+// that names no table has all of its database read again.
 func binds(m spec.Moved) bool {
-	return m.Table == movedBindings || (m.Table == spec.MovedEvents && m.What == spec.SpoolSessionStart)
+	return m.Table == "" || m.Table == movedBindings || (m.Table == spec.MovedEvents && m.What == spec.SpoolSessionStart)
 }
 
 // look reads the fleet project's bindings, watches each one's process, and

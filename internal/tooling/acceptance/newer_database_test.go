@@ -125,6 +125,7 @@ func newerFleetDatabase(t *testing.T, dir string, env map[string]string) string 
 	if r := p.Stop(); r.Code != 0 {
 		t.Fatalf("the newer Engine's stop: code %d:\n%s", r.Code, r.Out())
 	}
+	enginetest.EndDatabase(t, stateOf(at)) // it outlives its Engine, and closes the file whole as it ends
 	db, err := paths.Dirs{State: stateOf(at)}.FleetDatabase("tidy")
 	if err != nil {
 		t.Fatal(err)
