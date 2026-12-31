@@ -24,7 +24,9 @@ import (
 	gp "github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/adapters/databaseclient"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
+	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/facts/event"
@@ -143,6 +145,7 @@ func Again(t *testing.T, dir string, env map[string]string) (stop func()) {
 		if now, err := gp.StartOf(pid); err == nil && now.Equal(born) { // the same process, not a later one with its pid
 			stopEngine(t, at, pid, born)
 		}
+		endDatabase(t, stateOf(at))
 	})
 	if pid != 0 && bornErr == nil {
 		t.Cleanup(stop)
@@ -237,6 +240,18 @@ func stopEngine(t *testing.T, env map[string]string, pid int, born gp.Born) {
 	}
 	if len(left) > 0 {
 		t.Errorf("skein-engine left %d process(es) running after it stopped: %s; they were ended, but the Engine must stop what it starts", len(left), strings.Join(left, ", "))
+	}
+}
+
+// endDatabase ends the skein-database that runs on state, which starts
+// outside the Engine's process tree, and fails t where it does not end. One a
+// killed run leaves is the reaper's.
+func endDatabase(t *testing.T, state string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), time.Minute) // t's own has ended by its cleanups
+	defer cancel()
+	if _, err := databaseclient.Stop(ctx, state, proc.EndDatabase); err != nil {
+		t.Errorf("the case's skein-database: %v", err)
 	}
 }
 
