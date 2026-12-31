@@ -37,7 +37,7 @@ func callInput(wf, key string) string {
 
 // The release is birdtable/ci's go-release.yml, called at main, and nothing else: no
 // job of release.yml has steps of its own, and the call alone is granted contents: write, which
-// go-release.yml gives its publish job alone (birdtable/ci docs/go-release.md). The call runs no test again but
+// go-release.yml gives its publish job alone (birdtable/ci docs/go-release.md), and the two its signing job takes. The call runs no test again but
 // on the systems a drain's proof leaves out, builds only a tree a drain proved, twice to the same
 // bytes, and installs it on Linux and macOS; its own fixture tests hold its jobs to that. What this
 // repo holds is what it gives the call: the drain's proof (test.yml, from a drain or the merge
@@ -70,8 +70,8 @@ func TestTheReleaseBuildsOnlyAProvedTreeTwiceAndInstalls(t *testing.T) {
 			writes++
 		}
 	}
-	if writes != 1 || !strings.Contains(strings.Join(jobs["release"], "\n"), "    permissions:\n      contents: write\n      actions: read\n") {
-		t.Error("release.yml grants a write besides contents: write on the call, the one its publish job takes")
+	if writes != 3 || !strings.Contains(strings.Join(jobs["release"], "\n"), "    permissions:\n      contents: write\n      id-token: write\n      attestations: write\n      actions: read\n") {
+		t.Error("release.yml grants a write besides the call's three: contents, which its publish job takes, and id-token and attestations, its signing job's")
 	}
 	if strings.Contains(strings.Join(jobs["release"], "\n"), "secrets") {
 		t.Error("release.yml hands the call a secret: it builds with a token that only reads")

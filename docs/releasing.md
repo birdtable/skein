@@ -88,7 +88,8 @@ script it names must exist, and every asset it lists must be one the release bui
    `release.yml` by hand (`gh workflow run release.yml --ref <tag> -f tag=<tag>`, so the run is the tag's own).
    It has one job, `release`, a call
    of birdtable/ci's `go-release.yml` at main, with no steps of its own; it grants the
-   call `contents: write`, which only the call's `publish` job takes. The call's jobs
+   call `contents: write`, which only the call's `publish` job takes, and `id-token: write` and
+   `attestations: write` for the job that will sign a release, which the call does not have yet. The call's jobs
    (birdtable/ci `docs/go-release.md` says what each does and every setting) are, in order:
    - **guard:** refuses a tag that is not `vX.Y.Z` or `vX.Y.Z-rc.N` (a test tag adds `-ci-test`)
      or a lightweight tag, and a version with no `.changes/<version>.md`, with notes that are only
