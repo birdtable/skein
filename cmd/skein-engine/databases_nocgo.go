@@ -29,3 +29,8 @@ func (databases) Has(string) (bool, error) { return false, errNoCgo }
 func (databases) Fleet(context.Context, string) (process.FleetDatabase, error) {
 	return nil, errNoCgo
 }
+
+// upkeeper keeps no file: a build with no database has none to back up.
+type upkeeper struct{}
+
+func upkeepOf(paths.Dirs, string) upkeeper { return upkeeper{} }

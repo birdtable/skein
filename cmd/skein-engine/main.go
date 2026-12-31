@@ -191,7 +191,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		say("does not start: %v", err)
 		return 1
 	}
-	held := inProcess{databases{dirs: d}}
+	held := inProcess{databases{dirs: d}, upkeepOf(d, machine)}
 	defer held.letGo()
 	c := process.Config{
 		Lock:    filepath.Join(d.State, process.LockName),

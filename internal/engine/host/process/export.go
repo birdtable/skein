@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -14,7 +15,7 @@ import (
 // folder name beside it, checks what it wrote and answers it. A Databases
 // that is none makes no export.
 type Exports interface {
-	Export(ctx context.Context, db FleetDatabase, name string) (spec.EngineExported, error)
+	Export(ctx context.Context, db io.Closer, name string) (spec.EngineExported, error)
 }
 
 // Export exports the database of the owned fleet named fleet into a new

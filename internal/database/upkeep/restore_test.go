@@ -1,6 +1,6 @@
 //go:build cgo
 
-package main
+package upkeep
 
 import (
 	"bytes"
@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/database/store"
-	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -22,12 +21,12 @@ import (
 func TestARestoreWritesTheGapOnTheChain(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)
-	b := databases{dirs: paths.Dirs{State: filepath.Join(dir, "state")}}
-	db, err := b.Fleet(t.Context(), "acme")
+	b := Databases{Dirs: paths.Dirs{State: filepath.Join(dir, "state")}, Host: "box"}
+	db, err := store.OpenFleetWriter(t.Context(), b.Dirs, "acme")
 	if err != nil {
 		t.Fatal(err)
 	}
-	machine := event.LocalMachine()
+	machine := b.Host
 	first, err := ledger.Seal(ledger.Genesis, ledger.Line{Schema: ledger.Schema, Machine: machine, Seq: 1, At: time.Unix(1, 0).UTC(), Action: ledger.Started})
 	if err != nil {
 		t.Fatal(err)
@@ -39,11 +38,7 @@ func TestARestoreWritesTheGapOnTheChain(t *testing.T) {
 	if _, err := db.Append(t.Context(), line); err != nil {
 		t.Fatal(err)
 	}
-	w, ok := db.(store.Backer)
-	if !ok {
-		t.Fatalf("a fleet's database %T is not backed up", db)
-	}
-	backup, err := store.BackupInto(t.Context(), w, filepath.Join(dir, "backups"), "fleet-acme", time.Unix(60, 0), 1)
+	backup, err := store.BackupInto(t.Context(), db, filepath.Join(dir, "backups"), "fleet-acme", time.Unix(60, 0), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +48,7 @@ func TestARestoreWritesTheGapOnTheChain(t *testing.T) {
 	if _, err := b.Restore(t.Context(), "acme", backup); err != nil {
 		t.Fatal(err)
 	}
-	again, err := b.Fleet(t.Context(), "acme")
+	again, err := store.OpenFleetWriter(t.Context(), b.Dirs, "acme")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,19 +72,15 @@ func TestARestoreWritesTheGapOnTheChain(t *testing.T) {
 func TestAFleetIsRestoredOnlyFromItsOwnBackup(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)
-	b := databases{dirs: paths.Dirs{State: filepath.Join(dir, "state")}}
+	b := Databases{Dirs: paths.Dirs{State: filepath.Join(dir, "state")}, Host: "box"}
 	folder := filepath.Join(dir, "backups")
 	made := map[string]string{}
 	for _, name := range []string{"acme", "tidy"} {
-		db, err := b.Fleet(t.Context(), name)
+		db, err := store.OpenFleetWriter(t.Context(), b.Dirs, name)
 		if err != nil {
 			t.Fatal(err)
 		}
-		w, ok := db.(store.Backer)
-		if !ok {
-			t.Fatalf("a fleet's database %T is not backed up", db)
-		}
-		if made[name], err = store.BackupInto(t.Context(), w, folder, "fleet-"+name, time.Now(), 1); err != nil {
+		if made[name], err = store.BackupInto(t.Context(), db, folder, "fleet-"+name, time.Now(), 1); err != nil {
 			t.Fatal(err)
 		}
 		if err := db.Close(); err != nil {
@@ -109,13 +100,13 @@ func TestAFleetIsRestoredOnlyFromItsOwnBackup(t *testing.T) {
 func TestTheMachinesDatabaseIsRestoredOnlyFromItsOwnBackup(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)
-	b := databases{dirs: paths.Dirs{State: filepath.Join(dir, "state")}}
+	b := Databases{Dirs: paths.Dirs{State: filepath.Join(dir, "state")}, Host: "box"}
 	folder := filepath.Join(dir, "backups")
-	machine, err := b.Machine(t.Context())
+	machine, err := store.OpenMachineWriter(t.Context(), b.Dirs)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fleet, err := b.Fleet(t.Context(), "acme")
+	fleet, err := store.OpenFleetWriter(t.Context(), b.Dirs, "acme")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +129,7 @@ func TestTheMachinesDatabaseIsRestoredOnlyFromItsOwnBackup(t *testing.T) {
 	if kept, err := b.Restore(t.Context(), "", made["machine"]); err != nil || kept == "" {
 		t.Errorf("from its own: %q, %v", kept, err)
 	}
-	again, err := b.Machine(t.Context())
+	again, err := store.OpenMachineWriter(t.Context(), b.Dirs)
 	if err != nil {
 		t.Fatalf("the restored database does not open: %v", err)
 	}
