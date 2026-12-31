@@ -16,7 +16,9 @@ import (
 	"github.com/birdtable/skein/internal/adapters/databaseclient"
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/proc"
+	appengine "github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/database/process"
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -287,6 +289,33 @@ func TestTheSharesAreItsFlags(t *testing.T) {
 	for _, args := range [][]string{{"-fleet-memory", "-1"}, {"-log-keep", "0"}, {"more"}} {
 		if _, err := optionsOf(args); err == nil {
 			t.Errorf("%q was taken", args)
+		}
+	}
+}
+
+// What the machine file sets of the databases' shares reaches the program that
+// opens them, as the arguments whoever starts it gives it; what the file leaves
+// unset, or sets to what it may not be, is left to the default.
+//
+// What it costs when this fails: [store] in machine.toml is read, checked and
+// kept by nobody, or a bad line of it keeps skein-database from starting.
+func TestTheMachineFilesSharesAreItsArguments(t *testing.T) {
+	t.Parallel()
+	threads, tooMany := 3, roster.MaxDatabaseThreads+1
+	for _, c := range []struct {
+		name  string
+		store roster.Store
+		want  options
+	}{
+		{"all set", roster.Store{Threads: &threads, Memory: "300M", MachineMemory: "1G"},
+			options{fleet: spec.DatabaseShare{Threads: 3, Memory: 300 << 20}, machine: spec.DatabaseShare{Threads: 3, Memory: 1 << 30}}},
+		{"none set", roster.Store{}, options{}},
+		{"none it may be", roster.Store{Threads: &tooMany, Memory: "1M", MachineMemory: "much"}, options{}},
+	} {
+		c.want.logKeep = roster.Engine{}.LogKeepOr()
+		got, err := optionsOf(appengine.DatabaseArgs(roster.Machine{Store: c.store}))
+		if err != nil || got != c.want {
+			t.Errorf("%s: it is started with %+v (%v), want %+v", c.name, got, err, c.want)
 		}
 	}
 }

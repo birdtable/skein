@@ -1,0 +1,1 @@
+skein-database is given what machine.toml's [store] and log_keep say as it is started, and says a write that held a database long: no release runs it for its databases yet, so nothing a person sees changes.

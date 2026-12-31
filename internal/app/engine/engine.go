@@ -11,9 +11,11 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strconv"
 
 	"github.com/birdtable/go-proc/proc"
 
+	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -32,6 +34,31 @@ func Beside(skein string) string {
 // program: a release puts the two beside skein.
 func DatabaseBeside(engine string) string {
 	return filepath.Join(filepath.Dir(engine), proc.LocalFileName(spec.DatabaseProgram))
+}
+
+// DatabaseArgs are the arguments skein-database is started with, by the Engine
+// or by a person's command: what c, the machine file, sets of the databases'
+// shares, and how many of its day logs it keeps. A share left unset is left
+// out, and fits its database's file as that opens. It reads no file of
+// settings itself, so a change to these holds from its next start.
+func DatabaseArgs(c roster.Machine) []string {
+	fleet, machine := c.SetShares()
+	var args []string
+	for _, f := range []struct {
+		flag string
+		n    int64
+	}{
+		{"-fleet-threads", int64(fleet.Threads)},
+		{"-fleet-memory", fleet.Memory},
+		{"-machine-threads", int64(machine.Threads)},
+		{"-machine-memory", machine.Memory},
+		{"-log-keep", int64(c.Engine.LogKeepOr())},
+	} {
+		if f.n > 0 {
+			args = append(args, f.flag, strconv.FormatInt(f.n, 10))
+		}
+	}
+	return args
 }
 
 // ErrNoProgram is the Engine's program missing beside skein.
