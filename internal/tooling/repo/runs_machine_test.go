@@ -46,7 +46,7 @@ func TestHatchRunsFindsAPlantedGoProcStart(t *testing.T) {
 	dir := t.TempDir()
 	for name, body := range map[string]string{
 		"go.mod":   "module example.com/p\n\ngo 1.27\n",
-		"a/a.go":   "package a\n\nimport \"github.com/birdtable/go-proc/proc\"\n\nvar C = proc.Cmd{Path: \"/usr/bin/git\"}\n",
+		"a/a.go":   "package a\n\nimport \"github.com/birdtable/go-proc/proc\"\n\nvar C = proc.Cmd{Path: \"/box/bin/git\"}\n",
 		"b/b.go":   "package b\n\nimport \"os/exec\"\n\nvar C = exec.Command(\"git\")\n",
 		"runs.txt": "git b\n",
 	} {
