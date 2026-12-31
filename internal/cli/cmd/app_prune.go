@@ -39,7 +39,7 @@ func (s *appSource) pruneLines(ctx context.Context) []tui.MacLine {
 
 // plan is what skein prune would plan for p.
 func (s *appSource) plan(ctx context.Context, p projectscope.Project) ([]prune.Item, error) {
-	t, _, err := treeOr(s.d, p.File, rostertree.Load)
+	t, _, err := treeOr(s.d, p.File, rostertree.Load) //nolint:contextcheck // a load reads files and takes no context
 	if err != nil {
 		return nil, err
 	}

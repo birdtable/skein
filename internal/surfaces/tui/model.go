@@ -80,6 +80,7 @@ type Model struct {
 	macTop          int                 // how many lines of that page are scrolled past
 	macSub          string              // the pages opened from that page, one from another, "" for none
 	macSlow         map[string]slowRead // what each page read for itself, by its name
+	macRun          pageRun             // a page's command, and how the last ended
 	macPick         string              // what is chosen on that page, "" for its first
 	macOpening      int                 // counts the times This computer was opened
 	commands        []Command           // what skein does when typed, as Every command lists it

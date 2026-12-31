@@ -133,7 +133,8 @@ access list too, and names who a list lets write, with no command, since `chmod`
 lists the absolute paths of the folders that fill this machine's disk (a Go build cache, a
 browser download folder), and doctor's disk lines size each one, "none at" where it is not
 there and "not read" where it could not be walked, and say skein never cleans it. The app's
-Disk row (`m`, then ↵) opens the same folders. `skein fleet check` refuses a path that is not absolute.
+Disk row (`m`, then ↵) shows what `skein prune` would free and why each other folder stays, with
+"Keep everything" selected and a delete per fleet that runs `skein prune --yes`, then these folders. `skein fleet check` refuses a path that is not absolute.
 
 **What the agents' own folders hold.** Doctor's disk lines size each agent's scratch and tmp, and it warns
 of one that holds more than `scratch_warn_bytes` or `scratch_warn_files` under `[guards]` in machine.toml

@@ -147,7 +147,7 @@ func (m *Model) pageEnter() string {
 		return names.Last(m.loginVerb())
 	case m.onPick(pickKeep):
 		return "keep everything"
-	case m.onRun() != nil:
+	case m.runsOn() != nil:
 		return "delete"
 	case m.macOpensOn() != "":
 		return wordOpen
@@ -155,9 +155,9 @@ func (m *Model) pageEnter() string {
 	return ""
 }
 
-// onRun is the command of the row chosen on the page open, nil where the row
+// runsOn is the command of the row chosen on the page open, nil where the row
 // chosen runs none or is out of sight.
-func (m *Model) onRun() []string {
+func (m *Model) runsOn() []string {
 	p := m.page()
 	if p == nil {
 		return nil

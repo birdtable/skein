@@ -391,6 +391,10 @@ func (m *Model) pageLayout(p *MacPage) (rows []widgets.PanelRow, at []pageChoice
 		if name != "" {
 			at = append(at, pageChoice{name, len(rows)})
 		}
+		if l.Keep || l.Run != nil {
+			rows = append(rows, widgets.PanelRow{Text: l.Text, Sel: sel})
+			continue
+		}
 		if l.Login {
 			wrapped := m.wrap(l.Text, false)
 			wrapped[0].Sel = sel
