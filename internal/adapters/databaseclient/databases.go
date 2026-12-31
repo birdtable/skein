@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/folder"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -36,7 +37,7 @@ type Databases struct {
 // nothing, so a plan can be made while none runs.
 func (d Databases) Held(context.Context) (spec.EngineFleets, error) {
 	var out spec.EngineFleets
-	names, err := OnDisk(d.Dirs)
+	names, err := folder.Databases(d.Dirs)
 	for _, name := range names {
 		if fleet, ok := strings.CutPrefix(name, fleetPrefix); ok {
 			out.Fleets = append(out.Fleets, spec.EngineFleet{Name: fleet})

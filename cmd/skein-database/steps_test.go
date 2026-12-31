@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/databaseclient"
 	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/kernel/folder"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -23,7 +24,7 @@ import (
 func TestAStepOfTheDatabasesLeavesTheFilesFree(t *testing.T) {
 	t.Parallel()
 	h := newHome(t)
-	if names, err := databaseclient.OnDisk(h.dirs); err != nil || len(names) != 0 {
+	if names, err := folder.Databases(h.dirs); err != nil || len(names) != 0 {
 		t.Fatalf("with none on disk: %q, %v", names, err)
 	}
 	s := h.starter(t)
@@ -41,7 +42,7 @@ func TestAStepOfTheDatabasesLeavesTheFilesFree(t *testing.T) {
 	if err := os.WriteFile(torn, []byte("no database"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	names, err := databaseclient.OnDisk(h.dirs)
+	names, err := folder.Databases(h.dirs)
 	if want := []string{"fleet-acme", spec.MachineDatabaseName}; err != nil || !slices.Equal(names, want) {
 		t.Fatalf("on disk: %q, %v, want %q", names, err, want)
 	}
