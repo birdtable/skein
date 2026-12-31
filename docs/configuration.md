@@ -774,9 +774,12 @@ quotes the flag, or that has the same flag in a command chained after it. `skein
 each one and prints the `[rules]` table to put in its place: skein's gate matches a `[rules]` deny
 against each command's own words, so it catches the flag however it is spelled and nothing else.
 
-A deny need not list each wrapper. skein's hook reads the command inside `skein job … --`, `sh -c`,
-`env`, `nice`, `nohup`, `timeout`, `time`, `command`, `exec`, `sudo` and a heredoc given to a shell.
-A command that is only quoted, as in a note or a commit message, passes.
+One deny is enough for a command, whatever runs it. skein's hook reads the command inside
+`skein job … --`, `sh -c`, `env`, `nice`, `nohup`, `timeout`, `time`, `command`, `exec`, `sudo`,
+`xargs` and `find -exec`, in a script the line itself writes to a shell (`echo … | bash`, a
+heredoc), and behind a variable the line sets (`G=go; $G vet ./...`). A command that is only
+quoted, as in a note or a commit message, passes. What a file or another program holds is not in
+the line, so `bash run.sh` and `curl … | sh` are matched by their own words alone.
 
 A deny rule on a skein command's name from before 0.6 still holds: skein adds the same rule on the
 names the command has now, in what Claude is started with, in the hook's answer and for a `[rules]`
