@@ -2,6 +2,7 @@ package process_test
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -56,11 +57,12 @@ func TestOnlyTheEngineWrites(t *testing.T) {
 	t.Parallel()
 	db := &written{}
 	var installed sync.Map
+	said := make(chan string, 4)
 	p := serve(t, process.Config{Databases: db, Waiting: func() (int, error) { return 0, nil }, Machine: "box",
 		Installed: func(_ context.Context, pid int) (bool, error) {
 			_, ok := installed.Load(pid)
 			return ok, nil
-		}})
+		}, Say: func(format string, a ...any) { said <- fmt.Sprintf(format, a...) }})
 	client := databaseclient.New(p.To("fleet-acme"), "a run")
 	write := func() error { return client.DropStart(t.Context(), "acme", "box", "hub") }
 	refused := func(why string) {
@@ -95,5 +97,22 @@ func TestOnlyTheEngineWrites(t *testing.T) {
 	drops, grants := db.seen()
 	if len(drops) != 2 || len(grants) != 1 || !strings.HasPrefix(grants[0], "acme ") || !strings.Contains(grants[0], `"action":"write granted"`) {
 		t.Errorf("two writes left writes %v and lines %v, want both stored and one line", drops, grants)
+	}
+
+	// The machine's database has no ledger.
+	machine := databaseclient.New(p.To("machine"), "a run")
+	for range 2 {
+		if err := machine.DropStart(t.Context(), "acme", "box", "hub"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if drops, grants := db.seen(); len(drops) != 4 || len(grants) != 1 {
+		t.Errorf("two writes to the machine's left writes %v and lines %v, want both stored and no line", drops, grants)
+	}
+	if len(said) != 1 {
+		t.Fatalf("the log has %d lines for the machine's grant, want one", len(said))
+	}
+	if line := <-said; !strings.HasPrefix(line, "machine: skein-engine, process ") {
+		t.Errorf("the log says %q of the machine's grant", line)
 	}
 }
