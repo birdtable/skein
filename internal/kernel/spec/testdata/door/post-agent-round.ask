@@ -1,0 +1,26 @@
+spec.EngineAgentRound
+contract int
+project string
+machine string
+rows []spec.EngineAgentState omitempty
+rows[].contract int
+rows[].project string
+rows[].agent string
+rows[].machine string
+rows[].state string
+rows[].session string omitempty
+rows[].launcher string
+rows[].since time.Time
+rows[].seen time.Time
+rows[].wake time.Time omitzero
+seen []spec.EngineAgentState omitempty
+seen[].contract int
+seen[].project string
+seen[].agent string
+seen[].machine string
+seen[].state string
+seen[].session string omitempty
+seen[].launcher string
+seen[].since time.Time
+seen[].seen time.Time
+seen[].wake time.Time omitzero

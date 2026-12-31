@@ -185,6 +185,25 @@ func (r *fleetRows) PutAgentState(_ context.Context, a spec.AgentState) error {
 	return nil
 }
 
+// PutAgentRound keeps a round's rows, a sign of life moving a held row's Seen.
+func (r *fleetRows) PutAgentRound(ctx context.Context, a spec.AgentRound) error {
+	for _, row := range a.Rows {
+		if err := r.PutAgentState(ctx, row); err != nil {
+			return err
+		}
+	}
+	for _, row := range a.Seen {
+		err := r.SeeAgent(ctx, a.Project, a.Machine, row.Agent, row.Seen)
+		if errors.Is(err, spec.ErrNoAgentState) {
+			err = r.PutAgentState(ctx, row)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (r *fleetRows) PutEvent(context.Context, spec.SpoolEvent, []byte) error { return nil }
 
 func (r *fleetRows) SeeAgent(_ context.Context, project, machine, agent string, at time.Time) error {

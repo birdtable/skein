@@ -67,7 +67,7 @@ func (w *Writer) putMoving(ctx context.Context, q chan job, l *lane, e spec.Spoo
 	if !ok {
 		return w.queueOn(ctx, q, l, eventsTable, wr)
 	}
-	return w.changing(ctx, []agentMove{{e.Project, e.Agent, m}}, func(states []spec.AgentStateChange, told func(error)) error {
+	return w.changing(ctx, []agentMove{{project: e.Project, agent: e.Agent, mark: m}}, func(states []spec.AgentStateChange, told func(error)) error {
 		return w.queueTold(ctx, eventsTable, changingStates(states, wr), told)
 	})
 }
