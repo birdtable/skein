@@ -1,0 +1,3 @@
+body: |-
+    - **A fleet the Engine gave up on says so.** Status and `skein fleet start` say `the Engine stopped keeping acme after it ended 5 times` where they said its loop was held. An agent past `restart_max` reads `not started again`, a dry run says a start `would wait`, and an Engine a person stopped isn't running, not down.
+time: 2026-12-31T00:30:00Z

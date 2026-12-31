@@ -26,8 +26,9 @@ import (
 func TestADetachedRunIsBrokenOutOfItsCallersJobsAndAllowsBreakaway(t *testing.T) {
 	t.Parallel()
 	args, env := []string{"job", "check"}, []string{"A=1"}
-	d := brokenAway("/opt/skein", args, "/w", env, nil)
-	if !d.Breakaway || !d.AllowBreakaway || d.Path != "/opt/skein" || d.Dir != "/w" || !slices.Equal(d.Args, args) || !slices.Equal(d.Env, env) {
+	exe, dir := filepath.FromSlash("/box/skein"), filepath.FromSlash("/box/w")
+	d := brokenAway(exe, args, dir, env, nil)
+	if !d.Breakaway || !d.AllowBreakaway || d.Path != exe || d.Dir != dir || !slices.Equal(d.Args, args) || !slices.Equal(d.Env, env) {
 		t.Errorf("started as %+v", d)
 	}
 }

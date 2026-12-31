@@ -12,7 +12,7 @@ import (
 )
 
 // #185. skein fleet list lists what skein knows and marks a roster that is
-// gone; init and remove change nothing without --apply; doctor names a dead
+// gone; init and remove change nothing under --dry-run; doctor names a dead
 // project; and a bare skein in no project's folder lists them below its help.
 //
 // What it costs when this fails: a project whose folder was deleted stays in
@@ -28,7 +28,7 @@ func TestProjectsListsAddsForgetsAndNamesTheDeadOnes(t *testing.T) {
 	if r := from("fleet", "list"); r.Code != ending.Code(ending.NeedsYou) || !strings.Contains(r.Out(), "skein knows no fleet yet") {
 		t.Errorf("none: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
@@ -42,7 +42,7 @@ func TestProjectsListsAddsForgetsAndNamesTheDeadOnes(t *testing.T) {
 	if es := enginetest.Registered(t, env); len(es) != 0 {
 		t.Fatalf("a dry add wrote %+v", es)
 	}
-	if r := from("fleet", "init", dir, "--apply"); r.Code != 0 {
+	if r := from("fleet", "init", dir); r.Code != 0 {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := from("fleet", "list"); r.Code != 0 || !strings.Contains(r.Out(), "tidy") || !strings.Contains(r.Out(), roster) {

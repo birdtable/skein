@@ -123,7 +123,7 @@ func run(ctx context.Context, o RunOptions) int { //nolint:gocognit // the conte
 		case done:
 			return dryRan("nothing started")
 		}
-		return dryRan(fmt.Sprintf("nothing started: %s would be held: %s", name, reason))
+		return dryRan(fmt.Sprintf("nothing started: %s would wait: %s", name, reason))
 	}
 	start := time.Now()
 	if o.Wait > 0 {

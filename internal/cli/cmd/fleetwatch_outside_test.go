@@ -16,7 +16,7 @@ import (
 // the fleet as a whole read had it.
 func twoRunning(t *testing.T) *crew {
 	t.Helper()
-	p := newProject(t, `project = "acme"
+	p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 5

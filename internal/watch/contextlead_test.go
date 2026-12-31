@@ -70,7 +70,7 @@ func TestALeadHearsOfANearFullContextOnlyWhenItGoesWrong(t *testing.T) {
 			t.Fatalf("%s: its lead got %d notes, want 1: %+v", name, n, b.notes)
 		}
 		said := b.notes[slices.IndexFunc(b.notes, func(n spec.InboxNote) bool { return strings.HasPrefix(n.Text, "builder-2 "+ContextStuck) })].Text
-		if !strings.Contains(said, "skein agent stop builder-2 --apply") || strings.Contains(said, "up the ladder") {
+		if !strings.Contains(said, "skein agent stop builder-2") || strings.Contains(said, "up the ladder") {
 			t.Errorf("%s: the lead's note does not say what to do: %q", name, said)
 		}
 		leadRound(t, d, b, first+m, -1, false) // it compacts

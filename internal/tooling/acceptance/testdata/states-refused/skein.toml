@@ -1,7 +1,7 @@
 # A roster that still writes its state's rules under [phases.build], the
 # table that moved to [states.build]. check refuses it at
 # the table's line and names the new one; renamed, it checks clean.
-project  = "tidy"
+fleet    = "tidy"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 2

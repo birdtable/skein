@@ -82,7 +82,7 @@ func TestARuleOnARetiredCommandGatesItsNewName(t *testing.T) {
 // gatesStop holds pats to gating a stop under every name and no start.
 func gatesStop(t *testing.T, pats []string) {
 	t.Helper()
-	for line, gated := range map[string]bool{"skein agent stop web": true, "skein fleet stop --apply": true, "skein stop web": true, "skein agent start web": false} {
+	for line, gated := range map[string]bool{"skein agent stop web": true, "skein fleet stop": true, "skein stop web": true, "skein agent start web": false} {
 		if rule, _, err := Gated(pats, line); err != nil || (rule != "") != gated {
 			t.Errorf("%q by %q: rule %q, %v, want gated %v", line, pats, rule, err, gated)
 		}

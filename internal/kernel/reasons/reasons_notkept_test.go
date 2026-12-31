@@ -13,7 +13,7 @@ func TestNotKeptInTheFleetsOwnFolderSaysHere(t *testing.T) {
 	if got := NotKept("acme", ".", ""); !strings.Contains(got, "agents. Here, run: ") {
 		t.Errorf("in the folder itself: %q", got)
 	}
-	if got := NotKept("acme", "/srv/acme", ""); !strings.Contains(got, "agents. In /srv/acme, run: ") {
+	if got := NotKept("acme", "/box/acme", ""); !strings.Contains(got, "agents. In /box/acme, run: ") {
 		t.Errorf("elsewhere: %q", got)
 	}
 }

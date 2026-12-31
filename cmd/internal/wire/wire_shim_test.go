@@ -54,12 +54,12 @@ func TestKeptReadsAreTheAgentsOwn(t *testing.T) {
 		{"", "hub", ""},
 		{"", "", ""},
 	} {
-		env := map[string]string{"SKEIN_PROJECT": s.project, "SKEIN_AGENT": s.agent}
+		env := map[string]string{"SKEIN_FLEET": s.project, "SKEIN_AGENT": s.agent}
 		if got := keptReads(d, func(k string) string { return env[k] }); got != s.want {
 			t.Errorf("agent %q of fleet %q keeps its reads in %q, want %q", s.agent, s.project, got, s.want)
 		}
 	}
-	env := map[string]string{"SKEIN_PROJECT": "acme", "SKEIN_AGENT": "hub"}
+	env := map[string]string{"SKEIN_FLEET": "acme", "SKEIN_AGENT": "hub"}
 	if got := keptReads(paths.Dirs{}, func(k string) string { return env[k] }); got != "" {
 		t.Errorf("with no state folder reads are kept in %q", got)
 	}

@@ -6,6 +6,7 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/contract"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
@@ -19,10 +20,10 @@ func TestTheServiceKeepsTheServiceContract(t *testing.T) {
 	drives(t, spec.ManagerLaunchd)
 	contract.Service(t, func(t *testing.T) contract.ServiceCase {
 		t.Helper()
-		fake := standin.Place(t, t.TempDir(), "launchctl")
+		fake := standin.Place(t, t.TempDir(), launchctl)
 		t.Setenv("SKEIN_LAUNCHCTL", fake)
 		t.Setenv("SKEIN_FAKE_LAUNCHCTL_DIR", t.TempDir())
-		t.Setenv("HOME", t.TempDir())
-		return contract.ServiceCase{Service: New(), Label: "com.example.skein.acme", Missing: filepath.Join(t.TempDir(), "com.example.skein.gone.plist")}
+		isolate.Home(t, t.TempDir())
+		return contract.ServiceCase{Service: New(), Label: "com.example.skein.acme", Missing: filepath.Join(t.TempDir(), "com.example.skein.gone")}
 	})
 }

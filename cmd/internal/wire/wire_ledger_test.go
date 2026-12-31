@@ -111,7 +111,7 @@ func TestAStartAndAHookTouchNoOldFile(t *testing.T) {
 	}
 
 	// the hook, as Claude runs it for builder-2's session
-	t.Setenv("SKEIN_PROJECT", "acme")
+	t.Setenv("SKEIN_FLEET", "acme")
 	t.Setenv("SKEIN_AGENT", "builder-2")
 	t.Setenv("CLAUDE_PID", "")
 	hook := func(event, payload string) (int, string) {
@@ -156,7 +156,7 @@ func TestAStartAndAHookTouchNoOldFile(t *testing.T) {
 	}
 	if rec, err := spec.WiredRunRecords(state); err != nil {
 		t.Errorf("the run records: %v", err)
-	} else if r, err := rec.Begin([]string{"skein", "start", "builder-2", "--apply"}); err == nil {
+	} else if r, err := rec.Begin([]string{"skein", "start", "builder-2"}); err == nil {
 		r.Set("agent", "builder-2")
 		_ = r.Finish(0, "started", "builder-2")
 	}

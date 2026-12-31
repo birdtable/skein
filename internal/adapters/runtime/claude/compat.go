@@ -19,10 +19,14 @@ import "slices"
 // open". 2.1.355's was read live on 2026-12-22 on Windows, keys and types
 // only, 21 interactive sessions: 2.1.312's keys, statuses busy and idle;
 // none was waiting, so waitingFor was not seen. The versions between
-// 2.1.340 and 2.1.355 are not taken as read. It is the version the release
-// is proven on, the newest here, which status names to a machine that runs
-// another (docs/releasing.md).
-var Tested = []string{"2.1.304", "2.1.305", "2.1.306", "2.1.312", "2.1.340", "2.1.355"} //nolint:gochecknoglobals // the versions read, which testdata/compat holds
+// 2.1.340 and 2.1.355 are not taken as read. 2.1.358's was read live on
+// 2026-12-31, keys and types only, ten interactive sessions and one in the
+// background: the interactive ones have 2.1.355's keys, statuses busy and
+// idle; the background one has id and state and neither pid nor status.
+// 2.1.356 and 2.1.357 are not taken as read. 2.1.358 is the version the
+// release is proven on, the newest here, which status names to a machine
+// that runs another (docs/releasing.md).
+var Tested = []string{"2.1.304", "2.1.305", "2.1.306", "2.1.312", "2.1.340", "2.1.355", "2.1.358"} //nolint:gochecknoglobals // the versions read, which testdata/compat holds
 
 // IsTested is whether v is one of Tested.
 func IsTested(v string) bool { return slices.Contains(Tested, v) }

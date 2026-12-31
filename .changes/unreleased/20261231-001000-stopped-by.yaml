@@ -1,0 +1,3 @@
+body: |-
+    - **A stopped agent is said to be stopped.** A plan, a send and `skein agent` say `stopped by skein agent stop at 10:43`, and an agent that is off is left off. "Held" is only for a note that waits. A script that matches the old words in the output has to change.
+time: 2026-12-31T00:10:00Z

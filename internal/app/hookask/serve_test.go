@@ -60,7 +60,7 @@ func serve(t *testing.T, args []string, env map[string]string, payload string, e
 }
 
 // skeins is a session skein started.
-var skeins = map[string]string{"SKEIN_PROJECT": "acme", "SKEIN_AGENT": "builder-2", "SKEIN_RUN": "r1", "SKEIN_CONFIG": "3f2a"} //nolint:gochecknoglobals // the tests' one session
+var skeins = map[string]string{"SKEIN_FLEET": "acme", "SKEIN_AGENT": "builder-2", "SKEIN_RUN": "r1", "SKEIN_CONFIG": "3f2a"} //nolint:gochecknoglobals // the tests' one session
 
 // The small hook program answers itself only what skein's own hook answers
 // without reading anything (another runtime, a plain entry of a session
@@ -94,7 +94,7 @@ func TestTheSmallProgramAnswersAsksOrHandsOn(t *testing.T) {
 		"a plain tool call":                    {args: []string{"hook", "claude", "PreToolUse"}, env: skeins, code: 2, asked: true},
 		"the gate":                             {args: []string{"hook", "claude", "PreToolUse", "gate"}, env: skeins, code: 2, asked: true},
 		"a stop":                               {args: []string{"hook", "claude", "Stop"}, env: skeins, code: 2, asked: true},
-		"a contract of another skein, as ever": {args: []string{"hook", "claude", "PostToolUse"}, env: map[string]string{"SKEIN_PROJECT": "acme", "SKEIN_AGENT": "hub", "SKEIN_CONTRACT": "1"}, code: 2, asked: true},
+		"a contract of another skein, as ever": {args: []string{"hook", "claude", "PostToolUse"}, env: map[string]string{"SKEIN_FLEET": "acme", "SKEIN_AGENT": "hub", "SKEIN_CONTRACT": "1"}, code: 2, asked: true},
 	} {
 		e := &engine{answer: answer}
 		s := serve(t, c.args, c.env, `{"session_id":"s1"}`, e, c.elevated)

@@ -221,16 +221,12 @@ func noteText(o SendOptions) (text string, long bool, code int) {
 	}
 	long = o.BodyFile != "" && inbox.Long(text)
 	if inbox.Long(text) && !long {
-		applies := ""
-		if os.Getenv("SKEIN_AGENT") != "" { //nolint:forbidigo // cli.config.3: nothing hands the command its environment
-			applies = " --apply" // an agent's line acts with it alone, until v0.7
-		}
 		// The limit stays, and the way past it is in the refusal (#158).
 		return "", false, ending.As(ending.Usage, ui.Die("the note is %d bytes, and one note holds %d: a note is a pointer, not a report. "+
 			"Split it, or put the text in a file the agent reads and send that, which keeps it and sends a pointer to it: %s. Or put it in a ticket and send the pointer: %s",
 			len(text), inbox.MaxText,
-			names.Expand(names.Tool+" {send} "+o.Name+" --body-file <file>"+applies),
-			names.Expand(names.Tool+" {send} "+o.Name+" \"see <the ticket>\""+applies)))
+			names.Expand(names.Tool+" {send} "+o.Name+" --body-file <file>"),
+			names.Expand(names.Tool+" {send} "+o.Name+" \"see <the ticket>\"")))
 	}
 	return text, long, 0
 }

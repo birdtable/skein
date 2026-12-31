@@ -117,7 +117,7 @@ func registerFor(d paths.Dirs, f *roster.Formation) error {
 	abs, unread := rosterPath(f), ""
 	switch e, ok, err := registry.Lookup(d, f.Project); {
 	case err != nil && con.DryRun() && errors.Is(err, spec.ErrEngineDown):
-		unread = ", unless it is there already: the Engine is down, so the registry was not read"
+		unread = ", unless it is there already: the Engine isn't running, so the registry was not read"
 	case err != nil && con.DryRun():
 		return err // a write reads the rows after it starts the Engine (registry.Up)
 	case err == nil && ok && e.File == abs:

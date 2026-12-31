@@ -57,7 +57,7 @@ func TestTheReportReadsEveryTeamsRunLogs(t *testing.T) {
 	if len(errs) != 1 || errs[0] != "acme/web: no clone" || logs["acme/shop:docs/runs/2026-10-21.md"] == "" {
 		t.Errorf("one repo unread: %v %v", errs, logs)
 	}
-	none, err := rostertree.ParseRoster("skein.toml", []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n"))
+	none, err := rostertree.ParseRoster("skein.toml", []byte("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestTheReportReadsEveryTeamsRunLogs(t *testing.T) {
 //
 // What it costs when this fails: the report loses a project's [runs] when no team has its own.
 func TestTheReportStillReadsTheProjectsRuns(t *testing.T) {
-	f, err := rostertree.ParseRoster("skein.toml", []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n[agents]\ne2e = { kind = \"builder\", repo = \"acme/hq\" }\n"))
+	f, err := rostertree.ParseRoster("skein.toml", []byte("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n[agents]\ne2e = { kind = \"builder\", repo = \"acme/hq\" }\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,8 +88,7 @@ func TestTheReportStillReadsTheProjectsRuns(t *testing.T) {
 //
 // What it costs when this fails: a person cannot see which repo a team's brief reads its run log from.
 func TestCheckAndConfigShowSayWhereTheRunLogsAre(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	isolate.Folders(t)
 	out, code := capture(t, func() int { return Check(teams) })
 	if code != 0 {
 		t.Fatalf("exit %d\n%s", code, out)
@@ -108,7 +107,7 @@ func TestCheckAndConfigShowSayWhereTheRunLogsAre(t *testing.T) {
 // What it costs when this fails: the hook re-runs make check on a proven tree, or skips it on
 // one nothing proved, or on a push whose run log could not be read.
 func TestProvenSaysWhetherEndToEndProvedATree(t *testing.T) {
-	f, err := rostertree.ParseRoster("skein.toml", []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n[agents]\ne2e = { kind = \"e2e\", repo = \"acme/hq\" }\nbuilder-2 = { kind = \"builder\", repo = \"acme/hq\" }\n"))
+	f, err := rostertree.ParseRoster("skein.toml", []byte("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n[agents]\ne2e = { kind = \"e2e\", repo = \"acme/hq\" }\nbuilder-2 = { kind = \"builder\", repo = \"acme/hq\" }\n"))
 	if err != nil {
 		t.Fatal(err)
 	}

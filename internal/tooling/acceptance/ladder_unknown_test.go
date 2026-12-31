@@ -14,7 +14,7 @@ import (
 // With claude's session list failing and a session record that cannot be
 // read (an oversized file stands for it), no rung of the status ladder has
 // spoken for the builder tmux holds: status prints unknown, never idle, and
-// up --apply starts nothing beside it, the hub being refused on the
+// up starts nothing beside it, the hub being refused on the
 // unreadable list (R5, R4).
 //
 // What it costs when this fails: a runtime whose only rung is the process
@@ -44,9 +44,9 @@ func TestStatusIsUnknownWhenNoRungCanBeRead(t *testing.T) {
 	if r := run("fleet", "show", "--json"); r.Code != ending.Code(ending.Failed) || strings.Contains(r.Stdout, `"idle"`) || !strings.Contains(r.Stdout, `"noList": "claude's session list is unread`) {
 		t.Errorf("status --json: exit %d:\n%s", r.Code, r.Out())
 	}
-	r = run("fleet", "start", "--apply")
+	r = run("fleet", "start")
 	if r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "refused      hub                 claude's session list is unread") {
-		t.Errorf("up --apply: exit %d, want the hub refused on the list:\n%s", r.Code, r.Out())
+		t.Errorf("up: exit %d, want the hub refused on the list:\n%s", r.Code, r.Out())
 	}
 	if n := strings.Count(calls(t, env), "new-session"); n != 1 {
 		t.Errorf("%d sessions started, and the builder-1's was the only one:\n%s", n, calls(t, env))

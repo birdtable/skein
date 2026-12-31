@@ -169,7 +169,7 @@ func TestARosterBehindItsOriginIsNamedAndLeftAsItIs(t *testing.T) {
 	}
 	head := gitAs(t, clone, "rev-parse", "HEAD")
 	line, unread := rosterBehind(ctx, envDirs(t), nil, roster, true)
-	for _, want := range []string{"roster is 1 commit behind origin/main, not applied: its checkout is clean, and the watch fast-forwards it at its next round, or git -C ", " merge --ff-only --no-overwrite-ignore origin/main applies them now", "the cap is 2"} {
+	for _, want := range []string{"roster is 1 commit behind origin/main, not applied: its checkout is clean, and the fleet's next round fast-forwards it, or git -C ", " merge --ff-only --no-overwrite-ignore origin/main applies them now", "the cap is 2"} {
 		if !strings.Contains(line, want) || unread != "" {
 			t.Errorf("a clean clone behind: %q %q, want %q", line, unread, want)
 		}
@@ -329,8 +329,7 @@ func TestDoctorAndCheckNameARosterBehindOrUnread(t *testing.T) {
 // in it, one an agent works in, or one another git is writing; or the watch
 // runs a program a clone's config planted, as its own user.
 func TestTheWatchFastForwardsACleanRosterAndLeavesOneWithWorkOfItsOwn(t *testing.T) {
-	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	isolate.Folders(t)
 	swap(t, &GitWrite, workspace.GitWrite(gitwrite.Writer{}))
 	ctx := context.Background()
 	resolved := func(p string) string { r, _ := filepath.EvalSymlinks(p); return r } // /var is /private/var on a Mac
@@ -513,9 +512,8 @@ func TestAFolderNamedInAnotherCaseIsTheSameWhereTheSystemSaysSo(t *testing.T) {
 //
 // What it costs when this fails: every round of a long watch says the clone
 // changed while it was read, and never names the file a person must commit.
-func TestTheRoundNamesAChangeMadeSinceItsKeptReading(t *testing.T) {
-	t.Setenv("XDG_STATE_HOME", isolate.TempDir(t))
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+func TestTheRoundNamesAChangeMadeSinceItsKeptReading(t *testing.T) { //nolint:paralleltest // serial: isolate.Folders sets the environment
+	isolate.Folders(t)
 	swap(t, &GitWrite, workspace.GitWrite(gitwrite.Writer{}))
 	roster, clone := staleRoster(t)
 	gitAs(t, clone, "fetch", "-q", "origin")

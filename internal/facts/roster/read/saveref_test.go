@@ -15,14 +15,14 @@ import (
 // that names none gets a save ref it never asked for.
 func TestSaveRef(t *testing.T) {
 	t.Parallel()
-	s, finds, err := SaveRefOf("skein.toml", []byte("project = \"acme\"\nsave_ref = \"refs/skein/save/{agent}\"\n"))
+	s, finds, err := SaveRefOf("skein.toml", []byte("fleet = \"acme\"\nsave_ref = \"refs/skein/save/{agent}\"\n"))
 	if err != nil || len(finds) != 0 || !s.Set || s.At.Line != 2 || s.At.Level != Project {
 		t.Fatalf("a valid save_ref: %+v, %v, %v", s, finds, err)
 	}
 	if got := s.For("builder-2"); got != "refs/skein/save/builder-2" {
 		t.Errorf("the save ref for builder-2 is %q", got)
 	}
-	if s, finds, err := SaveRefOf("skein.toml", []byte("project = \"acme\"\n")); err != nil || len(finds) != 0 || s.Set || s.For("hub") != "" {
+	if s, finds, err := SaveRefOf("skein.toml", []byte("fleet = \"acme\"\n")); err != nil || len(finds) != 0 || s.Set || s.For("hub") != "" {
 		t.Errorf("no save_ref: %+v, %v, %v, want unset and no ref", s, finds, err)
 	}
 	for _, bad := range []string{

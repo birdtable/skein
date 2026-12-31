@@ -18,7 +18,7 @@ import (
 // sharedTop is the roster at the top of a shared roster clone: its phase
 // and its run logs are in the clone's own repo, and its planner works in
 // that repo too, from a worktree of its own.
-const sharedTop = `project  = "acme"
+const sharedTop = `fleet    = "acme"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 1
@@ -33,7 +33,7 @@ planner = { kind = "planner", repo = "acme/fleet" }
 
 // sharedSub is a second project's roster in a sub-folder of the same clone,
 // its run logs in the clone's repo.
-const sharedSub = `project  = "tidy"
+const sharedSub = `fleet    = "tidy"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 1
@@ -72,9 +72,8 @@ func sharedRoster(t *testing.T, file, body string, clones map[string]string) *ro
 // every round, status says the round will fast-forward it, the other
 // projects say nothing, and a roster change pushed for one of them waits
 // until a person pulls the clone by hand.
-func TestTheRoundFastForwardsARosterCloneSharedByProjects(t *testing.T) {
-	t.Setenv("XDG_STATE_HOME", isolate.TempDir(t))
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+func TestTheRoundFastForwardsARosterCloneSharedByProjects(t *testing.T) { //nolint:paralleltest // serial: isolate.Folders sets the environment
+	isolate.Folders(t)
 	swap(t, &GitWrite, workspace.GitWrite(gitwrite.Writer{}))
 	ctx := context.Background()
 	d := envDirs(t)
@@ -93,7 +92,7 @@ func TestTheRoundFastForwardsARosterCloneSharedByProjects(t *testing.T) {
 	gitAs(t, clone, "fetch", "-q", "origin")
 	for name, f := range map[string]*roster.Formation{"the top roster": ft, "the sub-folder roster": fs} {
 		line, unread := rosterBehind(ctx, d, f, f.Path(), false)
-		if unread != "" || !strings.Contains(line, "roster is 1 commit behind origin/main, not applied: its checkout is clean, and the watch fast-forwards it at its next round") {
+		if unread != "" || !strings.Contains(line, "roster is 1 commit behind origin/main, not applied: its checkout is clean, and the fleet's next round fast-forwards it") {
 			t.Errorf("%s's status, the clone clean and behind: %q %q", name, line, unread)
 		}
 	}

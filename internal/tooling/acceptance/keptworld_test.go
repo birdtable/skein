@@ -46,8 +46,8 @@ func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 		t.Errorf("status --json carries no reading it answered from, or says its line among the JSON: exit %d:\n%s", r.Code, r.Out())
 	}
 	// no hook answers the stand-down, so an agent that runs is left running
-	if r := run("fleet", "stop", "--apply", "--wait", "1s"); r.Code != 0 && r.Code != ending.Code(ending.Refused) {
-		t.Fatalf("fleet stop --apply: exit %d:\n%s", r.Code, r.Out())
+	if r := run("fleet", "stop", "--wait", "1s"); r.Code != 0 && r.Code != ending.Code(ending.Refused) {
+		t.Fatalf("fleet stop: exit %d:\n%s", r.Code, r.Out())
 	}
 
 	// with no worker the reading ages: past spec.ReadingStaleAfter skein
@@ -66,7 +66,7 @@ func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 	// past the 2 minutes the Engine's agent rows can vouch for a world
 	// (loop.KeptStill), however long the case took to get here
 	stale(t, kept, 3*time.Minute)
-	const held = "held down by skein fleet stop" // the stop's, which the world kept before it lacks
+	const held = "stopped by skein fleet stop" // the stop's, which the world kept before it lacks
 	if strings.Contains(fromKept, held) {
 		t.Fatalf("the plan from the kept world already says %q:\n%s", held, fromKept)
 	}
@@ -84,7 +84,7 @@ func TestSendAndStatusAnswerFromWhatTheEngineKept(t *testing.T) {
 	}
 
 	// an agent up, so fleet show says its machine's lines too
-	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 {
+	if r := run("agent", "start", "builder-1"); r.Code != 0 {
 		t.Fatalf("start builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("fleet", "show"); strings.Contains(r.Out(), "scratch and tmp: not read") || !strings.Contains(r.Out(), "weighed") {
@@ -139,7 +139,7 @@ func firstLine(s string) string {
 func keptFleet(t *testing.T) (func(args ...string) clitest.Result, map[string]string, string) {
 	t.Helper()
 	dir, env, run := fleetMachine(t)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
@@ -168,7 +168,7 @@ func keptFleet(t *testing.T) (func(args ...string) clitest.Result, map[string]st
 		}
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	cache := filepath.Join(env["XDG_CACHE_HOME"], "skein", "tidy") // skein's cache folder, the case's own

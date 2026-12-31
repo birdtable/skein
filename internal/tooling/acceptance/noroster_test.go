@@ -34,19 +34,19 @@ func TestNoRosterSaysWhatIsMissingAndWhereTheFleetsAre(t *testing.T) {
 	if r.Code != ending.Code(ending.NotReady) || !strings.Contains(r.Out(), "no skein.toml in ") || !strings.Contains(r.Out(), "skein fleet init makes one") || strings.Contains(r.Out(), "open skein.toml") {
 		t.Errorf("no fleet known: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	enginetest.Register(t, env, "tidy", filepath.Join(dir, "skein.toml"))
 	// A second project, so none is the only one.
 	more := t.TempDir()
-	if r := clitest.RunIn(t, more, env, "fleet", "init", "--name", "more", "--repo", "me/more", "--apply"); r.Code != 0 {
+	if r := clitest.RunIn(t, more, env, "fleet", "init", "--name", "more", "--repo", "me/more"); r.Code != 0 {
 		t.Fatalf("init more: exit %d:\n%s", r.Code, r.Out())
 	}
 	enginetest.Register(t, env, "more", filepath.Join(more, "skein.toml"))
 	// each line is the person's own command, its agent and flags, with only
 	// the project added
-	for _, args := range [][]string{{"fleet", "show"}, {"fleet", "start", "-n"}, {"fleet", "check"}, {"agent", "import", "x", "--as", "y", "--dry-run"}, {"agent", "pause", "boss", "--apply"}} {
+	for _, args := range [][]string{{"fleet", "show"}, {"fleet", "start", "-n"}, {"fleet", "check"}, {"agent", "import", "x", "--as", "y", "--dry-run"}, {"agent", "pause", "boss"}} {
 		r := in(args...)
 		typed := strings.Join(args, " ")
 		want := ending.Code(ending.NotReady) // nothing to run on until a roster loads
@@ -71,7 +71,7 @@ func TestNoRosterNamedReadsTheFlagsTheEnvironmentTheFolderThenTheOneProject(t *t
 	dir, env, run := grown(t)
 	away := t.TempDir()
 	more := t.TempDir()
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	moreFile := filepath.Join(more, "skein.toml")
@@ -92,7 +92,7 @@ func TestNoRosterNamedReadsTheFlagsTheEnvironmentTheFolderThenTheOneProject(t *t
 	if got := planned(away, nil); got != "tidy" {
 		t.Errorf("the one registered project: plan read %s", got)
 	}
-	if r := clitest.RunIn(t, more, env, "fleet", "init", "--name", "more", "--repo", "me/more", "--apply"); r.Code != 0 {
+	if r := clitest.RunIn(t, more, env, "fleet", "init", "--name", "more", "--repo", "me/more"); r.Code != 0 {
 		t.Fatalf("init more: exit %d:\n%s", r.Code, r.Out())
 	}
 	for _, c := range []struct {
@@ -127,7 +127,7 @@ func TestNoRosterNamedEndsNotReadyWithoutATerminalOrInAnAgentsSession(t *testing
 	away := t.TempDir()
 	for _, name := range []string{"tidy", "more"} {
 		in := t.TempDir()
-		if r := clitest.RunIn(t, in, env, "fleet", "init", "--name", name, "--repo", "me/"+name, "--apply"); r.Code != 0 {
+		if r := clitest.RunIn(t, in, env, "fleet", "init", "--name", name, "--repo", "me/"+name); r.Code != 0 {
 			t.Fatalf("init %s: exit %d:\n%s", name, r.Code, r.Out())
 		}
 		enginetest.Register(t, env, name, filepath.Join(in, "skein.toml"))

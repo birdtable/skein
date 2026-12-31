@@ -22,7 +22,7 @@ func TestTheRostersAnchorMovesTheConfigVersion(t *testing.T) {
 		tree, err := rostertree.Load(rostertree.Paths{
 			Roster:  filepath.Join(dir, "skein.toml"),
 			Machine: filepath.Join(dir, "machine.toml"),
-			Source:  []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n" + record + "[agents]\ne2e = { kind = \"e2e\", repo = \"acme/hq\" }\n"),
+			Source:  []byte("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n" + record + "[agents]\ne2e = { kind = \"e2e\", repo = \"acme/hq\" }\n"),
 		})
 		if err != nil {
 			t.Fatal(err)

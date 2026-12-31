@@ -123,7 +123,7 @@ func ledgerSwept(ctx context.Context, c Config, name string, db FleetDatabase, s
 			_, err = db.Append(ctx, b)
 		}
 		if err != nil {
-			say("%s's ledger does not say what the sweep of %s did: %v", name, s.Table, err)
+			say("%s's history does not say what the sweep of %s did: %v", name, s.Table, err)
 		}
 	}
 	return deleted

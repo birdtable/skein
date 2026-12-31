@@ -20,7 +20,7 @@ func (*recorded) Name() string { return "recorded" }
 
 func (r *recorded) Detect(context.Context) (spec.Info, error) {
 	r.ran = append(r.ran, "recorded --version")
-	return spec.Info{Path: "/bin/recorded", Version: "1.0.0"}, nil
+	return spec.Info{Path: "/box/bin/recorded", Version: "1.0.0"}, nil
 }
 
 func (*recorded) Caps() spec.CapabilitySet {

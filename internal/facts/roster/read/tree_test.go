@@ -10,7 +10,7 @@ import (
 // array of tables is a []any of maps).
 func TestTreeReadsARosterWhole(t *testing.T) {
 	t.Parallel()
-	tr, err := Tree("skein.toml", []byte("project = \"acme\"\n[r7]\nwords = [\"box\"]\n[[agent]]\nrepo = \"acme/web\"\n"))
+	tr, err := Tree("skein.toml", []byte("fleet = \"acme\"\n[r7]\nwords = [\"box\"]\n[[agent]]\nrepo = \"acme/web\"\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -22,10 +22,10 @@ func TestTreeReadsARosterWhole(t *testing.T) {
 		m, ok := agents[0].(map[string]any)
 		return m, ok
 	}()
-	if tr["project"] != "acme" || tr["r7"].(map[string]any)["words"].([]any)[0] != "box" || first["repo"] != "acme/web" {
+	if tr["fleet"] != "acme" || tr["r7"].(map[string]any)["words"].([]any)[0] != "box" || first["repo"] != "acme/web" {
 		t.Errorf("Tree read %v", tr)
 	}
-	if _, err := Tree("skein.toml", []byte("project = \"acme\"\nteam = ")); err == nil || !strings.HasPrefix(err.Error(), "skein.toml:2: ") {
+	if _, err := Tree("skein.toml", []byte("fleet = \"acme\"\nteam = ")); err == nil || !strings.HasPrefix(err.Error(), "skein.toml:2: ") {
 		t.Errorf("a broken roster read as %v, want an error at skein.toml:2", err)
 	}
 }

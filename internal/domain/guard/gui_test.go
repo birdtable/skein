@@ -60,13 +60,13 @@ func TestTheGUIGuardHoldsAScreenThatIsNotFree(t *testing.T) {
 // or machine.toml unread passes too, recorded. A call the rule does not
 // name, or no rule, passes unrecorded.
 //
-// What it costs when this fails: a Linux box, which has no ioreg, holds
+// What it costs when this fails: a machine whose lock nothing here reads holds
 // every screen tool forever, or a locked Mac reads as a free one.
 func TestTheGUIGuardLetsThroughWhatItCannotRead(t *testing.T) {
 	t.Parallel()
 	unread := plant(false, 0, false)
-	unread.Screen = spec.Screen{Unread: []string{"the lock: ioreg is not on PATH"}}
-	if d := GUI(unread); d.Deny || !d.Held || strings.Contains(d.Reason, "unlocked") || !strings.Contains(d.Reason, "ioreg is not on PATH") {
+	unread.Screen = spec.Screen{Unread: []string{"the lock: its program is not on PATH"}}
+	if d := GUI(unread); d.Deny || !d.Held || strings.Contains(d.Reason, "unlocked") || !strings.Contains(d.Reason, "its program is not on PATH") {
 		t.Errorf("unread screen: %+v", d)
 	}
 	for name, in := range map[string]GUIInput{

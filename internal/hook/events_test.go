@@ -149,12 +149,9 @@ func TestEachRegisteredEventHasItsGolden(t *testing.T) {
 // scrubPath is s with each path under root written under as, with '/' between
 // its parts: root as it is, and as a JSON string holds it on Windows.
 func scrubPath(s, root, as string) string {
-	seps := []string{string(filepath.Separator)}
-	if filepath.Separator == '\\' {
-		seps = []string{`\\`, `\`} // the escaped one first
-	}
-	for _, sep := range seps {
-		from := strings.ReplaceAll(root, string(filepath.Separator), sep)
+	written := string(filepath.Separator)
+	for _, sep := range []string{strings.Trim(quote(written), `"`), written} { // as JSON holds it first
+		from := strings.ReplaceAll(root, written, sep)
 		under := regexp.MustCompile(regexp.QuoteMeta(from) + `(?:` + regexp.QuoteMeta(sep) + `[\w.-]+)*`)
 		s = under.ReplaceAllStringFunc(s, func(p string) string {
 			return as + strings.ReplaceAll(p[len(from):], sep, "/")

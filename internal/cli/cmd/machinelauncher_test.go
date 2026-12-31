@@ -19,7 +19,7 @@ import (
 // What it costs when this fails: the machine without the roster's launcher
 // starts nothing, or runs on one doctor does not name.
 func TestAStartTakesTheMachinesLauncherOverTheRosters(t *testing.T) { //nolint:paralleltest // serial: newProject swaps the package's seams and sets the environment
-	p := newProject(t, "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"superset\"\ncap = 2\n\n[agents]\nbuilder = { kind = \"builder\", repo = \"me/acme\" }\n")
+	p := newProject(t, "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"superset\"\ncap = 2\n\n[agents]\nbuilder = { kind = \"builder\", repo = \"me/acme\" }\n")
 	p.worktree(t, "builder")
 	var made []string
 	swap(t, &launcherFor, func(name string, _ spec.LauncherOptions) (spec.Launcher, error) {

@@ -215,7 +215,7 @@ func inboxLines(t *testing.T, path string) int {
 // turn the hook records), each telling the agent to say the hook's line and
 // run nothing.
 func TestThePluginCarriesTheFocusSkills(t *testing.T) {
-	skills := Plugin("/usr/local/bin/skein").Skills
+	skills := Plugin(skeinAt).Skills
 	for path, c := range map[string]struct{ body, name, line string }{
 		"focus":   {FocusSkill, "focus", "Focused on you until"},
 		"unfocus": {UnfocusSkill, "unfocus", "Focus released"},

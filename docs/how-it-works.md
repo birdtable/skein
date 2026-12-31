@@ -43,7 +43,7 @@ events from skein-engine, so with none running it goes by the list and the recor
 
 `skein agent stop` asks the agent to finish, commit and push, and closes the session only when the
 tree is clean and pushed. A refused stop says what is unsaved. skein never kills a session.
-With the Engine down, `skein agent stop` asks for the stand-down itself, ends the session once the
+With the Engine not running, `skein agent stop` asks for the stand-down itself, ends the session once the
 tree is clean and pushed, and says its lines are not recorded.
 
 ## The Engine
@@ -59,14 +59,14 @@ leaves no agent running or queued takes the fleet off the list; one agent left u
 too, keeps it there. An agent's start that puts a fleet on the list leaves the agents nobody asked
 for off, and `skein agent` says why; `skein fleet start` starts them.
 It also starts the agents `skein engine stop --pause-first` paused, on demand or not. An agent
-paused for anything else stays down until its own start or a note.
+paused for anything else stays off until its own start or a note.
 
 The unit runs the `skein-engine` in the folder `skein` is in, and never looks for it on
 `PATH`; where it is not there, `skein fleet init` and `skein fleet start` say so by name.
 Each fleet's record is a DuckDB database in skein's state folder, written through one writer,
 and the machine has one of its own.
 
-**When the Engine is down.** A person's `skein fleet start`, `skein agent start`, `skein agent run`, `skein agent pause` or `skein agent send` hands its round
+**When the Engine isn't running.** A person's `skein fleet start`, `skein agent start`, `skein agent run`, `skein agent pause` or `skein agent send` hands its round
 to the Engine, and starts the Engine where it does not answer: through its unit where one is
 installed, else the `skein-engine` beside `skein`, which then runs on its own and is not kept
 up at login. That command says so, with `Engine started (0.8 s)` once it answers, and `skein doctor` says it while it runs that
@@ -90,7 +90,7 @@ whether launchd holds the Engine or nothing runs it. The unit's KeepAlive restar
 that was loaded and ended; one that was never loaded has nothing to restart it until your next
 login or `skein engine start`. Command by command:
 
-| Command | With the Engine down |
+| Command | With the Engine not running |
 |---|---|
 | `skein fleet start`, `skein agent start`, `skein agent run`, `skein agent pause`, `skein agent send` | starts the Engine, then hands it the round; a dry run says it would start it |
 | `skein data backup` | starts the Engine, which alone opens the databases; with `--dry-run` it says so and ends failed (exit 1) |
@@ -175,10 +175,10 @@ one pause before each start again (`"60s"` unless set, at least `"5s"`), and `re
 "off"` leaves a dead Engine stopped until the next login. `skein fleet init` writes both
 into an installed unit. A fleet's loop that ends is run again by the Engine after
 `worker_restart_gap` (`"10s"`), doubled for each other end in `worker_restart_window`
-(`"30m"`); one that ended `worker_restart_max` (5) times in it is held, said once in the
+(`"30m"`); one that ended `worker_restart_max` (5) times in it is no longer kept, said once in the
 Engine's log and by `skein agent`, until a person runs
 `skein fleet start`, which counts its ends anew and leaves every other fleet's loop as
-it is, or the Engine starts again. An agent's `skein fleet start` of a held fleet is refused.
+it is, or the Engine starts again. An agent's `skein fleet start` of such a fleet is refused.
 `job_history_days` is how long the Engine keeps `skein job`'s runs, which `skein job history`
 reads (90 unless set, at least 1). `http_hook` has tool calls
 asked over http (below). Starting the Engine at boot with nobody logged in is yours to set up:
@@ -268,7 +268,7 @@ in the Engine's figure. A loop has its last 20 `rounds`, each
 measured from its start to its rows sent, with no timer of its own: when it ended and why it ran,
 its wall time and CPU time, what its heap was given, its collector's CPU, each step's wall time
 (`repairs`, `reading`, the roster read again among it, `turn`, `apply`, `feed`, `skein fleet report`, `rows`;
-a step run twice in a round counts once with both times), and its asks of the Engine for the ledger and the lines they
+a step run twice in a round counts once with both times), and its asks of the Engine for the history and the lines they
 handed back. The times and steps are the loop's own; the CPU, the allocations, the asks and the
 processes started are the whole Engine's over the round, other fleets' and the tool calls' among them. A CPU time this build does not read is null, with why in
 `unread`. `skein agent` reads its fleet's loop's rounds from here and says them in one line,
@@ -276,7 +276,7 @@ processes started are the whole Engine's over the round, other fleets' and the t
 allocated; worst round 640 ms with 3100 ms cpu, p90 260 ms`: the rounds' CPU over the span from the
 first one's start to now, and a round's mean wall time, its three longest steps and its bytes
 allocated, then the worst round's wall time and CPU and the p90 of the wall times, the burst the
-mean hides, with `cpu unread` where a round's CPU was; `--json` carries them under `cost`. With the Engine down it says no cost.
+mean hides, with `cpu unread` where a round's CPU was; `--json` carries them under `cost`. With the Engine not running it says no cost.
 The line ends
 `cpu, bytes and processes are the whole Engine's` (`shared` in `--json`). A round that
 failed keeps why in `failed`; it planned and applied nothing and wrote no `watch` line. While the
@@ -295,9 +295,9 @@ in the Engine's environment are the Go runtime's own, for the whole Engine.
 
 **A fleet's keeping state.** The Engine's door answers `GET /engine/keeping` with each fleet on its
 list: `kept` since the time its loop started, or `held` since the time it was held after N ends
-(the Engine holds a loop that ended `Most` times within its window, and no agent queued for that
+(the Engine stops keeping a fleet whose loop ended `Most` times within its window, and no agent queued for that
 fleet starts until a person runs `skein fleet start` or the Engine starts again), and when its last round
-finished, left out where none is read. engine.log says a held fleet in the same words. A fleet the
+finished, left out where none is read. engine.log says a `held` fleet in the same words. A fleet the
 Engine was never handed is not in the answer: the CLI lists those from `fleets.json`.
 
 **One loop a fleet.** Every fleet has the same kind of loop, and one at a time. A fleet has
@@ -316,7 +316,7 @@ intake lane below it, which the history's intake and the sweep share: busy with 
 (left out while idle), the writes waiting and how long the oldest has waited, and how long its last
 transaction took (left out before it has run one). A database that does not say what its writer does
 is a row with `unread` and the reason, never idle. Each listed fleet also has a `measures` row
-with `last_at`, when the world its watch last kept was read, or `unread` where none is kept: it has
+with `last_at`, when the world its rounds last kept was read, or `unread` where none is kept: it has
 no queue, so no waiting count. `hook_p99_ms` is left out: the Engine holds no
 hook timings yet, so the answer does not say 0.
 
@@ -333,7 +333,7 @@ a database after the Engine's own Go memory (its memory, temporary files, file a
 largest memory tags). A part the
 Engine did not answer says `unread`, never 0. `--json` gives `since`, `answer_ms`, `fleets`, `jobs`,
 `hook_p99_ms`, `waiting`, `databases`, `go_memory`, `cost`, `processes` (a loop's with its last
-`rounds`) and `routes`, null where unread. With the Engine down it prints one line,
+`rounds`) and `routes`, null where unread. With the Engine not running it prints one line,
 `skein engine start`, and ends not ready (4). An agent reads it too, the hub
 first: the read changes nothing. `start`, `stop` and `restart` stay a person's, and an agent is
 refused them.
@@ -358,14 +358,14 @@ round failed. As it stops, a call that comes waits while it looks once more, so 
 that moment keeps it up; a call it no longer takes finds it down, and an Engine started then waits
 for the old one to close. An agent paused or stopped with nothing to come does not keep it up.
 
-Each fleet's ledger gets a `rested` line, and the next command that needs the Engine starts it. A
+Each fleet's history gets a `rested` line, and the next command that needs the Engine starts it. A
 tool call never does: one that comes after such a stop is refused with `engine_rested`. `skein
 engine` says whether start at login is on. It and `skein agent` say how a running Engine was
 started (at login or by hand) and what keeps it up or when it will stop, or how it last stopped.
 
 The start after such a stop reads no fleet at once: nothing of any was alive, no start waited and no
 timer was set. Each fleet is read at its first event, or at its safety round. It is read at once
-where something moved while the Engine was down (its config, a line of its ledger, a session), where
+where something moved while the Engine wasn't running (its config, a line of its history, a session), where
 any of that can't be read, and after every other end of the Engine: a person's stop, a crash, or an
 upgrade.
 
@@ -399,7 +399,7 @@ by the line and not by the file's mtime.
 | the machine's database | `_machine/machine.duckdb` in the state folder |
 | a fleet's database | `<fleet>/fleet.duckdb` in the state folder, one per fleet |
 | an agent's scratch | `<fleet>/agents/<agent>/scratch` in the state folder |
-| what the Engine measures again on each pass | `<fleet>/` in skein's cache folder, `~/.cache/skein` (`$XDG_CACHE_HOME/skein` where that is set): the agents' folders' weight, `agents-disk.json`, and the world a watch's round read, `observed.json`, with what the ledger answered that round of each agent, which send, start and a `skein fleet start` the Engine applies plan from while it is a few seconds old and the ledger has moved no further, asking the Engine only for the lines past it; and how far its history is taken in, `intake.json`, which `status --json` carries; a file lost there reads as not measured until the next pass writes it again |
+| what the Engine measures again on each pass | `<fleet>/` in skein's cache folder, `~/.cache/skein` (`$XDG_CACHE_HOME/skein` where that is set): the agents' folders' weight, `agents-disk.json`, and the world a round read, `observed.json`, with what the history answered that round of each agent, which send, start and a `skein fleet start` the Engine applies plan from while it is a few seconds old and the history has moved no further, asking the Engine only for the lines past it; and how far its history is taken in, `intake.json`, which `status --json` carries; a file lost there reads as not measured until the next pass writes it again |
 | an agent's worktree | `~/.local/share/skein/<fleet>/agents/<agent>`, unless the roster names another folder |
 | the Engine's socket | in the run folder (`$XDG_RUNTIME_DIR`), else a temp folder of skein's own; its path is written in `engine/socket` in the state folder, where every command reads it |
 | the Engine's log | `engine/engine.log` in the state folder, and `engine/engine-panic.log` for what it printed before its log took over or a crash |

@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-const wokenRoster = `project = "acme"
+const wokenRoster = `fleet = "acme"
 
 [agents]
 hub      = { kind = "lead" }

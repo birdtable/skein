@@ -20,6 +20,7 @@ import (
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/app/nowline"
+	"github.com/birdtable/skein/internal/app/rostertree"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/environ"
@@ -55,9 +56,24 @@ func agentEnv() string {
 	return os.Getenv("SKEIN_AGENT") //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
 }
 
-// projectEnv is the project the caller is an agent of, as agentEnv.
-func projectEnv() string {
-	return os.Getenv("SKEIN_PROJECT") //nolint:forbidigo // the caller's project: skein sets SKEIN_PROJECT in every session it starts
+// callersFleet is the fleet this process's caller is an agent of, "" for a
+// person: the fleet of the roster its launch named (SKEIN_ROSTER). SKEIN_FLEET
+// alone does not say it, since a line that starts with SKEIN_FLEET=other acts
+// on another fleet; it does in a session handed no roster.
+func callersFleet(ctx context.Context) (string, error) {
+	file := os.Getenv("SKEIN_ROSTER") //nolint:forbidigo // who runs the command, as agentEnv
+	if agentEnv() == "" || file == "" {
+		return fleetVar(), nil
+	}
+	d, err := foldersOr(ctx)
+	if err != nil {
+		return "", err
+	}
+	f, err := rostertree.LoadRoster(d, file)
+	if err != nil {
+		return "", fmt.Errorf("skein can't tell whose agent %s is, so nothing was done: %w", agentEnv(), err)
+	}
+	return f.Project, nil
 }
 
 // tee is the run log's writer log, each line it writes kept as what the

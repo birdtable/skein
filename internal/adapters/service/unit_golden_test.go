@@ -9,7 +9,6 @@ import (
 	"time"
 
 	gp "github.com/birdtable/go-proc/proc"
-
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -63,7 +62,7 @@ func TestTheSystemdUnitIsOneSystemdAnalyzeAccepts(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(skein), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	isolate.WriteProgram(t, skein, []byte("#!/bin/sh\nexit 0\n"), 0o700)
+	isolate.Script(t, skein, "exit 0\n")
 	u := unitFor()
 	u.Skein, u.Dir, u.Log = skein, dir, filepath.Join(dir, "engine.log")
 	body := Host{Kind: spec.ManagerSystemd}.Unit(u)

@@ -65,11 +65,7 @@ func (f *fakeLife) Start(_ context.Context, t Target, resume bool) error {
 // returns the roster and the data folder that holds the worktrees.
 func grow(t *testing.T, fake *fakeLife) (string, string) {
 	t.Helper()
-	data := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("XDG_DATA_HOME", data)
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	data := isolate.Folders(t).Data
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	swap(t, &Life, Lifecycle(fake))
 	roster := filepath.Join(t.TempDir(), "skein.toml")

@@ -1,10 +1,10 @@
 # Written by skein: skein edits and removes no unit without this line.
 [Service]
-ExecStart="/opt/my tools/skein-engine"
+ExecStart="/box/my tools/skein-engine"
 WorkingDirectory=/s/skein/engine
-Environment="ODD=50%% \"off\" $HOME"
-Environment="PATH=/opt/my tools:/usr/bin"
-Environment=XDG_STATE_HOME=/s
+Environment="ODD=50%% \"off\" $HELD"
+Environment="PATH=/box/my tools:/box/bin"
+Environment=STATE_HOME=/s
 StandardOutput=append:/s/skein/engine/engine.log
 StandardError=append:/s/skein/engine/engine.log
 Restart=on-failure

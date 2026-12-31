@@ -26,7 +26,7 @@ import (
 // What it costs when this fails: an agent starts, stops or lifts the limit
 // for any agent of the fleet by asking through the Engine, as a person may.
 func TestACommandsCallerIsReadFromItsContext(t *testing.T) { //nolint:paralleltest // serial: it says the process works for several fleets, and swaps the dry run, the package's own
-	p := newProject(t, `project = "acme"
+	p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 4

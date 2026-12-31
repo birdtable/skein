@@ -37,11 +37,11 @@ func fullAutoLimit(t *testing.T) {
 	}
 	retries, gap := m.Notify.RetryCount(), m.Notify.RetryGapDuration()
 	leadFleet(t, dir, env, run, "", "every = \"10s\"\n")
-	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("agent", "start", "builder-1"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("start builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
 	l := struct{ Session string }{launchedSession(t, env, "tidy", "builder-1")}
-	hook := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1"}
+	hook := map[string]string{"SKEIN_FLEET": "tidy", "SKEIN_AGENT": "builder-1"}
 	maps.Copy(hook, env)
 	failed := func(why string) {
 		t.Helper()

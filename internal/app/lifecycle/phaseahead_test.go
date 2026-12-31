@@ -50,7 +50,7 @@ func (s *heldSource) Read(ctx context.Context, fetch bool) ([]byte, error) {
 // after reading the fleet, or reads the phase twice.
 func TestPlansFirstPhaseCheckTakesTheReadBegunBeforeIt(t *testing.T) {
 	t.Parallel()
-	roster := "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n" +
+	roster := "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n" +
 		"[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n" +
 		"[states.paused]\nroles = [\"lead\"]\n" +
 		"\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n"

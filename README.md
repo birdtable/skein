@@ -181,7 +181,7 @@ what an agent gets and the file and line each value came from.
 - [Configuration](docs/configuration.md): each file's keys, permissions, notices, the record
   and the machine's limits.
 - [Exit codes](docs/exit-codes.md), [launchers](docs/launchers.md),
-  [the ledger's chain](docs/ledger-chain.md), [extending skein](docs/extending.md).
+  [the history's chain](docs/ledger-chain.md), [extending skein](docs/extending.md).
 - [Releasing](docs/releasing.md), [what changed](CHANGELOG.md) in each release, and
   [contributing](CONTRIBUTING.md). Below 1.0, commands, flags and keys may change.
 

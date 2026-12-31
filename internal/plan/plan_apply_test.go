@@ -469,7 +469,7 @@ func TestADryRunsStartWaitsForTheEngineThatKeepsTheLedger(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	w := World{Project: "acme", Agents: []Agent{agent("b1", "builder", "", "", 1, 0)}, NoLedger: "skein-engine does not answer on its socket"}
-	if p := Make(ctx, w, guards(5), t0); actions(p) != "refused b1" || p.Actions[0].Reason != "the ledger is unread: skein-engine does not answer on its socket" {
+	if p := Make(ctx, w, guards(5), t0); actions(p) != "refused b1" || p.Actions[0].Reason != "the history is unread: skein-engine does not answer on its socket" {
 		t.Errorf("no Engine to come: %s %+v", actions(p), p.Actions)
 	}
 	w.LedgerLater = true

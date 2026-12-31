@@ -137,7 +137,7 @@ func TestTheWorkerOfAFleetNotKeptAnswersInItsCallersEnvironmentAndMakesNoRound(t
 	if slices.Contains(commits, "") {
 		t.Errorf("NOW lines written as %q, want each at once: a line held would be written later, by gh in whichever environment a Command left the worker in", commits)
 	}
-	if b := strings.Join(lines(t), "\n"); strings.Contains(b, "started hub") || strings.Contains(b, "the watch started") {
+	if b := strings.Join(lines(t), "\n"); strings.Contains(b, "started hub") || strings.Contains(b, "the rounds started") {
 		t.Errorf("the worker of a fleet not kept made a round:\n%s", b)
 	}
 }

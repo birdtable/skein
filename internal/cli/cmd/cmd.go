@@ -73,10 +73,8 @@ func loadMessage(d paths.Dirs, err error) string {
 	if !errors.As(err, &nr) {
 		return msg
 	}
-	for _, v := range fleetVars() {
-		if v.value != "" {
-			msg += "\n" + v.name + "=" + v.value + " is not a registered fleet"
-		}
+	if v := fleetVar(); v != "" {
+		msg += "\n" + fleetVarName + "=" + v + " is not a registered fleet"
 	}
 	entries, rerr := registry.Read(d)
 	switch {

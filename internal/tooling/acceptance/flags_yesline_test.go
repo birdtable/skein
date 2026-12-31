@@ -15,7 +15,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
-const yesLineRoster = `project  = "tidy"
+const yesLineRoster = `fleet    = "tidy"
 skein    = "0.1"
 launcher = "tmux"
 cap      = 4

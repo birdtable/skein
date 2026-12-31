@@ -64,7 +64,7 @@ func TestTheWatchRunsARoundOnEachTrigger(t *testing.T) {
 		mu.Lock()
 		defer mu.Unlock()
 		got := strings.Join(whys, "; ")
-		if !strings.HasPrefix(got, "the watch started; changed: runs.jsonl; the safety round;") ||
+		if !strings.HasPrefix(got, "the rounds started; changed: runs.jsonl; the safety round;") ||
 			strings.Contains(got, heldLifts) {
 			t.Errorf("%s", got)
 		}
@@ -166,8 +166,8 @@ func TestTheWatchDoesNotWakeItselfWithItsOwnLine(t *testing.T) {
 		pass(time.Second)
 		select {
 		case why := <-rounds:
-			if why != "changed: the ledger" {
-				t.Errorf("the stand-down's round says %q, want the ledger named", why)
+			if why != "changed: the history" {
+				t.Errorf("the stand-down's round says %q, want the history named", why)
 			}
 		default:
 			t.Fatal("a stand-down's line ran no round")

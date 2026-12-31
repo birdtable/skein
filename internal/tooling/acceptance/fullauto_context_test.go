@@ -129,7 +129,7 @@ func fullAutoContext(t *testing.T) {
 	status := func(args ...string) string { return run(args...).Out() }
 	// the builder kind's limit is 300k tokens, warned at the default share of it
 	const limit = 300_000
-	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("agent", "start", "builder-1"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("start builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
 	cwd := filepath.Join(agents, "builder-1")

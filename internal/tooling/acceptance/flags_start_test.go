@@ -23,22 +23,22 @@ func startMachine(t *testing.T) (map[string]string, func(args ...string) clitest
 // clone, and gives the agents' folder.
 func setUpTidy(t *testing.T, env map[string]string, run func(args ...string) clitest.Result) string {
 	t.Helper()
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "builder-1"))
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	return agents
 }
 
 // start's dry run lists the start with its home and its account, starts
-// nothing and writes no ledger line; --apply starts it (R1).
+// nothing and writes no ledger line; the start itself starts it (R1).
 //
 // What it costs when this fails: a person who looks at start's plan starts
-// the agent, or --apply starts nothing and says it did.
+// the agent, or a start starts nothing and says it did.
 func TestAStartIsListedWithItsHomeThenStartedByApply(t *testing.T) {
 	t.Parallel()
 	env, run, _ := startMachine(t)
@@ -54,11 +54,11 @@ func TestAStartIsListedWithItsHomeThenStartedByApply(t *testing.T) {
 	if led := enginetest.Ledger(t, env, "tidy"); led != "" {
 		t.Errorf("a dry start wrote the ledger:\n%s", led)
 	}
-	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
-		t.Fatalf("start builder-1 --apply: exit %d:\n%s", r.Code, r.Out())
+	if r := run("agent", "start", "builder-1"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+		t.Fatalf("start builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
 	if c := calls(t, env); !strings.Contains(c, "new-session -d -s tidy_builder-1") {
-		t.Errorf("--apply started no session:\n%s", c)
+		t.Errorf("the start started no session:\n%s", c)
 	}
 }
 
@@ -70,13 +70,13 @@ func TestAStartIsListedWithItsHomeThenStartedByApply(t *testing.T) {
 func TestFreshStartsANewSessionThoughAConversationExists(t *testing.T) {
 	t.Parallel()
 	env, run, agents := startMachine(t)
-	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 {
+	if r := run("agent", "start", "builder-1"); r.Code != 0 {
 		t.Fatalf("start: exit %d:\n%s", r.Code, r.Out())
 	}
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
 	hadATurn(t, env, "tidy", "builder-1", filepath.Join(agents, "builder-1"))
-	if r := run("agent", "stop", "builder-1", "--apply", "--wait", "20s"); r.Code != 0 {
+	if r := run("agent", "stop", "builder-1", "--wait", "20s"); r.Code != 0 {
 		t.Fatalf("stop: exit %d:\n%s", r.Code, r.Out())
 	}
 	plain := run("agent", "start", "builder-1", "--dry-run")
@@ -87,9 +87,9 @@ func TestFreshStartsANewSessionThoughAConversationExists(t *testing.T) {
 	if dry.Code != 0 || strings.Contains(dry.Out(), "resume     builder-1") || !strings.Contains(dry.Out(), "would start      builder-1") {
 		t.Errorf("start --fresh's dry run: exit %d, want a start and no resume:\n%s", dry.Code, dry.Out())
 	}
-	fresh := run("agent", "start", "builder-1", "--fresh", "--apply")
+	fresh := run("agent", "start", "builder-1", "--fresh")
 	if fresh.Code != 0 || strings.Contains(fresh.Out(), "resume     builder-1") || !strings.Contains(fresh.Out(), "start      builder-1") {
-		t.Errorf("start --fresh --apply: exit %d, want a start and no resume:\n%s", fresh.Code, fresh.Out())
+		t.Errorf("start --fresh: exit %d, want a start and no resume:\n%s", fresh.Code, fresh.Out())
 	}
 }
 
@@ -137,10 +137,10 @@ func TestStartRefusesWhatItCannotDoWithTheCodeThatSaysSo(t *testing.T) {
 func TestAQueuedStartSaysItsPlaceAndAnUnreadListRefusesIt(t *testing.T) {
 	t.Parallel()
 	env, run, agents := startMachine(t)
-	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 {
+	if r := run("agent", "start", "builder-1"); r.Code != 0 {
 		t.Fatalf("start builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "add", "hub", "--kind", "builder", "--apply"); r.Code != 0 {
+	if r := run("agent", "add", "hub", "--kind", "builder"); r.Code != 0 {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(agents, "hub"))
@@ -161,7 +161,7 @@ func TestAQueuedStartSaysItsPlaceAndAnUnreadListRefusesIt(t *testing.T) {
 	}
 
 	claudeGone(t, run)
-	for _, args := range [][]string{{"agent", "start", "hub", "--dry-run"}, {"agent", "start", "hub", "--apply"}} {
+	for _, args := range [][]string{{"agent", "start", "hub", "--dry-run"}, {"agent", "start", "hub"}} {
 		r := run(args...)
 		if r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "claude's session list is unread") {
 			t.Errorf("%v with claude unread: exit %d, want failed:\n%s", args, r.Code, r.Out())

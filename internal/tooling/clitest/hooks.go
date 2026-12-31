@@ -40,7 +40,7 @@ func ClaudeHooks(t *testing.T, env map[string]string, project string) (stop func
 				}
 				told[r.Nonce] = true
 				e := maps.Clone(env)
-				e["SKEIN_PROJECT"], e["SKEIN_AGENT"] = project, filepath.Base(filepath.Dir(p))
+				e["SKEIN_FLEET"], e["SKEIN_AGENT"] = project, filepath.Base(filepath.Dir(p))
 				RunStdin(t, t.TempDir(), e, `{"session_id": "`+r.Session+`", "file_path": "`+p+`", "hook_event_name": "FileChanged"}`, "hook", "claude", "FileChanged")
 			}
 		}

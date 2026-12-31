@@ -175,9 +175,9 @@ func TestKeptReadsAgainOnlyWhenThePrintMoves(t *testing.T) {
 func TestAPrintAsSeenMovesOnlyOnAStat(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 15, 22, 0, 0, 0, time.UTC)
-	f := &files{by: map[string]info{"/r/skein.toml": {size: 1, mod: now}}}
-	p := Take(f.stat, now, []string{"/r/skein.toml"})
-	if path, moved := p.Moved(); !moved || path != "/r/skein.toml" {
+	f := &files{by: map[string]info{"skein.toml": {size: 1, mod: now}}}
+	p := Take(f.stat, now, []string{"skein.toml"})
+	if path, moved := p.Moved(); !moved || path != "skein.toml" {
 		t.Fatalf("the young print: Moved = %q, %v", path, moved)
 	}
 	seen := p.Seen()
@@ -187,8 +187,8 @@ func TestAPrintAsSeenMovesOnlyOnAStat(t *testing.T) {
 	if path, moved := seen.Moved(); moved {
 		t.Fatalf("the print as seen moved at %q with no stat changed", path)
 	}
-	f.set("/r/skein.toml", info{size: 2, mod: now})
-	if path, moved := seen.Moved(); !moved || path != "/r/skein.toml" {
+	f.set("skein.toml", info{size: 2, mod: now})
+	if path, moved := seen.Moved(); !moved || path != "skein.toml" {
 		t.Errorf("after a write: Moved = %q, %v", path, moved)
 	}
 }

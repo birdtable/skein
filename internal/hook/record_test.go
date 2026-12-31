@@ -49,7 +49,7 @@ func TestARecordingHookFailsOpen(t *testing.T) {
 		t.Error("another runtime")
 	}
 	if e := EnvFrom(func(k string) string {
-		return map[string]string{"SKEIN_PROJECT": "acme", "SKEIN_AGENT": "hub", "CLAUDE_PID": "-3", "SKEIN_CONFIG": "abc"}[k]
+		return map[string]string{"SKEIN_FLEET": "acme", "SKEIN_AGENT": "hub", "CLAUDE_PID": "-3", "SKEIN_CONFIG": "abc"}[k]
 	}); !e.Skein() || e.PID != 0 || e.Config != "abc" {
 		t.Errorf("%+v", e)
 	}
@@ -109,7 +109,7 @@ func TestTheInboxWakesTheAgentOnce(t *testing.T) {
 // failWriter is stderr gone before the wake is written.
 type failWriter struct{}
 
-func (failWriter) Write([]byte) (int, error) { return 0, errors.New("write /dev/stderr: broken pipe") }
+func (failWriter) Write([]byte) (int, error) { return 0, errors.New("write stderr: broken pipe") }
 
 // A hook cut off between reading the inbox and writing its wake leaves the
 // note held: a wake that failed to write, and a read whose process ended

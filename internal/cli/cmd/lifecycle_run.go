@@ -40,7 +40,7 @@ func (machineLife) StandDown(ctx context.Context, t Target) error {
 func standDown(ctx context.Context, fl *crew, t Target) error {
 	if t.Hold {
 		if code := holdStopped(ctx, fl, []string{t.Agent.Name}, names.VerbRemove); code != 0 {
-			return fmt.Errorf("could not hold %s down from the Engine's rounds (exit %d)", t.Agent.Name, code)
+			return fmt.Errorf("could not keep the Engine's rounds from starting %s again (exit %d)", t.Agent.Name, code)
 		}
 	}
 	fl.read(ctx)

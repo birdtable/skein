@@ -58,7 +58,7 @@ func (r Reader) Judged(agents []string, since, now time.Time) Judged {
 	case err != nil:
 		j.LedgerErr = err.Error()
 	case bad > 0:
-		j.LedgerErr = fmt.Sprintf("%d ledger lines could not be read", bad)
+		j.LedgerErr = fmt.Sprintf("%d lines of the history could not be read", bad)
 	default:
 		j.LedgerRead, j.PastLimit = true, map[string]int{}
 		for _, l := range lines {

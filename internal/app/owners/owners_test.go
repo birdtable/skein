@@ -19,7 +19,7 @@ import (
 // shop, whose builder-a reports to lead-b, and a third registered whose
 // roster does not read.
 const (
-	acmeRoster = `project = "acme"
+	acmeRoster = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2
@@ -28,7 +28,7 @@ cap = 2
 hub       = { kind = "lead", repo = "me/acme" }
 builder-2 = { kind = "builder", reports_to = "hub", repo = "me/acme" }
 `
-	shopRoster = `project = "shop"
+	shopRoster = `fleet = "shop"
 skein = "0.1"
 launcher = "tmux"
 cap = 2
@@ -45,7 +45,7 @@ func machineOf(t *testing.T) (paths.Dirs, map[string]string, *roster.Formation) 
 	t.Helper()
 	d := paths.Dirs{State: isolate.TempDir(t), Config: isolate.TempDir(t), Data: isolate.TempDir(t)}
 	files := map[string]string{}
-	for name, body := range map[string]string{"acme": acmeRoster, "shop": shopRoster, "broken": "project = \n"} {
+	for name, body := range map[string]string{"acme": acmeRoster, "shop": shopRoster, "broken": "fleet = \n"} {
 		file := filepath.Join(isolate.TempDir(t), "skein.toml") // past its links, as registry.Register holds it
 		if err := os.WriteFile(file, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
@@ -113,8 +113,8 @@ func TestASendToAnotherProjectNamesItsLeadAndYours(t *testing.T) {
 		name, caller string
 		want         []string
 	}{
-		{"shop/builder-a", "builder-2", []string{"acme declares no agent called shop/builder-a", "shop/builder-a is shop's agent, whose lead is shop/lead-b (" + files["shop"] + ")", "scope rule's: send it from here with skein agent send --fleet shop builder-a \"<text>\" --apply"}},
-		{"builder-a", "builder-2", []string{"acme declares no agent called builder-a", "shop/builder-a is shop's agent, whose lead is shop/lead-b", "skein agent send --fleet shop builder-a \"<text>\" --apply"}},
+		{"shop/builder-a", "builder-2", []string{"acme declares no agent called shop/builder-a", "shop/builder-a is shop's agent, whose lead is shop/lead-b (" + files["shop"] + ")", "scope rule's: send it from here with skein agent send --fleet shop builder-a \"<text>\""}},
+		{"builder-a", "builder-2", []string{"acme declares no agent called builder-a", "shop/builder-a is shop's agent, whose lead is shop/lead-b", "skein agent send --fleet shop builder-a \"<text>\""}},
 		{"shop/builder-a", roster.Operator, []string{"whose lead is shop/lead-b", "skein agent send --fleet shop builder-a"}},
 		{"gone/builder-a", "builder-2", []string{"gone/builder-a is gone's agent, whose lead is unread: no fleet called gone is registered on this machine", "ask your own lead, hub"}},
 		{"builder-z", "builder-2", nil},

@@ -19,8 +19,7 @@ import (
 // commit that writes file, with its skein.toml edited and not committed.
 func editedRoster(t *testing.T, file string) (roster, clone string) {
 	t.Helper()
-	t.Setenv("XDG_STATE_HOME", isolate.TempDir(t))
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	isolate.Folders(t)
 	swap(t, &GitWrite, workspace.GitWrite(gitwrite.Writer{}))
 	roster, clone = staleRoster(t)
 	gitAs(t, clone, "fetch", "-q", "origin")
@@ -56,7 +55,7 @@ func TestTheRoundFastForwardsPastAnEditThePushedCommitsDoNotTouch(t *testing.T) 
 			t.Errorf("status says %q, unread %q, want %q", line, unread, want)
 		}
 	}
-	stated("roster is 1 commit behind origin/main, not applied: skein.toml is changed and not committed, which the incoming commits do not touch, and the watch fast-forwards it at its next round")
+	stated("roster is 1 commit behind origin/main, not applied: skein.toml is changed and not committed, which the incoming commits do not touch, and the fleet's next round fast-forwards it")
 	applied, line, unread := rosterCurrent(t.Context(), envDirs(t), rosterOf(t, roster))
 	if !strings.Contains(applied, "1 commit applied") || line != "" || unread != "" {
 		t.Fatalf("the round: applied %q, line %q, unread %q", applied, line, unread)

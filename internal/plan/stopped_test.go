@@ -31,7 +31,7 @@ func TestTheStopsHoldAgentsDown(t *testing.T) {
 	}
 
 	hub, b2, lead := agent("hub", "lead", "", "", 0, 0), agent("builder-2", "builder", "", "", 0, 0), agent("shop-lead", "lead", "", "", 0, 0)
-	hub.Stopped, b2.Stopped = "held down by skein fleet stop", "held down by skein fleet stop"
+	hub.Stopped, b2.Stopped = "stopped by skein fleet stop", "stopped by skein fleet stop"
 	agents := []Agent{hub, b2, lead}
 	obs := map[string]Observed{"builder-2": {State: contract.StoppedUnexpectedly, Session: "s1", Conversation: spec.Yes}}
 	p := Make(context.Background(), World{Project: "acme", Agents: agents, Observed: obs}, guards(9), t0)
@@ -40,7 +40,7 @@ func TestTheStopsHoldAgentsDown(t *testing.T) {
 		if a.Agent == "shop-lead" {
 			want = Start
 		}
-		if a.Do != want || (want == Leave && a.Reason != "held down by skein fleet stop") {
+		if a.Do != want || (want == Leave && a.Reason != "stopped by skein fleet stop") {
 			t.Errorf("%s: %s %q", a.Agent, a.Do, a.Reason)
 		}
 	}

@@ -117,7 +117,7 @@ func TestTheBriefSaysTheSetupStepIsDueUntilItRuns(t *testing.T) {
 	root := worktree(t, base, "wt")
 	seat := warm.Seat{Dirs: d, Project: "acme", Agent: "builder-2", Repo: "acme/hq"}
 	need := warm.Need(seat, root, aStep())
-	if !strings.Contains(need, "the repo's setup step is due") || !strings.Contains(need, "run skein warm --apply: it will run make deps in "+root+" under skein job build") {
+	if !strings.Contains(need, "the repo's setup step is due") || !strings.Contains(need, "run skein warm: it will run make deps in "+root+" under skein job build") {
 		t.Errorf("before warm: %q", need)
 	}
 	agentDir, err := d.Agent("acme", "builder-2")
@@ -156,7 +156,7 @@ func TestAMissingInputIsNamed(t *testing.T) {
 }
 
 // A run marked under way, as a start marks the one it runs beside its
-// session, is what the brief says, and a second skein warm --apply is
+// session, is what the brief says, and a second skein warm is
 // refused while it runs unless asked again.
 //
 // What it costs when this fails: an agent starts its gate on a half made

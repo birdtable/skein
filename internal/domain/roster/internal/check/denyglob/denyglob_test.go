@@ -193,7 +193,7 @@ func TestTheSuggestedRulesPassAMergeAndRefuseEverySkip(t *testing.T) {
 		`git commit -q --no-edit -n`,
 		`git commit -qn --no-edit`,
 		`git commit --no-verif --no-edit`,
-		`cd /tmp/x && git commit -n --no-edit`,
+		`cd /box/x && git commit -n --no-edit`,
 		`git commit -q --no-edit 2>&1 | tail -n 3; git commit -n -m "fix: the cap"`,
 		`git push --no-verify`,
 		`git push origin HEAD --no-verify | tail -n 2`,

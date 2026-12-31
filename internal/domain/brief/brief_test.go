@@ -57,7 +57,7 @@ func TestTheBriefSaysACloneCannotFetch(t *testing.T) {
 // "2 agents are named hub", each a retry at full context.
 func TestTheBriefSendsThroughSkeinFirstAndNamesTheRefOnACollision(t *testing.T) {
 	got := Render(Input{Agent: "a", Kind: "k"})
-	for _, want := range []string{"run `skein agent send <name> <text> --apply`", "by the teammate's inbox", "a second session of the same name never makes it ambiguous", "send to `<name> [ref]` with the ref ListAgents shows"} {
+	for _, want := range []string{"run `skein agent send <name> <text>`", "by the teammate's inbox", "a second session of the same name never makes it ambiguous", "send to `<name> [ref]` with the ref ListAgents shows"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("lacks %q:\n%s", want, got)
 		}

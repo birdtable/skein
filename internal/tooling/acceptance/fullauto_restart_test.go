@@ -14,7 +14,7 @@ import (
 
 // restartHeld begins the reason a plan gives for an agent held by the
 // restart bound.
-const restartHeld = "held: it went down by itself after each of its last"
+const restartHeld = "not started again: it went down by itself after each of its last"
 
 // fullAutoRestart is the restart bound's part of the full-auto case: an agent that goes down by
 // itself after each start is started again, until it has gone down restart_max times in
@@ -31,11 +31,11 @@ func fullAutoRestart(t *testing.T) {
 	}
 	most, _, gap := f.RestartBound()
 	// the first start, by name: a restart waits on no parent's prompt, and neither does this
-	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+	if r := run("agent", "start", "builder-1"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("start builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
 	// its lead runs, at its prompt after a turn: the restarts wait on that
-	if r := run("agent", "start", "lead", "--apply"); r.Code != 0 || !startedOrRuns(r, "lead") {
+	if r := run("agent", "start", "lead"); r.Code != 0 || !startedOrRuns(r, "lead") {
 		t.Fatalf("start lead: exit %d:\n%s", r.Code, r.Out())
 	}
 	hadATurn(t, env, "tidy", "lead", filepath.Join(agents, "lead"))

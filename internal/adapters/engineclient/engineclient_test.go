@@ -55,7 +55,7 @@ func TestTheClientAsksTheEnginesDoor(t *testing.T) {
 		t.Fatalf("Up: %v", err)
 	}
 	roster := filepath.Join(state, "skein.toml")
-	if err := os.WriteFile(roster, []byte("project = \"acme\"\n"), 0o600); err != nil {
+	if err := os.WriteFile(roster, []byte("fleet = \"acme\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	got, err := c.Own(ctx, spec.Fleet{Name: "acme", File: roster})

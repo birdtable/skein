@@ -29,7 +29,7 @@ func (h holdingDoor) Applied(ctx context.Context, id string, wait time.Duration)
 }
 
 // runRoster is acme with room for one more.
-const runRoster = `project = "acme"
+const runRoster = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 1

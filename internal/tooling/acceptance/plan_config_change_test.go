@@ -22,7 +22,7 @@ import (
 func TestPlanConfigChange(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	b, err := os.ReadFile(filepath.Join("testdata", "config-change", "skein.toml"))
@@ -42,12 +42,12 @@ func TestPlanConfigChange(t *testing.T) {
 	for _, a := range []string{"builder-2", "builder-3"} {
 		pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", a))
 	}
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	for _, a := range []string{"builder-2", "builder-3"} {
-		if r := run("agent", "start", a, "--apply"); r.Code != 0 || !startedOrRuns(r, a) {
-			t.Fatalf("start %s --apply: exit %d:\n%s", a, r.Code, r.Out())
+		if r := run("agent", "start", a); r.Code != 0 || !startedOrRuns(r, a) {
+			t.Fatalf("start %s: exit %d:\n%s", a, r.Code, r.Out())
 		}
 	}
 	const changed = "builder-2: model vendor-a -> vendor-b, applies at its next start"

@@ -13,7 +13,7 @@ import (
 
 // teamed is acme with a team of three under a lead of its own, and room for
 // four agents.
-const teamed = `project = "acme"
+const teamed = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 4

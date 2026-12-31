@@ -35,7 +35,7 @@ func Stays(run spec.EngineOwnRun) string {
 // ran here.
 func WhyDown(s spec.EngineStop, ran bool, err error, login bool) string {
 	if err != nil {
-		return "why it is down is unread: " + err.Error()
+		return "why it stopped is unread: " + err.Error()
 	}
 	if !ran {
 		return ""

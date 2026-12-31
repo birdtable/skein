@@ -197,8 +197,8 @@ tests took, each run's own as go test reports it, and not the slow tests, the pa
 A program a test runs (skein, skein-engine, a stand-in) is built once a process by go-testkit, on
 first use, so build it in `TestMain` before `m.Run` starts the time limit (`clitest.Warm`,
 `standin.Warm`, `enginetest.Warm`): the first test then does not pay seconds of build on its own
-clock. A case that waits on a watch's rounds through the binary sets `SKEIN_WATCH_POLL` (a duration,
-10 ms at least) in its env, so its watch reads for a change that often and not every 2 s.
+clock. A case that waits on a fleet's rounds through the binary sets `SKEIN_WATCH_POLL` (a duration,
+10 ms at least) in its env, so its loop reads for a change that often and not every 2 s.
 
 The packages that read the machine (the adapters, the binary's runners, and the lists
 `tooling/repo` keeps) run uncached in `tests-machine`. The rest run in `tests`, where go's

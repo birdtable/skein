@@ -23,12 +23,9 @@ import (
 // What it costs when this fails: an agent on a second account reads as
 // unknown, or a missing home goes unsaid.
 func TestStatusReadsEveryHomesList(t *testing.T) {
-	def, work, data, cfg := t.TempDir(), t.TempDir(), t.TempDir(), t.TempDir()
+	def, work := t.TempDir(), t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", def)
-	t.Setenv("XDG_DATA_HOME", data)
-	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("XDG_CONFIG_HOME", cfg)
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	isolate.Folders(t)
 	agents := filepath.Join(envDirs(t).Data, "acme", "agents")
 	write := func(p, body string) {
 		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
@@ -95,12 +92,9 @@ func TestStatusReadsEveryHomesList(t *testing.T) {
 //
 // What it costs when this fails: open runs a launcher, or prints the wrong opener's line for a session.
 func TestOpenPrintsTheLineAndRunsNothing(t *testing.T) {
-	def, work, data, cfg := t.TempDir(), t.TempDir(), t.TempDir(), t.TempDir()
+	def, work := t.TempDir(), t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", def)
-	t.Setenv("XDG_DATA_HOME", data)
-	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("XDG_CONFIG_HOME", cfg)
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	isolate.Folders(t)
 	agents := filepath.Join(envDirs(t).Data, "acme", "agents")
 	write := func(p, body string) {
 		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
@@ -149,7 +143,7 @@ func TestOpenPrintsTheLineAndRunsNothing(t *testing.T) {
 // 100,000 when nothing read it, and a lead parks or wakes on that.
 func TestStatusReadsTheContextAsTheViewDoes(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineReads
 	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
-	p := newProject(t, `project = "acme"
+	p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2

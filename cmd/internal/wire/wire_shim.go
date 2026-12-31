@@ -31,7 +31,7 @@ func wireShim() {
 // and may be a private repo's, so they go with the agent's folder and no
 // other agent is given them. "" where no agent is named: nothing is kept.
 func keptReads(d paths.Dirs, getenv func(string) string) string {
-	tmp, err := d.Tmp(getenv("SKEIN_PROJECT"), getenv("SKEIN_AGENT"))
+	tmp, err := d.Tmp(getenv("SKEIN_FLEET"), getenv("SKEIN_AGENT"))
 	if err != nil {
 		return ""
 	}

@@ -104,7 +104,7 @@ func (w *Watcher) Run(ctx context.Context) error {
 	if floor <= 0 {
 		floor = Floor
 	}
-	wake := Wake{Why: "the watch started"}
+	wake := Wake{Why: "the rounds started"}
 	for rests := w.Rests != nil && w.Rests(ctx); ; rests = false {
 		began := time.Now()
 		if !rests {
@@ -328,7 +328,7 @@ func RunsChanged(poll time.Duration, read Ledger) Trigger {
 			}
 			// after a first read that failed, anything may have landed
 			if moved || last.err != nil {
-				send(ctx, ch, Event{Why: "changed: the ledger"})
+				send(ctx, ch, Event{Why: "changed: the history"})
 			}
 			last = now
 		}

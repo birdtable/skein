@@ -23,7 +23,7 @@ import (
 // What it costs when this fails: skein agent start NAME writes the
 // person's ~/.claude.json, and the plan it showed said nothing of it.
 func TestEveryPathToAStartNamesTheTrustItWrites(t *testing.T) {
-	p := newProject(t, `project = "acme"
+	p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 3

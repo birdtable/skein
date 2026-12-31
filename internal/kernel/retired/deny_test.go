@@ -175,7 +175,7 @@ func TestADenyHoldsTheNewNameHoweverItWritesTheProgram(t *testing.T) {
 		{`'/opt/skein' stop *`, `'/opt/skein' agent stop web`},
 		{`*skein.exe" stop*`, `"C:/skein/skein.exe" agent stop web`},
 		{`SKEIN.EXE stop*`, `SKEIN.EXE agent stop web`},
-		{`skein* down*`, "skein fleet stop --apply"},
+		{`skein* down*`, "skein fleet stop"},
 		{`skein* down*`, "skein --fleet acme fleet stop"},
 		{`skein up*--watch*`, "skein fleet start --fleet acme"},
 		{`skein send*hub*`, "skein agent send hub hi"},
@@ -363,5 +363,38 @@ func BenchmarkDenied(b *testing.B) {
 				Denied(rule)
 			}
 		})
+	}
+}
+
+// A deny that names --apply holds the command without it too, since the
+// command now acts with no such word, and one that is about no command of
+// skein's is left as it is.
+//
+// What it costs when this fails: a roster that denied "skein agent stop *
+// --apply*" lets its agent stop a teammate the day --apply goes.
+func TestADenyOnApplyHoldsTheCommandWithoutIt(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ rule, line string }{
+		{"skein agent stop * --apply*", "skein agent stop web"},
+		{"skein stop * --apply", "skein agent stop web"},
+		{"skein stop * --apply", "skein fleet stop"},
+		{"skein fleet stop --apply", "skein fleet stop"},
+		{"skein * --apply*", "skein agent stop web"},
+	} {
+		rule := "Bash(" + c.rule + ")"
+		if held := append([]string{rule}, Denied(rule)...); !matched(held, c.line) {
+			t.Errorf("%s: %q runs, of %q", rule, c.line, held)
+		}
+		if held := append([]string{c.rule}, DeniedWords(c.rule)...); !gated(held, c.line) {
+			t.Errorf("%q: %q runs past the gate, of %q", c.rule, c.line, held)
+		}
+	}
+	for _, rule := range []string{"*--apply*", "terraform --apply*", "skein job heavy-test -- tofu --apply*"} {
+		if more := Denied("Bash(" + rule + ")"); len(more) != 0 {
+			t.Errorf("Bash(%s) is held as %q too", rule, more)
+		}
+		if more := DeniedWords(rule); len(more) != 0 {
+			t.Errorf("%q is held as %q too", rule, more)
+		}
 	}
 }

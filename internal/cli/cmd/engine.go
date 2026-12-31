@@ -66,12 +66,12 @@ func handAgain(ctx context.Context, state string, list spec.FleetList, f spec.Fl
 	k, err := heldKeeping(ctx, state, f.Name)
 	switch {
 	case err != nil:
-		con.Info("%s", con.Attn("whether "+f.Name+"'s loop is held could not be read: "+err.Error()))
+		con.Info("%s", con.Attn("whether the Engine still keeps "+f.Name+" could not be read: "+err.Error()))
 		return 0
 	case k == nil:
 		return 0
 	case k.Acting: // a second loop beside the act would do it twice
-		con.Info("%s", con.Attn(f.Name+"'s loop is "+statusread.HeldWords(*k)+", and starts again by itself then"))
+		con.Info("%s", con.Attn(statusread.HeldWords(*k)+"; it starts again by itself then"))
 		return 0
 	case agentEnv() != "":
 		return ending.As(ending.Refused, ui.End(ui.Refused(f.Name+"'s loop was not started: "+statusread.HeldWords(*k)+", and only a person starts it again: "+upLine())))

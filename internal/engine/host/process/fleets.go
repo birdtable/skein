@@ -482,7 +482,7 @@ func (f *Fleets) Ledger(ctx context.Context, name string, write bool) (door.Rows
 		return f.handOut(ctx, name, db), nil
 	}
 	if f.open == nil || f.has == nil {
-		return nil, fmt.Errorf("this engine opens no database, so %s's ledger is not kept", name)
+		return nil, fmt.Errorf("this engine opens no database, so %s's history is not kept", name)
 	}
 	if !write {
 		has, err := f.has(name)

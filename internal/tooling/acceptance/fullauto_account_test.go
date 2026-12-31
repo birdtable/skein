@@ -50,13 +50,13 @@ func switchedMachine(t *testing.T) (dir string, env map[string]string, run func(
 	if err := os.WriteFile(mt, enginetest.Machine("[guards]\naccount = false\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--agents", "2", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--agents", "2"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "lead"))
 	pushed(t, filepath.Join(agents, "builder-1"))
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	return dir, env, run, cswap
@@ -92,13 +92,13 @@ func accountDialogTo(t *testing.T, dialog string) {
 	t.Helper()
 	dir, env, run, cswap := switchedMachine(t)
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
-	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 {
+	if r := run("agent", "start", "builder-1"); r.Code != 0 {
 		t.Fatalf("start builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
 	boundOnWork(t, env, filepath.Join(agents, "builder-1"))
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
-	if r := run("agent", "stop", "builder-1", "--apply", "--wait", "20s"); r.Code != 0 {
+	if r := run("agent", "stop", "builder-1", "--wait", "20s"); r.Code != 0 {
 		t.Fatalf("stop builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
 	// the switcher moves the default home's login to account 1
@@ -121,7 +121,7 @@ func accountDialogTo(t *testing.T, dialog string) {
 	if err := os.WriteFile(roster, []byte(strings.Replace(string(plain), "[agents]", "[defaults]\naccount_dialog = \""+dialog+"\"\n\n[agents]", 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r := run("agent", "start", "builder-1", "--apply")
+	r := run("agent", "start", "builder-1")
 	if r.Code != 0 || !strings.Contains(r.Out(), "(account_dialog = "+dialog+")") || !strings.Contains(calls(t, env), "--resume") {
 		t.Fatalf("account_dialog = %s: exit %d, want a resume that says why:\n%s\n%s", dialog, r.Code, r.Out(), calls(t, env))
 	}

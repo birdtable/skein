@@ -133,7 +133,7 @@ func Apply(ctx context.Context, p Plan, run Runner, now func() time.Time, again 
 		return p.Line(), nil
 	}
 	if !p.Since.IsZero() && !again {
-		return "", fmt.Errorf("%s is running in this worktree since %s, started beside its session: wait for it, or run skein warm --again --apply should it have died", strings.Join(p.Step.Run, " "), p.Since.Format(time.RFC3339))
+		return "", fmt.Errorf("%s is running in this worktree since %s, started beside its session: wait for it, or run skein warm --again should it have died", strings.Join(p.Step.Run, " "), p.Since.Format(time.RFC3339))
 	}
 	if err := warmed.MarkRunning(p.Record, now()); err != nil {
 		return "", err

@@ -183,7 +183,7 @@ func protectedMachine(t *testing.T) protected {
 	return protected{
 		env: map[string]string{"XDG_STATE_HOME": state, "XDG_DATA_HOME": isolate.TempDir(t), "XDG_CONFIG_HOME": engine["XDG_CONFIG_HOME"],
 			"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"],
-			"SKEIN_PROJECT":   "acme", "SKEIN_AGENT": "builder-2"},
+			"SKEIN_FLEET":     "acme", "SKEIN_AGENT": "builder-2"},
 		work:    work,
 		state:   state,
 		entries: preToolUseEntries(t),

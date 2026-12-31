@@ -27,17 +27,17 @@ func TestEachCommandSaysTheDirectoryItRunsIn(t *testing.T) {
 		{name: "a bare push runs in the cwd", line: "git push origin HEAD", dir: "/w"},
 		// git joins its -C's, each relative to the one before it
 		{name: "two -C's join", line: "git -C a -C b push", dir: "/w/a/b"},
-		{name: "a whole -C replaces the one before", line: "git -C a -C /srv/b push", dir: "/srv/b"},
+		{name: "a whole -C replaces the one before", line: "git -C a -C /box/b push", dir: "/box/b"},
 		{name: "a longer name with a colon is no drive", line: "git -C a -C bc:/d push", dir: "/w/a/bc:/d"},
-		{name: "git.exe", line: "git.exe -C other push", dir: "/w/other"},
+		{name: "git by its Windows name", line: "git.exe -C other push", dir: "/w/other"},
 		{name: "git in capitals", line: "GIT -C other push", dir: "/w/other"},
 		// git goes up from where a link leads, so its .. is the disk's to read; cd goes up the path
 		// as written, and cd -P as git does, with every step on from there
-		{name: "git -C goes up from a link", line: "git -C /srv/link/../b push", dir: "/srv/link/../b"},
+		{name: "git -C goes up from a link", line: "git -C /box/link/../b push", dir: "/box/link/../b"},
 		{name: "-C after a cd is relative to it", line: "cd sub && git -C ../other push", dir: "/w/sub/../other", maybe: []string{"/w/../other"}},
-		{name: "cd goes up the path", line: "cd /srv/link/../b && git push", dir: "/srv/b", maybe: []string{"/w"}},
-		{name: "cd -P goes up from a link", line: "cd -P /srv/link && cd ../b && git push", dir: "/srv/link/../b", maybe: []string{"/w", "/srv/link", "/b"}},
-		{name: "a whole cd after cd -P", line: "cd -P link; cd /srv/x/../b; git push", dir: "/srv/b", maybe: []string{"/w", "/w/link"}},
+		{name: "cd goes up the path", line: "cd /box/link/../b && git push", dir: "/box/b", maybe: []string{"/w"}},
+		{name: "cd -P goes up from a link", line: "cd -P /box/link && cd ../b && git push", dir: "/box/link/../b", maybe: []string{"/w", "/box/link", "/b"}},
+		{name: "a whole cd after cd -P", line: "cd -P link; cd /box/x/../b; git push", dir: "/box/b", maybe: []string{"/w", "/w/link"}},
 		// two cd's: every one taken is Dir, and any of them not taken is a Maybe, the second alone too
 		{name: "two cd's in turn", line: "cd x && cd y && git push", dir: "/w/x/y", maybe: []string{"/w", "/w/x", "/w/y"}},
 		{name: "a cd after ;", line: "cd sub; git push", dir: "/w/sub", maybe: []string{"/w"}},
@@ -156,8 +156,12 @@ func TestACommandBeforeACdRunsInTheCwd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cmds) != 3 || cmds[0].Dir != "/w" || cmds[0].Maybe != nil || cmds[1].Dir != "/w" || cmds[2].Dir != "/w/sub/x" {
-		t.Errorf("got %+v", cmds)
+	var dirs []string
+	for _, c := range cmds {
+		dirs = append(dirs, c.Dir)
+	}
+	if !slices.Equal(dirs, []string{"/w", "/w", "/w/sub/x"}) || cmds[0].Maybe != nil {
+		t.Fatalf("got %+v", cmds)
 	}
 	if want := []string{"git", "-C", "x", "push"}; !slices.Equal(cmds[2].Words, want) {
 		t.Errorf("words %q, want %q", cmds[2].Words, want)

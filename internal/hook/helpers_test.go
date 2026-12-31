@@ -4,12 +4,15 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/birdtable/go-files/appdirs"
 
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
@@ -53,17 +56,34 @@ type fixture struct {
 	loadErr  error
 }
 
+// skeinAt is skein's own path, as a start hands it to the plugin.
+const skeinAt = "/box/bin/skein"
+
+// socketOf is the address of the session pid runs, as Claude writes one.
+func socketOf(pid int) string { return fmt.Sprintf("uds:/box/socks/%d.sock", pid) }
+
+// folderVars is the variable that moves each of skein's folders on this
+// system.
+func folderVars() appdirs.Folders {
+	vars, err := appdirs.Sources(appdirs.XDG)
+	if err != nil {
+		panic(err) // the layout is one appdirs has
+	}
+	return vars
+}
+
 // fixtureDirs is the folders newFixture names in the environment, for a
 // payload that is handed only the test.
 func fixtureDirs() paths.Dirs {
-	return paths.Dirs{State: filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein"), Data: "/data/skein"}
+	return paths.Dirs{State: filepath.Join(os.Getenv(folderVars().State), "skein"), Data: "/data/skein"}
 }
 
 func newFixture(t *testing.T, agent, ph string) *fixture {
 	t.Helper()
 	stateDir := t.TempDir()
-	t.Setenv("XDG_STATE_HOME", stateDir)
-	t.Setenv("XDG_DATA_HOME", "/data")
+	vars := folderVars()
+	t.Setenv(vars.Data, "/data")
+	t.Setenv(vars.State, stateDir) // last: one variable moves both where the system has one for all
 	x := &fixture{t: t, phase: &observe.FakePhase{Body: []byte(phases[ph])}}
 	dirs := paths.Dirs{State: filepath.Join(stateDir, "skein"), Data: "/data/skein"} // the folders the environment above names
 	if ph == "unread" {
@@ -172,7 +192,7 @@ func golden(t *testing.T, name, got string) {
 // the same bytes on every run and system: the state folder, the test's own, as
 // /state, and both with '/' between a path's parts.
 func scrubDirs(s string) string {
-	if st := os.Getenv("XDG_STATE_HOME"); st != "" {
+	if st := os.Getenv(folderVars().State); st != "" {
 		s = scrubPath(s, st, "/state")
 	}
 	return scrubPath(s, filepath.FromSlash("/data"), "/data")

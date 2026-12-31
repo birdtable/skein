@@ -87,7 +87,7 @@ func movedStart(t *testing.T, m movedOpts, linked bool) (argv []string, out, old
 	if was == "" {
 		was = "default"
 	}
-	p := newProject(t, `project = "acme"
+	p := newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2
@@ -151,7 +151,7 @@ func writeFile(t *testing.T, path, body string) {
 func TestAStartOnTheSwitchersOtherAccountStartsFresh(t *testing.T) {
 	now := time.Now()
 	t.Setenv("SKEIN_CSWAP_DIR", switcherAt(t, now, now.Add(5*24*time.Hour), 20))
-	p := newProject(t, "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[agents]\nbuilder = { kind = \"builder\", repo = \"me/acme\" }\n")
+	p := newProject(t, "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[agents]\nbuilder = { kind = \"builder\", repo = \"me/acme\" }\n")
 	wt := p.worktree(t, "builder")
 	dryRun(t, false)
 	if o, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) }); code != 0 {
@@ -193,7 +193,7 @@ func TestAStartOnTheSwitchersOtherAccountResumesPastTheDialogOrTellsItsLead(t *t
 		t.Run(dialog, func(t *testing.T) {
 			now := time.Now()
 			t.Setenv("SKEIN_CSWAP_DIR", switcherAt(t, now, now.Add(5*24*time.Hour), 20))
-			p := newProject(t, "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[defaults]\naccount_dialog = \""+dialog+"\"\n\n[agents]\n"+
+			p := newProject(t, "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[defaults]\naccount_dialog = \""+dialog+"\"\n\n[agents]\n"+
 				"hub = { kind = \"lead\", repo = \"me/acme\" }\nbuilder = { kind = \"builder\", reports_to = \"hub\", repo = \"me/acme\" }\n")
 			wt := p.worktree(t, "builder")
 			dryRun(t, false)

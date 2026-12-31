@@ -106,7 +106,7 @@ func TestForgetDropsOneProjectAndNothingElse(t *testing.T) {
 func TestTheMachineScopesNameIsNoProjects(t *testing.T) {
 	state := t.TempDir()
 	file := filepath.Join(t.TempDir(), "skein.toml")
-	if err := os.WriteFile(file, []byte("project = \"acme\"\n"), 0o600); err != nil {
+	if err := os.WriteFile(file, []byte("fleet = \"acme\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range []struct {

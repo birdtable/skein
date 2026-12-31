@@ -59,7 +59,7 @@ func restingEngine(t *testing.T, more map[string]string, seed func(ctx context.C
 		t.Fatal(err)
 	}
 	for file, body := range map[string][]byte{
-		roster: fmt.Appendf(nil, "project = \"tidy\"\nskein = \"0.1\"\nhome = '%s'\nlauncher = \"tmux\"\ncap = 1\n\n[agents]\n", filepath.Join(home, "fleet")),
+		roster: fmt.Appendf(nil, "fleet = \"tidy\"\nskein = \"0.1\"\nhome = '%s'\nlauncher = \"tmux\"\ncap = 1\n\n[agents]\n", filepath.Join(home, "fleet")),
 		conf:   enginetest.Machine("[engine]\nrest_after = \"" + restGrace.String() + "\"\n"),
 	} {
 		if err := os.WriteFile(file, body, 0o600); err != nil {

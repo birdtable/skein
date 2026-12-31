@@ -33,7 +33,7 @@ func markKept(ctx context.Context, d paths.Dirs, f *roster.Formation, r *StatusR
 	statusStep("the notes held", func() { markHeld(f, r) })
 	statusStep("the stops", func() { //nolint:contextcheck // reads the stop files, as readStatus's same call does
 		if err := markAsleep(f, r); err != nil {
-			r.Unread = append(r.Unread, "the stops that hold agents down: "+err.Error())
+			r.Unread = append(r.Unread, "the stops that keep agents off: "+err.Error())
 		}
 	})
 	statusStep("the accounts", func() {

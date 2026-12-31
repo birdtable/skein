@@ -23,7 +23,7 @@ func TestAnAgentReadsTheEnginesStateAndCannotRestartIt(t *testing.T) {
 			t.Errorf("skein %s: exit %d, want the Engine's state, not a refusal:\n%s", strings.Join(args, " "), r.Code, r.Out())
 		}
 	}
-	r := run("engine", "restart", "--apply")
+	r := run("engine", "restart")
 	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "hub is an agent, and only a person runs the Engine") {
 		t.Errorf("an agent's restart: exit %d, want it refused:\n%s", r.Code, r.Out())
 	}

@@ -27,7 +27,7 @@ func TestRoleCard(t *testing.T) {
 	in := Input{Agent: "builder-2", Kind: "builder", Team: "shop", Chain: []string{"hub", "operator"}, Lead: "hub",
 		MayAsk: true, Card: card.Path, RoleCard: card,
 		Instructions: []Instruction{
-			{Level: "machine", Path: "machine.md", File: "/c/machine.md", Text: long(30)},
+			{Level: "machine", Path: "machine.md", File: "/m/machine.md", Text: long(30)},
 			card,
 		}}
 

@@ -46,12 +46,12 @@ func TestEachCommandExitsWithItsCode(t *testing.T) {
 		says string
 	}{
 		{nil, 0, "An action acts; -n/--dry-run previews"},
-		{[]string{"--help"}, 0, "skein fleet start"},
+		{[]string{"--help"}, 0, "Bare skein opens the app."},
 		{[]string{"fleet", "show", "--help"}, 0, "skein fleet show --json"},
 		{[]string{"fleet", "check", "--file", acme(t)}, 0, "ok  3 agents, 2 teams, 2 kinds, depth 3"},
 		{[]string{"fleet", "check"}, ending.Code(ending.Failed), "skein.toml"},
 		{[]string{"agent", "start", "builder", "--dry-run"}, ending.Code(ending.NotReady), "skein.toml"},
-		{[]string{"fleet", "start", "--apply"}, ending.Code(ending.NotReady), "skein.toml"},
+		{[]string{"fleet", "start"}, ending.Code(ending.NotReady), "skein.toml"},
 		{[]string{"agent", "start", "builder", "--file", acme(t), "--dry-run"}, ending.Code(ending.Usage), "acme declares no agent called builder"},
 		{[]string{"job"}, 0, "machine.toml has no [jobs]"},
 		{[]string{"fleet", "usage"}, ending.Code(ending.NotReady), "skein.toml"},
@@ -105,7 +105,7 @@ func TestWhatAProgramReadsIsOnlyWhatItAskedFor(t *testing.T) {
 	}
 }
 
-// init writes nothing until --apply, then a roster its own check passes, and
+// init -n writes nothing, and init a roster its own check passes, and
 // never over one that is there (R1).
 //
 // What it costs when this fails: a dry run writes a project's files, or a
@@ -120,14 +120,14 @@ func TestInitWritesOnlyWithApply(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "skein.toml")); r.Code != 0 || err == nil {
 		t.Fatalf("the dry run: exit %d, wrote %v:\n%s", r.Code, err == nil, r.Out())
 	}
-	if r = clitest.RunIn(t, dir, nil, "fleet", "init", "--apply"); r.Code != 0 {
-		t.Fatalf("init --apply: exit %d:\n%s", r.Code, r.Out())
+	if r = clitest.RunIn(t, dir, nil, "fleet", "init"); r.Code != 0 {
+		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r = clitest.RunIn(t, dir, nil, "fleet", "check"); r.Code != 0 || !strings.Contains(r.Out(), "ok  1 agent") {
 		t.Errorf("check over what init wrote: exit %d:\n%s", r.Code, r.Out())
 	}
 	before, _ := os.ReadFile(filepath.Join(dir, "skein.toml"))
-	r = clitest.RunIn(t, dir, nil, "fleet", "init", "--apply", "--name", "other")
+	r = clitest.RunIn(t, dir, nil, "fleet", "init", "--name", "other")
 	after, _ := os.ReadFile(filepath.Join(dir, "skein.toml"))
 	if r.Code != ending.Code(ending.Usage) || string(before) != string(after) || !strings.Contains(r.Out(), "is there already") {
 		t.Errorf("a second init: exit %d, changed %v:\n%s", r.Code, string(before) != string(after), r.Out())
@@ -148,7 +148,7 @@ func TestSessionStartBriefsTheAgent(t *testing.T) {
 	enginetest.Start(t, isolate.TempDir(t), engine)
 	enginetest.Register(t, engine, "acme", acme(t))
 	env := map[string]string{"XDG_STATE_HOME": engine["XDG_STATE_HOME"], "XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "XDG_DATA_HOME": t.TempDir(), "XDG_CONFIG_HOME": engine["XDG_CONFIG_HOME"],
-		"SKEIN_PROJECT": "acme", "SKEIN_AGENT": "hub", "SKEIN_ROSTER": acme(t), "CLAUDE_PID": "", "SKEIN_CONFIG": "3f2a9c1d0e4b"}
+		"SKEIN_FLEET": "acme", "SKEIN_AGENT": "hub", "SKEIN_ROSTER": acme(t), "CLAUDE_PID": "", "SKEIN_CONFIG": "3f2a9c1d0e4b"}
 	r := clitest.RunStdin(t, t.TempDir(), env, `{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","source":"compact"}`, "hook", "claude", "SessionStart")
 	var out struct {
 		H struct {
@@ -183,7 +183,7 @@ func TestTheClosedGuardsDenyThroughTheBinary(t *testing.T) {
 	engine := map[string]string{}
 	enginetest.Start(t, isolate.TempDir(t), engine)
 	state, fleet := engine["XDG_STATE_HOME"], t.TempDir()
-	roster := "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n" +
+	roster := "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n" +
 		"[states.night]\nunattended = true\nask = [\"hub\"]\n[rules.irreversible]\ntags = [\"bash:git push *\"]\n" +
 		"[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\nbuilder-2 = { kind = \"builder\", repo = \"acme/shop\", reports_to = \"hub\" }\n"
 	if err := os.WriteFile(filepath.Join(fleet, "skein.toml"), []byte(roster), 0o600); err != nil {
@@ -191,7 +191,7 @@ func TestTheClosedGuardsDenyThroughTheBinary(t *testing.T) {
 	}
 	enginetest.Register(t, engine, "acme", filepath.Join(fleet, "skein.toml"))
 	env := map[string]string{"XDG_STATE_HOME": state, "XDG_DATA_HOME": t.TempDir(), "XDG_CONFIG_HOME": engine["XDG_CONFIG_HOME"],
-		"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "SKEIN_PROJECT": "acme", "SKEIN_AGENT": "builder-2"}
+		"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "SKEIN_FLEET": "acme", "SKEIN_AGENT": "builder-2"}
 	// acme's database is opened here, by a first row, so a guard's row has not
 	// that to wait for; the report reads the refusals from the Engine
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
@@ -236,7 +236,7 @@ func TestASessionWithoutItsRosterIsBriefedThatItIsUnread(t *testing.T) {
 	enginetest.Start(t, isolate.TempDir(t), engine)
 	enginetest.Register(t, engine, "acme", acme(t))
 	env := map[string]string{"XDG_STATE_HOME": engine["XDG_STATE_HOME"], "XDG_DATA_HOME": isolate.TempDir(t), "XDG_CONFIG_HOME": engine["XDG_CONFIG_HOME"],
-		"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "SKEIN_PROJECT": "acme", "SKEIN_AGENT": "builder-2", "SKEIN_ROSTER": ""}
+		"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "SKEIN_FLEET": "acme", "SKEIN_AGENT": "builder-2", "SKEIN_ROSTER": ""}
 	r := clitest.RunStdin(t, isolate.TempDir(t), env, `{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","source":"compact"}`, "hook", "claude", "SessionStart")
 	if r.Code != 0 || !strings.Contains(r.Stdout, "roster          the roster is unread") || !strings.Contains(r.Stdout, "SKEIN_ROSTER") || !strings.Contains(r.Stdout, "start the agent again") {
 		t.Errorf("exit %d\nstdout %q\nstderr %q", r.Code, r.Stdout, r.Stderr)

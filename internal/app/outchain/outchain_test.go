@@ -24,7 +24,7 @@ func (k *kept) AppendLedger(_ context.Context, project string, e spec.LedgerEntr
 	return nil
 }
 
-const roster = `project = "acme"
+const roster = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 4

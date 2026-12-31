@@ -9,7 +9,7 @@ import (
 
 // Through the binary: a 3-agent roster in clone, builder running and
 // e2e and hub parked, moves to session with one config line and one
-// command. setup names each move first; --apply archives the idle two's
+// command. setup names each move first; it then archives the idle two's
 // clone workspaces at once and leaves builder's; their starts make session
 // workspaces, and builder's next start archives its clone one and makes its
 // session one.
@@ -22,7 +22,7 @@ func TestAFleetMovesFromCloneToSessionInOneStep(t *testing.T) {
 	dir, env, run, ss, agents := supersetFleetIn(t)
 	for _, a := range []string{"e2e", "hub"} {
 		pushed(t, filepath.Join(agents, a))
-		if r := run("agent", "add", a, "--kind", "builder", "--apply"); r.Code != 0 {
+		if r := run("agent", "add", a, "--kind", "builder"); r.Code != 0 {
 			t.Fatalf("add %s: exit %d:\n%s", a, r.Code, r.Out())
 		}
 	}
@@ -31,11 +31,11 @@ func TestAFleetMovesFromCloneToSessionInOneStep(t *testing.T) {
 	if err := os.WriteFile(roster, []byte(strings.Replace(string(b), "cap      = 1", "cap      = 3", 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("fleet", "start", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "3 started") {
-		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
+	if r := run("fleet", "start"); r.Code != 0 || !strings.Contains(r.Out(), "3 started") {
+		t.Fatalf("up: exit %d:\n%s", r.Code, r.Out())
 	}
 	for _, a := range []string{"e2e", "hub"} {
-		if r := run("agent", "pause", a, "--apply"); r.Code != 0 {
+		if r := run("agent", "pause", a); r.Code != 0 {
 			t.Fatalf("park %s: exit %d:\n%s", a, r.Code, r.Out())
 		}
 	}
@@ -52,27 +52,27 @@ func TestAFleetMovesFromCloneToSessionInOneStep(t *testing.T) {
 		strings.Contains(ss(), "workspaces archive") {
 		t.Fatalf("setup's plan: exit %d:\n%s", r.Code, out)
 	}
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
-		t.Fatalf("setup --apply: exit %d:\n%s", r.Code, r.Out())
+	if r := run("fleet", "init"); r.Code != 0 {
+		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	c := ss()
 	if strings.Count(c, "workspaces archive") != 2 || !strings.Contains(c, "workspaces archive "+old["tidy-e2e"]) ||
 		!strings.Contains(c, "workspaces archive "+old["tidy-hub"]) || strings.Contains(c, "workspaces archive "+old["tidy-builder-1"]) {
-		t.Fatalf("setup --apply's archives:\n%s", c)
+		t.Fatalf("setup's archives:\n%s", c)
 	}
 
 	for _, a := range []string{"e2e", "hub"} {
-		if r := run("agent", "start", a, "--apply"); r.Code != 0 {
+		if r := run("agent", "start", a); r.Code != 0 {
 			t.Fatalf("start %s after the move: exit %d:\n%s", a, r.Code, r.Out())
 		}
 	}
 	if n := strings.Count(ss(), "workspaces create --local --session"); n != 2 {
 		t.Errorf("%d session workspaces made, want 2:\n%s", n, ss())
 	}
-	if r := run("agent", "pause", "builder-1", "--apply"); r.Code != 0 {
+	if r := run("agent", "pause", "builder-1"); r.Code != 0 {
 		t.Fatalf("park builder-1: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("agent", "start", "builder-1", "--apply"); r.Code != 0 {
+	if r := run("agent", "start", "builder-1"); r.Code != 0 {
 		t.Fatalf("builder-1's next start: exit %d:\n%s", r.Code, r.Out())
 	}
 	c = ss()

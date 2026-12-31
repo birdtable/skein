@@ -34,12 +34,12 @@ var fixtures = []struct {
 		LogWhere: "acme/hq on its default branch", Log: "docs/runs/2026-11-01.md", LogNote: "read from a fetch of 2 hours ago",
 		Now: "NOW (builder-2): 02:50Z #12 PR #34", Inbound: "hold", MessageMax: 6, MessageWindow: 10 * time.Minute, MessageCeiling: 30, Lead: "shop-lead",
 		Instructions: []Instruction{
-			{Level: "machine", Path: "machine.md", File: "/c/machine.md", Text: "# This machine\nbox, 64 GB\n"},
+			{Level: "machine", Path: "machine.md", File: "/m/machine.md", Text: "# This machine\nbox, 64 GB\n"},
 			{Level: "project", Path: "skein.md", File: "/f/skein.md", Text: "# The acme fleet\n"},
 		}}},
 	{"cut-mid-file-with-more", Input{Agent: "builder-2", Kind: "builder", Chain: []string{"shop-lead", "hub", "operator"}, MayAsk: true, Lead: "shop-lead",
 		Instructions: []Instruction{
-			{Level: "machine", Path: "machine.md", File: "/c/machine.md", Text: "short\n"},
+			{Level: "machine", Path: "machine.md", File: "/m/machine.md", Text: "short\n"},
 			{Level: "kind", Path: "kinds/builder.md", File: "/f/kinds/builder.md", Text: long(900)},
 			{Level: "agent", Path: "agents/builder-2.md", File: "/f/agents/builder-2.md", Text: "never shown"},
 		}}},
@@ -52,19 +52,19 @@ var fixtures = []struct {
 	{"fixed-past-the-cap", Input{Agent: "builder-2", Kind: "builder", Chain: []string{"hub"}, Lead: "hub",
 		Sync: []string{"/x/acme " + strings.Repeat("ê", 3000), "/x/shop " + strings.Repeat("ê", 3000), "/x/hq " + strings.Repeat("ê", 3000)},
 		Instructions: []Instruction{
-			{Level: "machine", Path: "machine.md", File: "/c/machine.md", Text: "short\n"},
+			{Level: "machine", Path: "machine.md", File: "/m/machine.md", Text: "short\n"},
 			{Level: "kind", Path: "kinds/builder.md", File: "/f/kinds/builder.md", Text: "rules\n"},
 		}}},
 	{"room-for-the-note-only", Input{Agent: "builder-2", Kind: "builder", Chain: []string{"hub"}, Lead: "hub",
 		Sync: []string{"/x/acme " + strings.Repeat("ê", 8186)},
 		Instructions: []Instruction{
-			{Level: "machine", Path: "machine.md", File: "/c/machine.md", Text: long(20)},
+			{Level: "machine", Path: "machine.md", File: "/m/machine.md", Text: long(20)},
 			{Level: "kind", Path: "kinds/builder.md", File: "/f/kinds/builder.md", Text: "rules\n"},
 		}}},
 	{"no-room-for-the-note", Input{Agent: "builder-2", Kind: "builder", Chain: []string{"hub"}, Lead: "hub",
 		Sync: []string{"/x/acme " + strings.Repeat("ê", 8250)},
 		Instructions: []Instruction{
-			{Level: "machine", Path: "machine.md", File: "/c/machine.md", Text: long(20)},
+			{Level: "machine", Path: "machine.md", File: "/m/machine.md", Text: long(20)},
 		}}},
 }
 
@@ -181,7 +181,7 @@ func TestDroppedSaysWhatTheCutTookOut(t *testing.T) {
 
 	in = fixture(t, "room-for-the-note-only")
 	cases["room-for-the-note-only"] = []Dropped{
-		{"machine instructions: machine.md", wholeBytes(in.Instructions[0]), "no room for any of it at the cap; the cut note names /c/machine.md"},
+		{"machine instructions: machine.md", wholeBytes(in.Instructions[0]), "no room for any of it at the cap; the cut note names /m/machine.md"},
 		{"kind instructions: kinds/builder.md", wholeBytes(in.Instructions[1]), "no room after machine.md was cut"},
 	}
 	in = fixture(t, "no-room-for-the-note")

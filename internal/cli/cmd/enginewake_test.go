@@ -72,7 +72,7 @@ func TestAPersonsBackupExportAndVerifyStartTheEngine(t *testing.T) {
 	root := isolate.TempDir(t)
 	d := paths.Dirs{Home: root, State: root, Config: root}
 	roster := filepath.Join(root, "skein.toml")
-	if err := os.WriteFile(roster, []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n"), 0o600); err != nil {
+	if err := os.WriteFile(roster, []byte("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range []struct {
@@ -157,14 +157,13 @@ func TestADryRunOfAReadStartsNoEngine(t *testing.T) { //nolint:paralleltest // i
 //
 // What it costs when this fails: an agent's session starts the Engine,
 // which only a person does.
-func TestTheHookNeverStartsTheEngine(t *testing.T) {
+func TestTheHookNeverStartsTheEngine(t *testing.T) { //nolint:paralleltest // serial: engineHere swaps the Engine's door
 	unit := &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseStopped}}
 	door := &fakeDoor{}
 	engineHere(t, door, unit)
-	t.Setenv("XDG_STATE_HOME", isolate.TempDir(t))
-	t.Setenv("LOCALAPPDATA", isolate.TempDir(t)) // where Windows has them
+	isolate.Folders(t)
 	for _, agent := range []string{"", "hub"} {
-		t.Setenv("SKEIN_PROJECT", "acme")
+		t.Setenv("SKEIN_FLEET", "acme")
 		t.Setenv("SKEIN_AGENT", agent)
 		for _, event := range []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Notification", "Stop", "FileChanged", "SessionEnd"} {
 			swap[io.Reader](t, &hookIn, strings.NewReader(`{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","cwd":"/w/acme/hub"}`))

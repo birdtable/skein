@@ -32,7 +32,7 @@ func TestWhyTheEngineIsUpOrDown(t *testing.T) {
 		{"replaced", WhyDown(spec.EngineStop{At: at, Reason: spec.EngineStopReplaced}, true, nil, false), "start at login is off; it stopped at 22 Dec 14:37, since its program was replaced"},
 		{"failed", WhyDown(spec.EngineStop{At: at, Reason: spec.EngineStopFailed}, true, nil, false), "start at login is off; it failed at 22 Dec 14:37"},
 		{"died", WhyDown(spec.EngineStop{At: at}, true, nil, false), "start at login is off; it started at 22 Dec 14:37 and ended without saying why"},
-		{"unread", WhyDown(spec.EngineStop{}, false, errors.New("no access"), false), "why it is down is unread: no access"},
+		{"unread", WhyDown(spec.EngineStop{}, false, errors.New("no access"), false), "why it stopped is unread: no access"},
 	} {
 		if c.got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, c.got, c.want)

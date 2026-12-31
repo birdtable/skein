@@ -17,7 +17,7 @@ import (
 // work home whatever the test lays down.
 func licenceProject(t *testing.T) (p *project, work string) {
 	t.Helper()
-	p = newProject(t, `project = "acme"
+	p = newProject(t, `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 3

@@ -68,7 +68,7 @@ func TestANewFleetsFileReadsBackAsItsRoster(t *testing.T) {
 func TestAFileThatIsThereIsNeverWrittenOver(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(isolate.TempDir(t), roster.FileName)
-	mine := []byte("project = \"mine\"\n")
+	mine := []byte("fleet = \"mine\"\n")
 	if err := WriteNew(path, mine); err != nil {
 		t.Fatal(err)
 	}

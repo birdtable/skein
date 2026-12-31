@@ -24,8 +24,6 @@ var stopFlagRows = []flagRow{
 		code: ending.Code(ending.Usage), stderr: []string{"skein agent stop: the agent's name is empty. Name one.", "reason: no_name"}},
 	{name: "stop with an empty team stops nobody", args: []string{"agent", "stop", "--team", ""}, flags: []string{"--team"},
 		code: ending.Code(ending.Usage), stderr: []string{"skein agent stop: the team's name is empty. Name one.", "reason: no_name"}},
-	{name: "stop --all is the fleet's, and is refused", args: []string{"stop", "--all"}, flags: []string{"--all"},
-		code: ending.Code(ending.Usage), stdout: []string{"now skein fleet stop"}},
 	{name: "fleet stop takes a fleet's name, never an agent's", args: []string{"fleet", "stop", "builder", "--dry-run"}, flags: []string{"stop"},
 		code: ending.Code(ending.Usage), stdout: []string{"not a registered fleet"}},
 	{name: "fleet stop takes no team", args: []string{"fleet", "stop", "--team", "core", "--dry-run"}, flags: []string{"--team"},
@@ -47,7 +45,7 @@ func TestStopsFlagsAreRefusedAsRowsSay(t *testing.T) {
 func stopTeam(t *testing.T, ops bool) (map[string]string, func(args ...string) clitest.Result, string) {
 	t.Helper()
 	dir, env, run := fleetMachine(t)
-	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--agents", "3", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy", "--agents", "3"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	team := []string{"lead", "builder-1", "e2e"}
@@ -64,12 +62,12 @@ func stopTeam(t *testing.T, ops bool) (map[string]string, func(args ...string) c
 	for _, a := range team {
 		pushed(t, filepath.Join(agents, a))
 	}
-	if r := run("fleet", "init", "--apply"); r.Code != 0 {
+	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 	for range len(team) {
-		if r := run("fleet", "start", "--apply"); r.Code != 0 {
-			t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
+		if r := run("fleet", "start"); r.Code != 0 {
+			t.Fatalf("up: exit %d:\n%s", r.Code, r.Out())
 		}
 	}
 	if n := strings.Count(calls(t, env), "new-session"); n != len(team) {
@@ -142,7 +140,7 @@ func stopOneClean(t *testing.T) {
 	env, run, _ := stopTeam(t, false)
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
-	r := run("agent", "stop", "builder-1", "--apply", "--wait", "20s")
+	r := run("agent", "stop", "builder-1", "--wait", "20s")
 	if r.Code != 0 || !strings.Contains(r.Out(), "stood down clean") {
 		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
 	}
@@ -159,7 +157,7 @@ func stopTwoNames(t *testing.T) {
 	}
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
-	r := run("agent", "stop", "builder-1", "e2e", "--apply", "--wait", "20s")
+	r := run("agent", "stop", "builder-1", "e2e", "--wait", "20s")
 	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "1 stood down clean, 1 refused") || !strings.Contains(r.Out(), "builder-1  left running: 1 file is changed (R3)") {
 		t.Fatalf("exit %d, want refused with e2e stood down and builder-1 refused:\n%s", r.Code, r.Out())
 	}
@@ -181,7 +179,7 @@ func stopAllLeavesFirst(t *testing.T) {
 	}
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
-	r := run("fleet", "stop", "--apply", "--wait", "20s")
+	r := run("fleet", "stop", "--wait", "20s")
 	if r.Code != ending.Code(ending.Refused) || strings.Count(r.Out(), "stood down clean,") != 1 || !strings.Contains(r.Out(), "2 stood down clean, 1 refused, 0 not running") {
 		t.Fatalf("exit %d, want refused and one summary:\n%s", r.Code, r.Out())
 	}
@@ -195,7 +193,7 @@ func stopTeamOnly(t *testing.T) {
 	env, run, _ := stopTeam(t, true)
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
-	r := run("agent", "stop", "--team", "ops", "--apply", "--wait", "20s")
+	r := run("agent", "stop", "--team", "ops", "--wait", "20s")
 	if r.Code != 0 || !strings.Contains(r.Out(), "1 stood down clean, 0 refused") {
 		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
 	}
@@ -207,7 +205,7 @@ func stopTeamOnly(t *testing.T) {
 // stopWaitNeverSettles is the row "--wait 1s on a session that never settles ends refused".
 func stopWaitNeverSettles(t *testing.T) {
 	env, run, _ := stopTeam(t, false)
-	r := run("agent", "stop", "builder-1", "--apply", "--wait", "1s") // no hooks: the request is never read
+	r := run("agent", "stop", "builder-1", "--wait", "1s") // no hooks: the request is never read
 	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "builder-1 has not settled in 1s") || !strings.Contains(r.Out(), "the request was not delivered") {
 		t.Fatalf("exit %d, want refused saying builder-1 has not settled:\n%s", r.Code, r.Out())
 	}
@@ -217,8 +215,8 @@ func stopWaitNeverSettles(t *testing.T) {
 }
 
 // A dry run holds nothing (R1): stop builder writes nothing in skein's state folder, so
-// no plan says builder is held after it; stop builder --apply holds builder down in the fleet's
-// database, and the next up --apply releases it.
+// no plan says builder is held after it; stop builder holds builder down in the fleet's
+// database, and the next up releases it.
 //
 // What it costs when this fails: a dry run of stop holds an agent down that nobody stopped, and
 // a watch leaves it down until a person finds out why.
@@ -227,7 +225,7 @@ func TestADryStopHoldsNothing(t *testing.T) {
 	env, run, _ := stopTeam(t, false)
 	state := env["XDG_STATE_HOME"]
 	held := func() bool {
-		return strings.Contains(run("fleet", "start", "-n").Out(), "held down by skein agent stop")
+		return strings.Contains(run("fleet", "start", "-n").Out(), "stopped by skein agent stop")
 	}
 	enginetest.Settled(t, env)
 	before := tree(t, state)
@@ -252,17 +250,17 @@ func TestADryStopHoldsNothing(t *testing.T) {
 	}
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
-	if r := run("agent", "stop", "builder-1", "--apply", "--wait", "20s"); r.Code != 0 {
-		t.Fatalf("stop --apply: exit %d:\n%s", r.Code, r.Out())
+	if r := run("agent", "stop", "builder-1", "--wait", "20s"); r.Code != 0 {
+		t.Fatalf("stop: exit %d:\n%s", r.Code, r.Out())
 	}
 	if !held() {
-		t.Fatal("no plan says builder-1 is held after --apply")
+		t.Fatal("no plan says builder-1 is held after")
 	}
-	if r := run("fleet", "start", "--apply"); r.Code != 0 {
-		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
+	if r := run("fleet", "start"); r.Code != 0 {
+		t.Fatalf("up: exit %d:\n%s", r.Code, r.Out())
 	}
 	if held() {
-		t.Error("the next up --apply did not release builder-1")
+		t.Error("the next up did not release builder-1")
 	}
 }
 

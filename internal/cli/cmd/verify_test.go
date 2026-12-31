@@ -66,7 +66,7 @@ func anchorsOf(rows ...spec.AnchorRow) func(string) spec.EngineAnchors {
 // passes.
 func TestVerifyListsAnchorsAndGaps(t *testing.T) { //nolint:paralleltest // serial: it sets EngineLedger and anchoring.Door and takes the process's streams
 	roster := filepath.Join(isolate.TempDir(t), "skein.toml")
-	if err := os.WriteFile(roster, []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n[agents]\ne2e = { kind = \"e2e\", repo = \"acme/hq\" }\n"), 0o600); err != nil {
+	if err := os.WriteFile(roster, []byte("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n[agents]\ne2e = { kind = \"e2e\", repo = \"acme/hq\" }\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	was, wasAnchors := EngineLedger, anchoring.Door
@@ -114,7 +114,7 @@ func TestVerifyListsAnchorsAndGaps(t *testing.T) { //nolint:paralleltest // seri
 // is told nothing when the Engine could not be read.
 func TestVerifySaysEachChainWholeOrWhereItBreaks(t *testing.T) { //nolint:paralleltest // serial: it sets EngineLedger and takes the process's streams
 	roster := filepath.Join(isolate.TempDir(t), "skein.toml")
-	if err := os.WriteFile(roster, []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n[agents]\ne2e = { kind = \"e2e\", repo = \"acme/hq\" }\n"), 0o600); err != nil {
+	if err := os.WriteFile(roster, []byte("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n[agents]\ne2e = { kind = \"e2e\", repo = \"acme/hq\" }\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	was := EngineLedger

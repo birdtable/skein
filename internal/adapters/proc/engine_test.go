@@ -46,14 +46,15 @@ func TestAnEngineAJobWillNotLetGoNamesTheWayOut(t *testing.T) {
 func TestTheEngineStartsBrokenAwayAndAllowsBreakaway(t *testing.T) {
 	t.Parallel()
 	env := []string{"A=1", "B=2"}
-	d := engineDetached("C:/skein/skein-engine.exe", env, nil)
+	exe := filepath.FromSlash("/box/skein/" + gp.LocalFileName("skein-engine"))
+	d := engineDetached(exe, env, nil)
 	if !d.Breakaway {
 		t.Error("the Engine start does not break away: an Engine started inside a psmux pane dies when the pane closes")
 	}
 	if !d.AllowBreakaway {
 		t.Error("the Engine start does not allow breakaway: the worker it starts cannot let a session host leave the Engine's job")
 	}
-	if d.Path != "C:/skein/skein-engine.exe" || !slices.Equal(d.Env, env) {
+	if d.Path != exe || !slices.Equal(d.Env, env) {
 		t.Errorf("the Engine start changed its program or environment: %+v", d)
 	}
 }

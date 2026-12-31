@@ -64,7 +64,7 @@ func TestExportPlansThenAsksTheEngine(t *testing.T) { //nolint:paralleltest // s
 	// data export names a new folder in --to, for the fleet of the roster
 	// where none is given
 	file := filepath.Join(root, "skein.toml")
-	if err := os.WriteFile(file, []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[agents]\nhub = { kind = \"lead\", repo = \"me/acme\" }\n"), 0o600); err != nil {
+	if err := os.WriteFile(file, []byte("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[agents]\nhub = { kind = \"lead\", repo = \"me/acme\" }\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	engine.asked = nil

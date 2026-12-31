@@ -1,6 +1,6 @@
 # acme's budgets: a run's tokens and a work item's, and the share of a
 # budget at which the lead is told.
-project = "acme"
+fleet = "acme"
 
 [budgets]
 per_run = { tokens = 2_000_000 }

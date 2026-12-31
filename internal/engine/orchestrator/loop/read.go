@@ -186,7 +186,7 @@ func (c *Crew) begin(ctx context.Context, h Host) (plan.World, map[string]string
 	case err != nil && c.LedgerLater: // the Engine a dry run would start keeps them too
 		w.NoLedger, w.LedgerLater = err.Error(), true
 	case err != nil:
-		w.Unread = "the stops that hold agents down: " + err.Error()
+		w.Unread = "the stops that keep agents off: " + err.Error()
 	}
 	return w, team
 }

@@ -35,7 +35,7 @@ func (f *Fleets) saysDown(ctx context.Context, c Config, now time.Time, say func
 	}
 	all, err := runs.RunsOfEngine(ctx, machine)
 	if err != nil {
-		say("no fleet's ledger says how long the engine was down: when it was last up can't be read: %v", err)
+		say("no fleet's history says how long the engine was down: when it was last up can't be read: %v", err)
 		return
 	}
 	if len(all) < 2 {
@@ -55,7 +55,7 @@ func (f *Fleets) saysDown(ctx context.Context, c Config, now time.Time, say func
 			_, err = db.Append(ctx, line)
 		}
 		if err != nil {
-			say("%s's ledger does not say how long the engine was down: %v", name, err)
+			say("%s's history does not say how long the engine was down: %v", name, err)
 		}
 	}
 }

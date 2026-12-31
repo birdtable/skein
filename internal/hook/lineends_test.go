@@ -166,7 +166,7 @@ func TestAShellLineSpellsNoLineEndAsAControlEscape(t *testing.T) { //nolint:para
 			{`echo $'a\cMb'` + "\r\n", lineEnds},
 			{`echo $'a\tb\r\n'`, ""},
 			{`echo $'a\cAb'`, ""},
-			{`echo $'a' 'C:\work\core'`, ""},
+			{`echo $'a' '.\work\core'`, ""},
 			{`echo $'a' # \c`, ""},
 			{`echo 'a\cMb'`, ""},
 			{`echo $'a' cM`, ""},

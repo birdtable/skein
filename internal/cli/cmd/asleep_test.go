@@ -24,7 +24,7 @@ import (
 
 // builder reports to hub, which runs only when started: a top agent is
 // never stood down idle.
-const asleepRoster = `project = "acme"
+const asleepRoster = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 2
@@ -346,7 +346,7 @@ func TestAWatchClosesAStopHeldAgentThatSettlesClean(t *testing.T) {
 	git(t, dir, "-c", "user.email=a@example.com", "-c", "user.name=a", "commit", "-q", "-m", "wip")
 	git(t, dir, "push", "-q")
 	settle()
-	if out := round(); !strings.Contains(out, "held down by a stop that was refused") || p.closes() != 1 {
+	if out := round(); !strings.Contains(out, "its stop was refused over unsaved work") || p.closes() != 1 {
 		t.Fatalf("settled clean and pushed: closes %d\n%s", p.closes(), out)
 	}
 	if !strings.Contains(strings.Join(lines(t), "\n"), "closed builder: closed: stood down clean") {
@@ -585,7 +585,7 @@ reports_to = "hub"
 // per round, its own write wakes the next round, and runs.jsonl grows by
 // 90,000 lines in four days.
 func TestAnExitedClosedAgentIsNotClosedAgainEachRound(t *testing.T) {
-	roster := "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n"
+	roster := "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n"
 	var names []string
 	for i := range 12 {
 		n := fmt.Sprintf("svc-%d", i)

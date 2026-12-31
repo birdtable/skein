@@ -77,7 +77,7 @@ func TestTheStopWaitsAndWakesWithNoFileEvent(t *testing.T) {
 
 	// the entry is in the plugin, run in the background: the runtime writes
 	// a Stop entry the spec names a rewake as a second, async entry
-	if w, ok := Plugin("/usr/local/bin/skein").Rewake[EvStop]; !ok || w != WaitAtStop {
+	if w, ok := Plugin(skeinAt).Rewake[EvStop]; !ok || w != WaitAtStop {
 		t.Errorf("the plugin has no Stop wait entry: %q, %v", w, ok)
 	}
 }

@@ -105,7 +105,7 @@ description: Stand down when skein asks: write your NOW line, commit, push, then
 skein has asked this session to stand down. Do this, in order, and nothing else:
 
 1. Finish or set aside the step you are on. Start no new work.
-2. Write your NOW line in your team's run log: ` + "`skein log now \"<what you were doing, at a gated sha or a ticket number>\" --apply`" + `.
+2. Write your NOW line in your team's run log: ` + "`skein log now \"<what you were doing, at a gated sha or a ticket number>\"`" + `.
    skein writes it as you, so run no git for it. Cite only facts that cannot move: a sha, a
    ticket, a decision's id. Never HEAD.
 3. Commit everything in your worktree that should be kept, and push your branch
@@ -137,16 +137,16 @@ who may.
 1. See them: run ` + "`skein agent`" + `, and read the branch under your name. Each
    agent is working, idle, waiting on you, paused, off, queued or stopped.
 2. Pause any idle agent with nothing to do, or whose ticket is done and pushed:
-   ` + "`skein agent pause <name> --apply`" + `. It closes the agent at its prompt with no stand-down and
+   ` + "`skein agent pause <name>`" + `. It closes the agent at its prompt with no stand-down and
    keeps its worktree and its conversation. skein refuses a pause mid turn or waiting on a
    person: leave that one be.
 3. Stop an agent that finished and will not be needed again today:
-   ` + "`skein agent stop <name> --apply`" + `. It asks for a stand-down, and closes the agent once its
+   ` + "`skein agent stop <name>`" + `. It asks for a stand-down, and closes the agent once its
    tree is clean and pushed (R3). A refused stop says what is unsaved: tell the agent.
-4. Wake an agent you need with its ticket: ` + "`skein agent send <name> \"<the ticket, and what to do>\" --apply`" + `.
+4. Wake an agent you need with its ticket: ` + "`skein agent send <name> \"<the ticket, and what to do>\"`" + `.
    A paused or off agent is resumed with the note as its first prompt, inside the
-   guards. A stopped one waits for ` + "`skein agent start <name> --apply`" + `.
-5. With ` + "`--dry-run`" + ` in place of ` + "`--apply`" + `, each command says what it would do and
+   guards. A stopped one waits for ` + "`skein agent start <name>`" + `.
+5. With ` + "`--dry-run`" + `, each command says what it would do and
    changes nothing. Run that first when you are unsure.
 
 Do this whenever an agent of yours finishes a ticket, and before you ask for a new agent:

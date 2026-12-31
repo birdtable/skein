@@ -207,8 +207,9 @@ x-select: &select
   # tooling/repo's test reads, and the branch push before this ran no package for it.
   PATHREADERS:
     sh: >-
-      for p in $(git diff --name-only --no-renames {{.BASE}}...HEAD); do case "$p" in *.go) ;;
-      *) git grep -l -F -e "${p##*/}" -- '*_test.go' ':!*/testdata/*' || true ;; esac; done
+      set --; for p in $(git diff --name-only --no-renames {{.BASE}}...HEAD); do case "$p" in *.go) ;;
+      *) set -- "$@" -e "${p##*/}" ;; esac; done;
+      [ $# = 0 ] || git grep -l -F "$@" -- '*_test.go' ':!*/testdata/*' || true
   PKGLIST: >-
     {{if or .TESTALL (regexMatch .EVERYTHING .CHANGED) (and .FULL (regexMatch .RUNNER .CHANGED))}}{{.ALL}}{{else}}{{.REACHED}}
     {{range splitLines .PATHREADERS}}{{if .}}{{$.MODULE}}/{{dir .}} {{end}}{{end}}

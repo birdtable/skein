@@ -558,7 +558,7 @@ func TestARestartHoldIsToldToTheLeadOnce(t *testing.T) {
 			posted = append(posted, n)
 			return nil
 		}}
-	why := "held: it went down by itself after each of its last 5 starts in 2h0m0s, the last at 01:07Z; skein agent start starts it"
+	why := "not started again: it went down by itself after each of its last 5 starts in 2h0m0s, the last at 01:07Z; skein agent start starts it"
 	for i := range 4 {
 		last := t0.Add(-time.Hour)
 		if i == 3 {

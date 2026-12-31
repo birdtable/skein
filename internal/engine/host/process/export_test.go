@@ -39,7 +39,7 @@ func exporting(t *testing.T, o *opened, e Exports, names ...string) *Fleets {
 	f.exports = e
 	f.open = func(name string) (FleetDatabase, error) { return o.Fleet(t.Context(), name) }
 	roster := filepath.Join(isolate.TempDir(t), "skein.toml")
-	if err := os.WriteFile(roster, []byte("project = \"acme\"\n"), 0o600); err != nil {
+	if err := os.WriteFile(roster, []byte("fleet = \"acme\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, n := range names {

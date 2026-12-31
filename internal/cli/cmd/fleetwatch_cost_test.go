@@ -37,7 +37,7 @@ func TestAWorkersRoundKeepsWhatEachStepCost(t *testing.T) { //nolint:paralleltes
 		t.Fatalf("rounds kept: %+v", rounds)
 	}
 	r := rounds[0]
-	if r.Why != "the watch started" || r.WallMS <= 0 || r.CPUMS == nil || *r.CPUMS != 1 || r.AllocBytes <= 0 {
+	if r.Why != "the rounds started" || r.WallMS <= 0 || r.CPUMS == nil || *r.CPUMS != 1 || r.AllocBytes <= 0 {
 		t.Errorf("the round: why %q, wall %v ms, cpu %v, allocated %d", r.Why, r.WallMS, r.CPUMS, r.AllocBytes)
 	}
 	var steps []string

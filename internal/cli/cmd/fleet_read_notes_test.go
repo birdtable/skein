@@ -17,7 +17,7 @@ func (m *heldAsks) Held(project, agent string) (loop.Held, error) {
 	return m.Mail.Held(project, agent)
 }
 
-const notesRoster = `project = "acme"
+const notesRoster = `fleet = "acme"
 skein = "0.1"
 launcher = "tmux"
 cap = 20

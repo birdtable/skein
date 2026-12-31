@@ -29,6 +29,10 @@ var (
 	spaces    = regexp.MustCompile(`[ \t]+`)
 	// oldFlag is the flag any command took, as a word of a rule.
 	oldFlag = regexp.MustCompile(`(^|[\s*"'])` + projectFlag + `($|[\s=*"'])`)
+	// skeinWord is skein as a rule's own word, and applied its --apply, alone or
+	// with a value or a * on it.
+	skeinWord = regexp.MustCompile(`(?i)(?:^|[^\w.-])skein(?:\.exe)?["']?[ \t*]`)
+	applied   = regexp.MustCompile(`[ \t]*(\*?)[ \t]*--apply(?:=\w*)?(\*?)`)
 	// programEnd is what a rule may write of the program after its name.
 	programEnd = regexp.MustCompile(`(?i)^(?:\.exe)?["']?`)
 	// ownProgram is what a rule has up to its program where that can be skein
@@ -42,6 +46,9 @@ var (
 // ProgramEnd ends the name of a Windows program's file. A guard takes it off a
 // line's program on every system, since a Linux under WSL runs such a file too.
 const ProgramEnd = ".exe"
+
+// jobMark is what stands before a job's own command, whose flags are its own.
+const jobMark = " -- "
 
 // flagsHere is any flags, as a rule has them between two words.
 const flagsHere = "-" + star
@@ -61,9 +68,11 @@ func denied(rule string) []string {
 		return nil
 	}
 	found := []string{envNow(body)}
-	for _, l := range typed(body) {
-		found = append(found, l.now(chars, l.tail))
-		found = append(found, l.renamed(chars)...)
+	for _, b := range bothWays(body, unapplied(body)) {
+		for _, l := range typed(b) {
+			found = append(found, l.now(chars, l.tail))
+			found = append(found, l.renamed(chars)...)
+		}
 	}
 	out := chars.fewest(body, found)
 	for i, o := range out {
@@ -79,7 +88,69 @@ func DeniedWords(pattern string) []string {
 	return slices.Clone(keptWords.of(pattern, func() []string { return deniedWords(pattern) }))
 }
 
+// bothWays is a rule's text, and bare, the same without --apply, where that
+// is another text.
+func bothWays(text, bare string) []string {
+	if bare == text {
+		return []string{text}
+	}
+	return []string{text, bare}
+}
+
+// unapplied is body without the --apply of skein's own lines. A deny of
+// "skein agent stop * --apply*" was written to stop the stop, which is typed
+// without the flag now, so it has to hold the bare line: its preview too, since
+// a rule can't say what a line does not hold.
+func unapplied(body string) string {
+	at := skeinWord.FindStringIndex(body)
+	if at == nil {
+		return body
+	}
+	line, job, runs := strings.Cut(body[at[1]:], jobMark)
+	line = stars.ReplaceAllString(applied.ReplaceAllString(line, "$1$2"), star)
+	if runs {
+		line += jobMark + job
+	}
+	return body[:at[1]] + line
+}
+
+// unappliedWords is unapplied for a pattern the gate reads word by word: a word
+// --apply* held any words after it too.
+func unappliedWords(pattern string) string {
+	at := skeinWord.FindStringIndex(pattern)
+	if at == nil {
+		return pattern
+	}
+	line, job, runs := strings.Cut(pattern[at[1]:], jobMark)
+	var out []string
+	for w := range strings.FieldsSeq(line) {
+		switch flag := strings.Trim(w, star); {
+		case flag != Apply && !strings.HasPrefix(flag, Apply+"="):
+			out = append(out, w)
+		case flag != w && (len(out) == 0 || out[len(out)-1] != star):
+			out = append(out, star)
+		}
+	}
+	bare := pattern[:at[1]] + strings.Join(out, " ")
+	if runs {
+		bare += jobMark + job
+	}
+	if strings.Join(strings.Fields(bare), " ") == strings.Join(strings.Fields(pattern), " ") {
+		return pattern
+	}
+	return bare
+}
+
 func deniedWords(pattern string) []string {
+	var found []string
+	for _, p := range bothWays(pattern, unappliedWords(pattern)) {
+		found = append(found, wordsNow(p)...)
+	}
+	return words.fewest(pattern, found)
+}
+
+// wordsNow is what a pattern the gate reads denies under the 0.6 names.
+func wordsNow(pattern string) []string {
 	p := strings.Fields(pattern)
 	if len(p) == 0 {
 		return nil
@@ -103,7 +174,7 @@ func deniedWords(pattern string) []string {
 		found = append(found, l.now(words, l.tail))
 		found = append(found, l.renamed(words)...)
 	}
-	return words.fewest(pattern, found)
+	return found
 }
 
 // Replaces is whether now, what Denied says of rule, holds all that rule

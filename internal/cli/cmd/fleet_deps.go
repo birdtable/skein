@@ -65,7 +65,7 @@ func (fl *crew) deps(ctx context.Context, prompts map[string]string) plan.Deps {
 // lostLine warns of l, a line of what was done that the ledger did not take:
 // the round's output is then the one place that says it.
 func (fl *crew) lostLine(l spec.LedgerLine, err error) {
-	fl.warn("the ledger did not take %q of %s (%s): %v", l.Action, l.Agent, l.Reason, err)
+	fl.warn("the history did not take %q of %s (%s): %v", l.Action, l.Agent, l.Reason, err)
 }
 
 // outside is Apply's step out of the fleet's turn fl's command holds, nil

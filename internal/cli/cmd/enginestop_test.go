@@ -358,7 +358,7 @@ func TestEngineStopWithOneRosterThatCannotBeRead(t *testing.T) { //nolint:parall
 				t.Fatal(err)
 			}
 			bad := filepath.Join(isolate.TempDir(t), "skein.toml")
-			if err := os.WriteFile(bad, []byte("skein = \"0.1\"\nproject = \"tidy\"\nnot_a_key = 1\n"), 0o600); err != nil {
+			if err := os.WriteFile(bad, []byte("skein = \"0.1\"\nfleet = \"tidy\"\nnot_a_key = 1\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			if c.held {

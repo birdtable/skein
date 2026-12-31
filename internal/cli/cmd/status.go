@@ -271,7 +271,7 @@ func restingFleet(project string, agents []AgentStatus) string {
 	if len(teams) > 0 {
 		in = " in " + plural(len(teams), "team", "teams")
 	}
-	return plural(len(agents), "agent", "agents") + in + ". Start them: " + con.Action(nextLine(names.Tool+" "+names.Up+" "+project))
+	return plural(len(agents), "agent", "agents") + in + ". Start them: " + con.Action(names.Tool+" "+names.Up+" "+project)
 }
 
 // runtimeWithin is how long status waits for the runtime to say its version,
@@ -289,7 +289,7 @@ func underAgents(r StatusReport, o StatusOptions) func() {
 		printEach(con.Note, "last round ", slices.DeleteFunc([]string{r.LastRound}, func(s string) bool { return s == "" }))
 		printEach(con.Note, "", r.CostLine())
 		printEach(con.Attn, "", r.FailingLine(engine.RoundsKept))
-		printEach(con.Attn, "", r.HeldLine(upLine()))
+		printEach(con.Attn, "", r.HeldLine(r.Project, upLine()))
 		printEach(con.Note, "", r.Running())
 		if r.Engine != "" {
 			printEach(con.Note, "the Engine: ", []string{r.Engine})

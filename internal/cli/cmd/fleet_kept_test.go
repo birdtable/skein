@@ -28,7 +28,7 @@ func TestAServedCommandOpensTheTreeOnceWhileItsFilesStand(t *testing.T) { //noli
 	if err := os.WriteFile(kind, []byte("launcher = \"superset\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	roots := []string{repo, os.Getenv("XDG_CONFIG_HOME")}
+	roots := []string{repo, p.at.Config}
 	aged(t, roots...)
 	var made []string
 	swap(t, &launcherFor, func(name string, _ spec.LauncherOptions) (spec.Launcher, error) {

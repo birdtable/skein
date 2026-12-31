@@ -17,7 +17,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-const head = "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n"
+const head = "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n"
 
 func parse(t *testing.T, name, src string) *roster.Formation {
 	t.Helper()

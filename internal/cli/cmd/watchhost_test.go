@@ -64,7 +64,7 @@ func TestTheEnginesSystemdUnitOnLinux(t *testing.T) {
 	}
 	loadedEngine(t)
 	ownsAcme(t, p.file)
-	if w := strings.Join(watchWarnings(t.Context(), envDirs(t), p.file), "\n"); !strings.Contains(w, "skein-engine.service is running acme's watch") {
+	if w := strings.Join(watchWarnings(t.Context(), envDirs(t), p.file), "\n"); !strings.Contains(w, "skein-engine.service is running acme's rounds") {
 		t.Errorf("doctor: %s", w)
 	}
 }

@@ -28,7 +28,7 @@ func TestTheUnreadWordsNameTheAgeAndTheKey(t *testing.T) {
 		{"never", 15 * time.Minute, []string{"stand-down asked 15m0s ago", "standdown_unread_after is never, so only its hook reading it ends it"}},
 		{"", -1, []string{"a time not recorded", "skein agent pause builder is refused until it is read"}},
 	} {
-		src := "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n"
+		src := "fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n"
 		if c.key != "" {
 			src += "standdown_unread_after = \"" + c.key + "\"\n"
 		}

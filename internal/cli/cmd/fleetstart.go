@@ -157,7 +157,7 @@ func queuedStart(ctx context.Context, fl *crew, a plan.Action, room string) int 
 		if i == 0 {
 			label = "make room now"
 		}
-		con.Info("%s%s%s", con.Column(label, 17), con.Column(con.Action(nextLine(names.Tool+" "+names.Park+" "+x.name)), 40), con.Note(x.says))
+		con.Info("%s%s%s", con.Column(label, 17), con.Column(con.Action(names.Tool+" "+names.Park+" "+x.name), 40), con.Note(x.says))
 	}
 	if con.DryRun() {
 		return dryRan("nothing started")

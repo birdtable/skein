@@ -48,7 +48,7 @@ func benchConfig(tb testing.TB, n, days int) read.Config {
 	claude := tb.TempDir()
 	cfg.ClaudeDir, cfg.ClaudeHome = claude, claude
 	var roster strings.Builder
-	roster.WriteString("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 40\nhome = '" + filepath.Dir(filepath.Dir(benchFolder("hub"))) + "'\n")
+	roster.WriteString("fleet = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 40\nhome = '" + filepath.Dir(filepath.Dir(benchFolder("hub"))) + "'\n")
 	table := proc.Table{}
 	_ = os.MkdirAll(filepath.Join(claude, "sessions"), 0o700)
 	var wg sync.WaitGroup
