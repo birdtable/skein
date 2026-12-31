@@ -1,7 +1,7 @@
 package wire
 
-// skein-database, as a person's engine stop ends it, each stop recorded, and
-// as doctor reads it: whether one holds its lock, and what it says of itself.
+// skein-database, as a person's engine stop or restart ends it, each stop
+// recorded, and as doctor reads it: whether one holds its lock, and what it says of itself.
 // A start of another release's Engine has it step the databases first, and a
 // stop on the way back to an older release sets them back. A person's data,
 // backup, export and restore ask it, and start it where none runs, and doctor
@@ -154,7 +154,7 @@ func databaseStepLink() edges.Link {
 }
 
 // databaseStopLink is skein-database's stop's row: the process its lock names
-// ended by a person's skein engine stop.
+// ended by a person's skein engine stop or restart.
 func databaseStopLink() edges.Link {
 	return edges.Link{
 		Adapter:   "proc/database",

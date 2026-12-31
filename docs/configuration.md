@@ -677,7 +677,7 @@ Unset, a bound fits the database's file as it opens: twice the file's size, neve
 history gets the room its reads need without a line in machine.toml. A bound that is set is held
 as set, whatever the file's size. DuckDB caches the file's blocks up to its bound and gives them
 back under it, so the bound is what an open database may hold, not what it takes. The Engine reads
-these as it starts `skein-database`, the program that opens them, so a change takes effect when that program next starts. `skein fleet check` refuses a bound under 64M, which a fleet's whole history
+these as it starts `skein-database`, the program that opens them, so a change takes effect at the next `skein engine restart`, which ends both programs and starts them again. `skein fleet check` refuses a bound under 64M, which a fleet's whole history
 did not fit in, and a thread count outside 1 to 64, naming the key.
 
 A sweep that deleted rows, or that found the file past its size limit, is followed by a compaction, which gives that space back to the disk, in
