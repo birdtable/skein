@@ -7,14 +7,15 @@ import (
 	"database/sql"
 	"fmt"
 
-	"github.com/birdtable/go-sql/migrate"
-
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 var _ spec.StepsBack = (*Writer)(nil)
 
-const forgetSteps = `DELETE FROM ` + migrate.Table + ` WHERE version > ?`
+// forgetSteps names the table of the steps made, go-sql's migrate.Table, in
+// its own text: the rules that keep a fact from being deleted read a
+// statement's table there. The table holds no fact.
+const forgetSteps = `DELETE FROM migrate_version WHERE version > ?`
 
 // StepBack is spec.StepsBack's: it forgets that the steps after version were
 // made, and leaves what they made. The next open by this release makes them
