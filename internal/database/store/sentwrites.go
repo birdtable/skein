@@ -47,13 +47,14 @@ func (w *Writer) once(ctx context.Context, wr write) write {
 		if added == 0 {
 			return nil // stored when it was first sent
 		}
-		// only the writer's goroutine reads and moves pruned
-		if before := w.pruned; now.Sub(before) >= sentPruned {
+		// only the writer's goroutine reads and moves pruned. A transaction
+		// that then fails leaves it moved, which puts the next prune off by
+		// sentPruned at most.
+		if now.Sub(w.pruned) >= sentPruned {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM sent_writes WHERE stored_at < ?`, now.Add(-sentKept)); err != nil {
 				return fmt.Errorf("drop the old sent writes: %w", err)
 			}
 			w.pruned = now
-			onRollback(ctx, func() { w.pruned = before })
 		}
 		return wr(ctx, tx)
 	}
