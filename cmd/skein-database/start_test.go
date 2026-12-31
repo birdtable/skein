@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -145,6 +146,29 @@ func TestKilledAtAnyStepOfItsStartTheNextAskerIsAnswered(t *testing.T) {
 				t.Errorf("process %d answers, want another than the killed %d", got.PID, ran.PID)
 			}
 		})
+	}
+}
+
+// In an account where skein never ran, with no folder of skein's at all, no
+// skein-database is held, a stop finds none, and the first asker has one
+// started that answers.
+//
+// What it costs when this fails: on a new machine the first command that
+// needs a database is told the lock can't be read, and nothing starts.
+func TestWithNoSkeinFolderTheFirstAskerIsAnswered(t *testing.T) {
+	t.Parallel()
+	h := newHome(t)
+	if _, err := os.Lstat(h.dirs.State); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("skein's state folder %s is there before anything ran: %v", h.dirs.State, err)
+	}
+	if pid, held, err := databaseclient.Held(h.dirs.State); held || err != nil {
+		t.Errorf("before any ran, held is %t, process %d, %v, want no holder", held, pid, err)
+	}
+	if pid, err := databaseclient.Stop(t.Context(), h.dirs.State, proc.StopDatabase); pid != 0 || err != nil {
+		t.Errorf("a stop before any ran ended process %d, %v, want none", pid, err)
+	}
+	if _, got := up(t, h.starter(t)); got.PID == 0 {
+		t.Error("the one that answers names no process")
 	}
 }
 
