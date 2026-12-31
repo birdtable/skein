@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"path/filepath"
 	"strings"
 
@@ -89,7 +90,13 @@ func checked(ctx context.Context, name string, db spec.OrderedDatabase, m spec.D
 	return c.Check(ctx)
 }
 
-// export is a fleet's database exported to the folder m names.
+// An asIs reads a database that does not open.
+type asIs interface {
+	AsItIs(ctx context.Context, name string) (io.Closer, error)
+}
+
+// export is a fleet's database exported to the folder m names. One that does
+// not open is read as it is.
 func (k *Keeper) export(ctx context.Context, name string, db spec.OrderedDatabase, m spec.DatabaseMessage) (any, error) {
 	var folder string
 	if err := arguments(m, &folder); err != nil {
@@ -100,10 +107,19 @@ func (k *Keeper) export(ctx context.Context, name string, db spec.OrderedDatabas
 		return nil, errors.New("the machine's database is not exported: only a fleet's is")
 	}
 	open, err := db.Open(ctx)
-	if err != nil {
+	if err == nil {
+		return k.Export(ctx, open, fleet, folder)
+	}
+	disk, ok := k.Disk.(asIs)
+	if !ok {
 		return nil, err
 	}
-	return k.Export(ctx, open, fleet, folder)
+	read, rerr := disk.AsItIs(ctx, name)
+	if rerr != nil {
+		return nil, errors.Join(err, rerr)
+	}
+	defer read.Close() //nolint:errcheck // nothing was written to it
+	return k.Export(ctx, read, fleet, folder)
 }
 
 // restore puts the backup m names in the database name's place, and answers

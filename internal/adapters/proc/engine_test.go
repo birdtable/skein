@@ -54,6 +54,9 @@ func TestTheEngineStartsBrokenAwayAndAllowsBreakaway(t *testing.T) {
 	if !d.AllowBreakaway {
 		t.Error("the Engine start does not allow breakaway: the worker it starts cannot let a session host leave the Engine's job")
 	}
+	if d.Priority != gp.PriorityReset {
+		t.Error("the Engine starts at its starter's priority: one a heavy job's command starts waits behind the builds")
+	}
 	if d.Path != exe || !slices.Equal(d.Env, env) {
 		t.Errorf("the Engine start changed its program or environment: %+v", d)
 	}

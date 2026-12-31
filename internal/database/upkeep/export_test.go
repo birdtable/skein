@@ -3,8 +3,10 @@
 package upkeep
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -53,5 +55,54 @@ func TestTheEngineExportsAFleetsDatabaseAndChecksIt(t *testing.T) {
 	}
 	if _, err := store.CheckExport(got.Folder); err == nil {
 		t.Error("the check took an export whose data was changed")
+	}
+}
+
+// A fleet's database that does not open is exported as it is, and its file is
+// left as it was.
+//
+// What it costs when this fails: a person whose database a newer skein wrote,
+// or whose step failed, can't get their rows out.
+func TestADatabaseThatDoesNotOpenIsExportedAsItIs(t *testing.T) {
+	t.Parallel()
+	root := isolate.TempDir(t)
+	b := Databases{Dirs: paths.Dirs{Home: root, State: root, Config: root}}
+	db, err := store.OpenFleetWriter(t.Context(), b.Dirs, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Put(t.Context(), []spec.Fact{{Entity: "hub", Field: "state", Value: "idle", Source: "hooks",
+		At: time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)}}, "hooks", "1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	p, err := b.Dirs.FleetDatabase("acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	folder := filepath.Join(root, "out")
+	a, _ := ordered(t, &Keeper{Disk: b, Host: "box", Say: t.Logf}, "fleet-acme", "Export", opening{err: store.ErrNewer}, folder)
+	if a.Refused != nil {
+		t.Fatalf("the export is refused: %+v", a.Refused)
+	}
+	m, err := store.CheckExport(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(m.Tables, func(tb store.ExportedTable) bool { return tb.Name == "facts" && tb.Rows == 1 }) {
+		t.Errorf("the export holds %+v, want the one fact", m.Tables)
+	}
+	after, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Error("the export wrote to the database's file")
 	}
 }

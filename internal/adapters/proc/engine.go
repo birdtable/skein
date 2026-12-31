@@ -27,7 +27,7 @@ func StartEngine(program, log string, env []string) (spec.EngineStarted, error) 
 		return spec.EngineStarted{}, fmt.Errorf("the Engine's log: %w", err)
 	}
 	defer out.Close() //nolint:errcheck // the Engine holds its own copy
-	tree, err := gp.Start(engineDetached(program, env, out))
+	tree, err := startRaised(engineDetached(program, env, out))
 	if err != nil {
 		return spec.EngineStarted{}, startErr(err)
 	}
@@ -37,6 +37,17 @@ func StartEngine(program, log string, env []string) (spec.EngineStarted, error) 
 	s := started(tree)
 	s.Said = said
 	return s, nil
+}
+
+// startRaised starts d at the priority it asks, and at its starter's where
+// the system raises none back (Unix, for a nice).
+func startRaised(d gp.Detached) (gp.Tree, error) {
+	tree, err := gp.Start(d)
+	if errors.Is(err, gp.ErrNotHeld) {
+		d.Priority = gp.PriorityNormal
+		tree, err = gp.Start(d)
+	}
+	return tree, err
 }
 
 // started is the Engine tree leads, its Ended closed once its process has
@@ -71,7 +82,9 @@ func startErr(err error) error {
 // pane closes; AllowBreakaway lets the worker it starts, and the session host
 // below that, break away in turn (go-proc Detached docs). Where one of those
 // jobs allows no breakaway nothing is started (startErr). Both are no-ops off
-// Windows.
+// Windows. PriorityReset gives it the system's ordinary priority where its
+// starter runs lower, as in a heavy job, so it gets the processor before
+// builds and tests.
 func engineDetached(program string, env []string, out *os.File) gp.Detached {
-	return gp.Detached{Path: program, Env: env, Output: out, Breakaway: true, AllowBreakaway: true}
+	return gp.Detached{Path: program, Env: env, Output: out, Breakaway: true, AllowBreakaway: true, Priority: gp.PriorityReset}
 }
