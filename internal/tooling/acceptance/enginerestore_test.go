@@ -34,12 +34,12 @@ func TestABackupIsRestoredByTheCommands(t *testing.T) {
 	t.Parallel()
 	dir, env, run := unkeptFleetMachine(t)
 	folder := filepath.Join(isolate.TempDir(t), "backups")
-	backupFolder(t, env["XDG_CONFIG_HOME"], folder) // before the Engine starts, which reads it then
+	backupFolder(t, env[clitest.VarConfig], folder) // before the Engine starts, which reads it then
 	enginetest.Start(t, dir, env)
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
+	pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1"))
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	if r := run("fleet", "init"); r.Code != 0 {
@@ -49,7 +49,7 @@ func TestABackupIsRestoredByTheCommands(t *testing.T) {
 		t.Fatalf("up: exit %d:\n%s", r.Code, r.Out())
 	}
 	keptByTheEngine(t, dir, env, run)
-	client := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
+	client := engineclient.AtSocket(filepath.Join(env[clitest.VarState], "skein"))
 	// The fleet's chain has its first lines once the worker's round is in.
 	for r := run("fleet", "history", "--check"); !strings.Contains(r.Stdout, "the chain whole"); r = run("fleet", "history", "--check") {
 		select {

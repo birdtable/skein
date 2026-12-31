@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // skein agent brief --size names an agent's start context by part, through the
@@ -51,10 +52,10 @@ func TestBriefFloor(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "skein.md"), []byte(strings.Repeat("Build the shop with care. ", 400)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	roots := []string{dir, env["XDG_CONFIG_HOME"], env["XDG_STATE_HOME"], env["XDG_DATA_HOME"], home}
+	roots := []string{dir, env[clitest.VarConfig], env[clitest.VarState], env[clitest.VarData], home}
 	// fleet init started an Engine, which writes its own files beside the brief
 	engines := func(p string) bool {
-		rel, err := filepath.Rel(env["XDG_STATE_HOME"], p)
+		rel, err := filepath.Rel(env[clitest.VarState], p)
 		return err == nil && engineWrites(rel)
 	}
 	before := snapshot(t, engines, roots...)

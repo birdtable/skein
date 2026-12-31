@@ -56,10 +56,10 @@ func engineUp(ctx context.Context, t *testing.T, engine, dir string, env map[str
 // with spec.ErrDoorMismatch.
 func engineAnswering(ctx context.Context, t *testing.T, engine, dir string, env map[string]string, answer error) (*clitest.Process, engineclient.Client) {
 	t.Helper()
-	env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t) // the Engine's socket is in the run folder, held to a socket path's length
+	env[clitest.VarRun] = testkit.ShortDir(t) // the Engine's socket is in the run folder, held to a socket path's length
 	enginetest.MachineOfItsOwn(t, env)
 	p := clitest.StartOther(t, engine, dir, env)
-	client := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
+	client := engineclient.AtSocket(filepath.Join(env[clitest.VarState], "skein"))
 	if err := client.Await(ctx, time.Now().Add(30*time.Second)); err != nil && (answer == nil || !errors.Is(err, answer)) {
 		out := p.Out()
 		if strings.Contains(out, door.ErrNotHere.Error()) || strings.Contains(out, "built without cgo") {
@@ -87,7 +87,7 @@ func TestARoundsAgentStateReachesTheEnginesDatabase(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
+	pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1"))
 
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
@@ -98,7 +98,7 @@ func TestARoundsAgentStateReachesTheEnginesDatabase(t *testing.T) {
 		t.Fatalf("up: exit %d:\n%s", r.Code, r.Out())
 	}
 	log := keptByTheEngine(t, dir, env, run)
-	client := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
+	client := engineclient.AtSocket(filepath.Join(env[clitest.VarState], "skein"))
 	machine := event.LocalMachine()
 	for {
 		err := client.SeeAgent(ctx, "tidy", machine, "builder-1", time.Now())
@@ -118,7 +118,7 @@ func TestARoundsAgentStateReachesTheEnginesDatabase(t *testing.T) {
 
 	home := clitest.Home(t)
 	d, err := dirs.ReadHere(func(k string) string {
-		if k == "HOME" {
+		if k == clitest.VarHome {
 			return home
 		}
 		return env[k]

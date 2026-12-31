@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // Through the binary against the fake tmux: a parked builder whose last reply
@@ -22,7 +23,7 @@ func TestAContextPastResumeMaxStartsFreshAndAnUnreadOneResumes(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	wt := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1")
+	wt := filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1")
 	pushed(t, wt)
 	for _, args := range [][]string{{"fleet", "init"}, {"agent", "start", "builder-1"}} {
 		if r := run(args...); r.Code != 0 {

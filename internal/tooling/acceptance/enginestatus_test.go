@@ -15,6 +15,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // statusEngine is what `skein agent --json` says of each agent's row in
@@ -49,7 +50,7 @@ func TestStatusShowsTheRowTheRunningEngineHolds(t *testing.T) {
 	if r := run("fleet", "init", "--name", "tidy", "--repo", "me/tidy"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder-1"))
+	pushed(t, filepath.Join(env[clitest.VarData], "skein", "tidy", "agents", "builder-1"))
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	if r := run("fleet", "init"); r.Code != 0 {
@@ -59,7 +60,7 @@ func TestStatusShowsTheRowTheRunningEngineHolds(t *testing.T) {
 		t.Fatalf("up: exit %d:\n%s", r.Code, r.Out())
 	}
 	keptByTheEngine(t, dir, env, run)
-	client := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
+	client := engineclient.AtSocket(filepath.Join(env[clitest.VarState], "skein"))
 	machine := event.LocalMachine()
 	for {
 		err := client.SeeAgent(ctx, "tidy", machine, "builder-1", time.Now())
