@@ -33,7 +33,7 @@ func (s Starter) Step(ctx context.Context, names []string, back string, end func
 	for _, name := range names {
 		switch err := p.openWhole(ctx, name); {
 		case err == nil && back != "":
-			if err := p.stepBack(ctx, name, back); err != nil {
+			if _, err := New(p.To(name), "").StepBack(ctx, back); err != nil {
 				return broken, fmt.Errorf("%s was not set back: %w", name, err)
 			}
 		case err == nil:
@@ -44,21 +44,6 @@ func (s Starter) Step(ctx context.Context, names []string, back string, end func
 		}
 	}
 	return broken, nil
-}
-
-// stepBack orders the database name set back to release's layout.
-func (p *Program) stepBack(ctx context.Context, name, release string) error {
-	raw, err := spec.WriteDatabaseValue(release)
-	if err != nil {
-		return err
-	}
-	m := spec.DatabaseMessage{Version: spec.DatabaseMessagesVersion, Name: "StepBack"}
-	m.Args = append(m.Args, raw)
-	a, err := p.To(name)(ctx, m)
-	if err == nil && a.Refused != nil {
-		return a.Refused
-	}
-	return err
 }
 
 // openWhole is Open for as long as the open takes: an asker that gives up ends

@@ -38,3 +38,9 @@ func (c *Client) Restore(ctx context.Context, backup string) (kept string, err e
 func (c *Client) Check(ctx context.Context) (spec.DatabaseChecked, error) {
 	return one[spec.DatabaseChecked](ctx, c, "Check")
 }
+
+// StepBack is the message of its name: the database set back to release's
+// layout, every row kept, and the version it then holds.
+func (c *Client) StepBack(ctx context.Context, release string) (version int, err error) {
+	return one[int](ctx, c, "StepBack", release)
+}
