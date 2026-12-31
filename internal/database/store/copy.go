@@ -62,7 +62,8 @@ const exportSuffix = ".export"
 // vector of DuckDB's. Each thread holds the group it writes whole, and in
 // the rows' order more than one waits: at the 122,880 rows Parquet takes
 // when unsaid, a table of 512-byte rows ran a database out of 96 MiB. At
-// 2,048 one of 4 KiB rows fits it; one of 8 KiB rows still ran out of 118.
+// 2,048 one of 4 KiB rows fits it, and a table of wider ones is written a
+// range of rows at a time (copywide.go).
 const exportRows = 2048
 
 // exportDatabase writes what tx's snapshot of its database holds, its
@@ -70,8 +71,19 @@ const exportRows = 2048
 // database's own bound gives it. The rows keep their order, which reads that
 // settle a tie by rowid need (factpast.go), so PRESERVE_ORDER stays on.
 func exportDatabase(ctx context.Context, tx *sql.Tx, dir string) error {
+	tables, err := tableNames(ctx, tx)
+	if err != nil {
+		return fmt.Errorf("list the tables: %w", err)
+	}
+	wide, err := wideTables(ctx, tx, tables)
+	if err != nil {
+		return err
+	}
+	if len(wide) > 0 {
+		return exportWide(ctx, tx, dir, tables, wide)
+	}
 	// EXPORT takes no bound value: the path is quoted as a string literal.
-	if _, err := tx.ExecContext(ctx, "EXPORT DATABASE '"+strings.ReplaceAll(dir, "'", "''")+"' (FORMAT parquet, ROW_GROUP_SIZE "+strconv.Itoa(exportRows)+")"); err != nil {
+	if _, err := tx.ExecContext(ctx, "EXPORT DATABASE "+quoted(dir)+" (FORMAT parquet, ROW_GROUP_SIZE "+strconv.Itoa(exportRows)+")"); err != nil {
 		return fmt.Errorf("write the database out to %s: %w", dir, err)
 	}
 	return nil
@@ -160,7 +172,7 @@ func importDatabase(ctx context.Context, part, dir string) (*sql.DB, error) {
 		return nil, err
 	}
 	// IMPORT takes no bound value: the path is quoted as a string literal.
-	if _, err := db.ExecContext(ctx, "IMPORT DATABASE '"+strings.ReplaceAll(dir, "'", "''")+"'"); err != nil {
+	if _, err := db.ExecContext(ctx, "IMPORT DATABASE "+quoted(dir)); err != nil {
 		return nil, errors.Join(fmt.Errorf("read the database into its copy: %w", err), closeBounded(part, closeWait+time.Second, db))
 	}
 	return db, nil
