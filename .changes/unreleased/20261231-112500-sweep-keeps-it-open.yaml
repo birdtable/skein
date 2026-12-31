@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - A fleet let go or restored while its database is swept waits until the sweep has written its ledger line. The database could close between the two, and rows were gone with no line that says so. An Engine that stops in the middle of a sweep writes the line too.
+time: 2026-12-31T11:25:00Z

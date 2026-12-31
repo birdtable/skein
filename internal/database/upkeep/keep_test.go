@@ -27,7 +27,7 @@ func (l *later) Held() []spec.HeldDatabase {
 	return l.held
 }
 
-func (l *later) WhileOpen(do func([]spec.HeldDatabase)) { do(l.held) }
+func (l *later) WhileOpen(do func([]spec.HeldDatabase)) { do(l.Held()) }
 
 // copying is a Disk that tells copy of each copy.
 type copying struct {
