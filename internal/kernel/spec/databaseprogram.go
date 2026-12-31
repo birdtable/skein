@@ -50,6 +50,9 @@ const (
 	// DatabaseUpkeepPath, followed by a database's name, takes one of
 	// DatabaseUpkeep from anyone but an agent.
 	DatabaseUpkeepPath = "/upkeep/"
+	// DatabaseSettledPath takes a DatabaseSettled, from the program that may
+	// write alone.
+	DatabaseSettledPath = "/settled"
 	// DatabaseStreamPath streams its commits, one JSON line each: first a
 	// DatabaseStreamOpen, then a Moved for each, from after the cursor the
 	// query's run and seq name. Anyone of the same user may follow it.
@@ -116,6 +119,17 @@ type BrokenDatabase struct {
 // DatabaseOpen names a database to open: "machine", or "fleet-<name>".
 type DatabaseOpen struct {
 	Database string `json:"database"`
+}
+
+// DatabaseSettled is the Engine's word on the upkeep settings: Databases are
+// those whose row it has just left as the settings files say, the machine's
+// among them or none counts. It says so again after each look at the files,
+// and each word takes the place of the one before. skein-database sweeps and
+// backs up on its own schedule only while the Engine that said it is
+// connected: rows an earlier Engine left may keep less than a person now
+// asks for.
+type DatabaseSettled struct {
+	Databases []string `json:"databases"`
 }
 
 // DatabaseProgramRefusal is the program's answer that is not a 200, in

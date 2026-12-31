@@ -43,6 +43,7 @@ func (k *Keeper) Sweep(ctx context.Context, held spec.HeldDatabases) {
 func (k *Keeper) sweepAll(ctx context.Context, all []spec.HeldDatabase, last map[string]time.Time) {
 	k.tidying.Store(true) // the program that holds them does not rest under it
 	defer k.tidying.Store(false)
+	defer k.working(len(all))()
 	for _, h := range all {
 		if h.Fleet == machineKey {
 			continue
