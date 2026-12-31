@@ -25,9 +25,7 @@ func (w *Writer) HoldQueued(ctx context.Context, project, agent, machine string)
 		return fmt.Errorf("%w: a held start names its agent and the machine that holds it", spec.ErrRefusedRow)
 	}
 	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `UPDATE queue SET state = 'held', machine = ?
-			WHERE project = ? AND agent = ? AND action IN ('start', 'wake') AND state = 'waiting'`, machine, project, agent)
-		if err != nil {
+		if err := holdQueued(ctx, tx, project, agent, machine); err != nil {
 			return fmt.Errorf("hold %s's start in %s's queue: %w", agent, project, refusedRow(err))
 		}
 		return nil
@@ -41,9 +39,7 @@ func (w *Writer) DoneQueued(ctx context.Context, project, agent string) error {
 		return errNoProject
 	}
 	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `UPDATE queue SET state = 'done'
-			WHERE project = ? AND agent = ? AND state = 'held'`, project, agent)
-		if err != nil {
+		if err := doneQueued(ctx, tx, project, agent); err != nil {
 			return fmt.Errorf("end %s's held start in %s's queue: %w", agent, project, refusedRow(err))
 		}
 		return nil

@@ -57,7 +57,8 @@ func (sr statusRead) gather(ctx context.Context, f *roster.Formation, reads []sp
 		Hooks: func(ctx context.Context, found map[string][]spec.SessionRead) (map[string]*contract.HookReading, error) {
 			return sr.hooks(ctx, f.Project, found)
 		},
-		Untrusted: func(dir string) string { return untrusted(ctx, sr.dirs, dir) },
+		Transcripts: transcriptsUnder(sr.dirs),
+		Untrusted:   func(dir string) string { return untrusted(ctx, sr.dirs, dir) },
 	}, observe.Roster{Dirs: sr.dirs, Project: f.Project, Members: rosterMembers(sr.dirs, f)})
 }
 

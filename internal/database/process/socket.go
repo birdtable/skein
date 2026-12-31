@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/go-socket/listen"
 	"github.com/birdtable/go-socket/peer"
 
+	"github.com/birdtable/skein/internal/database/socket"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -101,6 +102,18 @@ type connection struct {
 func (c *connection) Close() error {
 	defer c.release()
 	return c.Conn.Close()
+}
+
+// peerContext adds to a connection's context the process at its other end,
+// where the system names it.
+func peerContext(ctx context.Context, c net.Conn) context.Context {
+	if held, ok := c.(*connection); ok {
+		c = held.Conn
+	}
+	if p, err := peer.PeerOf(c); err == nil && p.PIDKnown {
+		return socket.WithPeer(ctx, p.PID)
+	}
+	return ctx
 }
 
 // closed is err, nil where it says only that what is closed was closed.

@@ -110,13 +110,8 @@ func (w *Writer) TrimEdges(ctx context.Context, before time.Time) (spec.Swept, e
 	s := spec.Swept{Table: "events (calls, past the size limit)", Cutoff: before.UTC()}
 	for {
 		var n int64
-		if err := w.queueIntake(ctx, func(ctx context.Context, tx *sql.Tx) error {
-			res, err := tx.ExecContext(ctx, fmt.Sprintf(`DELETE FROM events WHERE rowid IN (SELECT rowid FROM events
-				WHERE src = '%s' AND "at" < ? LIMIT %d)`, edgeSrc, sweepChunk), before.UTC())
-			if err != nil {
-				return err
-			}
-			n, err = res.RowsAffected()
+		if err := w.queueIntake(ctx, func(ctx context.Context, tx *sql.Tx) (err error) {
+			n, err = dropEvents(ctx, tx, `e.src = '`+edgeSrc+`' AND e."at" < $1`, before.UTC())
 			return err
 		}); err != nil {
 			return s, fmt.Errorf("trim the calls' edge rows: %w", err)
@@ -149,12 +144,7 @@ func (w *Writer) sweepCheckpoints(ctx context.Context, cutoff time.Time) (spec.S
 		if err != nil || !held["checkpoints"] || !held["sources"] {
 			return err
 		}
-		res, err := tx.ExecContext(ctx, `DELETE FROM checkpoints WHERE source_id IN
-			(SELECT id FROM sources WHERE gone_at IS NOT NULL OR last_read_at < $1)`, cutoff)
-		if err != nil {
-			return err
-		}
-		deleted, err = res.RowsAffected()
+		deleted, err = dropCheckpoints(ctx, tx, cutoff)
 		return err
 	})
 	if err != nil {
@@ -175,13 +165,8 @@ func (w *Writer) sweepEdgeClass(ctx context.Context, c edgeClass, cutoff time.Ti
 	}
 	for {
 		var n int64
-		if err := w.queueIntake(ctx, func(ctx context.Context, tx *sql.Tx) error {
-			res, err := tx.ExecContext(ctx, fmt.Sprintf(`DELETE FROM events WHERE rowid IN (SELECT e.rowid FROM events e WHERE %s LIMIT %d)`,
-				edgeRow(c), sweepChunk), cutoff)
-			if err != nil {
-				return err
-			}
-			n, err = res.RowsAffected()
+		if err := w.queueIntake(ctx, func(ctx context.Context, tx *sql.Tx) (err error) {
+			n, err = dropEvents(ctx, tx, edgeRow(c), cutoff)
 			return err
 		}); err != nil {
 			return s, err
@@ -191,32 +176,4 @@ func (w *Writer) sweepEdgeClass(ctx context.Context, c edgeClass, cutoff time.Ti
 			return s, nil
 		}
 	}
-}
-
-// rollUp is the insert of c's rollups of every day before cut-off $1 that has
-// none yet: one row a day, kind, adapter, op, target, outcome and reason, its
-// count the calls (a sum row's count, else 1), its failures, the latest
-// call's time in microseconds, and the median and 99th percentile of a
-// call's time, a sum row weighing as one call of its mean. The id names the
-// day, the class and the group (rollupID), so the insert is the same row
-// however often it runs.
-func rollUp(c edgeClass) string {
-	return `INSERT INTO events (id, "at", project, kind, src, machine, fields)
-SELECT ` + rollupID("day", "'"+c.name+"'", strings.Fields("project kind adapter op target outcome reason")) + `,
-	day, project, kind, '` + edgeDaySrc + `', machine,
-	json_object('adapter', adapter, 'op', op, 'target', target, 'outcome', outcome, 'reason', reason,
-		'day', strftime(day, '%Y-%m-%d'), 'count', calls, 'failures', CASE WHEN outcome = 'ok' THEN 0 ELSE calls END,
-		'latest_us', latest_us, 'p50_ns', p50, 'p99_ns', p99)
-FROM (
-	SELECT ` + edgeDay + ` AS day, e.project, e.kind, any_value(e.machine) AS machine,
-		coalesce(e.fields->>'adapter', '') AS adapter, coalesce(e.fields->>'op', '') AS op,
-		coalesce(e.fields->>'target', '') AS target, coalesce(e.fields->>'outcome', '') AS outcome,
-		coalesce(e.fields->>'reason', '') AS reason,
-		sum(coalesce(try_cast(e.fields->>'count' AS BIGINT), 1)) AS calls, epoch_us(max(e."at")) AS latest_us,
-		CAST(quantile_cont(try_cast(e.fields->>'duration_ns' AS DOUBLE) / coalesce(try_cast(e.fields->>'count' AS BIGINT), 1), 0.5) AS BIGINT) AS p50,
-		CAST(quantile_cont(try_cast(e.fields->>'duration_ns' AS DOUBLE) / coalesce(try_cast(e.fields->>'count' AS BIGINT), 1), 0.99) AS BIGINT) AS p99
-	FROM events e WHERE ` + edgeRow(c) + `
-	GROUP BY 1, 2, 3, 5, 6, 7, 8, 9
-) g
-ON CONFLICT (id) DO NOTHING`
 }

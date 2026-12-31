@@ -62,11 +62,12 @@ func inHand(ctx context.Context, c spec.EngineCommand, whose string, do func(con
 	cut := cutOff{bound: l.Limit}
 	l.Late = func(acts int) { cut.acts = acts }
 	l.After = func(p *step.Panic) { warned("%s panicked after it was answered: %v\n%s", whose, p.Value, p.Stack) }
+	stacks := CommandStacks // read here: the goroutine the bound starts is waited for by no one
 	err := step.Run(ctx, l, func(ctx context.Context) error {
 		// at the bound, before the work it hung in ends for it
 		defer context.AfterFunc(ctx, func() {
-			if CommandStacks != nil && errors.Is(context.Cause(ctx), step.ErrLeft) {
-				CommandStacks(fmt.Sprintf("%s ran past its bound of %s", whose, l.Limit))
+			if stacks != nil && errors.Is(context.Cause(ctx), step.ErrLeft) {
+				stacks(fmt.Sprintf("%s ran past its bound of %s", whose, l.Limit))
 			}
 		})()
 		code = do(ctx)

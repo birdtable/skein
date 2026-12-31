@@ -11,7 +11,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -220,15 +219,10 @@ func unnamed(has func(string) bool) string {
 // the file.
 func (w *Writer) sweepContent(ctx context.Context, has func(string) bool, cutoff time.Time) (spec.Swept, error) {
 	s := spec.Swept{Table: contentTable, Cutoff: cutoff}
-	q := `DELETE FROM content WHERE rowid IN (SELECT c.rowid FROM content c WHERE ` + unnamed(has) + ` LIMIT ` + strconv.Itoa(sweepChunk) + `)` //nolint:gosec // fixed clauses of this file and a constant; nothing bound
 	for {
 		var n int64
-		if err := w.queueIntake(ctx, func(ctx context.Context, tx *sql.Tx) error {
-			res, err := tx.ExecContext(ctx, q)
-			if err != nil {
-				return err
-			}
-			n, err = res.RowsAffected()
+		if err := w.queueIntake(ctx, func(ctx context.Context, tx *sql.Tx) (err error) {
+			n, err = dropContent(ctx, tx, unnamed(has))
 			return err
 		}); err != nil {
 			return s, err
@@ -252,7 +246,11 @@ func (sw ageOut) runChunk(ctx context.Context, tx *sql.Tx, has func(string) bool
 		q = fmt.Sprintf(`DELETE FROM %[1]s WHERE rowid IN (SELECT rowid FROM %[1]s WHERE %[2]s < $1 AND %[3]s AND %[4]s LIMIT %[5]d)`,
 			sw.table, sw.at, done(sw.table), sw.keeps(has), limit)
 	}
-	res, err := tx.ExecContext(ctx, q, cutoff)
+	return affected(tx.ExecContext(ctx, q, cutoff))
+}
+
+// affected is how many rows a statement changed, given what its Exec gave.
+func affected(res sql.Result, err error) (int64, error) {
 	if err != nil {
 		return 0, err
 	}

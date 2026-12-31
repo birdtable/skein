@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/agentmarks"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -107,8 +108,7 @@ func eventWrite(e spec.SpoolEvent, payload []byte) (write, error) {
 // and marks what it moved.
 func putEventRow(ctx context.Context, tx *sql.Tx, e spec.SpoolEvent, fields sql.NullString, payload []byte) error {
 	if len(payload) > 0 {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO content (digest, bytes) VALUES (?, ?)
-			ON CONFLICT (digest) DO NOTHING`, e.DataBlob, payload); err != nil {
+		if err := putContent(ctx, tx, e.DataBlob, payload); err != nil {
 			return fmt.Errorf("put the content %s of the event %s: %w", e.DataBlob, e.ID, err)
 		}
 	}
@@ -121,6 +121,38 @@ func putEventRow(ctx context.Context, tx *sql.Tx, e spec.SpoolEvent, fields sql.
 	}
 	mark(ctx, m)
 	return nil
+}
+
+// putContent keeps payload, an event's data, by its digest. One already held
+// is left as it is. It is not hot: a prepared statement keeps the values it
+// last ran with, and an event's payload may be maxPayload bytes.
+func putContent(ctx context.Context, tx *sql.Tx, digest string, payload []byte) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO content (digest, bytes) VALUES (?, ?)
+		ON CONFLICT (digest) DO NOTHING`, digest, payload)
+	return err
+}
+
+// contentRow is a ledger line's payload as a row of content: hot, as every
+// decision a hook records puts one.
+var contentRow = hot(`INSERT INTO content (digest, bytes) VALUES (?, ?) ON CONFLICT DO NOTHING`) //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+
+// putLineContent is putContent for a ledger line's payload.
+func putLineContent(ctx context.Context, tx *sql.Tx, digest string, payload []byte) error {
+	_, err := tx.ExecContext(ctx, contentRow, digest, payload)
+	return err
+}
+
+// dropContent deletes at most sweepChunk rows c of content that cond, a
+// condition on c, holds, and says how many went.
+func dropContent(ctx context.Context, tx *sql.Tx, cond string) (int64, error) {
+	return affected(tx.ExecContext(ctx, fmt.Sprintf(`DELETE FROM content WHERE rowid IN (SELECT c.rowid FROM content c WHERE %s LIMIT %d)`,
+		cond, sweepChunk)))
+}
+
+// eraseContent deletes the piece of content digest names.
+func eraseContent(ctx context.Context, tx *sql.Tx, digest string) error {
+	_, err := tx.ExecContext(ctx, `DELETE FROM content WHERE digest = ?`, digest)
+	return err
 }
 
 var _ spec.MachineEvents = (*Writer)(nil)
@@ -239,4 +271,39 @@ func checkPayload(e spec.SpoolEvent, payload []byte) error {
 		return fmt.Errorf("the payload of the event %s hashes to %s, not the %s it names", e.ID, got, e.DataBlob)
 	}
 	return nil
+}
+
+// dropEvents deletes at most sweepChunk rows e of the events that cond, a
+// condition on e and the cut-off $1, holds, and says how many went.
+func dropEvents(ctx context.Context, tx *sql.Tx, cond string, cutoff time.Time) (int64, error) {
+	return affected(tx.ExecContext(ctx, fmt.Sprintf(`DELETE FROM events WHERE rowid IN (SELECT e.rowid FROM events e WHERE %s LIMIT %d)`,
+		cond, sweepChunk), cutoff))
+}
+
+// rollUp is the insert of c's rollups of every day before cut-off $1 that has
+// none yet: one row a day, kind, adapter, op, target, outcome and reason, its
+// count the calls (a sum row's count, else 1), its failures, the latest
+// call's time in microseconds, and the median and 99th percentile of a
+// call's time, a sum row weighing as one call of its mean. The id names the
+// day, the class and the group (rollupID), so the insert is the same row
+// however often it runs.
+func rollUp(c edgeClass) string {
+	return `INSERT INTO events (id, "at", project, kind, src, machine, fields)
+SELECT ` + rollupID("day", "'"+c.name+"'", strings.Fields("project kind adapter op target outcome reason")) + `,
+	day, project, kind, '` + edgeDaySrc + `', machine,
+	json_object('adapter', adapter, 'op', op, 'target', target, 'outcome', outcome, 'reason', reason,
+		'day', strftime(day, '%Y-%m-%d'), 'count', calls, 'failures', CASE WHEN outcome = 'ok' THEN 0 ELSE calls END,
+		'latest_us', latest_us, 'p50_ns', p50, 'p99_ns', p99)
+FROM (
+	SELECT ` + edgeDay + ` AS day, e.project, e.kind, any_value(e.machine) AS machine,
+		coalesce(e.fields->>'adapter', '') AS adapter, coalesce(e.fields->>'op', '') AS op,
+		coalesce(e.fields->>'target', '') AS target, coalesce(e.fields->>'outcome', '') AS outcome,
+		coalesce(e.fields->>'reason', '') AS reason,
+		sum(coalesce(try_cast(e.fields->>'count' AS BIGINT), 1)) AS calls, epoch_us(max(e."at")) AS latest_us,
+		CAST(quantile_cont(try_cast(e.fields->>'duration_ns' AS DOUBLE) / coalesce(try_cast(e.fields->>'count' AS BIGINT), 1), 0.5) AS BIGINT) AS p50,
+		CAST(quantile_cont(try_cast(e.fields->>'duration_ns' AS DOUBLE) / coalesce(try_cast(e.fields->>'count' AS BIGINT), 1), 0.99) AS BIGINT) AS p99
+	FROM events e WHERE ` + edgeRow(c) + `
+	GROUP BY 1, 2, 3, 5, 6, 7, 8, 9
+) g
+ON CONFLICT (id) DO NOTHING`
 }
