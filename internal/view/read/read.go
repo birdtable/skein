@@ -603,10 +603,19 @@ func (w *world) project(name string) (spec.OpenedProject[*formation.Formation], 
 
 // alive is whether a record's process still runs, from the one table.
 func (w *world) alive(rd spec.SessionRead) spec.Tri {
-	if rd.Err != nil || w.tableErr != nil {
+	if rd.Err != nil {
 		return spec.Unread
 	}
-	if w.table.Alive(rd.Record.PID, rd.Record.ProcStart) {
+	return w.runs(rd.Record.PID, rd.Record.ProcStart)
+}
+
+// runs is whether the process pid that started at start still runs, from the
+// one table.
+func (w *world) runs(pid int, start string) spec.Tri {
+	if w.tableErr != nil {
+		return spec.Unread
+	}
+	if w.table.Alive(pid, start) {
 		return spec.Yes
 	}
 	return spec.No

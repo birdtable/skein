@@ -294,6 +294,9 @@ type Observed struct {
 	// process may still run: its binding's pid, started when the binding
 	// says. It is not stopped, whatever else was read (R5).
 	BoundRuns bool
+	// Gone is an agent whose state is unknown for how its last session
+	// ended alone: its process is gone, so it runs nothing.
+	Gone bool
 	// Launching is an agent whose start is in flight in the Engine's
 	// worker, claimed in the fleet's turn, whose launch no session of the
 	// launcher holds yet: it counts as one that runs, and nothing starts

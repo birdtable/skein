@@ -1,0 +1,3 @@
+body: |-
+  - Fixed: the app says "1 session record" where one could not be read, as `skein agent` does, and no longer "1 session records".
+time: 2026-12-31T03:11:57Z

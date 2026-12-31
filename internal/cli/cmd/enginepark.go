@@ -139,7 +139,7 @@ func leftOpen(fl *crew) []string {
 			open = append(open, outsideWhy(fl, name))
 		case o.State != contract.Unknown && mayRun(o):
 			open = append(open, name+" may run outside its launcher, where "+names.Tool+" closes nothing")
-		case o.State == contract.Unknown && !o.Dead:
+		case o.State == contract.Unknown && !o.Dead && !o.Gone:
 			open = append(open, fmt.Sprintf("%s's state is unknown, so whether a session of it still runs is not known: %s", name, o.Why))
 		}
 	}

@@ -46,13 +46,7 @@ func init() { //nolint:gochecknoinits // registry: wired once, as cmd/skein wire
 
 // statusDrift is status's side of observed.Drift, as internal/cli/cmd sets
 // it; that package's own same-answer test runs the command.
-var statusDrift = observed.Drift{BoundRuns: true, AdoptedDown: true, DeadUnlogged: true, //nolint:gochecknoglobals // a fixed value the tests read
-	Count: func(n int) string {
-		if n == 1 {
-			return "1 session record"
-		}
-		return fmt.Sprintf("%d session records", n)
-	}}
+var statusDrift = observed.Drift{AdoptedDown: true} //nolint:gochecknoglobals // a fixed value the tests read
 
 type answer struct {
 	state contract.State
@@ -99,13 +93,23 @@ func TestStatusAndTheViewAgree(t *testing.T) { //nolint:paralleltest // serial: 
 			files: map[string]string{"4400.json": record(livePID, "idle")}, ledger: []string{ledger.Started},
 			status: answer{contract.Idle, ""}, view: answer{contract.Idle, ""}},
 		{name: "dead record",
-			files: map[string]string{"4999.json": record(deadPID, "busy")}, pin: "DeadUnlogged",
-			status: answer{contract.NotStarted, ""},
+			files:  map[string]string{"4999.json": record(deadPID, "busy")},
+			status: answer{contract.Unknown, "its last session has ended, and " + noStart},
 			view:   answer{contract.Unknown, "its last session has ended, and " + noStart}},
+		{name: "dead record, its run ended clean", // B-616
+			files: map[string]string{"4999.json": record(deadPID, "busy")}, ledger: []string{ledger.Started, ledger.Closed},
+			status: answer{contract.Exited, ""}, view: answer{contract.Exited, ""}},
+		{name: "dead record, its run never closed",
+			files: map[string]string{"4999.json": record(deadPID, "busy")}, ledger: []string{ledger.Started},
+			status: answer{contract.StoppedUnexpectedly, ""}, view: answer{contract.StoppedUnexpectedly, ""}},
 		{name: "bound with no record, running",
-			pid: livePID, pin: "BoundRuns",
+			pid:    livePID,
 			status: answer{contract.Unknown, "no session record was read, and its bound session 55555555 may still run as pid 4400"},
-			view:   answer{contract.Unknown, "no live session, and " + noStart}},
+			view:   answer{contract.Unknown, "no session record was read, and its bound session 55555555 may still run as pid 4400"}},
+		{name: "bound with no record, running, its last run ended clean", // the ledger's last word is not the running session's (B-614)
+			pid: livePID, ledger: []string{ledger.Started, ledger.Closed},
+			status: answer{contract.Unknown, "no session record was read, and its bound session 55555555 may still run as pid 4400"},
+			view:   answer{contract.Unknown, "no session record was read, and its bound session 55555555 may still run as pid 4400"}},
 		{name: "bound with no record, gone",
 			pid: deadPID, pin: "BindingRan",
 			status: answer{contract.NotStarted, ""},
@@ -120,9 +124,9 @@ func TestStatusAndTheViewAgree(t *testing.T) { //nolint:paralleltest // serial: 
 			files:  map[string]string{"4400.json": record(livePID, "busy"), "4401.json": record(otherPID, "idle")},
 			status: answer{contract.Unknown, "2 sessions match this agent"}, view: answer{contract.Unknown, "2 sessions match this agent"}},
 		{name: "unreadable record",
-			files: map[string]string{"4400.json": "not a record"}, pin: "Count",
+			files:  map[string]string{"4400.json": "not a record"},
 			status: answer{contract.Unknown, "1 session record here could not be read, and may be this agent's"},
-			view:   answer{contract.Unknown, "1 session records here could not be read, and may be this agent's"}},
+			view:   answer{contract.Unknown, "1 session record here could not be read, and may be this agent's"}},
 	} {
 		t.Run(s.name, func(t *testing.T) {
 			cfg := readtest.Config(t)

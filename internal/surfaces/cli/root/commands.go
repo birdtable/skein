@@ -19,7 +19,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/kernel/retired"
 )
 
 // addCommands is a function so the tests can build the real tree.
@@ -716,7 +715,7 @@ line's text is then not said back, and the same limits hold.
 }
 
 func warmCmd() *cobra.Command {
-	var again, old bool
+	var again bool
 	c := acts(&cobra.Command{
 		Use:    names.Warm,
 		Hidden: true, // an agent runs it where a repo's setup is due, never a person
@@ -731,19 +730,11 @@ due here and why, runs it and records the run; with --dry-run it only says so.
   skein {warm} --again`),
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
-			if c.Flags().Changed(strings.TrimPrefix(retired.Apply, "--")) && (!old || !again || is(c, flagDryRun)) {
-				return applyGone(c)
-			}
 			f := file(c)
 			return withDirs(func(d paths.Dirs) int { return cmd.Warm(c.Context(), d, f, again) })
 		},
 	})
 	c.Flags().BoolVar(&again, "again", false, "Run the step whether it is due or not")
-	// A 0.6 Engine still up as skein is replaced runs warm --apply --again beside a session it starts, its
-	// mark that the step runs already made. Refused, the mark stays and the agent waits on a step nobody runs.
-	oldFlag := strings.TrimPrefix(retired.Apply, "--")
-	c.Flags().BoolVar(&old, oldFlag, false, "Taken with --again alone, as a 0.6 Engine types it")
-	_ = c.Flags().MarkHidden(oldFlag) //nolint:errcheck // it is defined on the line above
 	return c
 }
 

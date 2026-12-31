@@ -18,12 +18,17 @@ import (
 // TestMain keeps the run's own SKEIN_ and GIT_ variables out of every
 // child, and removes the binary the package built once it has run.
 func TestMain(m *testing.M) {
-	code, err := testkit.Main(m)
+	code, err := testkit.Main(reaping{m})
 	if err != nil {
 		panic(err) // the isolation could not be made or taken down
 	}
 	os.Exit(code)
 }
+
+// reaping ends what the cases left running before Main removes the run's folder.
+type reaping struct{ m *testing.M }
+
+func (r reaping) Run() int { return enginetest.Reaped(r.m.Run()) }
 
 // focusDay is the example day: the operator's /skein:focus on the builder
 // holds an agent's note to it, and once the focus's 30-minute window has

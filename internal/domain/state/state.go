@@ -95,6 +95,10 @@ func workedSince(r spec.Session, h *contract.HookReading) bool {
 	return h != nil && h.Session == r.SessionID && !since.IsZero() && h.Tool.After(since)
 }
 
+// NoWord is why an agent is unknown where nothing read says how, or whether,
+// it last ran.
+const NoWord = "no live session record, and its transcript was not read"
+
 func derive(f Facts) contract.Derived {
 	if r := f.Record; r != nil && r.Err == nil && r.Record.BgState != "" {
 		if d, ok := background(r.Record, f); ok {
@@ -135,7 +139,7 @@ func derive(f Facts) contract.Derived {
 	if f.EverRan == spec.No {
 		return contract.Derived{State: contract.NotStarted}
 	}
-	return contract.Derived{State: contract.Unknown, Why: "no live session record, and its transcript was not read"}
+	return contract.Derived{State: contract.Unknown, Why: NoWord}
 }
 
 // background is the table for a background session's state, where it

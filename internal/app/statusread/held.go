@@ -44,14 +44,15 @@ func ReadHeld(ctx context.Context, ask bool, open func(state string) spec.Engine
 }
 
 // Mark says queued of agent where it has a held start and does not run: a
-// live session, a person's stop and an unread state are left as they are.
-func (h HeldReading) Mark(agent string, state, why, note *string) {
+// live session, a person's stop and an unread state are left as they are,
+// but an unknown one whose process is gone (observed.Answer.Gone).
+func (h HeldReading) Mark(agent string, gone bool, state, why, note *string) {
 	reason, held := h.Reasons[agent]
 	if !held {
 		return
 	}
 	down := []contract.State{contract.StoppedUnexpectedly, contract.Exited, contract.NotStarted, contract.Queued}
-	if slices.Contains(down, contract.State(*state)) {
+	if slices.Contains(down, contract.State(*state)) || gone && contract.State(*state) == contract.Unknown {
 		*state, *why, *note = string(contract.Queued), observe.StatusWhy(reason), ""
 	}
 }

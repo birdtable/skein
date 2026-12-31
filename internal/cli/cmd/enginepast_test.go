@@ -150,6 +150,14 @@ func TestStatusSaysNothingOfAnEngineNothingNeeds(t *testing.T) { //nolint:parall
 			t.Errorf("%s: unread %q", state, got)
 		}
 	}
+	// Unknown for how its last session ended alone, it runs nothing; where
+	// the Engine being down is what kept that unread, it may have fallen.
+	for ledgerDown, needs := range map[bool]bool{false: false, true: true} {
+		r := StatusReport{Agents: []AgentStatus{{Name: "hub", State: string(contract.Unknown), gone: true, ledgerDown: ledgerDown}}, Unread: []string{gone, other}}
+		if got, rests := r.needsEngine(), r.quietEngine(); got != needs || rests == needs {
+			t.Errorf("its process gone, the ledger unread for the Engine %v: needs the Engine %v, rests %v, want needs %v", ledgerDown, got, rests, needs)
+		}
+	}
 }
 
 // With the Engine down, an agent whose session list was read and holds
