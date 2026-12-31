@@ -11,7 +11,9 @@ import (
 	"reflect"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/birdtable/skein/internal/database/answer"
@@ -262,7 +264,7 @@ func TestAWriteDropsWhatItsCommitMovedBeforeItsCallerIsAnswered(t *testing.T) {
 		k.bindings.rows, k.agents.rows, k.shown.rows = map[string][]spec.Binding{}, map[string][]spec.AgentState{}, map[string][]spec.AgentShown{}
 		k.notes.rows, k.launches.rows = map[string][]spec.HeldNote{}, map[string][]spec.Launch{}
 		k.configs.rows, k.holds.rows = map[string][]spec.ConfigRow{}, map[string][]spec.StopHold{}
-		k.stored(write)
+		k.tables().stored(movedBy, write)
 		for table, held := range map[string]bool{
 			spec.MovedBindings: k.bindings.rows != nil, spec.MovedAgentStates: k.agents.rows != nil, spec.MovedAgentShown: k.shown.rows != nil,
 			spec.MovedInbox: k.notes.rows != nil, spec.MovedLaunches: k.launches.rows != nil, spec.MovedConfigs: k.configs.rows != nil,
@@ -285,7 +287,7 @@ func TestNothingIsHeldAcrossARestore(t *testing.T) {
 	a := askedFleet(t)
 	names := a.fleetOf(t, 2)
 	for what, drop := range map[string]func(){
-		"a restore": a.db.Reopen, "a write it does not know": func() { a.db.kept.stored("PutSomethingNew") },
+		"a restore": a.db.Reopen, "a write it does not know": func() { a.db.stored("PutSomethingNew") },
 	} {
 		heldAnswers(t, a.db, names)
 		a.sent()
@@ -295,6 +297,59 @@ func TestNothingIsHeldAcrossARestore(t *testing.T) {
 			t.Errorf("after %s it asked %v, want every list", what, sent)
 		}
 	}
+}
+
+// A fleet's database whose close left a write waiting holds nothing when it is
+// opened again, whatever was read of it since, and a restore seen while no
+// open has it drops what is held of it too.
+//
+// What it costs when this fails: a fleet let go while skein-database was away
+// goes on, once it is opened again, with the bindings and holds of a database
+// that a restore has replaced.
+func TestNothingIsHeldAcrossACloseThatLeftWrites(t *testing.T) {
+	t.Parallel()
+	state := isolate.TempDir(t)
+	synctest.Test(t, func(t *testing.T) {
+		var asks atomic.Int32
+		d := wired(t, state, t.Logf, func(m spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
+			if m.Name != "Holds" {
+				return spec.DatabaseAnswer{}, spec.ErrDatabaseDown
+			}
+			asks.Add(1)
+			return spec.DatabaseAnswer{Results: []json.RawMessage{json.RawMessage(`[{"project":"acme","agent":"hub"}]`)}}, nil
+		})
+		defer d.stop()
+		db := d.asFleet()
+		go func() { _, _ = d.q.Send(t.Context(), aWrite()) }()
+		synctest.Wait()
+		for _, after := range []struct {
+			what string
+			do   func()
+		}{
+			{"a close that left a write", func() {
+				if err := db.Close(); err == nil {
+					t.Error("a close with a write waiting said all were confirmed")
+				}
+			}},
+			{"a restore while no open has it", d.wasReplaced},
+			{"the next open", func() {
+				if d.asFleet() != db {
+					t.Error("the open has another client than the one whose write waits")
+				}
+			}},
+		} {
+			for range 2 { // the second is held
+				if got, err := db.Holds(t.Context(), "acme"); err != nil || len(got) != 1 {
+					t.Fatalf("holds %v, %v", got, err)
+				}
+			}
+			asks.Store(0)
+			after.do()
+			if _, err := db.Holds(t.Context(), "acme"); err != nil || asks.Load() != 1 {
+				t.Errorf("after %s the holds were asked for %d times (%v), want once more", after.what, asks.Load(), err)
+			}
+		}
+	})
 }
 
 // Rows a commit moved while they were read are given to who asked and not

@@ -7,8 +7,8 @@ package main
 // list, so what a round asks does not grow with its agents. The Engine is the
 // database's only writer: a write of its own drops what it may have moved
 // before its caller is answered (stored), skein-database's stream drops what
-// any commit moved (Moved), and a restore drops all of it (Reopen). A read
-// that failed is never held.
+// any commit moved (Moved), and a restore, a close and an open drop all of it
+// (database.dropHeld). A read that failed is never held.
 
 import (
 	"context"
@@ -30,16 +30,10 @@ type kept struct {
 }
 
 // tables are the lists held, each by the table whose moves drop it.
-func (k *kept) tables() map[string]interface{ drop() } {
-	return map[string]interface{ drop() }{
+func (k *kept) tables() heldTables {
+	return heldTables{
 		spec.MovedBindings: &k.bindings, spec.MovedAgentStates: &k.agents, spec.MovedAgentShown: &k.shown,
 		spec.MovedInbox: &k.notes, spec.MovedLaunches: &k.launches, spec.MovedConfigs: &k.configs, spec.MovedHolds: &k.holds,
-	}
-}
-
-func (k *kept) dropAll() {
-	for _, h := range k.tables() {
-		h.drop()
 	}
 }
 
@@ -59,16 +53,25 @@ var movedBy = map[string][]string{
 	"PutHolds": {spec.MovedHolds}, "ReleaseHolds": {spec.MovedHolds},
 }
 
-// stored drops what the write named write may have moved.
-func (k *kept) stored(write string) {
-	moved, known := movedBy[write]
+// heldTables are lists held of one database, each by its table.
+type heldTables map[string]interface{ drop() }
+
+// stored drops what the write named write may have moved, as by says: all of
+// it for a write by does not name.
+func (h heldTables) stored(by map[string][]string, write string) {
+	moved, known := by[write]
 	if !known {
-		k.dropAll()
+		h.dropAll()
 		return
 	}
-	tables := k.tables()
 	for _, t := range moved {
-		tables[t].drop()
+		h[t].drop()
+	}
+}
+
+func (h heldTables) dropAll() {
+	for _, t := range h {
+		t.drop()
 	}
 }
 
@@ -80,13 +83,6 @@ func (f *fleetDatabase) Moved(moved []spec.Moved) {
 			h.drop()
 		}
 	}
-}
-
-// Reopen is the database's, everything held of the one before dropped first,
-// so nothing read before a restore decides anything after it.
-func (f *fleetDatabase) Reopen() {
-	f.kept.dropAll()
-	f.database.Reopen()
 }
 
 // Bindings is the client's, as held.

@@ -55,15 +55,20 @@ type fleetDatabase struct {
 }
 
 // asFleet is d as a fleet's database: one for as long as d is open, since
-// what is held of it is dropped by the writes told to that one.
+// what is held of it is dropped by the writes told to that one. It starts with
+// nothing held: d may have been open since a close that left writes waiting,
+// told of no move meanwhile.
 func (d *database) asFleet() *fleetDatabase {
 	d.mu.Lock()
-	defer d.mu.Unlock()
-	if d.fleet == nil {
-		d.fleet = &fleetDatabase{database: d}
-		d.confirmed = d.fleet.kept.stored
+	f := d.fleet
+	if f == nil {
+		f = &fleetDatabase{database: d}
+		d.fleet = f
 	}
-	return d.fleet
+	d.mu.Unlock()
+	d.holds(f.kept.tables(), movedBy)
+	d.dropHeld()
+	return f
 }
 
 // PutEvent is the client's, and a start's with its binding.
