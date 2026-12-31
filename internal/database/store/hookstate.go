@@ -397,9 +397,6 @@ func (w *Writer) keepingHooks(wr write, e spec.SpoolEvent) write {
 		}
 		w.hooks.given(e)
 		w.kinds.given(e)
-		if m, ok := sessionMark(e); ok {
-			return w.move(ctx, tx, e.Project, e.Agent, m)
-		}
 		return nil
 	}
 }

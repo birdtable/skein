@@ -23,6 +23,7 @@ const (
 	rel048 = "v0.4.8"
 	rel050 = "v0.5.0"
 	rel052 = "v0.5.2"
+	rel071 = "v0.7.1"
 )
 
 // LedgerKinds are skein's own action words, the ones it writes today with
@@ -70,6 +71,7 @@ var LedgerKinds = []LedgerKind{
 	{"rested", rel050},
 	{"event missed", rel050},
 	{"unlinked", rel052},
+	{"exported", rel071},
 	// Kinds a line may carry that this build does not write.
 	{"tombstone", ""},
 	{"decision", ""},

@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"fmt"
 
+	"github.com/birdtable/skein/internal/kernel/agentmarks"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -28,14 +29,20 @@ type EventPut struct {
 // binding is a message of its own (BindSession).
 func (w *Writer) PutEvents(ctx context.Context, puts []EventPut) error {
 	writes := make([]write, 0, len(puts))
+	var moves []agentMove
 	for _, p := range puts {
 		wr, err := eventWrite(p.Event, p.Payload)
 		if err != nil {
 			return err
 		}
 		writes = append(writes, w.keepingHooks(wr, p.Event))
+		if m, ok := agentmarks.OfEvent(p.Event); ok {
+			moves = append(moves, agentMove{p.Event.Project, p.Event.Agent, m})
+		}
 	}
-	return w.queueTo(ctx, eventsTable, inOrder(writes))
+	return w.changing(ctx, moves, func(states []spec.AgentStateChange, told func(error)) error {
+		return w.queueTold(ctx, eventsTable, changingStates(states, inOrder(writes)), told)
+	})
 }
 
 // AppendLines appends lines as Append appends each, in their order and in

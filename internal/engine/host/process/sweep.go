@@ -29,7 +29,7 @@ type Upkeep interface {
 	Backup(ctx context.Context, held spec.HeldDatabases, folder string, keep int) []spec.DatabaseBackup
 	Last(held spec.HeldDatabases, folder string) []spec.DatabaseBackup
 	Restore(ctx context.Context, fleet, backup string) (string, error)
-	Export(ctx context.Context, db io.Closer, name string) (spec.EngineExported, error)
+	Export(ctx context.Context, db io.Closer, fleet, name string) (spec.EngineExported, error)
 	Footprints(ctx context.Context, held spec.HeldDatabases) []spec.EngineDatabase
 }
 

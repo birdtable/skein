@@ -103,19 +103,23 @@ func (w *Writer) StartedConfig(ctx context.Context, project, agent string) (spec
 
 // MoveConfigs is spec.ConfigRows': every config of from and its start row
 // become to's, in one transaction. A from with none is nothing to do; a to
-// with one is refused, and nothing moves.
+// with one is refused with a *spec.ConfigsTaken, and nothing moves.
 func (w *Writer) MoveConfigs(ctx context.Context, project, from, to string) error {
 	if project == "" || from == "" || to == "" {
 		return fmt.Errorf("%w: a config's move names its fleet and both agents", spec.ErrRefusedRow)
 	}
 	return w.queueTo(ctx, "agent_configs", func(ctx context.Context, tx *sql.Tx) error {
-		var n int
-		if err := tx.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM agent_configs WHERE project = ? AND agent = ?) + (SELECT count(*) FROM config_starts WHERE project = ? AND agent = ?)`,
-			project, to, project, to).Scan(&n); err != nil {
-			return err
-		}
-		if n > 0 {
-			return fmt.Errorf("%w: %s has configs already", spec.ErrRefusedRow, to)
+		held := spec.ConfigRow{Project: project, Agent: to}
+		switch err := tx.QueryRowContext(ctx, `SELECT kind, key, "at", started FROM (
+			SELECT ? AS kind, key, "at", true AS started FROM config_starts WHERE project = ? AND agent = ?
+			UNION ALL SELECT kind, key, "at", false FROM agent_configs WHERE project = ? AND agent = ?)
+			QUALIFY row_number() OVER (ORDER BY "at" DESC, started DESC, kind, key) <= 1`,
+			spec.ConfigEffective, project, to, project, to).Scan(&held.Kind, &held.Key, &held.At, &held.Started); {
+		case err == nil:
+			held.At = held.At.UTC()
+			return &spec.ConfigsTaken{Held: held}
+		case !errors.Is(err, sql.ErrNoRows):
+			return fmt.Errorf("read %s's configs: %w", to, err)
 		}
 		for _, move := range []string{
 			`UPDATE agent_configs SET agent = ? WHERE project = ? AND agent = ?`,

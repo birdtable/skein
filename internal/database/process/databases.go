@@ -1,0 +1,129 @@
+package process
+
+import (
+	"context"
+	"errors"
+	"io"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// ErrNoDatabase is an open of a database nobody made: it is not broken.
+var ErrNoDatabase = errors.New("no such database")
+
+// errEnding is an open asked for while the process ends.
+var errEnding = errors.New("skein-database is ending: ask again")
+
+// An Opener opens the database name, "machine" or "fleet-<name>".
+type Opener interface {
+	Open(ctx context.Context, name string) (io.Closer, error)
+}
+
+// databases are those asked for so far. Each opens once, however many ask at
+// once, on the process's own context, so an asker that gives up ends no open;
+// one that did not open is opened again at the next ask.
+type databases struct {
+	ctx    context.Context //nolint:containedctx // the opens outlive the calls that ask for them
+	opener Opener
+	hold   func() (release func()) // keeps the process while one opens
+
+	mu     sync.Mutex
+	ending bool
+	all    map[string]*database
+	opens  sync.WaitGroup
+}
+
+type database struct {
+	opened chan struct{} // closed once the open under way has ended
+	busy   bool
+	db     io.Closer
+	err    error // why the last open failed, kept while the next one runs
+}
+
+func newDatabases(ctx context.Context, o Opener, hold func() func()) *databases {
+	return &databases{ctx: ctx, opener: o, hold: hold, all: map[string]*database{}}
+}
+
+// open answers once name is open, or why it is not.
+func (d *databases) open(ctx context.Context, name string) error {
+	one, err := d.opening(name)
+	if err != nil {
+		return err
+	}
+	select {
+	case <-one.opened:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return one.err
+}
+
+// opening is name's database, its open begun where it is not open and none
+// is under way.
+func (d *databases) opening(name string) (*database, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.ending {
+		return nil, errEnding
+	}
+	one := d.all[name]
+	if one != nil && (one.busy || one.db != nil) {
+		return one, nil
+	}
+	next := &database{opened: make(chan struct{}), busy: true}
+	if one != nil {
+		next.err = one.err
+	}
+	d.all[name] = next
+	release := d.hold()
+	d.opens.Go(func() {
+		defer release()
+		db, err := d.opener.Open(d.ctx, name)
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		next.busy, next.db, next.err = false, db, err
+		if err != nil {
+			next.db = nil
+		}
+		if errors.Is(err, ErrNoDatabase) {
+			delete(d.all, name)
+		}
+		close(next.opened)
+	})
+	return next, nil
+}
+
+// broken are those whose last open failed, by name.
+func (d *databases) broken() []spec.BrokenDatabase {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	var out []spec.BrokenDatabase
+	for name, one := range d.all {
+		if one.err != nil {
+			out = append(out, spec.BrokenDatabase{Name: name, Reason: one.err.Error()})
+		}
+	}
+	slices.SortFunc(out, func(a, b spec.BrokenDatabase) int { return strings.Compare(a.Name, b.Name) })
+	return out
+}
+
+// close waits for the opens under way, whose context has ended, and closes
+// each database, telling at which one it is at.
+func (d *databases) close(at func(step string) error) error {
+	d.mu.Lock()
+	d.ending = true
+	d.mu.Unlock()
+	d.opens.Wait()
+	var errs []error
+	for name, one := range d.all {
+		if one.db != nil {
+			errs = append(errs, at("closing "+name), one.db.Close())
+		}
+	}
+	return errors.Join(errs...)
+}

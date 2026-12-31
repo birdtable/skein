@@ -43,25 +43,18 @@ func sweepOnce(t *testing.T, k *Keeper, h held) {
 	k.Sweep(ctx, h)
 }
 
-// chainDB is a fleet's database that keeps the ledger lines appended to it.
+// chainDB is a fleet's database that keeps the ledger lines recorded in it.
 type chainDB struct{ lines *[]ledger.Line }
 
 func (chainDB) Close() error { return nil }
 
-func (d chainDB) Head(context.Context, string) (spec.Head, error) {
-	if l := *d.lines; len(l) > 0 {
-		return spec.Head{Seq: uint64(len(l)), Hash: l[len(l)-1].Hash}, nil
-	}
-	return spec.Head{}, nil
-}
-
-func (d chainDB) Append(_ context.Context, b []byte) (spec.Head, error) {
+func (d chainDB) RecordLine(_ context.Context, _ string, b []byte) error {
 	var l ledger.Line
 	if err := json.Unmarshal(b, &l); err != nil {
-		return spec.Head{}, err
+		return err
 	}
 	*d.lines = append(*d.lines, l)
-	return spec.Head{}, nil
+	return nil
 }
 
 // sweptDB is a chained fleet whose sweep answers swept, noting each

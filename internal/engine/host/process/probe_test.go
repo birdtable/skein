@@ -38,11 +38,9 @@ func (d *probedDB) PutMessage(_ context.Context, m spec.HostMessage) error {
 	return nil
 }
 
-func (d *probedDB) Head(context.Context, string) (spec.Head, error) { return spec.Head{}, nil }
-
-func (d *probedDB) Append(_ context.Context, line []byte) (spec.Head, error) {
+func (d *probedDB) RecordLine(_ context.Context, _ string, line []byte) error {
 	d.ledger = append(d.ledger, string(line))
-	return spec.Head{}, nil
+	return nil
 }
 
 // posted is an inbox that keeps what is put into it, or refuses.
@@ -80,7 +78,7 @@ func newProbed() *probed {
 			return []spec.Probe{{Name: "disk", Argv: []string{"check-disk", "/"}, Agent: "hub", Every: 10 * time.Minute}}, nil
 		},
 		ProbeRun: func(context.Context, spec.ProbeCmd) spec.ProbeResult { p.runs++; return p.result },
-		ProbeLine: func(_ spec.Head, _, _, action string, _ time.Time, reason string) ([]byte, error) {
+		ProbeLine: func(_, _, action string, _ time.Time, reason string) ([]byte, error) {
 			return []byte(action + " " + reason), nil
 		},
 	}

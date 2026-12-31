@@ -6,6 +6,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -73,11 +74,23 @@ func (k *Keeper) Restore(ctx context.Context, fleet, backup string) (string, err
 	return k.Disk.Restore(ctx, fleet, backup)
 }
 
-// Export exports db, which the program keeps open meanwhile, into a new
-// folder name beside it, checks what it wrote and answers it.
-func (k *Keeper) Export(ctx context.Context, db io.Closer, name string) (spec.EngineExported, error) {
+// Export exports db, the database of fleet, which the program keeps open
+// meanwhile, into a new folder name beside it, checks what it wrote and
+// answers it. The fleet's ledger says what it wrote, or what failed, once it
+// is done, so the files do not hold that line. A ledger that takes no line is
+// said by k.Say, and the export stands.
+func (k *Keeper) Export(ctx context.Context, db io.Closer, fleet, name string) (spec.EngineExported, error) {
 	if k.Disk == nil {
 		return spec.EngineExported{}, errors.New("this engine holds no database to export")
 	}
-	return k.Disk.Export(ctx, db, name)
+	got, err := k.Disk.Export(ctx, db, name)
+	line, lerr := ledger.ExportedLine(k.Host, fleet, k.now(), got, err)
+	if lerr == nil {
+		// Whoever asked may have gone, and the line is still owed.
+		lerr = k.tell(context.WithoutCancel(ctx), fleet, db, line)
+	}
+	if lerr != nil {
+		k.say("%s's history does not say what its export did: %v", fleet, lerr)
+	}
+	return got, err
 }

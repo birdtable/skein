@@ -22,16 +22,25 @@ const inboxTable = spec.MovedInbox
 
 var _ spec.InboxRows = (*Writer)(nil)
 
-// HoldNote is spec.InboxRows': n's row at the agent's next mark, the
-// greatest of its last plus one and the writer's clock in microseconds, so
-// a mark never comes round again once every note is dropped; a note of an
-// id held already changes nothing. A note with no fleet, machine, agent, id
-// or time is refused before the transaction.
+// HoldNote is spec.InboxRows', as KeepNote.
 func (w *Writer) HoldNote(ctx context.Context, n spec.HeldNote) error {
+	_, err := w.KeepNote(ctx, n)
+	return err
+}
+
+// KeepNote writes n's row at the agent's next mark, the greatest of its last
+// plus one and the writer's clock in microseconds, so a mark never comes
+// round again once every note is dropped; a note of an id held already is
+// done, and changes nothing. Where n decides an ask its answer goes in with
+// it, or the one the ask has is told. A note with no fleet, machine, agent,
+// id or time is refused before the transaction.
+func (w *Writer) KeepNote(ctx context.Context, n spec.HeldNote) (kept spec.NoteKept, err error) {
 	if n.Project == "" || n.Machine == "" || n.Agent == "" || n.ID == "" || n.At.IsZero() {
-		return fmt.Errorf("%w: a held note names its fleet, machine, agent, id and when it was sent: %+v", spec.ErrRefusedRow, n)
+		return kept, fmt.Errorf("%w: a held note names its fleet, machine, agent, id and when it was sent: %+v", spec.ErrRefusedRow, n)
 	}
-	return w.queueTo(ctx, inboxTable, func(ctx context.Context, tx *sql.Tx) error {
+	var stands *spec.AskAnswer
+	err = w.queueTo(ctx, inboxTable, func(ctx context.Context, tx *sql.Tx) error {
+		stands = nil // a write is run again where its batch failed
 		var last int64
 		if err := tx.QueryRowContext(ctx, `SELECT coalesce(max(seq), 0) FROM inbox WHERE project = ? AND machine = ? AND agent = ?`,
 			n.Project, n.Machine, n.Agent).Scan(&last); err != nil {
@@ -52,8 +61,13 @@ func (w *Writer) HoldNote(ctx context.Context, n spec.HeldNote) error {
 		if n.Decides == "" {
 			return nil
 		}
-		return putAnswer(ctx, tx, n)
+		stands, err = putAnswer(ctx, tx, n)
+		return err
 	})
+	if err != nil {
+		return kept, err
+	}
+	return spec.NoteKept{Stands: stands}, nil
 }
 
 // heldNotes is an agent's notes not taken or dropped, read for it every

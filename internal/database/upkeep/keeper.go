@@ -74,26 +74,13 @@ func (k *Keeper) say(format string, a ...any) {
 	}
 }
 
-// chain is a database that keeps a ledger, as each fleet's does.
-type chain interface {
-	Head(ctx context.Context, machine string) (spec.Head, error)
-	Append(ctx context.Context, line []byte) (spec.Head, error)
-}
-
-// tell adds to db's ledger the line that line makes after this machine's last.
-func (k *Keeper) tell(ctx context.Context, db io.Closer, line func(spec.Head) ([]byte, error)) error {
-	c, ok := db.(chain)
+// tell adds line to the ledger of name's database, which seals it onto its
+// machine's chain as it writes it: a line another writer adds meanwhile takes
+// no place this one was made for.
+func (k *Keeper) tell(ctx context.Context, name string, db io.Closer, line []byte) error {
+	r, ok := db.(spec.LedgerRecorder)
 	if !ok {
 		return errors.New("this database keeps no ledger")
 	}
-	head, err := c.Head(ctx, k.Host)
-	if err != nil {
-		return err
-	}
-	b, err := line(head)
-	if err != nil {
-		return err
-	}
-	_, err = c.Append(ctx, b)
-	return err
+	return r.RecordLine(ctx, name, line)
 }

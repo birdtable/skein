@@ -1,0 +1,92 @@
+package proc
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/birdtable/go-files/appdirs"
+	gp "github.com/birdtable/go-proc/proc"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// StartDatabase starts program, skein-database's, with args, detached: in a
+// session of its own, out of every Windows job its starter sits in, with
+// its output added to log. It is given none of its starter's environment but
+// what names its account's folders, and the system's ordinary priority where
+// its starter runs lower, so it gets the processor before builds and tests.
+// Its own lock keeps it to one per user.
+func StartDatabase(program, log string, args []string) (spec.EngineStarted, error) {
+	if err := os.MkdirAll(filepath.Dir(log), 0o700); err != nil {
+		return spec.EngineStarted{}, fmt.Errorf("skein-database's log folder: %w", err)
+	}
+	said := saidOf(log, spec.DatabaseLogFile, spec.DatabaseProgram)
+	out, err := os.OpenFile(log, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600) //nolint:gosec // its own log in skein's state folder
+	if err != nil {
+		return spec.EngineStarted{}, fmt.Errorf("skein-database's log: %w", err)
+	}
+	defer out.Close() //nolint:errcheck // the program holds its own copy
+	d := databaseDetached(program, args, out)
+	tree, err := gp.Start(d)
+	if errors.Is(err, gp.ErrNotHeld) { // Unix raises no nice back, so it starts at its starter's
+		d.Priority = gp.PriorityNormal
+		tree, err = gp.Start(d)
+	}
+	if errors.Is(err, gp.ErrNoBreakaway) {
+		return spec.EngineStarted{}, fmt.Errorf(NoWayOut+", and skein-database could end with it (%w)", err)
+	}
+	if err != nil {
+		return spec.EngineStarted{}, err
+	}
+	if tree.Leader == nil {
+		return spec.EngineStarted{}, fmt.Errorf("%s was not started", program)
+	}
+	s := started(tree)
+	s.Said = said
+	return s, nil
+}
+
+func databaseDetached(program string, args []string, out *os.File) gp.Detached {
+	return gp.Detached{
+		Path: program, Args: args, Output: out,
+		Env:       append(gp.Bare(appdirs.Vars()...), spec.DatabaseDayLogEnv+"=1"),
+		Breakaway: true, AllowBreakaway: true, Priority: gp.PriorityReset,
+	}
+}
+
+// databaseGrace is how long a skein-database that is ended gets to close its
+// databases.
+const databaseGrace = 5 * time.Second
+
+// ErrNotThatProcess is an end refused because the pid is not, or can't be
+// shown to be, the process the lock's note names.
+var ErrNotThatProcess = errors.New("it was not ended")
+
+// EndDatabase ends the skein-database whose lock's note names pid and start,
+// where pid is still the process that started then. One that is gone is no
+// error; a start that is not known, or another's, is ErrNotThatProcess.
+func EndDatabase(pid int, start string) error {
+	born, err := gp.StartOf(pid)
+	switch {
+	case errors.Is(err, gp.ErrNoProcess):
+		return nil
+	case err != nil:
+		return fmt.Errorf("%w: when process %d started can't be read: %w", ErrNotThatProcess, pid, err)
+	case !StartMatches(start, born):
+		return fmt.Errorf("%w: process %d is not the one the lock names", ErrNotThatProcess, pid)
+	}
+	end, err := gp.EndTree(pid, databaseGrace)
+	if errors.Is(err, gp.ErrStale) {
+		return nil
+	}
+	if err == nil && len(end.Alive) > 0 {
+		err = errors.New("it still runs")
+	}
+	if err != nil {
+		return fmt.Errorf("process %d could not be ended: %w", pid, err)
+	}
+	return nil
+}

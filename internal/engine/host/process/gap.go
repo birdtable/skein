@@ -12,9 +12,9 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// DownLine is the ledger line after head on machine's chain that says
+// DownLine is machine's ledger line, with no place on its chain yet, that says
 // project's engine was down from from to to, as the bytes a store appends.
-type DownLine func(head spec.Head, machine, project string, from, to time.Time) ([]byte, error)
+type DownLine func(machine, project string, from, to time.Time) ([]byte, error)
 
 // saysDown adds to the ledger of each fleet owned, on this machine's chain,
 // one line for the time since the engine was last known up: the last time
@@ -46,13 +46,9 @@ func (f *Fleets) saysDown(ctx context.Context, c Config, now time.Time, say func
 	defer f.mu.Unlock()
 	for _, name := range slices.Sorted(maps.Keys(f.dbs)) {
 		db := f.dbs[name]
-		head, err := db.Head(ctx, machine)
-		var line []byte
+		line, err := c.Down(machine, name, from, now)
 		if err == nil {
-			line, err = c.Down(head, machine, name, from, now)
-		}
-		if err == nil {
-			_, err = db.Append(ctx, line)
+			err = db.RecordLine(ctx, name, line)
 		}
 		if err != nil {
 			say("%s's history does not say how long the engine was down: %v", name, err)
