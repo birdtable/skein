@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -92,7 +93,7 @@ func TestARoundSendsTheRowsOfTheAgentsThatMoved(t *testing.T) { //nolint:paralle
 		p.sessions(t, func(list []map[string]any) []map[string]any {
 			for _, s := range list {
 				if s["name"] == "a9" {
-					s["status"] = "busy"
+					s["status"], s["waitingFor"] = "waiting", "permission prompt"
 				}
 			}
 			return list
@@ -103,8 +104,11 @@ func TestARoundSendsTheRowsOfTheAgentsThatMoved(t *testing.T) { //nolint:paralle
 		t.Errorf("the next round ran for %q", why)
 	}
 	last := kept.taken()
-	if len(last) != 1 || len(last[0]) != 1 || last[0][0].Agent != "a9" || last[0][0].State.State != string(contract.Working) {
-		t.Fatalf("the round of a9 sent %+v, want a9 alone, working", last)
+	if len(last) != 1 || len(last[0]) != 1 || last[0][0].Agent != "a9" || last[0][0].State.State != string(contract.WaitingOnYou) {
+		t.Fatalf("the round of a9 sent %+v, want a9 alone, waiting", last)
+	}
+	if s := last[0][0].State; !strings.Contains(s.Note, "permission prompt") {
+		t.Errorf("a9 is sent as %+v, with nothing of what it waits on", s)
 	}
 	if w := last[0][0].Work; w == nil || w.Dirty == nil || *w.Dirty != 1 || w.Why == "" {
 		t.Errorf("a9's turn ended with a file not committed, and its work is sent as %+v", w)

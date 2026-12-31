@@ -8,10 +8,7 @@ import (
 	"github.com/birdtable/skein/internal/app/observe"
 	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // The state a stored row holds is the runtime's, with when it came to it by
@@ -57,19 +54,5 @@ func TestTheShownStateSaysSinceWhenAndDoesNotAge(t *testing.T) {
 		if strings.Contains(first.Note, "it asks for") {
 			t.Errorf("%s: the note %q repeats what it asks for", c.name, first.Note)
 		}
-	}
-}
-
-// A report gives each agent's shown state beside its state.
-//
-// What it costs when this fails: every row loses since when, and what a
-// waiting agent waits on.
-func TestAReportGivesTheShownState(t *testing.T) {
-	t.Parallel()
-	alive := func(int, string) spec.Tri { return spec.Yes }
-	got := Reader{Dirs: paths.Dirs{State: isolate.TempDir(t)}, Project: "tidy", Alive: alive, Holder: alive, Now: time.Now}.
-		Report(t.Context(), Input{Ledger: &ledger.Taken{}, Members: []Member{{Name: "a1"}}})
-	if len(got.Agents) != 1 || got.Agents[0].State == "" || got.Agents[0].Shown.State != got.Agents[0].State {
-		t.Errorf("read %+v, want one agent shown in the state it is in", got.Agents)
 	}
 }
