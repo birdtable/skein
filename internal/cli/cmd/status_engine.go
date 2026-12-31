@@ -58,7 +58,7 @@ func (sr statusRead) markEngine(ctx context.Context, f *roster.Formation, channe
 	r.Notices, r.Channel = statusread.Notices{State: sr.dirs.State, Reads: EngineReads}.Read(ctx, handed, project).Status(time.Local), channel(handed)
 	held := statusread.ReadHeld(ctx, handed && got.Unread == "", EngineHostQueue, sr.dirs.State, project)
 	for i := range r.Agents {
-		held.Mark(r.Agents[i].Name, &r.Agents[i].State, &r.Agents[i].Why, &r.Agents[i].Note)
+		held.Mark(r.Agents[i].Name, r.Agents[i].gone, &r.Agents[i].State, &r.Agents[i].Why, &r.Agents[i].Note)
 		if row := got.Of(r.Agents[i].Name); row != nil {
 			r.Agents[i].Engine = &EngineAgent{State: row.State, Machine: row.Machine, Since: row.Since, Seen: row.Seen, Source: statusread.SourceEngine}
 		}

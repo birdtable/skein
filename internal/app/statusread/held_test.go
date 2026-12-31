@@ -29,9 +29,15 @@ func TestAHeldStartReadsAsQueued(t *testing.T) {
 		if agent == "hub" {
 			state = string(contract.Working)
 		}
-		held.Mark(agent, &state, &why, &note)
+		held.Mark(agent, false, &state, &why, &note)
 		if state != string(want) || (want == contract.Queued) != (why == "queued: machine cap 1 reached" && note == "") {
 			t.Errorf("%s reads %q %q %q, want %q", agent, state, why, note, want)
+		}
+	}
+	for gone, want := range map[bool]contract.State{true: contract.Queued, false: contract.Unknown} {
+		state, why, note := string(contract.Unknown), "its last session has ended", ""
+		if held.Mark("builder-2", gone, &state, &why, &note); state != string(want) {
+			t.Errorf("an unknown one, gone %v, reads %s, want %s", gone, state, want)
 		}
 	}
 	if got := statusread.ReadHeld(t.Context(), false, open, "", "acme"); got.Reasons != nil || got.Unread != "" {

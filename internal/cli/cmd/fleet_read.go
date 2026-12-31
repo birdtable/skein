@@ -48,7 +48,7 @@ func (r reading) Listing(ctx context.Context, observed map[string]plan.Observed,
 	rep := statusRead{dirs: r.fl.Dirs, ledger: r.fl.taken(), of: r.of}.report(ctx, r.fl.Roster, l.Reads)
 	if len(r.fl.Homes) == 0 || (len(l.Reads) == 0 && allUnread(l.Unread, r.fl.Homes)) {
 		for i := range rep.Agents {
-			rep.Agents[i].State, rep.Agents[i].Why = string(contract.Unknown), "no config home could be read: "+strings.Join(l.Unread, "; ")
+			rep.Agents[i].State, rep.Agents[i].Why, rep.Agents[i].gone = string(contract.Unknown), "no config home could be read: "+strings.Join(l.Unread, "; "), false
 		}
 	}
 	for _, a := range panesToRead(&rep) {
@@ -68,7 +68,7 @@ func (r reading) Listing(ctx context.Context, observed map[string]plan.Observed,
 	job, jobEnded := r.jobsOf()
 	for _, a := range named {
 		out.Agents = append(out.Agents, loop.Seen{Job: job(a.Name), JobEnded: jobEnded(a.Name), Name: a.Name, Session: a.Session, State: a.State, Why: a.Why, Note: a.Note, Adopted: a.Adopted,
-			Several: a.several, BoundRuns: a.boundRuns, AdoptedDown: a.adoptedDown, IdleSince: a.idleSince, Busy: a.busy})
+			Several: a.several, BoundRuns: a.boundRuns, AdoptedDown: a.adoptedDown, Gone: a.gone, IdleSince: a.idleSince, Busy: a.busy})
 	}
 	return out
 }

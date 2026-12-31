@@ -26,8 +26,9 @@ type Agent struct {
 	Records []spec.SessionRead
 	Alive   spec.Tri
 	// Ran and Clean are the run ledger's word on its last session
-	// (ledger.Ended), when LedgerRead.
+	// (ledger.Ended), when LedgerRead, and LedgerErr why it was not read.
 	LedgerRead bool
+	LedgerErr  error
 	Ran, Clean spec.Tri
 	// Held is a person's stop holding it down; Queued is the plan's hold.
 	Held, Queued bool
@@ -50,11 +51,6 @@ type Agent struct {
 // with the gathering, and the same-answer test pins each. Each field goes
 // once its question is decided, and both surfaces answer alike.
 type Drift struct {
-	// DeadUnlogged (status): a record its process outlived, of an
-	// agent the ledger never started, reads not started. Both surfaces take
-	// the ledger's word on how a logged run ended; the view leaves
-	// an unlogged one unknown.
-	DeadUnlogged bool
 	// BindingRan (the view): with no record, a binding says the
 	// agent ran. Status takes the ledger's word alone.
 	BindingRan bool
@@ -70,6 +66,10 @@ type Answer struct {
 	// Several more than one record matching, and AdoptedDown the branch of
 	// Drift's field of that name.
 	BoundRuns, Several, AdoptedDown bool
+	// Gone is an unknown agent whose one record's process is gone, with no
+	// other its binding names: how its session ended is what is not known,
+	// and nothing of it runs.
+	Gone bool
 	// Unended is an agent with no live record whose ledger holds a start
 	// and no clean end.
 	Unended bool

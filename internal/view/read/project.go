@@ -19,6 +19,7 @@ import (
 	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
 	domainroster "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/domain/words"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -413,7 +414,7 @@ func (p *project) asDerived(ans observed.Answer, ag *agent) bool {
 func (p *project) derive(ag *agent) contract.Derived {
 	in := observed.Agent{Binding: ag.binding, BindingErr: ag.bindErr, Records: ag.records, Alive: ag.alive, HasTurn: spec.Unread, Transcripts: spec.Unread,
 		Hook: p.w.r.cfg.Observe.HookOf(p.hooks, ag.records)}
-	in.LedgerRead = p.ledgerErr == nil
+	in.LedgerRead, in.LedgerErr = p.ledgerErr == nil, p.ledgerErr
 	in.Ran, in.Clean = p.ended(ag)
 	_, in.Queued = p.holding(ag)
 	_, in.Held = p.stops[ag.a.Name]
@@ -444,8 +445,6 @@ func (p *project) derive(ag *agent) contract.Derived {
 		return d
 	}
 	switch {
-	case ag.rec != nil && ag.alive == spec.No:
-		d.Why = "its last session has ended, and " + p.noEnd()
 	case ag.rec != nil:
 	case ag.binding != nil || ag.listed > 0:
 		d.Why = "no live session, and " + p.noEnd()
@@ -559,10 +558,7 @@ func (p *project) ended(ag *agent) (ran, clean spec.Tri) {
 
 // noEnd says why the ledger could not say how a session ended.
 func (p *project) noEnd() string {
-	if p.ledgerErr != nil {
-		return "the fleet's history, which says whether it stood down cleanly, could not be read: " + p.ledgerErr.Error()
-	}
-	return "the fleet's history holds no start of it, so whether it stood down cleanly is not known"
+	return words.EndUnread(p.ledgerErr == nil, p.ledgerErr)
 }
 
 // tree is the agent's process tree now, nil when it has no live process.

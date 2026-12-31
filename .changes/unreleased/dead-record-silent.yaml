@@ -1,0 +1,3 @@
+body: |-
+  - Fixed: `skein agent` says unknown, and why, for an agent whose last session has ended while the fleet's history holds no start of it, as the app does, and no longer not started.
+time: 2026-12-31T05:14:37Z
