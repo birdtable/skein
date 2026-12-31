@@ -31,7 +31,7 @@ import (
 // rather than kept for the link.
 func TestAMessageHandedToTheEngineReachesTheSession(t *testing.T) {
 	t.Parallel()
-	b, home := built(t)
+	b, home := builtForRounds(t)
 	p, addr := listening(t, b)
 	file := filepath.Join(home, "skein.toml")
 	if err := os.WriteFile(file, []byte("[project]\n"), 0o600); err != nil {

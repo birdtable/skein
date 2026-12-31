@@ -59,6 +59,12 @@ func madeMachine(string) machine.Info {
 		Pressure: roster.PressureNormal, Load: &load, Boot: &boot, Disk: roomyDisk, WSL: spec.No}
 }
 
+// roomyMachine is this machine for skein job and the rounds' prune, on
+// roomyDisk: the free disk of the machine the tests run on decides neither.
+type roomyMachine struct{ spec.JobMachine }
+
+func (roomyMachine) Disk(string) spec.DiskReading { return roomyDisk }
+
 // bindings are the agents' bindings the tests' program keeps, a fleet's
 // table each state folder.
 //
@@ -79,8 +85,13 @@ func TestMain(m *testing.M) {
 	hook.ReadEvent = claude.ReadEvent        // the binary wires it (cmd/internal/wire/wire_claude.go)
 	spec.RegisterSameFolder(dirs.SameFolder) // a folder in another letter case is asked of this machine (wire_dirs.go)
 	machine.Wire()                           // the config files' reader, as cmd/skein wires it (wire_dirs.go)
-	SetConsole(NewConsole())                 // the tests' session, set once before any test (console.go)
-	hook.ReadEvent = claude.ReadEvent        // the binary wires it (cmd/internal/wire/wire_claude.go)
+	jobs, err := spec.WiredJobMachine()
+	if err != nil {
+		panic(err) // machine.Wire wired it
+	}
+	spec.RegisterJobMachine(roomyMachine{jobs})
+	SetConsole(NewConsole())          // the tests' session, set once before any test (console.go)
+	hook.ReadEvent = claude.ReadEvent // the binary wires it (cmd/internal/wire/wire_claude.go)
 	hook.Encode, hook.EncodeDeny = claude.Encode, claude.EncodeDeny
 	spec.RegisterTranscripts(transcript.Reader{}) // and these (wire_transcript.go, wire_claude.go)
 	spec.RegisterSessionFiles(claude.SessionFiles{})

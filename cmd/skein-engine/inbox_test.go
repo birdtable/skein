@@ -25,7 +25,7 @@ import (
 // never wrote.
 func TestTheEnginesInboxHoldsANoteUntilItIsTaken(t *testing.T) {
 	t.Parallel()
-	b, home := built(t)
+	b, home := builtForRounds(t)
 	_, addr := listening(t, b)
 	file := filepath.Join(home, "skein.toml")
 	if err := os.WriteFile(file, []byte("[project]\n"), 0o600); err != nil {
