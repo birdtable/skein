@@ -17,6 +17,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	api "github.com/birdtable/skein/internal/app/query/shape"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/tui/tuitest"
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 	"github.com/birdtable/skein/internal/tooling/readtest"
@@ -46,6 +47,7 @@ func unreadable(t *testing.T) read.Config {
 	cfg.Git = func(context.Context, string) (gitread.State, error) {
 		return gitread.State{}, errors.New("git status: exit status 128")
 	}
+	cfg.Shown = func(context.Context, string) ([]spec.AgentShown, error) { return nil, nil } // no round read a context
 	return cfg
 }
 

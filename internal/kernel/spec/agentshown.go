@@ -7,65 +7,107 @@ import (
 	"time"
 )
 
+// The calls' paths: what a screen shows of a fleet's agents, put, read and
+// dropped.
+const (
+	EngineShowAgentsPath  = "/show-agents"
+	EngineAgentsShownPath = "/agents-shown"
+	EngineDropShownPath   = "/drop-shown"
+)
+
+// EngineShowAgents puts what is shown of agents of the fleet Project, one
+// message for all of them.
+type EngineShowAgents struct {
+	Contract int          `json:"contract"`
+	Project  string       `json:"project"`
+	Shown    []AgentShown `json:"shown"`
+}
+
+// EngineAgentsShownAsk asks what is shown of the agents of the fleet Project.
+type EngineAgentsShownAsk struct {
+	Contract int    `json:"contract"`
+	Project  string `json:"project"`
+}
+
+// EngineAgentsShown answers it, by the agents' names.
+type EngineAgentsShown struct {
+	Contract int          `json:"contract"`
+	Shown    []AgentShown `json:"shown"`
+}
+
+// EngineDropShown drops what is shown of Agents, which left the fleet Project.
+type EngineDropShown struct {
+	Contract int      `json:"contract"`
+	Project  string   `json:"project"`
+	Agents   []string `json:"agents"`
+}
+
 // ShownAgents holds what a screen shows of each agent, as it was last worked
 // out: it is there before the first round after a restart.
 type ShownAgents interface { //nolint:iface // port: the store implements it, outside this package
 	// ShowAgents keeps what each of shown says that differs from what is
 	// held, with the time it was written. A value left nil is not told and
 	// stays as it is, and so does one that says what is held: nothing is
-	// written for it, its time neither. An agent whose values can't be kept
+	// written for it, its time neither. Work told alone of an agent nothing
+	// is held of is dropped (With). An agent whose values can't be kept
 	// is left out and named in the error, an ErrRefusedRow; the others are
 	// kept.
 	ShowAgents(ctx context.Context, project string, shown []AgentShown) error
 	// AgentsShown is what is held of project's agents, by name. An agent
-	// that left the roster keeps its row: a reader takes the roster's.
+	// that left the roster keeps its row until it is dropped: a reader takes
+	// the roster's.
 	AgentsShown(ctx context.Context, project string) ([]AgentShown, error)
+	// DropShown drops what is held of each of agents, all of it. One nothing
+	// is held of is no error, and an unnamed one is an ErrRefusedRow, with
+	// none dropped.
+	DropShown(ctx context.Context, project string, agents []string) error
 }
 
 // An AgentShown is what a screen shows of one agent. Each value is nil where
 // it was not told yet, which is not a reading of nothing (R5). A value's At is
 // when it was written, the database's to set.
 type AgentShown struct {
-	Agent   string
-	State   *ShownState
-	Context *ShownContext
-	Work    *ShownWork
-	Need    *ShownNeed
+	Agent   string        `json:"agent"`
+	State   *ShownState   `json:"state,omitempty"`
+	Context *ShownContext `json:"context,omitempty"`
+	Work    *ShownWork    `json:"work,omitempty"`
+	Need    *ShownNeed    `json:"need,omitempty"`
 }
 
 // A ShownState is what the agent does, in domain/state's words.
 type ShownState struct {
-	State string
-	Why   string // why the state is what it is, or was not read
-	Note  string // what the runtime adds: what a waiting agent waits on
-	Asks  string // what a permission prompt asks for
+	State string `json:"state"`
+	Why   string `json:"why,omitempty"`  // why the state is what it is, or was not read
+	Note  string `json:"note,omitempty"` // what the runtime adds: what a waiting agent waits on
+	Asks  string `json:"asks,omitempty"` // what a permission prompt asks for
 	// Source is the runtime's reader that said it.
-	Source string
+	Source string `json:"source,omitempty"`
 	// Since is when it came to this state, zero where that was not read.
-	Since time.Time
-	At    time.Time
+	Since time.Time `json:"since,omitzero"`
+	At    time.Time `json:"at,omitzero"`
 }
 
 // A ShownContext is how full the agent's context is, in tokens.
 type ShownContext struct {
-	Used  *int // nil where it was not read
-	Limit int  // 0 where it has none
-	Why   string
-	At    time.Time
+	Used  *int      `json:"used"`            // nil where it was not read
+	Limit int       `json:"limit,omitempty"` // 0 where it has none
+	Why   string    `json:"why,omitempty"`
+	At    time.Time `json:"at,omitzero"`
 }
 
 // A ShownWork is what the agent's folder holds that no remote does.
 type ShownWork struct {
-	Dirty, Unpushed *int // files and commits, nil where it was not read
-	Why             string
-	At              time.Time
+	Dirty    *int      `json:"dirty"`    // files, nil where they were not read
+	Unpushed *int      `json:"unpushed"` // commits, nil where they were not read
+	Why      string    `json:"why,omitempty"`
+	At       time.Time `json:"at,omitzero"`
 }
 
 // A ShownNeed is what the agent needs of a person, "" for nothing.
 type ShownNeed struct {
-	Need string
-	Why  string
-	At   time.Time
+	Need string    `json:"need"`
+	Why  string    `json:"why,omitempty"`
+	At   time.Time `json:"at,omitzero"`
 }
 
 // Check is why s can't be kept, nil where it can: it names an agent and a
@@ -99,8 +141,13 @@ func counted(n *int, why string) bool {
 }
 
 // With is s with what told says that differs, written at now, and whether
-// anything did. Times are held to the millisecond.
+// anything did. Times are held to the millisecond. Unsaved work told alone of
+// an agent nothing is held of is a stop's, of one no round shows, so it
+// starts no row.
 func (s AgentShown) With(told AgentShown, now time.Time) (AgentShown, bool) {
+	if s == (AgentShown{}) && told == (AgentShown{Agent: told.Agent, Work: told.Work}) {
+		return s, false
+	}
 	now = shownTime(now)
 	s.Agent = told.Agent
 	moved := false

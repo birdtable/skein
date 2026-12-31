@@ -85,6 +85,14 @@ func TestTheDatabasesKeepTheSendRoomAndWaitContracts(t *testing.T) {
 			return closed(t, w, err)
 		})
 	})
+	t.Run("agents shown", func(t *testing.T) {
+		t.Parallel()
+		contract.ShownAgents(t, func(t *testing.T) spec.ShownAgents {
+			t.Helper()
+			w, err := OpenFleetWriter(t.Context(), paths.Dirs{State: isolate.TempDir(t)}, "acme")
+			return closed(t, w, err)
+		})
+	})
 	t.Run("waits", func(t *testing.T) {
 		t.Parallel()
 		contract.WaitRecord(t, func(t *testing.T) spec.WaitRecord {

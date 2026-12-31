@@ -81,7 +81,7 @@ func (p *project) apiAgent(ag *agent, at time.Time, live bool) api.Agent {
 			out.Annotate = append(out.Annotate, d.Note)
 		}
 	}
-	out.Context = p.context(ag, at)
+	out.Context = p.context(ag, at, live)
 	out.Turns = p.beats(ag, at)
 	if out.Turns != nil {
 		n := 0
@@ -341,9 +341,10 @@ func (p *project) drift(ag *agent) *api.ConfigDrift {
 	return &api.ConfigDrift{Started: d.Started, Now: d.Now, Changed: d.Changed(), Fields: d.Fields(), Unread: d.Unread}
 }
 
-// context is the context used at the last reply at or before at, and the
-// compactions of that session so far.
-func (p *project) context(ag *agent, at time.Time) *api.Context {
+// context is ag's context, now's as its row says it and a past moment's as
+// its transcripts have it at the last reply by then, with the compactions
+// its transcripts hold so far.
+func (p *project) context(ag *agent, at time.Time, live bool) *api.Context {
 	var comp *int
 	used, best := contextAt(ag.files, at)
 	if best != nil {
@@ -356,6 +357,12 @@ func (p *project) context(ag *agent, at time.Time) *api.Context {
 		comp = &n
 	}
 	limit := p.limit(ag.a)
+	if live {
+		used = nil
+		if c := p.shownContext(ag.a.Name); c != nil {
+			used, limit = c.Used, c.Limit
+		}
+	}
 	if used == nil && limit == 0 {
 		return nil
 	}

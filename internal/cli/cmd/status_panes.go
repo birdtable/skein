@@ -110,6 +110,16 @@ func atTrust(a *AgentStatus) bool {
 // markPane is markPanes' answer for one agent, from what its launcher said.
 func markPane(a *AgentStatus, hold spec.Holding, err error) {
 	defer keepResumed(a)
+	row := AgentStatus{agentRun: a.agentRun, State: a.State, Why: a.Why, Note: a.shown.Note, started: a.started}
+	paneSays(&row, hold, err)
+	paneSays(a, hold, err)
+	if row.State != a.shown.State || row.Note != a.shown.Note {
+		a.shown = spec.ShownState{State: row.State, Why: row.Why, Note: row.Note}
+	}
+}
+
+// paneSays is a's state and note as its launcher's word leaves them.
+func paneSays(a *AgentStatus, hold spec.Holding, err error) {
 	trust := atTrust(a)
 	switch {
 	case err != nil && trust:

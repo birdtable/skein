@@ -22,9 +22,8 @@ import (
 
 // Status and the view (#250)
 // read the same machine through observe and say the same state of every
-// agent, from the same source, save where a ticket says they still decide
-// apart (observed.Drift). Each of those is pinned here by its ticket, both
-// answers as they are, so settling one is one line. Both read skein-engine's
+// agent, from the same source; each situation an agent can be in is held
+// in observe's own test. Both read skein-engine's
 // rows of the same events, so an agent the hook events decide is decided by
 // them on both sides, and the rest by the same list or records.
 //
@@ -34,6 +33,7 @@ import (
 func TestStatusAndTheViewSayTheSame(t *testing.T) {
 	ctx := context.Background()
 	cfg := readtest.Config(t)
+	t.Setenv("CLAUDE_CONFIG_DIR", cfg.ClaudeDir) // status lists the transcripts the view lists
 	table := readtest.Table()
 	swap(t, &liveness, func(pid int, start string) spec.Tri {
 		if table.Alive(pid, start) {
@@ -49,13 +49,7 @@ func TestStatusAndTheViewSayTheSame(t *testing.T) {
 	rows := sharedHooks(t, cfg.Dirs.State)
 	cfg.LastHooks = rowsOf(rows)
 	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{hooks: rows} })
-	type answer struct{ status, view string }
-	pinned := map[string]answer{
-		// #449: no record and no binding, and transcripts in its folder. The
-		// view takes them as a run the ledger does not hold, unknown; status
-		// reads no transcript and takes the ledger's word, not started.
-		"acme/builder-2": {"not started", "unknown"},
-	}
+	ran := map[string]string{"acme/builder-2": string(contract.Unknown)} // transcripts alone say it ran (B-617)
 	// the hook events decide these, and nothing else would say them
 	hooked := map[string]string{"acme/hub": string(contract.WaitingOnYou), "acme/shop-lead": string(contract.Idle)}
 	for _, project := range []string{"acme", "tidy"} {
@@ -74,14 +68,11 @@ func TestStatusAndTheViewSayTheSame(t *testing.T) {
 		for _, a := range st.Agents {
 			key := project + "/" + a.Name
 			v := view[a.Name]
-			if want, ok := pinned[key]; ok {
-				if got := (answer{a.State, v.state}); got != want {
-					t.Errorf("%s: status %q and the view %q, pinned as %q and %q", key, got.status, got.view, want.status, want.view)
-				}
-				continue
-			}
 			if a.State != v.state || a.Source != v.source {
 				t.Errorf("%s: status says %q from %q (%s), the view %q from %q", key, a.State, a.Source, a.Why, v.state, v.source)
+			}
+			if want, ok := ran[key]; ok && a.State != want {
+				t.Errorf("%s: %q, want %q", key, a.State, want)
 			}
 			if want, ok := hooked[key]; ok && (a.State != want || a.Source != contract.SourceHook) {
 				t.Errorf("%s: %q from %q, want %q from the hook events", key, a.State, a.Source, want)
