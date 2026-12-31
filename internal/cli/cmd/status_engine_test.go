@@ -244,6 +244,21 @@ func TestStatusSaysAHeldStartIsQueued(t *testing.T) { //nolint:paralleltest // s
 	if _, err := Engine.List(envDirs(t).State).Hand(t.Context(), spec.Fleet{Name: "acme", File: realOf(t, p.file)}); err != nil {
 		t.Fatal(err)
 	}
+	app, err := machineReaderConfig(envDirs(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows, err := app.HeldStarts(t.Context(), "acme"); err != nil || len(rows) != 1 || rows[0].Agent != "builder" {
+		t.Errorf("the app's reader is handed %+v, %v", rows, err)
+	}
+	q.Down = errors.New("no socket")
+	if _, err := app.HeldStarts(t.Context(), "acme"); err == nil {
+		t.Error("an Engine that does not answer reads to the app as no held start")
+	}
+	if rows, err := app.HeldStarts(t.Context(), "tidy"); err != nil || rows != nil {
+		t.Errorf("a fleet not on the Engine's list was asked for: %+v, %v", rows, err)
+	}
+	q.Down = nil
 	r, code := ReadStatus(t.Context(), envDirs(t), p.file)
 	if code != 0 {
 		t.Fatalf("status ended %d", code)

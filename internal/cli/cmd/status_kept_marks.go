@@ -25,6 +25,7 @@ func markKept(ctx context.Context, d paths.Dirs, f *roster.Formation, r *StatusR
 	sr := statusRead{dirs: d}
 	statusStep("the Engine's rows", func() {
 		r.Unread = append(r.Unread, r.withHooks(sr.markEngine(ctx, f, sr.channel(len(f.Agents)+len(f.Kinds), f.Notify.TellsNoPerson()), r))...)
+		markHeldStarts(r) // the round that built the reading read each pane
 	})
 	statusStep("the clones", func() {
 		r.Sync = slices.Concat(fetchFailuresOf(cloneDirs(d, f)), bareclone.Lines(ctx, GitWrite, cloneDirs(d, f)))

@@ -30,8 +30,9 @@ type Agent struct {
 	LedgerRead bool
 	LedgerErr  error
 	Ran, Clean spec.Tri
-	// Held is a person's stop holding it down; Queued is the plan's hold.
-	Held, Queued bool
+	// Held is a person's stop holding it down. A hold on its start is no
+	// fact of the agent's: observe.ByHold reads it once its pane is read.
+	Held bool
 	// Hook is its session's last hook event (Hooks, HookOf), nil where
 	// none was read.
 	Hook *statecontract.HookReading

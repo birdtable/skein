@@ -42,7 +42,7 @@ type Gathered struct {
 }
 
 // Gather reads s once for the whole of r and gives each member what was read
-// of it. Queued is no source's here, and is left unsaid.
+// of it.
 func Gather(ctx context.Context, s Sources, r Roster) Gathered {
 	var g Gathered
 	g.Observation, g.SessionsUnread = Machine(ctx, s)

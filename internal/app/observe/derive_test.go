@@ -56,7 +56,6 @@ func TestEachReadingGivesItsState(t *testing.T) {
 		}},
 		{"binding unread, no record", observed.Agent{BindingErr: errors.New("skein is not up"), LedgerRead: true, Ran: spec.Yes, Clean: spec.Yes}, observed.Project{}, nil, contract.Unknown, "its binding could not be read: skein is not up", nil},
 		{"live", observed.Agent{Records: []spec.SessionRead{record}, Alive: spec.Yes}, observed.Project{}, nil, contract.Idle, "", nil},
-		{"queued", observed.Agent{Queued: true, LedgerRead: true, Ran: spec.No}, observed.Project{}, nil, contract.Queued, "", nil},
 	} {
 		got := Derive(c.a, c.p, c.alive)
 		if got.State != c.state || !strings.Contains(got.Why, c.why) || (c.answered != nil && !c.answered(got)) {

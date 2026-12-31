@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: the app and `skein agent` now say `queued` and `starting` of the same agents. The app says `queued`, with the reason and since when, of a start skein-engine holds, and of a failed background session that is about to start again. Both let the pane speak before the hold: an agent waiting at a dialog reads `waiting on you`, not `queued`.
+time: 2026-12-31T11:00:00Z

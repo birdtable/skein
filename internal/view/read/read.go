@@ -111,6 +111,10 @@ type Config struct {
 	// the one place a live context comes from: the fleet's round reads it,
 	// for status and for this row. Nil, or an error, leaves each unread.
 	Shown func(ctx context.Context, project string) ([]spec.AgentShown, error)
+	// HeldStarts are a project's starts skein-engine holds for this machine,
+	// as status reads them; a hold for the fleet's own limits is the
+	// ledger's. A nil HeldStarts reads none, and an error is said unread.
+	HeldStarts func(ctx context.Context, project string) ([]spec.HostQueued, error)
 	// LastRound is when a fleet's last round ended, and how old it may be
 	// before a pane its row says runs is not known to: status's own. Nil, or
 	// an error, leaves such a pane unread.

@@ -58,5 +58,7 @@ func (Port) RowHooksAt(ctx context.Context, rows observed.HookRows, q observed.A
 	return RowHooksAt(ctx, rows, q)
 }
 
-// QueuedWhy is the package's QueuedWhy.
-func (Port) QueuedWhy(reason string) string { return QueuedWhy(reason) }
+// ByHold is the package's ByHold.
+func (Port) ByHold(d contract.Derived, gone bool, held func() (reason string, ok bool)) contract.Derived {
+	return ByHold(d, gone, held)
+}

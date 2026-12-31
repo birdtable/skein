@@ -56,14 +56,23 @@ func (sr statusRead) markEngine(ctx context.Context, f *roster.Formation, channe
 	}
 	got := statusread.ReadEngine(ctx, handed, statusread.AgentStatesOf(EngineReads, sr.dirs.State, project))
 	r.Notices, r.Channel = statusread.Notices{State: sr.dirs.State, Reads: EngineReads}.Read(ctx, handed, project).Status(time.Local), channel(handed)
-	held := statusread.ReadHeld(ctx, handed && got.Unread == "", EngineHostQueue, sr.dirs.State, project)
+	r.held = statusread.ReadHeld(ctx, handed && got.Unread == "", EngineHostQueue, sr.dirs.State, project)
 	for i := range r.Agents {
-		held.Mark(r.Agents[i].Name, r.Agents[i].gone, &r.Agents[i].State, &r.Agents[i].Why, &r.Agents[i].Note)
 		if row := got.Of(r.Agents[i].Name); row != nil {
 			r.Agents[i].Engine = &EngineAgent{State: row.State, Machine: row.Machine, Since: row.Since, Seen: row.Seen, Source: statusread.SourceEngine}
 		}
 	}
-	return got.Said(held)
+	return got.Said(r.held)
+}
+
+// markHeldStarts says queued of each agent whose start the Engine holds for
+// this machine, as markEngine read them: apart from it, since an agent's pane
+// is read first (observe.ByHold).
+func markHeldStarts(r *StatusReport) {
+	for i := range r.Agents {
+		name, gone, state, why, note := queuedRow(&r.Agents[i])
+		r.held.Mark(name, gone, state, why, note)
+	}
 }
 
 // notKept is status's line on a fleet the Engine does not own, "" while
