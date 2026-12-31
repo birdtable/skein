@@ -2,6 +2,7 @@
 # statement in any other file is red: write it in the owner's. A table of * is one a statement is
 # given as it runs.
 * internal/database/store/sweep.go
+account_windows internal/database/store/accountwindows.go
 agent_configs internal/database/store/configs.go
 agent_shown internal/database/store/agentshown.go
 agent_state internal/database/store/agent_state.go
