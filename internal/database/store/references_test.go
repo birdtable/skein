@@ -201,6 +201,8 @@ var checked = map[string]map[string]any{ //nolint:gochecknoglobals // a fixed ta
 	// a roster is a full path
 	"engine_fleets": {"roster": "/acme/skein.toml"},
 	"projects":      {"roster": "/acme/skein.toml"},
+	// a row is the machine's database's or a fleet's
+	"upkeep_settings": {"database": "machine"},
 }
 
 // rowInsert is insertRow's statement and its values.

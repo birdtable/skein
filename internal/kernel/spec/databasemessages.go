@@ -16,13 +16,14 @@ const DatabaseMessagesVersion = 1
 func DatabaseReads() []string {
 	return []string{
 		// a fleet's database
-		"AgentStates", "AnchorState", "Anchors", "AppLooked", "Binding", "Bindings", "Config", "EventPage",
+		"AgentStates", "AgentsShown", "AnchorState", "Anchors", "AppLooked", "Binding", "Bindings", "Config", "EventPage",
 		"EventsHeld", "EventsOfKind", "FactsHeld", "FleetHeldNotes", "Head", "HeldNotes", "HeldStarts",
 		"Holds", "HostTimers", "Instance", "Instances", "Jobs", "LastGiven", "LastHooks", "Launch",
 		"LedgerAfter", "LedgerLines", "LedgerPicked", "OpenNotices", "Probes", "Query", "Queued", "Report",
 		"StartedConfig", "Usage", "Waits",
 		// the machine's
 		"DatabaseSizes", "FleetList", "JobRuns", "MachineEventSums", "Projects", "RoomHeld", "RunsOfEngine",
+		"UpkeepSettings",
 	}
 }
 
@@ -35,7 +36,7 @@ func DatabaseWrites() []string {
 		"DropHostTimer", "DropStart", "PutBinding", "PutConfig", "PutHostTimer", "PutInstance", "PutLaunch",
 		"PutProbe", "PutTimer", "PutWait", "RemoveWait",
 		// the machine's
-		"KeepJobRun", "PutEngineRun", "PutProject", "ReleaseRoom",
+		"KeepJobRun", "PutEngineRun", "PutProject", "PutUpkeepSettings", "ReleaseRoom",
 	}
 }
 

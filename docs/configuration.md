@@ -636,6 +636,12 @@ and the setting and its file's version that set the rule. Then it checkpoints, w
 deleted rows' blocks inside the file but leaves the file as big as it was. A long note's file goes `note_keep_days` after
 the last note naming it was taken.
 
+The Engine reads these settings, and `[backup]`, from the files every minute and keeps what they say
+in the machine's database, a row for each database, which is where the sweep and the scheduled backup
+read them; both begin once the Engine has checked the rows against the files. While a file can't be
+read, its databases are not swept, and for machine.toml no scheduled backup is made: the Engine's log
+says why once, and both go on within two minutes of the file being put right.
+
 skein's own outside calls (the edges `doctor --edges` reads) are kept row by row `edge_ok_days`
 when they succeeded and `edge_failed_days` when they failed, in the machine's database and in each
 fleet's. Before a day of them goes, the sweep rolls it up: one row a kind, outcome and reason,

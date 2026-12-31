@@ -21,13 +21,13 @@ type Keeper struct {
 	// Host is this machine's name on the ledger's chains and the sizes' rows.
 	Host string
 	// Rule is how long a fleet's database, or the machine's for "", keeps its
-	// detail, read again each Tick (a minute when 0), so a change takes no
-	// restart. nil sweeps nothing.
-	Rule func(fleet string) (spec.SweepRule, error)
+	// detail, read among the open databases (RuleIn) again each Tick (a
+	// minute when 0), so a change takes no restart. nil sweeps nothing.
+	Rule func(ctx context.Context, open []spec.HeldDatabase, fleet string) (spec.SweepRule, error)
 	Tick time.Duration
-	// Schedule is the standing backup, read again each Tick, so a change takes
-	// no restart. nil makes none.
-	Schedule func() (spec.BackupSchedule, error)
+	// Schedule is the standing backup, read as Rule is (ScheduleIn). nil makes
+	// none.
+	Schedule func(ctx context.Context, open []spec.HeldDatabase) (spec.BackupSchedule, error)
 	// Compact is when a database whose sweep deleted rows is compacted.
 	Compact spec.CompactRule
 	// Now is the clock; time.Now when nil.
@@ -37,6 +37,8 @@ type Keeper struct {
 	Say func(format string, a ...any)
 
 	tidying atomic.Bool
+	// unruled is why each fleet had no rule at the last look, the sweep's own.
+	unruled map[string]string
 }
 
 // A Disk is the databases' files, each database by the name a backup gives

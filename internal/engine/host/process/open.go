@@ -69,7 +69,7 @@ func (f *Fleets) wire(name string, db FleetDatabase) {
 		f.memories[name] = m
 		a.Announce(func(moved []spec.Moved) {
 			m.moved(moved)
-			f.stream.moved(name, moved)
+			f.stream.Moved(name, moved)
 			if slices.ContainsFunc(moved, func(m spec.Moved) bool { return m.Table == spec.MovedHostTimers }) {
 				f.timersMoved()
 			}

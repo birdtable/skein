@@ -50,12 +50,21 @@ const (
 	// DatabaseUpkeepPath, followed by a database's name, takes one of
 	// DatabaseUpkeep from anyone but an agent.
 	DatabaseUpkeepPath = "/upkeep/"
+	// DatabaseStreamPath streams its commits, one JSON line each: first a
+	// DatabaseStreamOpen, then a Moved for each, from after the cursor the
+	// query's run and seq name. Anyone of the same user may follow it.
+	DatabaseStreamPath = "/stream"
 	// DatabaseAgentHeader names the agent in whose session the sender runs.
 	DatabaseAgentHeader = "Skein-Agent"
 	// DatabaseWriterHeader is the writer's process id, read where the system
 	// does not name the process at the other end of the socket.
 	DatabaseWriterHeader = "Skein-Writer-Pid"
 )
+
+// DatabaseStreamOpen is the first line of its stream: the messages' version.
+type DatabaseStreamOpen struct {
+	Version int `json:"version"`
+}
 
 // DatabaseHold is what its lock's note says of the process that holds it:
 // Start, when that process started, as the process table says it ("" where
@@ -76,6 +85,25 @@ type DatabaseHealth struct {
 	Broken        []BrokenDatabase `json:"broken,omitempty"`
 	Waiting       int              `json:"waiting"`
 	WaitingUnread string           `json:"waiting_unread,omitempty"`
+	// EngineAwaySince is nil while the Engine is connected.
+	EngineAwaySince *time.Time `json:"engine_away_since,omitempty"`
+}
+
+// Every answer of skein-database carries these. DatabaseEngineAwayHeader, an
+// RFC 3339 time, says the Engine is not connected since then, and is absent
+// while it is. DatabaseEventsHeader is how many events wait to be taken in, or
+// DatabaseEventsUnread.
+const (
+	DatabaseEngineAwayHeader = "Skein-Engine-Away-Since"
+	DatabaseEventsHeader     = "Skein-Events-Waiting"
+	DatabaseEventsUnread     = "unread"
+)
+
+// DatabaseStanding is how good an answer is, read from those headers.
+type DatabaseStanding struct {
+	EngineAwaySince time.Time // zero while the Engine is connected
+	EventsWaiting   int
+	EventsUnread    bool // EventsWaiting is then no count
 }
 
 // BrokenDatabase is a database that did not open, the last time it was asked

@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -15,7 +16,7 @@ import (
 var _ spec.ShownAgents = (*Writer)(nil)
 
 // agentShownTable is the table of what a screen shows of each agent.
-const agentShownTable = "agent_shown"
+const agentShownTable = spec.MovedAgentShown
 
 const shownColumns = `agent, state, state_why, state_note, state_asks, state_source, state_since, state_at,
 	context_used, context_limit, context_why, context_at, dirty, unpushed, work_why, work_at, need, need_why, need_at`
@@ -73,6 +74,33 @@ func (w *Writer) ShowAgents(ctx context.Context, project string, shown []spec.Ag
 		return nil
 	})
 	return errors.Join(append(refused, err)...)
+}
+
+// DropShown is spec.ShownAgents's, one transaction for all of agents. Each
+// whose row it dropped is announced by name, and no other.
+func (w *Writer) DropShown(ctx context.Context, project string, agents []string) error {
+	if project == "" || slices.Contains(agents, "") {
+		return fmt.Errorf("%w: a drop of what is shown names its fleet and each agent", spec.ErrRefusedRow)
+	}
+	if len(agents) == 0 {
+		return nil
+	}
+	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
+		for _, a := range agents {
+			res, err := tx.ExecContext(ctx, `DELETE FROM agent_shown WHERE project = ? AND agent = ?`, project, a)
+			if err != nil {
+				return fmt.Errorf("drop what is shown of %s: %w", a, err)
+			}
+			n, err := res.RowsAffected()
+			if err != nil {
+				return fmt.Errorf("drop what is shown of %s: %w", a, err)
+			}
+			if n > 0 {
+				mark(ctx, spec.Moved{Table: agentShownTable, Agent: a})
+			}
+		}
+		return nil
+	})
 }
 
 // AgentsShown is spec.ShownAgents's, read from the database directly: what

@@ -164,7 +164,20 @@ func TestWhatIsShownOutlivesABadAgentAndARestart(t *testing.T) {
 	f := openShown(t, dirs)
 	f.show(t, wholeShown("hub", at0(t)), wholeShown("builder-2", at0(t)))
 	f.announced(t, "two agents first shown", "agent_shown hub", "agent_shown builder-2")
+	f.show(t, wholeShown("gone", at0(t)))
+	f.announced(t, "a third agent", "agent_shown gone")
+	if err := f.w.DropShown(t.Context(), "acme", []string{"gone", "never"}); err != nil {
+		t.Fatal(err)
+	}
+	f.announced(t, "a drop of it and of one with no row", "agent_shown gone")
+	if err := f.w.DropShown(t.Context(), "tidy", []string{"hub"}); err != nil {
+		t.Fatal(err)
+	}
+	f.announced(t, "a drop of another fleet's agent")
 	first := shownOf(t, f.w)
+	if len(first) != 2 {
+		t.Errorf("one of three dropped, and the rows are %+v", first)
+	}
 
 	err := f.w.ShowAgents(t.Context(), "acme", []spec.AgentShown{
 		{Agent: "hub", Work: &spec.ShownWork{}}, // unread, and no word why

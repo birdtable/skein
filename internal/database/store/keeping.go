@@ -84,6 +84,7 @@ timers: written over as it changes: as large as what is so now, never swept
 tombstones: kept for good: the ledger's chain, which a deleted row would break
 tool_calls: a session's detail, aged out at keep_days once its sums are in session_totals (Sweep)
 tool_kinds: kept: the store's own cursors, sums and versions, a row a thing they count
+upkeep_settings: written over as it changes: as large as what is so now, never swept
 work: kept: the store's own cursors, sums and versions, a row a thing they count
 work_items: kept: what happened, written once; it grows with the work, not with time
 `

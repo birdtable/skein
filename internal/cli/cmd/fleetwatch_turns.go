@@ -8,13 +8,17 @@ package cmd
 import (
 	"context"
 	"encoding/json"
+	"maps"
+	"slices"
 	"sync"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/app/readings"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // begunTurns are the turns begun since a worker's rounds last read their
@@ -31,13 +35,28 @@ type begunTurns struct {
 	mu      sync.Mutex
 	last    spec.EngineReadingPut // as the round read it, no turn put on it
 	began   map[string]time.Time
+
+	// rows sends what a screen shows of the agents (agentshown.go), nil for
+	// none; it is held under putting. open are the turns begun since a round
+	// last read their agents, whether or not it read a whole world, which
+	// began waits for; said is what was told of the rows' failures. saved is
+	// whether each agent's unsaved work was read since its last turn's end,
+	// with none for an agent not seen at rest yet (workDue).
+	rows  *agentrows.Shown
+	open  map[string]time.Time
+	saved map[string]bool
+	said  ui.Told
 }
 
 // newBegunTurns are project's, with no reading yet. They outlive the crew
 // that opened with them (reread), so they hold none.
 func newBegunTurns(state, project string) *begunTurns {
-	return &begunTurns{told: make(chan struct{}, 1), began: map[string]time.Time{},
+	b := &begunTurns{told: make(chan struct{}, 1), began: map[string]time.Time{}, open: map[string]time.Time{}, saved: map[string]bool{},
 		put: func(ctx context.Context, m spec.EngineReadingPut) { putReading(ctx, state, project, m) }}
+	if EngineShown != nil {
+		b.rows = &agentrows.Shown{Rows: EngineShown(state), Project: project}
+	}
+	return b
 }
 
 // heard takes a turn's start, and drops one whose turn or session has ended:
@@ -51,13 +70,35 @@ func (b *begunTurns) heard(m spec.Moved, at time.Time) {
 	switch m.What {
 	case spec.SpoolTurnStart:
 		b.began[m.Agent] = at
+		if b.rows != nil {
+			b.open[m.Agent] = at
+		}
 		select {
 		case b.told <- struct{}{}:
 		default:
 		}
 	case spec.SpoolTurnEnd, spec.SpoolTurnError, spec.SpoolSessionEnd:
 		delete(b.began, m.Agent)
+		delete(b.open, m.Agent)
+		if b.rows != nil {
+			b.saved[m.Agent] = false
+		}
 	}
+}
+
+// workDue is whether agent's unsaved work is to be read now, by a round that
+// read it in state, and takes it as read: once after each turn's end, and
+// once for one this worker first sees at rest. A turn that ends while its
+// folder is read makes it due again.
+func (b *begunTurns) workDue(agent, state string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	saved, seen := b.saved[agent]
+	if saved || !seen && state == string(contract.Working) || state == string(contract.NotStarted) {
+		return false
+	}
+	b.saved[agent] = true
+	return true
 }
 
 // Trigger puts the last reading again for each turn begun, until ctx ends.
@@ -79,10 +120,54 @@ func (b *begunTurns) again(ctx context.Context) {
 	defer b.putting.Unlock()
 	b.mu.Lock()
 	m, changed := b.marked()
+	open := maps.Clone(b.open)
 	b.mu.Unlock()
 	if changed {
 		b.put(ctx, m)
 	}
+	if b.rows != nil {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), readingPutWithin)
+		defer cancel()
+		_ = b.rows.Begun(ctx, time.Now(), open) //nolint:errcheck // what the Engine did not take, the agent's next round sends
+	}
+}
+
+// keep drops the row of each agent roster does not name (agentrows), and
+// forgets that its unsaved work was read, so one that comes back has it read
+// again.
+func (b *begunTurns) keep(ctx context.Context, roster []string) error {
+	b.putting.Lock()
+	defer b.putting.Unlock()
+	if len(roster) > 0 {
+		b.mu.Lock()
+		maps.DeleteFunc(b.saved, func(a string, _ bool) bool { return !slices.Contains(roster, a) })
+		b.mu.Unlock()
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), readingPutWithin)
+	defer cancel()
+	return b.rows.Keep(ctx, roster)
+}
+
+// show sends told, what a round begun at from read of its agents. A turn
+// begun after from may be in none of it, so its agent is shown working.
+func (b *begunTurns) show(ctx context.Context, told []spec.AgentShown, from time.Time) error {
+	b.putting.Lock()
+	defer b.putting.Unlock()
+	b.mu.Lock()
+	for i, t := range told {
+		at, ok := b.open[t.Agent]
+		switch {
+		case !ok:
+		case at.Before(from):
+			delete(b.open, t.Agent)
+		default:
+			told[i], _ = agentrows.Working(t, at)
+		}
+	}
+	b.mu.Unlock()
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), readingPutWithin)
+	defer cancel()
+	return b.rows.Send(ctx, time.Now(), told)
 }
 
 // whole puts m, a round's reading begun at from, which read the agents read

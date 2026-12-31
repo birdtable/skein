@@ -105,6 +105,9 @@ type Agent struct {
 	Says contract.State
 	// Link is what Note says of its Remote Control link, "" for nothing.
 	Link string
+	// Shown is the state as a stored row holds it: the runtime's note
+	// alone, with none of the words Note adds that age or that another says.
+	Shown spec.ShownState
 }
 
 // An Other is a session record no declared agent matched.
@@ -183,6 +186,7 @@ func (r Reader) agent(ctx context.Context, in Input, f facts, m Member) Agent {
 		}
 	}
 	s.State, s.Why, s.Note, s.Source = string(d.State), d.Why, d.Note, d.Source
+	s.Shown = shownState(d, a)
 	s.Says = runtimeSays(a, d.State)
 	if _, waits := f.pending[m.Name]; waits || f.pendingErr != nil || s.Adopted {
 		s.Says = contract.Unknown // an event of it is on its way, or it has none of skein's hooks
@@ -256,6 +260,36 @@ func idleSince(d contract.Derived, rd spec.SessionRead, hook *contract.HookReadi
 		return hook.Prompted()
 	}
 	return rd.Record.Since()
+}
+
+// shownState is a's state, derived d, as a stored row holds it: no age and
+// nothing another row says, which would move it each round.
+func shownState(d contract.Derived, a observed.Agent) spec.ShownState {
+	s := spec.ShownState{State: string(d.State), Why: d.Why, Source: d.Source, Asks: d.Asks, Note: withRefused(d.Note, a.Hook, d.State)}
+	if len(a.Records) == 1 {
+		s.Since = stateSince(d, a.Records[0], a.Hook)
+	}
+	return s
+}
+
+// stateSince is when the session rd, derived d, came to its state, zero where
+// neither its hook events nor its record say: an idle one's is idleSince, a
+// working one's its turn's start.
+func stateSince(d contract.Derived, rd spec.SessionRead, hook *contract.HookReading) time.Time {
+	byHook := d.Source == contract.SourceHook && hook != nil
+	switch {
+	case rd.Err != nil:
+		return time.Time{}
+	case d.State == contract.Idle:
+		return idleSince(d, rd, hook)
+	case d.State == contract.Working && byHook && hook.Turn == contract.HookTurnStart:
+		return hook.TurnAt
+	case d.State == contract.WaitingOnYou && byHook:
+		return hook.At
+	case (d.State == contract.Working || d.State == contract.WaitingOnYou) && !byHook:
+		return rd.Record.Since()
+	}
+	return time.Time{}
 }
 
 // others are the running sessions no agent matched in folders, in pid

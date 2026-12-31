@@ -71,6 +71,7 @@ func (f *Fleets) restoreMachine(ctx context.Context, backup string) (string, err
 		return kept, errors.Join(err, fmt.Errorf("the machine's database does not open, so no send is counted until the engine starts again: %w", oerr))
 	}
 	f.machine, f.sends = m, m
+	f.settled = nil // its rows are the backup's now
 	return kept, err
 }
 

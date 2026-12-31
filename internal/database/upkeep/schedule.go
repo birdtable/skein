@@ -21,7 +21,11 @@ func (k *Keeper) Scheduled(ctx context.Context, held spec.HeldDatabases) {
 	defer tick.Stop()
 	tried, unread := map[string]time.Time{}, ""
 	for {
-		s, err := k.Schedule()
+		var s spec.BackupSchedule
+		var err error
+		if open := held.Held(); len(open) > 0 { // with none there is nothing to back up, nor to read it in
+			s, err = k.Schedule(ctx, open)
+		}
 		switch {
 		case err != nil && err.Error() != unread:
 			unread = err.Error()

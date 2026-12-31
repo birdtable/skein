@@ -28,7 +28,8 @@ type Opener interface {
 type databases struct {
 	ctx    context.Context //nolint:containedctx // the opens outlive the calls that ask for them
 	opener Opener
-	hold   func() (release func()) // keeps the process while one opens
+	hold   func() (release func())                  // keeps the process while one opens
+	moved  func(project string, moved []spec.Moved) // told each database's commits
 
 	mu     sync.Mutex
 	ending bool
@@ -43,8 +44,37 @@ type database struct {
 	err    error // why the last open failed, kept while the next one runs
 }
 
-func newDatabases(ctx context.Context, o Opener, hold func() func()) *databases {
-	return &databases{ctx: ctx, opener: o, hold: hold, all: map[string]*database{}}
+func newDatabases(ctx context.Context, o Opener, hold func() func(), moved func(string, []spec.Moved)) *databases {
+	return &databases{ctx: ctx, opener: o, hold: hold, moved: moved, all: map[string]*database{}}
+}
+
+// An announcer is a database whose writer tells which tables each commit
+// moved: the store's Writer.
+type announcer interface {
+	Announce(tell func(moved []spec.Moved))
+}
+
+// projectOf is the fleet the database name is, "" for the machine's.
+func projectOf(name string) string {
+	fleet, _ := strings.CutPrefix(name, "fleet-")
+	if name == "machine" {
+		return ""
+	}
+	return fleet
+}
+
+// projects is projectOf of each open database, in order.
+func (d *databases) projects() []string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	var out []string
+	for name, one := range d.all {
+		if one.db != nil {
+			out = append(out, projectOf(name))
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // open answers once name is open, or why it is not.
@@ -97,6 +127,9 @@ func (d *databases) opening(name string) (*database, error) {
 	d.opens.Go(func() {
 		defer release()
 		db, err := d.opener.Open(d.ctx, name)
+		if a, ok := db.(announcer); ok && err == nil { // before any write is handed to it
+			a.Announce(func(moved []spec.Moved) { d.moved(projectOf(name), moved) })
+		}
 		d.mu.Lock()
 		defer d.mu.Unlock()
 		next.busy, next.db, next.err = false, db, err

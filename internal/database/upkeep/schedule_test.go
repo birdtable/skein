@@ -54,7 +54,7 @@ func TestNoIntervalBacksUpNothing(t *testing.T) {
 		var copied []string
 		ctx, cancel := context.WithCancel(t.Context())
 		reads := 0
-		k := &Keeper{Tick: time.Millisecond, Disk: disk{copied: &copied}, Schedule: func() (spec.BackupSchedule, error) {
+		k := &Keeper{Tick: time.Millisecond, Disk: disk{copied: &copied}, Schedule: func(context.Context, []spec.HeldDatabase) (spec.BackupSchedule, error) {
 			if reads++; reads == 3 {
 				cancel()
 			}

@@ -47,6 +47,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/nowline"
 	"github.com/birdtable/skein/internal/app/prune"
+	"github.com/birdtable/skein/internal/database/socket"
 	"github.com/birdtable/skein/internal/database/upkeep"
 	dredact "github.com/birdtable/skein/internal/domain/redact"
 	"github.com/birdtable/skein/internal/engine/host/door"
@@ -193,7 +194,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		return 1
 	}
 	held := inProcess{databases{dirs: d}}
-	keeper := &upkeep.Keeper{Disk: upkeepOf(d, machine), Host: machine, Rule: sweepRule(d), Schedule: backupSchedule(d), Compact: compactRule(d), Say: say} //nolint:contextcheck // the registry bounds its own wait on the Engine
+	keeper := &upkeep.Keeper{Disk: upkeepOf(d, machine), Host: machine, Rule: upkeep.RuleIn, Schedule: upkeep.ScheduleIn, Compact: compactRule(d), Say: say}
 	defer held.letGo()
 	c := process.Config{
 		Lock:    filepath.Join(d.State, process.LockName),
@@ -216,6 +217,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 			go worker.Door(ctx, limit, every, engineclient.AtSocket(d.State).Up, errw)
 		},
 		Databases:      held,
+		Stream:         commitStream,
 		HandRows:       rows.hand,
 		Processes:      func() []spec.EngineProcess { return append(processes(), rounds.loops(os.Getpid())...) },
 		OwnCPU:         proc.OwnCPU,
@@ -231,6 +233,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		HookPort:       hookPort(d, say),
 		Down:           ledger.DownLine,
 		Sweep:          sweepRule(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
+		Schedule:       backupSchedule(d),
 		Upkeep:         keeper,
 		Probes:         probes(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
 		ProbeRun:       probe.Runner{}.RunProbe,
@@ -383,4 +386,10 @@ func withoutUnit(environ []string) []string {
 	return slices.DeleteFunc(environ, func(kv string) bool {
 		return strings.HasPrefix(kv, spec.EngineServiceEnv+"=") || strings.HasPrefix(kv, spec.EngineDayLogEnv+"=")
 	})
+}
+
+// commitStream is the stream of the owned fleets' commits: skein-database's
+// own, fed here while the Engine holds the databases.
+func commitStream(projects func() []string) spec.CommitStream {
+	return socket.NewStream(spec.EngineProgram, projects)
 }

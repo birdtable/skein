@@ -69,9 +69,25 @@ func TestTheDatabasesKeepTheSendRoomAndWaitContracts(t *testing.T) {
 			return closed(t, w, err)
 		})
 	})
+	t.Run("upkeep settings", func(t *testing.T) {
+		t.Parallel()
+		contract.UpkeepSettingsRows(t, func(t *testing.T) spec.UpkeepSettingsRows {
+			t.Helper()
+			w, err := OpenMachineWriter(t.Context(), paths.Dirs{State: isolate.TempDir(t)})
+			return closed(t, w, err)
+		})
+	})
 	t.Run("app looks", func(t *testing.T) {
 		t.Parallel()
 		contract.AppLooks(t, func(t *testing.T) spec.AppLooks {
+			t.Helper()
+			w, err := OpenFleetWriter(t.Context(), paths.Dirs{State: isolate.TempDir(t)}, "acme")
+			return closed(t, w, err)
+		})
+	})
+	t.Run("agents shown", func(t *testing.T) {
+		t.Parallel()
+		contract.ShownAgents(t, func(t *testing.T) spec.ShownAgents {
 			t.Helper()
 			w, err := OpenFleetWriter(t.Context(), paths.Dirs{State: isolate.TempDir(t)}, "acme")
 			return closed(t, w, err)
