@@ -75,12 +75,15 @@ func start(t *testing.T, o *opener, rest time.Duration) one {
 	return serve(t, process.Config{Databases: o, Waiting: func() (int, error) { return 3, nil }, Rest: rest})
 }
 
-// serve runs one as c says until t ends, in folders of its own, and is back
-// once it serves.
+// serve runs one as c says until t ends, in folders of its own where c names
+// none, and is back once it serves.
 func serve(t *testing.T, c process.Config) one {
 	t.Helper()
 	serving := make(chan struct{})
-	c.State, c.Sockets, c.Start, c.Build = isolate.TempDir(t), testkit.ShortDir(t), "then", "a build"
+	if c.State == "" {
+		c.State, c.Sockets = isolate.TempDir(t), testkit.ShortDir(t)
+	}
+	c.Start, c.Build = "then", "a build"
 	c.Step = func(s string) {
 		if s == process.StepServing {
 			close(serving)
