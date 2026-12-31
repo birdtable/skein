@@ -107,6 +107,16 @@ func databaseEnded(ctx context.Context, state string) int {
 	return 0
 }
 
+// betweenEngines is what a restart does once the old Engine has ended and
+// before the new one starts: skein-database ended, then the databases
+// stepped. 0 is that the new one may start.
+func betweenEngines(ctx context.Context, d paths.Dirs) int {
+	if code := databaseEnded(ctx, d.State); code != 0 {
+		return code
+	}
+	return stepDatabases(ctx, d)
+}
+
 // restartWithNone is a restart that finds no Engine: skein-database can run
 // without one, and is ended before the Engine starts all the same.
 func restartWithNone(ctx context.Context, d paths.Dirs, who string) int {

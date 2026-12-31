@@ -58,7 +58,7 @@ func EngineRestart(ctx context.Context, d paths.Dirs) int {
 // command's SKEIN_AGENT, read. A restart is refused before anything stops
 // where the Engine's unit could not be read; with none installed it starts
 // the program beside skein again (startEngine), once skein-database has ended
-// too (databaseEnded). A stop is refused while
+// too (betweenEngines). A stop is refused while
 // an agent runs (standFirst), and one that parks first where an agent
 // can't be parked (parkFirst), or one runs after the parks (openAfterParks).
 // A restart touches no agent. An Engine of another door is ended all the
@@ -142,11 +142,7 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool, o Eng
 		return stopped(stay + wasOther(d.State, other) + wentWrong(d.State))
 	}
 	ended := lastBuild(d.State)
-	if code := databaseEnded(ctx, d.State); code != 0 {
-		mark.notBack()
-		return code
-	}
-	if code := stepDatabases(ctx, d); code != 0 {
+	if code := betweenEngines(ctx, d); code != 0 {
 		mark.notBack()
 		return code
 	}
