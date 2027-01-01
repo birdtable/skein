@@ -5,6 +5,6 @@ body: |-
     `skein engine restart` are the whole update: an agent that runs goes on with the hooks it has, and takes the small
     program at its next start. Without `skein-hook` the hooks run skein as before, and `skein doctor` says it is missing.
   - Fixed: the `.deb` and the `.rpm` had a folder at `/usr/bin/skein-hook`, with a second copy of skein in it. They now
-    have the program `skein-hook` there. To go back from the `.rpm` to v0.8.1 or older, remove skein first
-    (`rpm -e skein`).
+    have the program `skein-hook` there. To go back with either to v0.8.1 or older, stop the agents first; from the
+    `.rpm`, remove skein too (`rpm -e skein`).
 time: 2027-01-01T10:00:00Z

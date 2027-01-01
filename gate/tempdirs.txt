@@ -84,7 +84,6 @@
 4 internal/adapters/runtime/claude/exec_test.go
 1 internal/adapters/runtime/claude/flags_record_test.go
 1 internal/adapters/runtime/claude/login_test.go
-1 internal/adapters/runtime/claude/pin/pin_test.go
 5 internal/adapters/runtime/claude/plugins_enabled_test.go
 1 internal/adapters/runtime/claude/read/nowait_test.go
 2 internal/adapters/runtime/claude/read/read_test.go
@@ -114,7 +113,6 @@
 1 internal/app/doctor/worktrees/worktrees_test.go link
 1 internal/app/hooks/step_test.go
 1 internal/app/hooks/stop_usage_test.go
-2 internal/app/install/hookbinary_test.go
 1 internal/app/lifecycle/launch_check_test.go
 1 internal/app/lifecycle/resolve_test.go link
 2 internal/app/lifecycle/settings_test.go

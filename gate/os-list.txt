@@ -30,7 +30,6 @@ internal/app/doctor/wsl.go name-systemd 1 - stays: words for a person about one 
 internal/app/doctor/wsl.go path-etc 1 - stays: words for a person about one system, or another program's own script
 internal/app/doctor/wsl.go path-home 1 - stays: words for a person about one system, or another program's own script
 internal/app/hooks/gate.go code-drive 1 - stays: words for a person about one system, or another program's own script
-internal/app/install/hookbinary.go code-octal 2 - stays: a permission the writer handed in is given
 internal/app/lifecycle/agentdirs.go code-octal 1 - stays: a permission the mkdir handed in is given
 internal/app/nowline/nowline.go code-drive 1 - stays: a regular expression's text, no drive
 internal/cli/cmd/send_several.go code-mode 1 - stays: asks whether it is a terminal

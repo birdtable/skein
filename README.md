@@ -60,8 +60,8 @@ The same `tar` line updates skein in place; then run `skein engine restart`.
 Upgrading from 0.5 or older? Read "Before you update" in [v0.6.0's notes](CHANGELOG.md#v060-23-december-2026) before the first start.
 
 On Linux the same page has a `.deb` and an `.rpm`, which put the same programs in `/usr/bin`. To go back
-from the `.rpm` to v0.8.1 or older, remove skein first (`rpm -e skein`): rpm can't put the older package
-over it. On a Mac, `skein-database` needs macOS 15 or later. The programs carry no developer's certificate: macOS
+with either to v0.8.1 or older, stop the agents first: their hooks run a program the older package doesn't
+have. From the `.rpm`, remove skein too (`rpm -e skein`): rpm can't put the older package over it. On a Mac, `skein-database` needs macOS 15 or later. The programs carry no developer's certificate: macOS
 doesn't open a copy a browser downloaded, so fetch it with `curl` as above. Windows may
 refuse the unsigned programs you build there (Smart App Control).
 
