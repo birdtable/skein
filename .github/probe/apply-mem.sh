@@ -44,4 +44,17 @@ if [ -n "$PROBE_SQLCOUNT" ]; then
   perl -pi -e 's/^(func \(c \*hotConn\) (?:exec|query)\(.*\{)$/$1\n\tdefer sqlCount(q)()/' internal/database/store/hot.go
   [ "$(grep -c 'defer sqlCount' internal/database/store/hot.go)" = 2 ]
 fi
+# PROBE_GIVES=1 writes a line for each try to give a whole read's memory back: what came of it and its time
+if [ -n "$PROBE_GIVES" ]; then
+  cp "$2/gives.go.txt" internal/database/store/zz_gives.go
+  f=internal/database/store/wholeread.go
+  perl -0pi -e '
+    s/(\terr := w\.alone\(ctx, "give a whole read)/\tasked := time.Now()\n\tdefer func() { gave("asked", 0, asked) }()\n$1/;
+    s/(\t\tif held <= blocksKept \{\n)/$1\t\t\tgave("small", held, time.Now())\n/;
+    s/(\t\tif w\.s\.db\.Stats\(\)\.InUse > 0 \{\n)/$1\t\t\tgave("in use", held, time.Now())\n/;
+    s/(\t\tswapped, err := c\.swap\()/\t\tbegan := time.Now()\n$1/;
+    s/(\t\tif swapped \{\n)/\t\tgave(fmt.Sprintf("swapped %t %v", swapped, err), held, began)\n$1/;
+  ' $f
+  [ "$(grep -c 'gave(' $f)" = 4 ]
+fi
 go vet ./cmd/skein-engine ./internal/tooling/acceptance
