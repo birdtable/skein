@@ -295,6 +295,18 @@ func probeBusy(t *testing.T, dir string, env map[string]string) bool {
 				if r.At.After(began) {
 					walls = append(walls, r.WallMS)
 					why[r.Why]++
+					cpu := -1.0
+					if r.CPUMS != nil {
+						cpu = *r.CPUMS
+					}
+					steps, asks := "", int64(0)
+					for _, st := range r.Steps {
+						steps += fmt.Sprintf(" %s=%.0f/%d", st.Step, st.MS, st.Children)
+					}
+					for _, n := range r.Database {
+						asks += n
+					}
+					t.Logf("BUSY round %.0f ms, cpu %.0f ms, steps ms/programs%s, %d programs %v, %d asks of the database, %s", r.WallMS, cpu, steps, r.Children, r.Starts, asks, r.Why)
 				}
 			}
 			if len(walls) > 0 {
