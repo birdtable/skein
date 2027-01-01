@@ -70,7 +70,7 @@ func agentsRun(t *testing.T) int {
 
 // quietFleet is an Engine of its own with acme's loop inside, n agents of it
 // up at their prompts and nothing going on, and a safety round every 10 s.
-func quietFleet(t *testing.T, n int) (context.Context, engineclient.Client) {
+func quietFleet(t *testing.T, n int) (context.Context, engineclient.Client, *watched) {
 	t.Helper()
 	b, home := builtForRounds(t)
 	conf := filepath.Join(foldersIn(t, envIn(t, home)).Config, "machine.toml")
@@ -114,6 +114,7 @@ func quietFleet(t *testing.T, n int) (context.Context, engineclient.Client) {
 	t.Cleanup(func() { cancel(); p.Wait() })
 	addr, _ := listened(t, p, bufio.NewScanner(p.Stderr()))
 	client := engineclient.AtSocket(stateIn(t, home))
+	w := watchOn(t, stateIn(t, home), nil)
 	if code := ownAcme(t, addr, file); code != http.StatusOK {
 		t.Fatalf("own acme: %d", code)
 	}
@@ -123,7 +124,7 @@ func quietFleet(t *testing.T, n int) (context.Context, engineclient.Client) {
 			t.Fatal(err)
 		}
 	}
-	return ctx, client
+	return ctx, client, w
 }
 
 // ranBeside is whether r ran while one of the questions asked was out, each a
@@ -189,7 +190,7 @@ func TestAQuietRoundAsksWhatItKnowsOfNoDatabase(t *testing.T) {
 	for _, n := range []int{2, 6} {
 		t.Run(strconv.Itoa(n), func(t *testing.T) {
 			t.Parallel()
-			ctx, client := quietFleet(t, n)
+			ctx, client, w := quietFleet(t, n)
 			// This test's own question reads the databases too, and a round that
 			// ran beside it counts what it read: such a round is left out. It asks
 			// over two safety rounds apart, and never in step with them,
@@ -198,15 +199,18 @@ func TestAQuietRoundAsksWhatItKnowsOfNoDatabase(t *testing.T) {
 			for {
 				select {
 				case <-ctx.Done():
+					w.tell("NO THREE QUIET ROUNDS")
 					t.Fatalf("no three quiet rounds of %d agents: %v", n, ctx.Err())
 				case <-time.After(25 * time.Second):
 				}
 				from := time.Now()
-				own, err := client.OwnRun(ctx)
+				own, err := w.ownRun(ctx, client)
 				if err != nil {
+					w.tell("no answer")
 					t.Fatal(err)
 				}
 				asked = append(asked, from, time.Now())
+				w.saw(own, quiet, asked)
 				var rounds []spec.EngineRound
 				for _, p := range own.Processes {
 					for _, r := range p.Rounds {
@@ -218,6 +222,7 @@ func TestAQuietRoundAsksWhatItKnowsOfNoDatabase(t *testing.T) {
 				if len(rounds) < 3 {
 					continue
 				}
+				w.tell("three quiet rounds")
 				chain := ledgerOf(ctx, t, client)
 				for _, r := range rounds {
 					if r.Failed != "" || r.Database["SealLine"] == 0 {
