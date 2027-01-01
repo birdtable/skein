@@ -30,6 +30,7 @@
 //	engine-table <engine> <lib>...  how many entries the table of addresses of a Linux skein-database holds, red near what a library it links reaches
 //	engine-image <workflow>       the image the workflow names as its engine-image; red on none or two
 //	carries <dist>                every archive and Linux package GoReleaser made carries skein-engine, skein-database and skein-hook, Linux's static
+//	remove <path>...              each file removed; one that is not there is no error
 //	mtime <unix> <path>...        each file at path, or under it, at that time; a path not there is passed over
 //	head-check <agent> <pr> <head> <main> <tree>  the head check's line
 //	freeze-check <heads> <run log|->...  a drain's heads without a green head check line at their commit
@@ -98,7 +99,7 @@ func (l *lines) f(format string, a ...any) {
 type cfg struct{ out, members string }
 
 // usage is run's refusal when it is given no command.
-const usage = "usage: gate [-out <dir>] [-members <file>] reset|skip|judge|summary|slow|start|started|log|busy|budget-rise|golden-ticket|tempdirs|repotests|r7list|linktmp|linkdone|notices|engine-image|engine-table|version|release-state|clear-none|rebatch|install|toolmod|tools|tell|stages|proof-mac|elapsed|head-check|freeze-check|retry|go|baseline|compare|differs|lintdirs|osfiles|osreach|oswords|new-tests|windows-tests ...\n"
+const usage = "usage: gate [-out <dir>] [-members <file>] reset|skip|judge|summary|slow|start|started|log|busy|remove|budget-rise|golden-ticket|tempdirs|repotests|r7list|linktmp|linkdone|notices|engine-image|engine-table|version|release-state|clear-none|rebatch|install|toolmod|tools|tell|stages|proof-mac|elapsed|head-check|freeze-check|retry|go|baseline|compare|differs|lintdirs|osfiles|osreach|oswords|new-tests|windows-tests ...\n"
 
 func run(args []string, stdout, stderr io.Writer) int {
 	o, e := &lines{w: stdout}, &lines{w: stderr}
@@ -210,6 +211,7 @@ func commands() map[string]command {
 		"osreach":        {n(0), func(_ cfg, _ []string, o, _ *lines) int { return osreach(os.Stdin, o) }},
 		"rebatch":        {atLeast(1), func(_ cfg, r []string, o, e *lines) int { return rebatch(".", r[0], os.Stdin, r[1:], o, e) }},
 		"toolmod":        {n(1), func(_ cfg, r []string, o, e *lines) int { return toolmod(r[0], o, e) }},
+		"remove":         {atLeast(1), func(_ cfg, r []string, _, e *lines) int { return remove(r, e) }},
 		"install":        {n(2), func(_ cfg, r []string, o, e *lines) int { return install(r[0], r[1], o, e) }},
 		"freeze-check":   {atLeast(1), func(_ cfg, r []string, o, e *lines) int { return freezeCheck(r[0], r[1:], o, e) }},
 		"windows-tests": {atLeast(0), func(_ cfg, r []string, o, e *lines) int {

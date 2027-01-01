@@ -84,4 +84,4 @@ A row marked *dropped* has no task. Its note says what holds its fact now, and a
 | `make print-gitleaks-install` | *dropped* | gitleaks-bin (TestTheGitleaksPinAndItsInstallLineAgree) |
 | `make goreleaser` | *dropped* | `task goreleaser-bin` fetches the pinned GoReleaser |
 | `make print-goreleaser` | *dropped* | `task goreleaser-bin` |
-| `make clean` | *dropped* | `git clean`, by hand |
+| `make clean` | `task clean` | the four programs `task build` made, and nothing else |
