@@ -74,10 +74,6 @@ func (s moves) next() (m spec.Moved, ok bool) {
 // follow opens the stream after after, whose first line is waited for as long
 // as the program's health is.
 func (p *Program) follow(ctx context.Context, after spec.StreamCursor) (moves, error) {
-	next, err := p.transport()
-	if err != nil {
-		return moves{}, err
-	}
 	path := spec.DatabaseStreamPath
 	if after != (spec.StreamCursor{}) {
 		path += "?" + url.Values{"run": {after.Run}, "seq": {strconv.FormatInt(after.Seq, 10)}}.Encode()
@@ -89,7 +85,7 @@ func (p *Program) follow(ctx context.Context, after spec.StreamCursor) (moves, e
 		end()
 		return moves{}, err
 	}
-	resp, err := next.RoundTrip(req)
+	resp, err := p.next.RoundTrip(req)
 	if err != nil {
 		end()
 		return moves{}, unanswered(ctx, err)
