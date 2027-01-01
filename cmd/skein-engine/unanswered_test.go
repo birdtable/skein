@@ -22,6 +22,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/databaseclient"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
+	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -110,7 +111,7 @@ func (w *watched) ownRun(ctx context.Context, client engineclient.Client) (spec.
 		return a.own, a.err
 	case <-time.After(patience):
 	}
-	w.silence(ctx, client)
+	w.silence(ctx, client, from)
 	a := <-got
 	return a.own, fmt.Errorf("PROBE UNANSWERED: /engine-run gave no answer within %s: %w", patience, a.err)
 }
@@ -119,7 +120,7 @@ func (w *watched) ownRun(ctx context.Context, client engineclient.Client) (spec.
 // the Engine's door from memory, its ledger, and skein-database itself, each
 // asked on its own. An Engine that is a child of the test prints its own
 // stacks, and again two seconds later; none of it ends anything.
-func (w *watched) silence(ctx context.Context, client engineclient.Client) {
+func (w *watched) silence(ctx context.Context, client engineclient.Client, since time.Time) {
 	w.t.Logf("PROBE UNANSWERED at %s, %s", at(w.began), loadNow())
 	db := databaseclient.At(w.state)
 	defer db.Close()
@@ -134,7 +135,23 @@ func (w *watched) silence(ctx context.Context, client engineclient.Client) {
 			return err
 		},
 	}
+	steps := map[string]func(context.Context) error{
+		"step, the databases' footprints": func(ctx context.Context) error { _, err := db.Footprints(ctx); return err },
+		"step, the process table":         func(context.Context) error { _, err := proc.ReadTable(); return err },
+		"step, this process's footprint":  func(context.Context) error { _, err := proc.Footprint(os.Getpid()); return err },
+		"step, the Engine's processes()":  func(context.Context) error { processes(); return nil },
+	}
 	var all sync.WaitGroup
+	for who, ask := range steps { // each on its own, five times, so one that hangs is named
+		all.Go(func() {
+			for range 5 {
+				from := time.Now()
+				err := ask(ctx)
+				w.t.Logf("PROBE %s, asked at %s: %s, %v", who, from.UTC().Format("15:04:05.000"), time.Since(from).Round(time.Millisecond), err)
+				time.Sleep(300 * time.Millisecond)
+			}
+		})
+	}
 	if w.stacks != nil {
 		all.Go(func() {
 			for n := range 2 {
@@ -161,6 +178,7 @@ func (w *watched) silence(ctx context.Context, client engineclient.Client) {
 					w.t.Logf("PROBE a route's longest: %s by %s, %d calls, mean %.0f ms, longest %.0f ms", r.Route, r.Asker, r.Calls, r.MeanMS, r.MaxMS)
 				}
 			}
+			w.roundsIn(ctx, client, since, time.Now())
 			return
 		}
 	}
@@ -197,6 +215,37 @@ func stacksFrom(file string) func(int) string {
 		}
 		return "none within 10 s: the process did not run its own goroutine either"
 	}
+}
+
+// roundsIn prints each round of the Engine that ran in the silence from since to
+// until, and the ones about it. It waits for the next round first: one the
+// silence held up is listed once it has ended.
+func (w *watched) roundsIn(ctx context.Context, client engineclient.Client, since, until time.Time) {
+	time.Sleep(12 * time.Second)
+	own, err := client.OwnRun(ctx)
+	if err != nil {
+		w.t.Logf("PROBE SILENCE %s, its rounds unread: %v", until.Sub(since).Round(time.Millisecond), err)
+		return
+	}
+	in := 0
+	var b strings.Builder
+	for _, p := range own.Processes {
+		for _, r := range p.Rounds {
+			began := r.At.Add(-time.Duration(r.WallMS * float64(time.Millisecond)))
+			where := "before"
+			switch {
+			case began.After(until):
+				where = "after"
+			case r.At.After(since):
+				where = "IN THE SILENCE"
+				in++
+			}
+			fmt.Fprintf(&b, "\n  round %s: began %.1fs, ended %.1fs, %.0f ms, %q, failed %q, steps %v",
+				where, began.Sub(w.began).Seconds(), r.At.Sub(w.began).Seconds(), r.WallMS, r.Why, r.Failed, r.Steps)
+		}
+	}
+	w.t.Logf("PROBE SILENCE from %.1fs to %.1fs, %s: %d rounds in it%s", since.Sub(w.began).Seconds(), until.Sub(w.began).Seconds(),
+		until.Sub(since).Round(time.Millisecond), in, b.String())
 }
 
 // saw keeps every round own tells of, and whether it was left out for a
