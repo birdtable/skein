@@ -1,4 +1,0 @@
-kind: Added
-body: |-
-  - Added: `skein engine status`, and its `--json`, say where the Engine's own memory went: how much of its Go heap is idle, how much of that went back to the system, the size it next collects at, and the highest it has been since the Engine started.
-time: 2027-01-01T14:00:00+01:00

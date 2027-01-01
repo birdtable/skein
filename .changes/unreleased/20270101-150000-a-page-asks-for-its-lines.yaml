@@ -1,4 +1,0 @@
-kind: Fixed
-body: |-
-  - Fixed: `skein agent show`, `skein fleet list` and the app no longer have the Engine read a fleet's whole history for each look. They ask for the lines they show alone, so a fleet with a long history answers sooner and the Engine's memory stays lower.
-time: 2027-01-01T15:00:00+01:00

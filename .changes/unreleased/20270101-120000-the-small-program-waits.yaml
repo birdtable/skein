@@ -1,6 +1,0 @@
-kind: Changed
-body: |-
-  - Changed: an idle agent's wait for its next note is `skein-hook`'s, in place of a whole `skein` for each idle agent.
-    It takes less memory, and starts `skein` only when something may have come. An agent that runs takes it at its next
-    start.
-time: 2027-01-01T12:00:00Z

@@ -1,4 +1,0 @@
-kind: Fixed
-body: |-
-  - Fixed: a scheduled check that has been sent, or needs no note, is no longer looked up again by every round for the rest of the day, so a fleet with a long history no longer keeps the database busy over it.
-time: 2027-01-01T10:05:00Z
