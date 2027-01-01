@@ -180,9 +180,14 @@ func TestADatabaseInMemoryIsNeverClosedToGiveBlocksBack(t *testing.T) {
 // Statements that run beside give-backs made again and again are all
 // answered, a write, a write rolled back, a read of the ledger and a read of
 // every payload, and every write is there after them. It ends by what was
-// done and not by a clock: a give-back needs a moment with no statement
-// running, and a slow machine has few of them in a second, while a fast one
-// makes three before a statement ran beside them.
+// done and not by a clock.
+//
+// A give-back needs a moment with no statement running, and on a slow
+// machine the read of every payload leaves none. So where a run of tries gave
+// nothing back, the test makes the moment: it holds new statements until the
+// give-back has begun to close the file, and lets them in then. Statements
+// that came while the file was closed are counted too: without one the test
+// says nothing, and a give-back that closes no file has none.
 //
 // What it costs when this fails: a hook's write or a screen's read is
 // refused, or a rollback refused its memory has DuckDB end the whole
@@ -191,15 +196,21 @@ func TestNothingIsRefusedWhileBlocksAreGivenBack(t *testing.T) {
 	t.Parallel()
 	w, fill := wholeLedger(t)
 	fill()
-	const wanted, reads, undos = 3, 10, 60
+	const wanted, reads, undos, meets = 3, 10, 60, 3
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	over := make(chan struct{})
 	end := sync.OnceFunc(func() { close(over) })
 	var wg sync.WaitGroup
-	var wrote, read, undone atomic.Int64
+	var wrote, read, undone, met atomic.Int64
+	var gate sync.RWMutex // read while a statement runs, held to let none begin
+	closing := func() bool {
+		w.s.hot.mu.Lock()
+		defer w.s.hot.mu.Unlock()
+		return w.s.hot.swapping != nil
+	}
 	enough := func() bool {
-		return w.s.hot.letGone.Load() >= wanted && read.Load() >= reads && undone.Load() >= undos
+		return w.s.hot.letGone.Load() >= wanted && read.Load() >= reads && undone.Load() >= undos && met.Load() >= meets
 	}
 	again := func(what string, every time.Duration, do func(ctx context.Context, i int) error) {
 		wg.Go(func() {
@@ -229,14 +240,24 @@ func TestNothingIsRefusedWhileBlocksAreGivenBack(t *testing.T) {
 	if _, err := w.s.db.ExecContext(ctx, `CREATE TABLE beside (i INTEGER)`); err != nil {
 		t.Fatal(err)
 	}
-	again("a write", 3*time.Millisecond, func(ctx context.Context, i int) error {
+	beside := func(what string, every time.Duration, do func(ctx context.Context, i int) error) {
+		again(what, every, func(ctx context.Context, i int) error {
+			gate.RLock()
+			defer gate.RUnlock()
+			if closing() {
+				met.Add(1)
+			}
+			return do(ctx, i)
+		})
+	}
+	beside("a write", 3*time.Millisecond, func(ctx context.Context, i int) error {
 		_, err := w.s.db.ExecContext(ctx, `INSERT INTO beside VALUES (?)`, i)
 		if err == nil {
 			wrote.Add(1)
 		}
 		return err
 	})
-	again("a write rolled back", 20*time.Millisecond, func(ctx context.Context, i int) error {
+	beside("a write rolled back", 20*time.Millisecond, func(ctx context.Context, i int) error {
 		tx, err := w.s.db.BeginTx(ctx, nil)
 		if err != nil {
 			return err
@@ -246,27 +267,53 @@ func TestNothingIsRefusedWhileBlocksAreGivenBack(t *testing.T) {
 		undone.Add(1)
 		return err
 	})
-	again("a read of the ledger", 50*time.Millisecond, func(ctx context.Context, _ int) error {
+	beside("a read of the ledger", 50*time.Millisecond, func(ctx context.Context, _ int) error {
 		return w.LedgerAfter(ctx, "box", 17900, io.Discard)
 	})
-	again("a read of every payload", 150*time.Millisecond, func(ctx context.Context, _ int) error {
+	beside("a read of every payload", 150*time.Millisecond, func(ctx context.Context, _ int) error {
 		var n int64
 		defer read.Add(1)
 		defer w.s.hot.filled.Store(true)
 		return w.s.db.QueryRowContext(ctx, `SELECT count(DISTINCT md5(bytes)) FROM content`).Scan(&n)
 	})
+	const free = 20 // tries beside the statements before one is given its moment
+	var made int64
+	tries, given := 0, 0
 	again("a give-back", time.Millisecond, func(ctx context.Context, _ int) error {
+		if n := w.s.hot.letGone.Load(); n != made {
+			made, tries = n, 0
+		}
+		tries++
 		w.s.hot.filled.Store(true)
-		return w.letGo(ctx)
+		if tries <= free {
+			return w.letGo(ctx)
+		}
+		tries = 0
+		given++
+		gate.Lock() // what runs ends, and nothing new begins
+		done := make(chan error, 1)
+		go func() { done <- w.letGo(ctx) }()
+		for {
+			select {
+			case err := <-done:
+				gate.Unlock()
+				return err
+			case <-time.After(50 * time.Microsecond):
+			}
+			if closing() {
+				gate.Unlock()
+				return <-done
+			}
+		}
 	})
 	wg.Wait()
 	if !enough() {
-		t.Errorf("%d give-backs, %d reads and %d rollbacks before the test ended, want %d, %d and %d at least for it to say anything",
-			w.s.hot.letGone.Load(), read.Load(), undone.Load(), wanted, reads, undos)
+		t.Errorf("%d give-backs, %d reads, %d rollbacks and %d statements that met a closed file before the test ended, want %d, %d, %d and %d at least for it to say anything",
+			w.s.hot.letGone.Load(), read.Load(), undone.Load(), met.Load(), wanted, reads, undos, meets)
 	}
 	var n int64
 	if err := w.s.db.QueryRowContext(t.Context(), `SELECT count(*) FROM beside`).Scan(&n); err != nil || n != wrote.Load() {
 		t.Errorf("%d writes are there, %v, want %d", n, err, wrote.Load())
 	}
-	t.Logf("%d writes, %d give-backs", n, w.s.hot.letGone.Load())
+	t.Logf("%d writes, %d give-backs, %d moments made for one, %d statements met a closed file", n, w.s.hot.letGone.Load(), given, met.Load())
 }
