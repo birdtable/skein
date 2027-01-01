@@ -33,7 +33,8 @@ jobs:
         env:
           SIDES: ${{ matrix.sides }}
         run: |
-          lscpu | grep 'Model name'; nproc; free -m | head -2
+          lscpu | grep 'Model name'; nproc; free -m | head -2; df -h /tmp | tail -1; lsblk -d -o NAME,SIZE,ROTA,MODEL
+          case $SIDES in any\ *) SIDES=${SIDES#any } ;; *) lscpu | grep -q 'EPYC 9V74' || { echo "not the model asked for"; exit 0; } ;; esac
           export GOPROXY=https://proxy.golang.org GOFLAGS=-mod=mod SKEIN_TEST=all SKEIN_BENCH=1 SKEIN_ACCEPT_TIMEOUT=90m
           n=0
           for side in $SIDES; do
@@ -44,5 +45,7 @@ jobs:
               bash .github/probe/apply-started.sh "$dir" "$GITHUB_WORKSPACE" || { echo "not applied: $side"; continue; }
             fi
             echo "######## $n: $side $(git -C "$dir" rev-parse --short HEAD)"
-            ( cd "$dir"; SKEIN_BUDGET_SCALE=1 go test ./internal/tooling/acceptance -run '^TestTheStartedBudgetHoldsEveryProcess$' -count=1 -v -timeout 90m 2>&1 | cut -c1-900 )
+            python3 -I .github/probe/sample.py > /tmp/samples-$n & sampler=$!
+            ( cd "$dir"; SKEIN_BUDGET_SCALE=1 go test ./internal/tooling/acceptance -run '^TestTheStartedBudgetHoldsEveryProcess$' -count=1 -v -timeout 90m 2>&1 | cut -c1-900 ) | tee /tmp/log-$n
+            kill $sampler; python3 -I .github/probe/join.py /tmp/log-$n /tmp/samples-$n || true
           done

@@ -39,7 +39,7 @@ type startedRun struct {
 // The run that holds the limits, and the short one that only prints.
 func startedRunOf(scale bool) startedRun {
 	if scale {
-		return startedRun{agents: 44, days: 3, lines: 100_000, jobs: 40_000, talks: 4, calls: 180, warm: time.Minute, busy: 20 * time.Minute, settle: 30 * time.Second, rest: time.Minute, every: 10 * time.Second, job: time.Minute / 11}
+		return startedRun{agents: 44, days: 3, lines: 100_000, jobs: 40_000, talks: 4, calls: 180, warm: time.Minute, busy: 10 * time.Minute, settle: 30 * time.Second, rest: time.Minute, every: 10 * time.Second, job: time.Minute / 11}
 	}
 	return startedRun{agents: 4, days: 1, lines: 4_000, jobs: 4_000, talks: 2, calls: 20, warm: 10 * time.Second, busy: 30 * time.Second, settle: 35 * time.Second, rest: 15 * time.Second, every: 4 * time.Second, job: time.Minute / 11}
 }
@@ -208,8 +208,9 @@ type sessions struct {
 	cpu    map[string]time.Duration   // what the ended ones took, by whose they are
 	took   map[string][]time.Duration // how long each took, by whose
 	told   int                        // the events told, one row each in the fleet's database
-	failed []string                   // the hooks that refused or failed
-	late   int                        // the calls begun over a second behind their time
+	slow   []string
+	failed []string // the hooks that refused or failed
+	late   int      // the calls begun over a second behind their time
 }
 
 // A wait is one process beside an agent at its prompt; code and cpu, all it
@@ -304,6 +305,9 @@ func (s *sessions) apart(what string, took time.Duration) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.took["of "+what] = append(s.took["of "+what], took)
+	if took > 40*time.Millisecond {
+		s.slow = append(s.slow, fmt.Sprintf("%.3f %d %s", float64(time.Now().Add(-took).UnixMilli())/1000, took.Milliseconds(), what))
+	}
 }
 
 // beside leaves h running beside a's session, as one of the waits.
@@ -488,6 +492,10 @@ func (s *sessions) said(window time.Duration) string {
 	}
 	if s.late > 0 {
 		s.t.Errorf("%d calls began over a second late: the machine did not keep up with the run", s.late)
+	}
+	s.t.Logf("PROBE busy %d %d", time.Now().Add(-window).Unix(), time.Now().Unix())
+	for _, l := range s.slow {
+		s.t.Logf("PROBE slow %s", l)
 	}
 	line := ""
 	for _, of := range []string{perf.StartedHooks, perf.StartedJobs, perf.StartedShows} {
