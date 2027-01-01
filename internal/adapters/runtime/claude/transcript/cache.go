@@ -36,6 +36,8 @@ type Cache struct {
 	max   int
 	tick  uint64
 	store Store
+	// shed is that the cache feeds its store alone and is never asked for a File
+	shed bool
 	// parsed is how many transcript bytes this cache has fed its parsers.
 	parsed atomic.Int64
 }
@@ -65,6 +67,26 @@ func (c *Cache) WithStore(s Store) *Cache {
 	c.store = s
 	return c
 }
+
+// Feed is a cache that reads for its store s alone: of each transcript it keeps what it needs to read
+// on, and nothing that s was given.
+type Feed struct{ c *Cache }
+
+// NewFeed is an empty Feed into s of at most MaxFiles.
+func NewFeed(s Store) *Feed {
+	c := NewCache().WithStore(s)
+	c.shed = true
+	return &Feed{c: c}
+}
+
+// Feed gives the store what the transcript at path gained.
+func (f *Feed) Feed(path string) error {
+	_, err := f.c.Read(path)
+	return err
+}
+
+// Parsed is how many transcript bytes the feed has parsed.
+func (f *Feed) Parsed() int64 { return f.c.Parsed() }
 
 // Parsed is how many transcript bytes the cache has parsed.
 func (c *Cache) Parsed() int64 { return c.parsed.Load() }
@@ -102,7 +124,7 @@ func (c *Cache) Read(path string) (*File, error) {
 	if e.parser != nil && size < e.offset || e.parser != nil && c.refused(key, kerr, size) {
 		e.parser = nil
 	}
-	if e.file != nil && e.parser != nil && size == e.offset {
+	if e.parser != nil && size == e.offset && (c.shed || e.file != nil) {
 		return e.file, nil
 	}
 	if e.parser == nil {
@@ -123,6 +145,10 @@ func (c *Cache) Read(path string) (*File, error) {
 		if c.store != nil && time.Since(e.noted) >= NoteEvery {
 			c.note(e, path, f, key, kerr, size)
 		}
+	}
+	if c.shed {
+		e.parser.Shed()
+		return nil, nil //nolint:nilnil // a Feed's: it has no File to give
 	}
 	e.file = e.parser.File()
 	return e.file, nil

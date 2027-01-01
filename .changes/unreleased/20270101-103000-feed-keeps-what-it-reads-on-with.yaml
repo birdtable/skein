@@ -1,0 +1,4 @@
+kind: Changed
+body: |-
+  - Changed: Skein Engine keeps of each agent's transcript only what it needs to read on from where it stopped. The steps, messages and minutes it has put in the database are no longer held in memory too, nor the whole of a script whose first line names a step, so a fleet with many long sessions takes less memory.
+time: 2027-01-01T10:30:00Z
