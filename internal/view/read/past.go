@@ -11,6 +11,7 @@ import (
 
 	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // pastHooks are the hook events read for one past moment, read once for
@@ -52,5 +53,5 @@ func (p *project) pastState(ag *agent, at time.Time) contract.Derived {
 	if h != nil {
 		return contract.Derived{State: contract.Unknown, Why: fmt.Sprintf("its last hook event by then, %s at %s, says no state", h.Kind, h.At.UTC().Format(time.RFC3339))}
 	}
-	return contract.Derived{State: contract.Unknown, Why: "no hook event of it read from skein-engine, up to that moment"}
+	return contract.Derived{State: contract.Unknown, Why: "no hook event of it read from " + spec.EngineTitle + ", up to that moment"}
 }

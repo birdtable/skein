@@ -49,8 +49,8 @@ func TestDoctorSaysHowManyToolCallsTheEngineAnsweredLate(t *testing.T) { //nolin
 	if !strings.Contains(got, "1 tool call went ahead without its answer") || !strings.Contains(got, "(door_mismatch 1)") || !strings.Contains(got, "1 tool call was refused for want of it (engine_slow 1)") {
 		t.Errorf("doctor says %q", got)
 	}
-	rows = lateRows{unread: "skein-engine's event rows: no answer within 5s"}
-	if got := strings.Join(lateAnswers(paths.Dirs{State: "/state"}, "acme", time.Now()), "\n"); !strings.Contains(got, "is unread: skein-engine's event rows: no answer within 5s") {
+	rows = lateRows{unread: "Skein Engine's event rows: no answer within 5s"}
+	if got := strings.Join(lateAnswers(paths.Dirs{State: "/state"}, "acme", time.Now()), "\n"); !strings.Contains(got, "is unread: Skein Engine's event rows: no answer within 5s") {
 		t.Errorf("with the rows unread doctor says %q", got)
 	}
 }

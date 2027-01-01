@@ -21,13 +21,13 @@ func Contexts(ctx context.Context, reads func(state string) spec.EngineReads, st
 		return nil, nil
 	}
 	if reads == nil {
-		return nil, []string{"the agents' contexts: no read of skein-engine is wired"}
+		return nil, []string{"the agents' contexts: no read of " + spec.EngineTitle + " is wired"}
 	}
 	ctx, cancel := context.WithTimeout(ctx, EngineDeadline)
 	defer cancel()
 	got, err := reads(state).Contexts(ctx, q)
 	if err != nil {
-		return nil, []string{"the agents' contexts: skein-engine's read of their transcripts: " + err.Error()}
+		return nil, []string{"the agents' contexts: " + spec.EngineTitle + "'s read of their transcripts: " + err.Error()}
 	}
 	out := make(map[string]spec.ContextReading, len(got))
 	for _, g := range got {
@@ -40,7 +40,7 @@ func Contexts(ctx context.Context, reads func(state string) spec.EngineReads, st
 // Engine gave none of is unread, its mode and last text with it, saying why.
 func Readings(ctx context.Context, reads func(state string) spec.EngineReads, state string, q spec.ContextsAsk) map[string]spec.ContextReading {
 	got, unread := Contexts(ctx, reads, state, q)
-	why := cmp.Or(strings.Join(unread, "; "), "skein-engine gave no reading of it")
+	why := cmp.Or(strings.Join(unread, "; "), spec.EngineTitle+" gave no reading of it")
 	out := make(map[string]spec.ContextReading, len(q.Agents))
 	for _, a := range q.Agents {
 		g, ok := got[a.Agent]

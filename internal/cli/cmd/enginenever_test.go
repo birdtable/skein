@@ -35,7 +35,7 @@ func TestACommandThatNeedsNoEngineNeverStartsIt(t *testing.T) { // serial: it sw
 	}{
 		{"version", "skein", func() int { return Version("v0.0.0", "abc", false) }},
 		{"doctor", "the Engine is not running, so its records, the databases' sizes and the fleets it looks after are not read. Start it: skein engine start", func() int { return Doctor(DoctorOptions{File: p.file}) }},
-		{"engine", "The Engine isn't running", func() int { return EngineLookRun(t.Context(), d, false) }},
+		{"engine", "Skein Engine isn't running", func() int { return EngineLookRun(t.Context(), d, false) }},
 		{"engine stop", "the Engine is not running", func() int { return EngineStop(t.Context(), d, EngineStopOptions{}) }},
 		{"job", "", func() int { return Job(d, JobOptions{}) }},
 	} {

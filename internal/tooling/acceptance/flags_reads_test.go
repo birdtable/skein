@@ -74,7 +74,7 @@ var readsFlagRows = []flagRow{
 		code: ending.Code(ending.Usage), stderr: []string{`--since "bogus" is not a time like 18:00, 12h or 2026-10-20T18:00`}},
 
 	{name: "usage reads each agent's tokens, unread with no engine", alone: true, args: []string{"fleet", "usage", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
-		stdout: []string{"tokens over the last 24h and 7d", "ceiling", "unread"}, stderr: []string{"tokens unread: skein-engine's rows"}},
+		stdout: []string{"tokens over the last 24h and 7d", "ceiling", "unread"}, stderr: []string{"tokens unread: Skein Engine's rows"}},
 	{name: "usage --json is the report", engine: true, args: []string{"fleet", "usage", "--json", "--file", "skein.toml"}, flags: []string{"--json"}, files: roster(),
 		stdout: []string{`"day_window": "24h"`, `"week_window": "7d"`, `"day": {`, `"tokens": 0`}},
 

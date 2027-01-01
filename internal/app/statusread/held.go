@@ -32,7 +32,7 @@ func ReadHeld(ctx context.Context, ask bool, open func(state string) spec.Engine
 		return open(state).HeldStarts(ctx, project, agentrows.Machine())
 	})
 	if err != nil {
-		return HeldReading{Unread: "skein-engine did not answer its held starts: " + err.Error()}
+		return HeldReading{Unread: spec.EngineTitle + " did not answer its held starts: " + err.Error()}
 	}
 	out := HeldReading{Reasons: map[string]string{}}
 	for _, r := range rows {

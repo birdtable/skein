@@ -88,7 +88,7 @@ func TestStatusCarriesTheEnginesRowBesideTheState(t *testing.T) { //nolint:paral
 			t.Errorf("a fleet not on the list has %s's Engine row %+v", a.Name, a.Engine)
 		}
 	}
-	if u := strings.Join(r.Unread, "\n"); strings.Contains(u, "skein-engine") {
+	if u := strings.Join(r.Unread, "\n"); strings.Contains(u, spec.EngineTitle) {
 		t.Errorf("a fleet not on the list says the Engine is unread: %s", u)
 	}
 
@@ -115,7 +115,7 @@ func TestStatusCarriesTheEnginesRowBesideTheState(t *testing.T) { //nolint:paral
 	reads.err, reads.rows = spec.ErrEngineDown, nil
 	r = read("an Engine that does not answer")
 	u := strings.Join(r.Unread, "\n")
-	if !strings.Contains(u, "skein-engine did not answer: "+spec.ErrEngineDown.Error()) || !strings.Contains(u, "states are read from hooks, the list and the records as before") {
+	if !strings.Contains(u, "Skein Engine did not answer: "+spec.ErrEngineDown.Error()) || !strings.Contains(u, "states are read from hooks, the list and the records as before") {
 		t.Errorf("an Engine down is not said unread: %q", r.Unread)
 	}
 	for _, a := range r.Agents {
@@ -173,7 +173,7 @@ func TestStatusCountsARefusalOnlyTheEngineHolds(t *testing.T) { //nolint:paralle
 		t.Errorf("a fleet on the list counts %q, want builder's one refusal", got)
 	}
 	reads.err = spec.ErrEngineDown
-	if got := denied(); got != "" || !strings.Contains(unread, "today's refusals: skein-engine's event rows: "+spec.ErrEngineDown.Error()) {
+	if got := denied(); got != "" || !strings.Contains(unread, "today's refusals: Skein Engine's event rows: "+spec.ErrEngineDown.Error()) {
 		t.Errorf("with the Engine down, counted %q and unread %q", got, unread)
 	}
 }
@@ -192,7 +192,7 @@ func TestStatusAndThePlanSayOnceThatHookEventsAreUnread(t *testing.T) { //nolint
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	p.session(t, map[string]string{"builder": "idle"})
 	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{err: spec.ErrEngineDown} })
-	want := "skein-engine did not answer: " + spec.ErrEngineDown.Error() + "; the hook events are unread, so states are read from the runtime's session list and records"
+	want := "Skein Engine did not answer: " + spec.ErrEngineDown.Error() + "; the hook events are unread, so states are read from the runtime's session list and records"
 	check := func(what string) {
 		t.Helper()
 		r, code := ReadStatus(t.Context(), envDirs(t), p.file)
@@ -200,7 +200,7 @@ func TestStatusAndThePlanSayOnceThatHookEventsAreUnread(t *testing.T) { //nolint
 			t.Errorf("%s: status ended %d, unread %q", what, code, r.Unread)
 		}
 		out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
-		if flat := strings.Join(strings.Fields(out), " "); strings.Count(flat, "skein-engine did not answer") != 1 || !strings.Contains(flat, "the hook events are unread") {
+		if flat := strings.Join(strings.Fields(out), " "); strings.Count(flat, "Skein Engine did not answer") != 1 || !strings.Contains(flat, "the hook events are unread") {
 			t.Errorf("%s: the plan does not say it once:\n%s", what, out)
 		}
 	}

@@ -219,7 +219,7 @@ func TestAPastMomentIsUnknownWithItsTranscripts(t *testing.T) {
 		t.Fatal(err)
 	}
 	hub := agents(t, s)["hub"]
-	if s.Live || hub.State != "unknown" || !strings.Contains(hub.Why, "no hook event of it read from skein-engine") || hub.StateSource != nil || hub.Context == nil || *hub.Context.Used != 61105 ||
+	if s.Live || hub.State != "unknown" || !strings.Contains(hub.Why, "no hook event of it read from Skein Engine") || hub.StateSource != nil || hub.Context == nil || *hub.Context.Used != 61105 ||
 		hub.Doing != nil || hub.Usage != nil || hub.Account != nil || hub.Git != nil {
 		t.Errorf("%+v", hub)
 	}
@@ -347,7 +347,7 @@ func TestHookEventsNotReadAreSaidAndTheListSaysTheState(t *testing.T) {
 	cfg.Dirs.State = t.TempDir()
 	cfg.LastHooks = func(string) observed.HookRows {
 		return func(context.Context, []string, time.Time, time.Time) ([]spec.LastHook, error) {
-			return nil, errors.New("skein-engine did not answer: down")
+			return nil, errors.New("Skein Engine did not answer: down")
 		}
 	}
 	s, err := read.New(cfg).Snapshot(bg, "acme", time.Time{})
@@ -358,7 +358,7 @@ func TestHookEventsNotReadAreSaidAndTheListSaysTheState(t *testing.T) {
 	for _, u := range s.Unread {
 		if u.What == "the hook events" {
 			said++
-			if !strings.Contains(u.Why, "skein-engine did not answer") || u.Source != api.FromHook {
+			if !strings.Contains(u.Why, "Skein Engine did not answer") || u.Source != api.FromHook {
 				t.Errorf("unread: %+v", u)
 			}
 		}

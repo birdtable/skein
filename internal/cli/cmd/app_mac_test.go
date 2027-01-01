@@ -279,7 +279,7 @@ func TestDataIsStartedForOnlyWhereTheEngineIsDown(t *testing.T) { //nolint:paral
 		says   string
 	}{
 		{fmt.Errorf("sizes: %w", spec.ErrEngineDown), true, "the Engine isn't running"},
-		{fmt.Errorf("sizes: %w", spec.ErrDatabaseDown), true, "skein-database isn't running"},
+		{fmt.Errorf("sizes: %w", spec.ErrDatabaseDown), true, "Skein Database isn't running"},
 		{errors.New("its database is locked"), false, "its database is locked"},
 	} {
 		EngineSizes = func(string) func(context.Context, time.Time) ([]spec.DatabaseSize, error) {

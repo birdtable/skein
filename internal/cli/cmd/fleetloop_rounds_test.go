@@ -254,5 +254,5 @@ func TestAFleetsLoopSendsItsAgentsState(t *testing.T) { //nolint:paralleltest //
 		orch[0].Since.IsZero() || orch[0].Since.After(hub.Since) || orch[0].Protocol != spec.ContractVersion {
 		t.Errorf("the Engine holds the Orchestrator rows %+v, want one: acme on this machine, since the loop's first round", orch)
 	}
-	says(t, "the fleet's log", log.String(), "the Engine was not sent the round's rows", "skein-engine does not answer", "the Engine is sent the round's rows again")
+	says(t, "the fleet's log", log.String(), "the Engine was not sent the round's rows", "Skein Engine does not answer", "the Engine is sent the round's rows again")
 }

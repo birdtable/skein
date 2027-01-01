@@ -120,7 +120,7 @@ func TestAnEngineThatCantBeBroughtUpRefuses(t *testing.T) { //nolint:paralleltes
 				return spec.EngineStarted{PID: 42}, nil
 			})
 			return ran
-		}, "skein-engine does not answer on its socket", 1},
+		}, "Skein Engine does not answer on its socket", 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			door := &fakeDoor{}

@@ -178,7 +178,7 @@ func TestDoctorNamesADatabaseOfAnotherBuild(t *testing.T) { //nolint:paralleltes
 	if len(got) != 1 {
 		t.Fatalf("one of another build: %q", got)
 	}
-	says(t, "doctor", got[0], old, thisBuild.String(), "skein engine stop")
+	says(t, "doctor", got[0], "Skein Database v0.8.0 (def5678) runs", thisBuild.String(), "skein engine stop")
 
 	Database.Health = func(context.Context, string) (spec.DatabaseHealth, error) {
 		return spec.DatabaseHealth{}, errors.New("no answer")

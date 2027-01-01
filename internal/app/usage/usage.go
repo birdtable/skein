@@ -135,12 +135,12 @@ func Usage(ctx context.Context, a Ask) Report {
 	var got spec.FleetUsage
 	var err error
 	if a.Engine == nil {
-		err = errors.New("no skein-engine is wired")
+		err = errors.New("no " + spec.EngineTitle + " is wired")
 	} else {
 		got, err = a.Engine.Usage(ctx, spec.UsageAsk{Project: r.Project, Day: a.Now.Add(-day), Week: a.Now.Add(-week), To: a.Now})
 	}
 	if err != nil {
-		r.Unread = "skein-engine's rows: " + err.Error()
+		r.Unread = spec.EngineTitle + "'s rows: " + err.Error()
 	} else {
 		r.Kinds, r.Cache = got.Kinds, got.Cache
 		for _, t := range got.Agents {
@@ -158,7 +158,7 @@ func Usage(ctx context.Context, a Ask) Report {
 		spend := contract.Spend{}
 		switch {
 		case r.Unread != "":
-			spend.Unread = "skein-engine's rows were not read"
+			spend.Unread = spec.EngineTitle + "'s rows were not read"
 		case row.Day == nil:
 			row.Day, row.Week = &Tokens{}, &Tokens{} // read, and no call in the week
 		case row.Day.UnreadCalls > 0:

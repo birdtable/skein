@@ -64,11 +64,11 @@ func ReadEngine(ctx context.Context, handed bool, read func(context.Context) ([]
 	case !handed:
 		return EngineReading{}
 	case read == nil:
-		return EngineReading{Unread: "skein-engine did not answer: this skein has no reader of its socket"}
+		return EngineReading{Unread: spec.EngineTitle + " did not answer: this skein has no reader of its socket"}
 	}
 	rows, err := inTime(ctx, read)
 	if err != nil {
-		return EngineReading{Unread: "skein-engine did not answer: " + err.Error()}
+		return EngineReading{Unread: spec.EngineTitle + " did not answer: " + err.Error()}
 	}
 	out := EngineReading{Rows: map[string]EngineRow{}}
 	for _, r := range rows {

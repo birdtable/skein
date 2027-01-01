@@ -19,6 +19,7 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/redact"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 const (
@@ -101,6 +102,6 @@ func Said(state string, now time.Time, databases ...string) (string, error) {
 		n = fmt.Sprintf("%d writes were", len(all))
 	}
 	last := all[len(all)-1]
-	return fmt.Sprintf("%s refused by skein-database and will not be sent again; the newest at %s: %s to the %s database: %s",
-		n, last.At.UTC().Format("15:04Z"), last.Name, last.Database, last.Why), nil
+	return fmt.Sprintf("%s refused by %s and will not be sent again; the newest at %s: %s to the %s database: %s",
+		n, spec.DatabaseTitle, last.At.UTC().Format("15:04Z"), last.Name, last.Database, last.Why), nil
 }

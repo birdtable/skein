@@ -8,3 +8,10 @@ const (
 	EngineProgram     = "skein-engine"
 	EngineLaunchAgent = "dev.skein.engine"
 )
+
+// What a person is told the two are called: prose says these, and a command,
+// a file or a path to type says the program's name.
+const (
+	EngineTitle   = "Skein Engine"
+	DatabaseTitle = "Skein Database"
+)
