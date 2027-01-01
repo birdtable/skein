@@ -71,6 +71,8 @@ type Fleets struct {
 	say    func(format string, a ...any) // Config's Say, set as decide is
 	// takeFleet is Config's TakeInFleet, set as decide is.
 	takeFleet func(fleet string, put func(spec.SpoolEvent, []byte) error) error
+	// keepUnsent is Config's KeepUnsent, set as decide is.
+	keepUnsent func(spec.EventPut) error
 	// soon is each fleet with a background take-in running (takeSoon), true
 	// where one more pass is wanted.
 	soonMu sync.Mutex

@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: a shell command an agent runs waits for one write to skein's database before it starts, not two in a row. The call and the answer skein gave it are stored together. Nothing about the answer changes: it still waits until it is stored, and a call whose answer can't be stored is still refused.
+time: 2027-01-01T13:30:00Z

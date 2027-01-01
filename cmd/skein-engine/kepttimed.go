@@ -125,7 +125,7 @@ func (f *fleetDatabase) EventsHeld(ctx context.Context, project, kind string, fr
 		return f.Client.EventsHeld(ctx, project, kind, from, to, after)
 	}
 	key := fmt.Sprintf("%q %d %d %q", []string{project, kind}, from.UnixMicro(), after.At.UnixMicro(), after.ID)
-	n, err := f.kept.counts.read(key, func() ([]int, error) {
+	n, err := f.kept.counts.read(ctx, key, func() ([]int, error) {
 		n, err := f.Client.EventsHeld(ctx, project, kind, from, to, after)
 		return []int{n}, err
 	})

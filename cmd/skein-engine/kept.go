@@ -86,7 +86,7 @@ var movedBy = map[string][]string{
 	"DropShown": {spec.MovedAgentShown}, "ShowAgents": {spec.MovedAgentShown},
 	"DropNotes": {spec.MovedInbox}, "HandNotes": {spec.MovedInbox}, "HoldNote": {spec.MovedInbox, spec.MovedLedger}, // one that answers an ask is a line too
 	"PutLaunch":   {spec.MovedLaunches},
-	"PutDecision": {spec.MovedLedger}, "DenyDecision": {spec.MovedLedger},
+	"PutDecision": {spec.MovedLedger, spec.MovedEvents}, "DenyDecision": {spec.MovedLedger}, // a decision comes with its call's events
 	"MoveConfigs": {spec.MovedConfigs}, "PutConfig": {spec.MovedConfigs},
 	"PutHolds": {spec.MovedHolds}, "ReleaseHolds": {spec.MovedHolds},
 	"AddNotice": {noticesHeld}, "PutNotice": {noticesHeld},
@@ -146,7 +146,7 @@ func (f *fleetDatabase) Bindings(ctx context.Context, project string) ([]spec.Bi
 }
 
 func (f *fleetDatabase) bindings(ctx context.Context, project string) ([]spec.Binding, error) {
-	return f.kept.bindings.read(project, func() ([]spec.Binding, error) { return f.Client.Bindings(ctx, project) })
+	return f.kept.bindings.read(ctx, project, func() ([]spec.Binding, error) { return f.Client.Bindings(ctx, project) })
 }
 
 // Binding is the client's, from the fleet's bindings. Where they can't be
@@ -168,13 +168,13 @@ func (f *fleetDatabase) Binding(ctx context.Context, project, agent string) (spe
 
 // AgentStates is the client's, as held.
 func (f *fleetDatabase) AgentStates(ctx context.Context, project string) ([]spec.AgentState, error) {
-	return cloned(f.kept.agents.read(project, func() ([]spec.AgentState, error) { return f.Client.AgentStates(ctx, project) }))
+	return listOf(ctx, &f.kept.agents, project, f.Client.AgentStates)
 }
 
 // AgentsShown is the client's, as held. What its values point to is held too,
 // so it is read and never changed.
 func (f *fleetDatabase) AgentsShown(ctx context.Context, project string) ([]spec.AgentShown, error) {
-	return cloned(f.kept.shown.read(project, func() ([]spec.AgentShown, error) { return f.Client.AgentsShown(ctx, project) }))
+	return listOf(ctx, &f.kept.shown, project, f.Client.AgentsShown)
 }
 
 // FleetHeldNotes is the client's, as held.
@@ -183,7 +183,7 @@ func (f *fleetDatabase) FleetHeldNotes(ctx context.Context, project, machine str
 }
 
 func (f *fleetDatabase) notes(ctx context.Context, project, machine string) ([]spec.HeldNote, error) {
-	return f.kept.notes.read(project+"\x00"+machine, func() ([]spec.HeldNote, error) { return f.Client.FleetHeldNotes(ctx, project, machine) })
+	return f.kept.notes.read(ctx, project+"\x00"+machine, func() ([]spec.HeldNote, error) { return f.Client.FleetHeldNotes(ctx, project, machine) })
 }
 
 // HeldNotes is the client's, from the fleet's held notes, which are in the
@@ -204,7 +204,7 @@ func (f *fleetDatabase) HeldNotes(ctx context.Context, project, machine, agent s
 
 // Launch is the client's, from every agent's last launch.
 func (f *fleetDatabase) Launch(ctx context.Context, project, agent string) (spec.Launch, bool, error) {
-	all, err := f.kept.launches.read(project, func() ([]spec.Launch, error) { return f.Launches(ctx, project) })
+	all, err := f.kept.launches.read(ctx, project, func() ([]spec.Launch, error) { return f.Launches(ctx, project) })
 	if err != nil {
 		return spec.Launch{}, false, err
 	}
@@ -215,7 +215,7 @@ func (f *fleetDatabase) Launch(ctx context.Context, project, agent string) (spec
 // StartedConfig is the client's, from the config every agent was last started
 // with. One that is not kept is asked for alone, which says what is missing.
 func (f *fleetDatabase) StartedConfig(ctx context.Context, project, agent string) (spec.ConfigRow, error) {
-	all, err := f.kept.configs.read(project, func() ([]spec.ConfigRow, error) { return f.StartedConfigs(ctx, project) })
+	all, err := f.kept.configs.read(ctx, project, func() ([]spec.ConfigRow, error) { return f.StartedConfigs(ctx, project) })
 	if err != nil {
 		return spec.ConfigRow{}, err
 	}
@@ -231,22 +231,28 @@ func (f *fleetDatabase) StartedConfig(ctx context.Context, project, agent string
 
 // Holds is the client's, as held.
 func (f *fleetDatabase) Holds(ctx context.Context, project string) ([]spec.StopHold, error) {
-	return cloned(f.kept.holds.read(project, func() ([]spec.StopHold, error) { return f.Client.Holds(ctx, project) }))
+	return listOf(ctx, &f.kept.holds, project, f.Client.Holds)
 }
 
 // OpenNotices is the client's, as held.
 func (f *fleetDatabase) OpenNotices(ctx context.Context, project string) ([]spec.Notice, error) {
-	return cloned(f.kept.notices.read(project, func() ([]spec.Notice, error) { return f.Client.OpenNotices(ctx, project) }))
+	return listOf(ctx, &f.kept.notices, project, f.Client.OpenNotices)
 }
 
 // Queued is the client's, as held.
 func (f *fleetDatabase) Queued(ctx context.Context, project string) ([]spec.Queued, error) {
-	return cloned(f.kept.queue.read(project, func() ([]spec.Queued, error) { return f.Client.Queued(ctx, project) }))
+	return listOf(ctx, &f.kept.queue, project, f.Client.Queued)
 }
 
 // HeldStarts is the client's, as held.
 func (f *fleetDatabase) HeldStarts(ctx context.Context, project, machine string) ([]spec.HostQueued, error) {
-	return cloned(f.kept.starts.read(project+"\x00"+machine, func() ([]spec.HostQueued, error) { return f.Client.HeldStarts(ctx, project, machine) }))
+	return cloned(f.kept.starts.read(ctx, project+"\x00"+machine, func() ([]spec.HostQueued, error) { return f.Client.HeldStarts(ctx, project, machine) }))
+}
+
+// listOf is project's rows as h holds them, else as ask reads them, for a
+// caller to change.
+func listOf[T any](ctx context.Context, h *heldRows[T], project string, ask func(context.Context, string) ([]T, error)) ([]T, error) {
+	return cloned(h.read(ctx, project, func() ([]T, error) { return ask(ctx, project) }))
 }
 
 // cloned is rows for a caller to change.
@@ -266,25 +272,81 @@ const heldKeys = 64
 
 // heldRows is one table's rows, by what was asked for them.
 type heldRows[T any] struct {
-	mu    sync.Mutex
-	drops uint64 // how often a commit moved the table
-	rows  map[string][]T
+	mu      sync.Mutex
+	drops   uint64 // how often a commit moved the table
+	rows    map[string][]T
+	reading map[string]*reading[T] // the last read under way of each key
+}
+
+// A reading is one read under way, begun when drops was the count. ok and
+// rows are there once done is closed: ok is whether it was answered.
+type reading[T any] struct {
+	done  chan struct{}
+	drops uint64
+	ok    bool
+	rows  []T
 }
 
 // read is key's rows as held, else what load reads, held from then on unless a
-// commit moved the table while it read. They are every reader's, never
-// changed.
-func (h *heldRows[T]) read(key string, load func() ([]T, error)) ([]T, error) {
-	rows, ok, drops := h.held(key)
-	if ok {
+// commit moved the table while it read. Who asks while a read is under way
+// waits for that one, for as long as ctx lets it, unless a commit moved the
+// table since it began: it may not have what that one wrote. One that failed
+// answers only who began it. The rows are every reader's, never changed.
+func (h *heldRows[T]) read(ctx context.Context, key string, load func() ([]T, error)) ([]T, error) {
+	rows, ok, r, mine := h.heldOrReading(key)
+	switch {
+	case ok:
 		return rows, nil
+	case mine:
+		defer h.ended(key, r) // also where load panics: who waits is let go
+	default:
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-r.done:
+		}
+		if r.ok {
+			return r.rows, nil
+		}
 	}
 	rows, err := load()
 	if err != nil {
 		return nil, err
 	}
-	h.hold(key, rows, drops)
+	if mine {
+		r.ok, r.rows = true, rows
+	}
+	h.hold(key, rows, r.drops)
 	return rows, nil
+}
+
+// heldOrReading is key's rows where they are held, else the read of them to
+// wait for, or, mine, the one the caller is to make and end.
+func (h *heldRows[T]) heldOrReading(key string) (rows []T, ok bool, r *reading[T], mine bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if rows, ok = h.rows[key]; ok {
+		return rows, true, nil, false
+	}
+	if r = h.reading[key]; r != nil && r.drops == h.drops {
+		return nil, false, r, false
+	}
+	r = &reading[T]{done: make(chan struct{}), drops: h.drops}
+	if h.reading == nil {
+		h.reading = map[string]*reading[T]{}
+	}
+	h.reading[key] = r
+	return nil, false, r, true
+}
+
+// ended ends r, key's read, and lets go who waits for it.
+func (h *heldRows[T]) ended(key string, r *reading[T]) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.reading[key] == r { // and not one begun since
+		delete(h.reading, key)
+	}
+	close(r.done)
 }
 
 // held is key's rows, whether any are held, and the drops so far, which hold

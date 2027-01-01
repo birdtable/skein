@@ -64,7 +64,7 @@ func TestAnUnsentEventTriedAgainFillsNoQueue(t *testing.T) {
 
 				left, cancel := context.WithCancel(t.Context())
 				cancel()
-				if err := db.PutDecision(left, spec.Decision{ID: "d1"}); !errors.Is(err, context.Canceled) {
+				if err := db.PutDecision(left, spec.Decision{ID: "d1"}, nil); !errors.Is(err, context.Canceled) {
 					t.Fatalf("a write whose caller left: %v", err)
 				}
 				// as the take-in does with the event's file, which goes once it is answered

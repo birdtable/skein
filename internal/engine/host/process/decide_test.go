@@ -23,10 +23,12 @@ import (
 // refuses them with err.
 type decided struct {
 	fleetDB
-	rows   []spec.Decision
-	events []string
-	err    error
-	slow   func() // runs as a row is written
+	rows    []spec.Decision
+	events  []string // put on their own
+	with    []string // put with a decision
+	err     error
+	refuses bool   // a decision that brings events
+	slow    func() // runs as a row is written
 }
 
 func (d *decided) PutEvent(_ context.Context, e spec.SpoolEvent, _ []byte) error {
@@ -34,12 +36,18 @@ func (d *decided) PutEvent(_ context.Context, e spec.SpoolEvent, _ []byte) error
 	return nil
 }
 
-func (d *decided) PutDecision(_ context.Context, row spec.Decision) error {
+func (d *decided) PutDecision(_ context.Context, row spec.Decision, events []spec.EventPut) error {
 	if d.slow != nil {
 		d.slow()
 	}
 	if d.err != nil {
 		return d.err
+	}
+	if d.refuses && len(events) > 0 {
+		return spec.ErrRefusedRow
+	}
+	for _, p := range events {
+		d.with = append(d.with, p.Event.ID)
 	}
 	d.rows = append(d.rows, row)
 	return nil
