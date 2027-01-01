@@ -875,6 +875,18 @@ func (p *Parser) Shed() {
 	}
 }
 
+// weight is about how many bytes p holds once it shed: its fixed parts, and the strings and lists
+// that grow with what its session does.
+func (p *Parser) weight() int64 {
+	const fixed, kept = 4 << 10, 200 // a parser with its digest; an entry of a list or a map, with its short strings
+	f := &p.f
+	n := fixed + cap(p.carry) + len(f.LastText) + kept*(len(p.pending)+len(p.msgRing)+2*len(f.Background))
+	if p.e != nil {
+		n += len(p.e.head) + kept*(cap(p.e.s.Calls)+2*len(p.e.s.Open)+len(p.e.s.Sessions))
+	}
+	return int64(n)
+}
+
 // File is what the parser has read so far, as a copy that later Feeds
 // leave alone.
 func (p *Parser) File() *File {

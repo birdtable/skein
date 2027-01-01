@@ -100,7 +100,7 @@ func (f *Feed) stamps(folders []string) (map[string]time.Time, error) {
 func (f *Feed) quick(agents []Agent, now time.Time) ([]entry, []string) {
 	var files []entry
 	var out []string
-	hot := now.Add(-cmp.Or(f.o.HotFor, HotFor))
+	hot := f.hotSince(now)
 	for _, a := range agents {
 		f.mu.Lock()
 		l := f.kept[a.Name]
@@ -118,6 +118,9 @@ func (f *Feed) quick(agents []Agent, now time.Time) ([]entry, []string) {
 	f.mark(files, f.refusing())
 	return files, out
 }
+
+// hotSince is when a transcript was last written at the earliest for a round at now to look at it.
+func (f *Feed) hotSince(now time.Time) time.Time { return now.Add(-cmp.Or(f.o.HotFor, HotFor)) }
 
 // refusing is the path of each file a note of which the record refused, by
 // the keys the last full pass read: the cache, given it again, reads it
