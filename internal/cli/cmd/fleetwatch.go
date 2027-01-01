@@ -275,7 +275,7 @@ func reread(ctx context.Context, fl *crew) *crew {
 		return fl
 	}
 	nfl.Watching, nfl.Taken, nfl.PastLimit, nfl.Account, nfl.Rows, nfl.DiskWaits, nfl.By, nfl.Mark = fl.Watching, fl.Taken, fl.PastLimit, fl.Account, fl.Rows, fl.DiskWaits, fl.By, fl.Mark
-	nfl.turns = fl.turns
+	nfl.turns, nfl.budgets = fl.turns, fl.budgets
 	nfl.roundLines()
 	return nfl
 }

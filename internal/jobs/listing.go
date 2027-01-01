@@ -4,6 +4,7 @@ package jobs
 // reads, and every command masked before it is held or listed.
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"strings"
 
@@ -61,6 +62,50 @@ func MaskQueues(qs []Queue) int {
 		}
 	}
 	return n
+}
+
+// Masks masks the commands of one look at the queues after another, and
+// masks no command again that the look before held: a queue's commands stand
+// from look to look, and a mask runs every secret rule over one. It keeps
+// each masked text by a digest of the raw one, never the raw one, and for the
+// last look's commands alone, so it holds no more than the queues do. The
+// zero value is ready; one goroutine uses it.
+type Masks struct {
+	// Mask is how a command is masked, nil for redact's rules: a test's count.
+	Mask   func(string) string
+	kept   map[[sha256.Size]byte]string
+	looked map[[sha256.Size]byte]string
+}
+
+// Look masks each holder's and waiter's command in qs, as MaskedCommand
+// does, and forgets every command qs does not hold.
+func (m *Masks) Look(qs []Queue) {
+	m.looked = map[[sha256.Size]byte]string{}
+	for _, q := range qs {
+		for _, hs := range [][]Holder{q.Status.Holders, q.Status.Waiting} {
+			for i := range hs {
+				hs[i].Command = m.masked(hs[i].Command)
+			}
+		}
+	}
+	m.kept, m.looked = m.looked, nil
+}
+
+func (m *Masks) masked(raw string) string {
+	key := sha256.Sum256([]byte(raw))
+	text, ok := m.looked[key]
+	if !ok {
+		text, ok = m.kept[key]
+	}
+	if !ok {
+		mask := m.Mask
+		if mask == nil {
+			mask = redact.Shapes().String
+		}
+		text = mask(raw)
+	}
+	m.looked[key] = text
+	return text
 }
 
 // MaskedNote says how many secrets a job's command, or a listing, had masked.

@@ -16,21 +16,23 @@ import (
 // jobSlots is process.Config's Slots: the queues of the machine file under d
 // and who holds and waits in each, their folders and that file watched by n.
 func jobSlots(d paths.Dirs, n notices) process.JobSlots {
+	masks := &jobs.Masks{} // Read is the slot keeper's alone
 	return process.JobSlots{
-		Read:  func() ([]spec.SlotQueue, error) { return slotQueues(d) },
+		Read:  func() ([]spec.SlotQueue, error) { return slotQueues(d, masks) },
 		Moved: func() <-chan struct{} { return slotsMoved(d, n) },
 	}
 }
 
 // slotQueues is each queue once, a pool's for all its jobs, commands masked;
-// one that can't be read says why, and the others are read. No machine file
-// is no queue.
-func slotQueues(d paths.Dirs) ([]spec.SlotQueue, error) {
+// by masks; one that can't be read says why, and the others are read. No
+// machine file is no queue.
+func slotQueues(d paths.Dirs, masks *jobs.Masks) ([]spec.SlotQueue, error) {
 	slots, err := queueSlots(d)
 	if err != nil {
 		return nil, err
 	}
 	var out []spec.SlotQueue
+	var read []jobs.Queue // out's holders and waiters, masked in place
 	for _, name := range slices.Sorted(maps.Keys(slots)) {
 		q := spec.SlotQueue{Name: name, Slots: slots[name]}
 		dir, err := jobs.Dir(d, name)
@@ -40,9 +42,10 @@ func slotQueues(d paths.Dirs) ([]spec.SlotQueue, error) {
 		if err != nil {
 			q.Status, q.Unread = spec.SlotStatus{}, err.Error()
 		}
-		jobs.MaskQueues([]jobs.Queue{{Status: q.Status}})
+		read = append(read, jobs.Queue{Status: q.Status})
 		out = append(out, q)
 	}
+	masks.Look(read)
 	return out, nil
 }
 
