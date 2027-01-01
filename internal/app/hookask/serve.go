@@ -16,7 +16,9 @@ import (
 // main: the environment, the streams, whether it runs elevated, skein's
 // state folder, the Engine of a state folder, and HandOff, skein's own hook
 // run on the same hook line with in as its stdin and h, where set, the ask
-// it is handed.
+// it is handed; Look, that same line run with EnvLook set, which looks once
+// and waits for nothing; and Wait, the wait at a stop of a session under a
+// state folder, its Look left out.
 type Ports struct {
 	Getenv   func(string) string
 	In       io.Reader
@@ -25,6 +27,8 @@ type Ports struct {
 	State    func() (string, error)
 	Engine   func(state string) spec.EngineHook
 	HandOff  func(in io.Reader, h *Handed) int
+	Look     func(in io.Reader) int
+	Wait     func(state string, env Env) Waiting
 	Now      func() time.Time
 }
 
@@ -44,8 +48,9 @@ func Alone(event, guardWord string) bool {
 // answer without deciding anything itself: a runtime other than its own and
 // a session skein did not start on a plain entry are 0, as skein's hook has
 // them; an entry put to the Engine is asked, and its answer written out as
-// it is. Everything else, and an ask the Engine gave no answer, is handed to
-// skein's own hook (HandOff), which decides it as it decides its own (R9).
+// it is. The wait at a stop it runs itself (serveWait). Everything else, and
+// an ask the Engine gave no answer, is handed to skein's own hook (HandOff),
+// which decides it as it decides its own (R9).
 func Serve(ctx context.Context, args []string, p Ports) int {
 	if len(args) < 3 || len(args) > 4 || args[0] != "hook" {
 		return p.HandOff(p.In, nil)
@@ -59,6 +64,9 @@ func Serve(ctx context.Context, args []string, p Ports) int {
 		return 0
 	}
 	env := EnvFrom(p.Getenv)
+	if event == EvStop && guardWord == WaitAtStop && !p.Elevated {
+		return serveWait(ctx, env, p)
+	}
 	if !env.Skein() && guardWord == "" && !Own(event, guardWord) {
 		drain(p.In)
 		return 0 // skein's hook records nothing for a session it did not start

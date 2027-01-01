@@ -41,10 +41,10 @@ lists who runs, those that wait for you first.
 
 Download the archive for your system from the
 [releases page](https://github.com/birdtable/skein/releases): `darwin_arm64`, `darwin_amd64`,
-`linux_amd64` or `linux_arm64`. It holds `skein`, `skein-engine` and, in a release
-after v0.7.0, `skein-database`, which must sit in the same folder on your `PATH`. On a Mac, from
-v0.8.1 on, the three are links into `skein-app/Skein.app`, whose programs are named Skein,
-Skein Engine and Skein Database: keep `skein-app` beside the links, and don't rename the app.
+`linux_amd64` or `linux_arm64`. It holds `skein`, `skein-engine`, in a release
+after v0.7.0 `skein-database`, and after v0.8.1 `skein-hook`, which must all sit in the same folder on
+your `PATH`. On a Mac, from v0.8.1 on, they are links into `skein-app/Skein.app`, whose programs are named
+Skein, Skein Engine, Skein Database and Skein Hook: keep `skein-app` beside the links, and don't rename the app.
 
 ```bash
 curl -fLO https://github.com/birdtable/skein/releases/download/v0.6.6/skein_0.6.6_darwin_arm64.tar.gz
@@ -59,9 +59,9 @@ The same `tar` line updates skein in place; then run `skein engine restart`.
 
 Upgrading from 0.5 or older? Read "Before you update" in [v0.6.0's notes](CHANGELOG.md#v060-23-december-2026) before the first start.
 
-On Linux the same page has a `.deb` and an `.rpm`, which put the same programs and
-`skein-hook`, skein under its hook command's name, in `/usr/bin`. On
-a Mac, `skein-database` needs macOS 15 or later. The programs carry no developer's certificate: macOS
+On Linux the same page has a `.deb` and an `.rpm`, which put the same programs in `/usr/bin`, the `.rpm` without
+`skein-hook`: its agents' hooks run `skein`, which does the same and costs more CPU. To go back with the `.deb` to
+v0.8.1 or older, stop the agents first: their hooks run a program the older package doesn't have. On a Mac, `skein-database` needs macOS 15 or later. The programs carry no developer's certificate: macOS
 doesn't open a copy a browser downloaded, so fetch it with `curl` as above. Windows may
 refuse the unsigned programs you build there (Smart App Control).
 
@@ -71,6 +71,7 @@ From source, with Go 1.27 or later:
 git clone https://github.com/birdtable/skein && cd skein
 go tool -modfile=tools/task.mod task build   # ./skein
 go build -o skein-engine ./cmd/skein-engine
+go build -o skein-hook ./cmd/skein-hook
 go build -o skein-database ./cmd/skein-database  # with cgo, for DuckDB
 ```
 

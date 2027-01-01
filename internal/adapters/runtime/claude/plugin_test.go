@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/go-files/trust/trusttest"
 
+	"github.com/birdtable/skein/internal/app/hookask"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -128,6 +129,57 @@ func TestThePluginsHooksFile(t *testing.T) {
 	}
 }
 
+// Where a release has the small hook program, every entry the Engine is asked
+// for runs it, and so does the wait at a stop, and the entries only skein
+// answers (a session's start, a watched file) run skein, which is the program
+// BinaryIn reads back.
+//
+// What it costs when this fails: each tool call starts the whole of skein, an
+// idle agent waits in the whole of skein, or skein takes the small program for the
+// installed skein and writes the machine's plugin again at every start.
+func TestTheSmallProgramRunsWhatTheEngineIsAskedFor(t *testing.T) {
+	t.Parallel()
+	s := hook.Plugin(abs("/box/skein"))
+	s.Small = abs("/box/skein-hook")
+	b, err := HooksJSON(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var h hooksFile
+	if err := json.Unmarshal(b, &h); err != nil {
+		t.Fatal(err)
+	}
+	ran := map[string]int{}
+	for ev, groups := range h.Hooks {
+		for _, g := range groups {
+			for _, c := range g.Hooks {
+				word := strings.Join(c.Args[3:], " ")
+				want := s.Small
+				if s.Own(ev, word) {
+					want = s.Program
+				}
+				if c.Command != want {
+					t.Errorf("%s %s runs %s, want %s", ev, word, c.Command, want)
+				}
+				ran[c.Command]++
+			}
+		}
+	}
+	if w := h.Hooks[hook.EvStop][0].Hooks; len(w) != 2 || w[1].Command != s.Small || !w[1].AsyncRewake {
+		t.Errorf("the wait at a stop is %+v, want the small program's, run in the background", w)
+	}
+	if ran[s.Small] == 0 || ran[s.Program] == 0 {
+		t.Errorf("entries by program: %v", ran)
+	}
+	if got, err := (Plugin{}).BinaryIn(b); got != s.Program || err != nil {
+		t.Errorf("BinaryIn: %q, %v, want skein", got, err)
+	}
+	s.Small = "skein-hook"
+	if _, err := HooksJSON(s); err == nil {
+		t.Error("a relative hook program was written into the plugin")
+	}
+}
+
 // A relative program is refused, by the hooks and the write alike; the
 // files are written 0600, with each skill as its SKILL.md and the manifest
 // naming the contract.
@@ -158,5 +210,24 @@ func TestWritePlugin(t *testing.T) {
 	m, _ := os.ReadFile(filepath.Join(dir, ".claude-plugin", "plugin.json"))
 	if !strings.Contains(string(m), `"hookContract": 7`) || !strings.Contains(string(m), `"name": "skein"`) {
 		t.Errorf("the manifest:\n%s", m)
+	}
+}
+
+// The small hook program tells a session that answers one prompt and ends
+// as the event's reader does.
+//
+// What it costs when this fails: a claude -p run never ends while the small
+// program waits at its stop, or an agent's session has no wait at all.
+func TestTheSmallProgramKnowsAPrintSessionAsTheReaderDoes(t *testing.T) {
+	t.Setenv("CLAUDE_CODE_ENTRYPOINT", "")
+	for _, entry := range []string{"", "cli", "sdk-cli", "sdk-ts"} {
+		t.Setenv("CLAUDE_CODE_ENTRYPOINT", entry)
+		e, err := ReadEvent(strings.NewReader(`{"hook_event_name":"Stop"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := hookask.PrintSession(os.Getenv); got != e.PrintMode {
+			t.Errorf("CLAUDE_CODE_ENTRYPOINT=%q: the small program says %v, the reader %v", entry, got, e.PrintMode)
+		}
 	}
 }

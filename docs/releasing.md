@@ -159,17 +159,17 @@ publishes nothing.
 
 ## A candidate build, by hand
 
-To try a build before it is a release, build the three programs from a clone, stamped with the
+To try a build before it is a release, build the four programs from a clone, stamped with the
 version you give them:
 
     task candidate VERSION=v0.4.1-rc.1
 
-It builds `skein` and `skein-engine`, and `skein-database` with cgo, into `.tools/candidate`, and
-runs each to say its version: `skein version`, `skein-engine --version` and `skein-database --version` all name
+It builds `skein`, `skein-engine` and `skein-hook`, and `skein-database` with cgo, into `.tools/candidate`, and
+runs each to say its version: `skein version`, and `--version` of the other three, all name
 `v0.4.1-rc.1` and the commit. Without `VERSION` the stamp is what git describes, as a plain
 `task build` gives. `INTO=<folder>` builds into another folder. It runs on any branch of a
 fresh clone, with no tier and no slot but `skein job build` where the machine declares one,
-and it installs nothing: copying the three programs where your shell finds them is your own
+and it installs nothing: copying the four programs where your shell finds them is your own
 step.
 
 ## Long-run checks, by hand
@@ -229,25 +229,28 @@ is not a task of the Taskfile (`TestTheLongRunsAreTargets`).
 - An archive for each system: `skein_<version>_darwin_amd64.tar.gz`,
   `skein_<version>_darwin_arm64.tar.gz`, `skein_<version>_linux_amd64.tar.gz` and
   `skein_<version>_linux_arm64.tar.gz`. `<version>` is the tag without its `v`. Each archive
-  holds the `skein` binary, `skein-engine`, `skein-database`, `README.md`,
+  holds the `skein` binary, `skein-engine`, `skein-database`, `skein-hook`, `README.md`,
   `CHANGELOG.md`, `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES`. The last is the licence text of
-  every module the three binaries link, and DuckDB's own licence files, for DuckDB's library and
+  every module the four binaries link, and DuckDB's own licence files, for DuckDB's library and
   what it holds of other fleets (`tools/notices-duckdb.txt`).
-- In a macOS archive the three programs lie in `skein-app/Skein.app`, as `Skein`, `Skein Engine` and
-  `Skein Database`, the last two each in an app of its own under `Contents/Helpers`, with the icon
-  and an ad hoc code seal, which macOS asks of every program and which names nobody. `skein`, `skein-engine` and `skein-database` at the top are links to them.
+- In a macOS archive the four programs lie in `skein-app/Skein.app`, as `Skein`, `Skein Engine`,
+  `Skein Database` and `Skein Hook`, the last three each in an app of its own under `Contents/Helpers`, with the icon
+  and an ad hoc code seal, which macOS asks of every program and which names nobody. `skein`, `skein-engine`, `skein-database` and `skein-hook` at the top are links to them.
   The names, the identifiers and the drawing are `packaging/nameplate.json`'s. An identifier never
   changes once released: macOS keeps a person's answers under it.
 - `skein-database` is built with cgo, and on macOS it needs macOS 15.0 or later.
   On Linux every program is statically linked and needs no glibc or C++ library of a given version.
 - A `.deb` and an `.rpm` for each Linux arch: `skein_<version>_linux_amd64.deb`,
   `skein_<version>_linux_arm64.deb`, `skein_<version>_linux_amd64.rpm` and
-  `skein_<version>_linux_arm64.rpm`. Each holds `/usr/bin/skein`, `/usr/bin/skein-hook` (the
-  same binary under the hook command's name), `/usr/bin/skein-engine`, `/usr/bin/skein-database`, the licence and, for each
-  program but the hook, a desktop entry hidden from the menu and its icon, and
+  `skein_<version>_linux_arm64.rpm`. Each holds `/usr/bin/skein`, `/usr/bin/skein-engine`,
+  `/usr/bin/skein-database`, the `.deb` alone `/usr/bin/skein-hook`, the licence and, for each
+  program, a desktop entry hidden from the menu and its icon, and
   depends on no other package; no unit file or config:
   `skein fleet init` writes the user's unit, not root. The release check holds each to its line in
   `checksums.txt`; it does not unpack them.
+  The packages up to v0.8.1 had a folder at `/usr/bin/skein-hook`, with skein in it. dpkg puts the
+  program in its place. rpm can't, and a package runs no script of ours as root, so the `.rpm` has no
+  `skein-hook` and its agents' hooks run `skein`.
 - `checksums.txt`, the sha256 of each archive and package.
 - The release notes: the version's change files, in plain words.
 

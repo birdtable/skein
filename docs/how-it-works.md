@@ -66,7 +66,7 @@ The unit runs the `skein-engine` in the folder `skein` is in, and never looks fo
 Each fleet's record is a DuckDB database in skein's state folder, and the machine has one of its own.
 `skein-database` alone opens them, and writes each through one writer.
 
-skein is three programs and a hook. Beside `skein` and the Engine, `skein-database` is one per user
+skein is four programs. Beside `skein` and the Engine, `skein-database` is one per user
 too: it holds the databases, takes writes from the Engine alone, changes their layout when an
 upgrade asks for it, and `skein engine stop` and `skein engine restart` end it. The Engine starts it, and starts it again where it
 ends. What it had not confirmed is sent again, each write kept once. After three starts in a row the Engine
@@ -74,7 +74,11 @@ waits ten seconds before each further one, and its log says why.
 An upgrade into another folder, or going back, leaves the `skein-database` before it running. The Engine
 ends one of another release or from another folder than its own, and starts the one beside itself before it
 writes. What it had to write waits for that. Where the old one can't be ended, the Engine's log says which process to end.
-The hook Claude Code calls is `skein` itself, installed by the `.deb` and `.rpm` as `skein-hook` too.
+Claude Code's hooks run `skein-hook`, a small program that asks the Engine and ends. What the Engine doesn't
+answer it hands to the `skein` beside it, and a session's start and its inbox run `skein` directly. The wait of an
+idle agent is `skein-hook`'s too: it holds the one read, and starts `skein` only when something may have come. Each start of an agent writes which program the hooks run: with no `skein-hook` beside `skein`
+they run `skein` for everything, as they do from the `.rpm`, which doesn't carry it. A session that was up before an
+update keeps the hooks it started with.
 
 **When the Engine isn't running.** A person's `skein fleet start`, `skein agent start`, `skein agent run`, `skein agent pause` or `skein agent send` hands its round
 to the Engine, and starts the Engine where it does not answer: through its unit where one is

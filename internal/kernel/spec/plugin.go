@@ -7,7 +7,9 @@ import "strconv"
 // it in its own format, so the core names no runtime's file (P12).
 
 // A PluginSpec is what a runtime's plugin is built from, all of it the
-// core's: the hook program every entry runs, an absolute path; the events it
+// core's: skein, by an absolute path, which every entry runs that Small
+// does not; the small hook program's path, "" for none, which runs each entry
+// Own does not name, being one skein itself is run for; the events it
 // registers, in order; each entry's budget in seconds, by its event and the
 // word after it ("" on a plain entry); the entries that wake a session idle
 // at its prompt, by event, with the word of the second entry that does it,
@@ -16,6 +18,8 @@ import "strconv"
 // its text; and the hook contract it is built for.
 type PluginSpec struct {
 	Program  string
+	Small    string
+	Own      func(event, word string) bool
 	Events   []string
 	Budget   func(event, word string) int
 	Rewake   map[string]string
@@ -48,7 +52,7 @@ func HookPortURL(port int) string {
 
 // A PluginWriter is a runtime's plugin: its files for a spec, by path in the
 // plugin's folder, those files written under a folder, where in a folder its
-// hooks file is, and the program a hooks file runs.
+// hooks file is, and the skein a hooks file runs.
 type PluginWriter interface {
 	PluginFiles(s PluginSpec) (map[string][]byte, error)
 	WritePlugin(dir string, s PluginSpec) error

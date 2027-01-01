@@ -57,9 +57,10 @@ type hooksFile struct {
 	Hooks       map[string][]group `json:"hooks"`
 }
 
-// HooksJSON is the plugin's hooks/hooks.json for s, whose program must be
+// HooksJSON is the plugin's hooks/hooks.json for s, whose programs must be
 // absolute: an exec-form hook spawns its command with no shell (hooks, Exec
-// form). Each entry runs `<program> hook claude <event> [word]` within its
+// form). Each entry runs `<program> hook claude <event> [word]`, program
+// being s.Small where there is one and the entry is not skein's own, within its
 // budget; an entry s.Rewake names wakes the idle session (asyncRewake); and
 // each closed guard is a PreToolUse entry on its tools with Claude's own
 // switch, onFailure "block" (v2.1.295+), so a hook that can't start, times
@@ -75,6 +76,9 @@ func HooksJSON(s spec.PluginSpec) ([]byte, error) {
 	if !filepath.IsAbs(s.Program) {
 		return nil, fmt.Errorf("the plugin runs skein by an absolute path, and %q is not one", s.Program)
 	}
+	if s.Small != "" && !filepath.IsAbs(s.Small) {
+		return nil, fmt.Errorf("the plugin runs the hook program by an absolute path, and %q is not one", s.Small)
+	}
 	if s.Budget == nil {
 		return nil, errors.New("the plugin's spec gives no budget for its entries")
 	}
@@ -88,7 +92,11 @@ func HooksJSON(s spec.PluginSpec) ([]byte, error) {
 			return handler{Type: "http", URL: strings.Join(append([]string{s.HTTP.URL}, args...), "/"), Timeout: s.Budget(args[0], word),
 				Headers: map[string]string{"Authorization": "Bearer $" + s.HTTP.TokenVar}, AllowedEnv: []string{s.HTTP.TokenVar}, OnFailure: refuses}
 		}
-		return handler{Type: "command", Command: s.Program, Args: append([]string{"hook", binary}, args...), Timeout: s.Budget(args[0], word)}
+		program := s.Program
+		if s.Small != "" && (s.Own == nil || !s.Own(args[0], word)) {
+			program = s.Small
+		}
+		return handler{Type: "command", Command: program, Args: append([]string{"hook", binary}, args...), Timeout: s.Budget(args[0], word)}
 	}
 	for _, ev := range s.Events {
 		g := group{Hooks: []handler{run(ev)}}
@@ -163,14 +171,15 @@ func (p Plugin) WritePlugin(dir string, s spec.PluginSpec) error {
 // HooksFile is where the hooks are in the plugin at dir.
 func (Plugin) HooksFile(dir string) string { return filepath.Join(dir, "hooks", "hooks.json") }
 
-// BinaryIn is the program a plugin's hooks file runs: the command of its
-// hooks, every one the same.
+// BinaryIn is the skein a plugin's hooks file runs: the command of the
+// session's start, an entry only skein answers, whatever the small hook
+// program runs of the others, and the first command in a file without one.
 func (Plugin) BinaryIn(hooksJSON []byte) (string, error) {
 	var h hooksFile
 	if err := json.Unmarshal(hooksJSON, &h); err != nil {
 		return "", err
 	}
-	for _, ev := range sortedKeys(h.Hooks) {
+	for _, ev := range append([]string{eventSessionStart}, sortedKeys(h.Hooks)...) {
 		for _, g := range h.Hooks[ev] {
 			for _, c := range g.Hooks {
 				if c.Command != "" {

@@ -15,6 +15,7 @@ import (
 	"cmp"
 	"time"
 
+	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -38,7 +39,7 @@ func (c BindClock) real(d Deps) BindClock {
 		c.Sleep = time.Sleep
 	}
 	if c.Ended == nil {
-		c.Ended = sessionEnded(d.Env.PID)
+		c.Ended = proc.SessionEnded(d.Env.PID)
 	}
 	return c
 }

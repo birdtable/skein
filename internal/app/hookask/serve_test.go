@@ -70,7 +70,7 @@ var skeins = map[string]string{"SKEIN_FLEET": "acme", "SKEIN_AGENT": "builder-2"
 //
 // What it costs when this fails: a session skein did not start pays for
 // skein on every tool call, an entry skein's hook answers itself (the
-// brief, the wait at a stop) is put to the Engine, which refuses it, or the
+// brief, a watched file's change) is put to the Engine, which refuses it, or the
 // Engine's refusal never reaches the session.
 func TestTheSmallProgramAnswersAsksOrHandsOn(t *testing.T) {
 	t.Parallel()
@@ -88,7 +88,8 @@ func TestTheSmallProgramAnswersAsksOrHandsOn(t *testing.T) {
 		"the brief":                            {args: []string{"hook", "claude", "SessionStart"}, env: skeins, code: 7, handed: true},
 		"the wake":                             {args: []string{"hook", "claude", "SessionStart", "wake"}, env: skeins, code: 7, handed: true},
 		"a file's change":                      {args: []string{"hook", "claude", "FileChanged"}, env: skeins, code: 7, handed: true},
-		"the wait at a stop":                   {args: []string{"hook", "claude", "Stop", "wait"}, env: skeins, code: 7, handed: true},
+		"the wait at a stop, elevated":         {args: []string{"hook", "claude", "Stop", "wait"}, env: skeins, elevated: true, code: 7, handed: true},
+		"the wait at a stop, no skein session": {args: []string{"hook", "claude", "Stop", "wait"}, code: 0},
 		"elevated":                             {args: []string{"hook", "claude", "PreToolUse"}, env: skeins, elevated: true, code: 7, handed: true},
 		"no hook line":                         {args: []string{"version"}, env: skeins, code: 7, handed: true},
 		"a plain tool call":                    {args: []string{"hook", "claude", "PreToolUse"}, env: skeins, code: 2, asked: true},
