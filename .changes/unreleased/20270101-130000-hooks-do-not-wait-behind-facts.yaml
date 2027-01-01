@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: a tool call no longer waits while what the agents' transcripts say is written to the database. In a busy fleet that write takes seconds, and every hook waited behind it: about one in a hundred took over a second, and the slowest four to seven. Those writes now go beside the hooks' own.
+time: 2027-01-01T13:00:00Z
