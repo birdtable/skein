@@ -26,4 +26,16 @@ s=internal/database/store/store.go
 [ -z "$PROBE_SQL" ] || git diff $s | grep '^+'
 f=internal/kernel/spec/databaseshare.go
 [ -z "$PROBE_FITMAX" ] || { perl -pi -e "s/^const MaxFittedDatabaseMemory = .*/const MaxFittedDatabaseMemory = $PROBE_FITMAX << 20/" $f; git diff $f | grep '^+const'; }
+# PROBE_NOUI=1 is the database's program without the terminal packages its main alone uses
+if [ -n "$PROBE_NOUI" ]; then
+  perl -0pi -e 's/os\.Exit\(look\.MainFunc\(name, func\(ctx context\.Context, args \[\]string\) int \{/ctx, stop := goproc.StopContext(context.Background())\n\tdefer stop()\n\tos.Exit(func(ctx context.Context, args []string) int {/; s/\}, look\.Brand\{.*?\)\.\.\.\)\)\)\n/}(ctx, os.Args[1:]))\n/; s/\n\/\/ session is what.*?\nfunc session\(\).*?\n\}\n/\n/s; s/\tlook "[^\n]*\n//; s/\tskeinui "[^\n]*\n//' cmd/skein-database/main.go
+  go list -deps ./cmd/skein-database | grep -c charm | sed 's/^/terminal packages left in skein-database: /' || true
+  go vet ./cmd/skein-database
+fi
+# PROBE_NM=1 keeps each program's symbols with their sizes
+if [ -n "$PROBE_NM" ]; then
+  mkdir -p /tmp/skein-probe/out
+  for p in cmd/skein-engine cmd/skein-database; do [ ! -d $p ] || { mkdir -p /tmp/skein-probe/nm && go build -o /tmp/skein-probe/nm/ ./$p && go tool nm -size -sort size /tmp/skein-probe/nm/${p#cmd/} >/tmp/skein-probe/out/nm-${p#cmd/}.txt; }; done
+  rm -rf /tmp/skein-probe/nm
+fi
 go vet ./cmd/skein-engine ./internal/tooling/acceptance
