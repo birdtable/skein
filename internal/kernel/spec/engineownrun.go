@@ -190,9 +190,20 @@ type EngineCost struct {
 // EngineGoMemory is the Engine process's Go runtime memory: HeapInuse, the
 // bytes in the heap's spans in use, and Sys, all the Go runtime took from
 // the system. DuckDB's memory, allocated in C, is in neither.
+//
+// The rest say where memory in neither went, each nil where the Engine did
+// not say it, never 0 (R5). HeapIdle is the heap's spans with nothing in
+// them, and HeapReturned the part of it Go gave back to the system, which
+// Sys still counts. GCGoal is the heap size the last collection set for the
+// next, and HeapHighest the largest the heap has been since the Engine
+// started, as Go estimates it (runtime.MemStats.HeapSys).
 type EngineGoMemory struct {
-	HeapInuse int64 `json:"heap_inuse_bytes"`
-	Sys       int64 `json:"sys_bytes"`
+	HeapInuse    int64  `json:"heap_inuse_bytes"`
+	Sys          int64  `json:"sys_bytes"`
+	HeapIdle     *int64 `json:"heap_idle_bytes"`
+	HeapReturned *int64 `json:"heap_returned_bytes"`
+	GCGoal       *int64 `json:"gc_goal_bytes"`
+	HeapHighest  *int64 `json:"heap_highest_bytes"`
 }
 
 // EngineDatabase is one database the Engine holds open, read at the ask:

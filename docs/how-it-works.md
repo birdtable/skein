@@ -276,7 +276,12 @@ then each fleet's, read at the ask: what DuckDB holds of it in memory by DuckDB'
 (`duckdb_memory()`), its temporary files (`duckdb_temporary_files()`), and its file and its
 write-ahead log on disk. The reads go through a connection of the pool, never the writer. A value
 not read is null with why in `unread`, never 0. `go_memory` is the Engine's own Go heap in use and
-all the Go runtime took from the system; DuckDB's memory, allocated in C, is in neither.
+all the Go runtime took from the system; DuckDB's memory, allocated in C, is in neither. It also says
+what of the heap is idle (`heap_idle_bytes`), how much of that Go gave back to the system
+(`heap_returned_bytes`, which the total still counts), the heap size the last collection set for the next
+(`gc_goal_bytes`), and the highest the heap has been since the Engine started, as Go estimates it
+(`heap_highest_bytes`). An Engine of an older release says none of the four: they are null, and `skein engine
+status` prints `unread`.
 `cost` is what the Engine process has spent since it started: its CPU time, what its heap was
 given, its collector's CPU as the Go runtime estimates it, and its calls into C, DuckDB's among them.
 `processes` is the Engine and each process it started, by footprint (the figure `footprint -p`

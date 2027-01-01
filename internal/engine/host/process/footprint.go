@@ -25,7 +25,10 @@ func (f *Fleets) footprints(ctx context.Context) []spec.EngineDatabase {
 func goMemory() spec.EngineGoMemory {
 	var ms runtime.MemStats
 	runtime.ReadMemStats(&ms)
-	return spec.EngineGoMemory{HeapInuse: int64(ms.HeapInuse), Sys: int64(ms.Sys)} //nolint:gosec // a process's memory is far below 2^63
+	bytes := func(n uint64) int64 { return int64(n) } //nolint:gosec // a process's memory is far below 2^63
+	idle, returned, goal, highest := bytes(ms.HeapIdle), bytes(ms.HeapReleased), bytes(ms.NextGC), bytes(ms.HeapSys)
+	return spec.EngineGoMemory{HeapInuse: bytes(ms.HeapInuse), Sys: bytes(ms.Sys),
+		HeapIdle: &idle, HeapReturned: &returned, GCGoal: &goal, HeapHighest: &highest}
 }
 
 // processes is the Engine and each process it started, as Config.Processes
