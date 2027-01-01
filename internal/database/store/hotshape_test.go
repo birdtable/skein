@@ -5,9 +5,12 @@ package store
 import (
 	"database/sql/driver"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	duckdb "github.com/duckdb/duckdb-go/v2"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -33,6 +36,9 @@ func TestAHotStatementsNullsAreWrittenInItsText(t *testing.T) {
 	}
 
 	c := &hotConn{stmts: map[nullShape]driver.Stmt{}, shapes: map[string]int{}}
+	if got, left := c.shaped(stateRead, []driver.NamedValue{{Ordinal: 1}, {Ordinal: 2}}); got.nulls != 0 || len(left) != 2 {
+		t.Errorf("a read given two NULLs writes NULLs %b and binds %d values, want none written: it is planned again all the same", got.nulls, len(left))
+	}
 	args := make([]driver.NamedValue, eventWidth)
 	for i := range args {
 		args[i] = driver.NamedValue{Ordinal: i + 1, Value: fmt.Sprint(i)}
@@ -212,6 +218,49 @@ func TestNoHotStatementIsPlannedAgainForItsConflict(t *testing.T) {
 		plain, _, conflict := strings.Cut(q, " ON CONFLICT")
 		if conflict && q != sessionRow && !isHot(plain) {
 			t.Errorf("a hot statement has an ON CONFLICT and no plain INSERT tried first:\n%s", q)
+		}
+	}
+}
+
+// A hot INSERT's parameters are each of a type its values come as.
+//
+// What it costs when this fails: DuckDB plans the INSERT again on every run,
+// and the row of each message the Engine sends cost twice what it does.
+func TestEveryHotInsertTakesItsValuesAsTheyCome(t *testing.T) {
+	t.Parallel()
+	w, ctx := fleetWriter(t), t.Context()
+	c, err := w.s.db.Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.Close() })
+	// what the driver binds a Go value as: every whole number is a BIGINT
+	comes := []duckdb.Type{
+		duckdb.TYPE_BIGINT, duckdb.TYPE_DOUBLE, duckdb.TYPE_BOOLEAN,
+		duckdb.TYPE_VARCHAR, duckdb.TYPE_BLOB, duckdb.TYPE_TIMESTAMP_TZ,
+	}
+	for q, values := range hotTexts {
+		if values == 0 {
+			continue // planned on every run, whatever its types
+		}
+		if err := c.Raw(func(conn any) error {
+			p, err := conn.(*hotConn).innerConn.PrepareContext(ctx, q)
+			if err != nil {
+				return err
+			}
+			defer func() { _ = p.Close() }()
+			for i := 1; i <= p.NumInput(); i++ {
+				is, err := p.(*duckdb.Stmt).ParamType(i)
+				if err != nil {
+					return err
+				}
+				if !slices.Contains(comes, is) {
+					t.Errorf("parameter %d is of DuckDB's type %d, which no value comes as: cast it\n%s", i, is, q)
+				}
+			}
+			return nil
+		}); err != nil {
+			t.Errorf("%v\n%s", err, q)
 		}
 	}
 }

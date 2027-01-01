@@ -12,8 +12,8 @@ import (
 // An upsert puts a row in place of the one its key holds, by two hot
 // statements: an UPDATE, then, where no row was there, an INSERT. Nothing
 // else writes between the two, since the database has one writer. It says
-// what ON CONFLICT DO UPDATE says, which DuckDB plans again on every run
-// (hot.go).
+// what ON CONFLICT DO UPDATE says, for a third of its time on an agent's
+// state (hot.go).
 type upsert struct{ update, insert string }
 
 // newUpsert is the upsert of a row of table, whose key is the columns keys

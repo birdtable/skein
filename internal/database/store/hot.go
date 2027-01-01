@@ -29,16 +29,22 @@ import (
 // it runs, and runs it again from there; every other statement is planned
 // each time, as before. A transaction's BEGIN and COMMIT are hot too.
 //
-// A prepared statement saves the planning only while DuckDB keeps its plan,
-// and DuckDB plans it again, each run, where a value is not of the type it
-// was planned for. So:
-//   - a NULL, which has no type, is written in the text: a statement is
-//     prepared once for each set of its values that are NULL (nullShape);
-//   - a value for a JSON column is CAST(? AS VARCHAR) in the text;
-//   - ON CONFLICT is planned on every run whatever the values. So a row put
-//     in place of another is an UPDATE, then an INSERT where no row was there
-//     (upsert), which one writer makes safe, and a row that may be held is
-//     asked for first, or put plain (putNew).
+// What being prepared saves is the reading of the text, and the planning
+// where DuckDB keeps the plan. It keeps none, and plans again on each run:
+//   - where a parameter is in a WHERE, which it puts into the table's scan;
+//   - for an ON CONFLICT;
+//   - where a value is not of the type it was planned for.
+//
+// So a plain INSERT alone is planned once, and only where:
+//   - a NULL, which has no type, is written in its text: it is prepared once
+//     for each set of its values that are NULL (nullShape);
+//   - a value for a JSON column is CAST(? AS VARCHAR) in the text, and a
+//     uint64, which database/sql hands on as an int64, CAST(? AS BIGINT).
+//
+// A row that may be held is put by one: it is asked for first, or put plain
+// (putNew). A row put in place of another is an UPDATE, then an INSERT where
+// no row was there (upsert), which one writer makes safe: the UPDATE is
+// planned on each run too, and an agent's state takes a third of the time.
 //
 // The prepared statements are the connection's own: database/sql hands a
 // connection to one goroutine at a time, so none is shared across the
@@ -46,14 +52,18 @@ import (
 // writer's transactions run on whichever connection the pool gives, so each
 // connection the pool opens prepares its own.
 
-// hotTexts is the statements marked hot, and how many values each takes by a
-// "?". hot writes it while the package's variables are made, before any
-// connection opens, and nothing writes it after.
+// hotTexts is the statements marked hot, and for a plain INSERT how many
+// values it takes, 0 for any other: what shaped writes NULLs for. hot writes
+// it while the package's variables are made, before any connection opens, and
+// nothing writes it after.
 var hotTexts = map[string]int{} //nolint:gochecknoglobals // filled once as the package starts, read only after
 
 // hot marks q a hot statement and is q.
 func hot(q string) string {
-	hotTexts[q] = strings.Count(q, "?")
+	hotTexts[q] = 0
+	if strings.HasPrefix(q, "INSERT") && !strings.Contains(q, "ON CONFLICT") {
+		hotTexts[q] = strings.Count(q, "?")
+	}
 	return q
 }
 
@@ -105,7 +115,8 @@ func (s nullShape) text() string {
 }
 
 // shaped is the shape of the hot statement q run with args, and the values
-// left to bind. A statement that numbers its values ($1) has one shape.
+// left to bind. Any but a plain INSERT has one shape, its NULLs bound: it is
+// planned on every run all the same.
 func (c *hotConn) shaped(q string, args []driver.NamedValue) (nullShape, []driver.NamedValue) {
 	s := nullShape{q: q}
 	if hotTexts[q] != len(args) || len(args) > maxValues {
