@@ -1,11 +1,15 @@
 package main
 
 // What the engine waits on in files, told by the operating system's notice
-// (adapters/filenotice): its own program and the skein beside it, and the
-// events its hooks kept unsent.
+// (adapters/filenotice): its own program and the skein beside it, the
+// events its hooks kept unsent, the files each fleet's roster was read from,
+// and an ask for a profile of itself.
 
 import (
 	"context"
+	"errors"
+	"io/fs"
+	"path/filepath"
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/filenotice"
@@ -65,6 +69,44 @@ func unsentMoved(state string, n notices, say func(format string, a ...any)) fun
 			say("an unsent events' folder can't be watched, so what is kept there is taken in within a minute, not at once: %s", why)
 		}
 		last = why
+		return n.Moved()
+	}
+}
+
+// fileMoves is cmd's FileMoves: the files and folders of one loop, watched
+// until ctx ends. A path that is not there is told by its folder. Where the
+// system gives no notice of one, the loop looks every poll, as it did before
+// it was told, so nothing is lost and nothing is said.
+func fileMoves(ctx context.Context) func(paths []string) <-chan struct{} {
+	n, err := filenotice.New(ctx)
+	if err != nil {
+		return nil
+	}
+	return func(paths []string) <-chan struct{} {
+		for _, p := range paths {
+			err := n.Watch(p)
+			if errors.Is(err, fs.ErrNotExist) {
+				err = n.Watch(filepath.Dir(p))
+			}
+			if err != nil {
+				return nil
+			}
+		}
+		return n.Moved()
+	}
+}
+
+// folderMoves is selfprofile.Serve's told: one folder, watched until ctx
+// ends, nil where it is not there yet or the system gives no notice.
+func folderMoves(ctx context.Context) func(dir string) <-chan struct{} {
+	n, err := filenotice.New(ctx)
+	if err != nil {
+		return nil
+	}
+	return func(dir string) <-chan struct{} {
+		if n.Watch(dir) != nil {
+			return nil
+		}
 		return n.Moved()
 	}
 }
