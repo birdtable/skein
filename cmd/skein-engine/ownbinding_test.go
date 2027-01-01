@@ -3,9 +3,12 @@
 package main
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -128,4 +131,93 @@ func TestABindingMovedOtherwiseIsReadAgain(t *testing.T) {
 	if !bindingsAlike(t, a, "a write answered at its second try") {
 		t.Error("a write whose first answer was lost: the list was not read again")
 	}
+}
+
+// A turn's start and end of 44 agents, each followed by a read of the
+// bindings, has the list read from skein-database no time at all.
+//
+// What it costs when this fails: a busy fleet reads every binding once and
+// more for each binding it writes.
+func TestABusyFleetsTurnsReadNoBindingsAgain(t *testing.T) {
+	t.Parallel()
+	a := askedFleet(t)
+	a.store.Announce(a.db.Moved)
+	at := time.Date(2026, 1, 3, 4, 4, 5, 0, time.UTC)
+	turn := func(agent, step int) {
+		t.Helper()
+		b := spec.Binding{Project: "acme", Agent: fmt.Sprintf("builder-%d", agent), SessionID: "s", At: at, Step: step, InTurn: step%2 == 1}
+		if err := a.db.PutBinding(t.Context(), b); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.db.Bindings(t.Context(), "acme"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for agent := range 44 {
+		turn(agent, 0)
+	}
+	a.sent()
+	for _, step := range []int{1, 2} { // a turn's start, then its end
+		for agent := range 44 {
+			turn(agent, step)
+		}
+	}
+	reads := 0
+	for _, name := range a.sent() {
+		if name == "Bindings" {
+			reads++
+		}
+	}
+	if reads != 0 {
+		t.Errorf("88 binding writes had the list read %d times, want none", reads)
+	}
+}
+
+// A write whose first try fails, whose caller leaves, and which is stored only
+// after the list was read again is in the list held once a later write is,
+// though the stream tells of the later one alone, as a reader behind hears it.
+// The queue sends it again, and no later write before it is answered.
+//
+// What it costs when this fails: that agent's binding is answered as it was
+// before, until something else drops the list.
+func TestAWriteItsCallerLeftIsNotMissedByALaterOne(t *testing.T) {
+	t.Parallel()
+	a := askedFleet(t)
+	var mu sync.Mutex
+	var last []spec.Moved
+	a.store.Announce(func(moved []spec.Moved) {
+		mu.Lock()
+		defer mu.Unlock()
+		last = moved
+	})
+	at := time.Date(2026, 1, 3, 4, 4, 5, 0, time.UTC)
+	binding := func(agent, session string) spec.Binding {
+		return spec.Binding{Project: "acme", Agent: agent, SessionID: session, At: at}
+	}
+	if err := a.db.PutBinding(t.Context(), binding("builder-1", "s-1")); err != nil {
+		t.Fatal(err)
+	}
+	ctx, leave := context.WithCancel(t.Context())
+	var failed atomic.Bool
+	a.do(func(name string) error {
+		if name != putBinding || !failed.CompareAndSwap(false, true) {
+			return nil
+		}
+		a.db.kept.bindings.drop()
+		if _, err := a.db.Bindings(t.Context(), "acme"); err != nil {
+			t.Error(err)
+		}
+		leave()
+		return errors.New("not reached")
+	})
+	if err := a.db.PutBinding(ctx, binding("builder-1", "s-2")); !errors.Is(err, context.Canceled) {
+		t.Fatalf("the write its caller left: %v", err)
+	}
+	if err := a.db.PutBinding(t.Context(), binding("builder-2", "s-3")); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	a.db.Moved(last)
+	mu.Unlock()
+	bindingsAlike(t, a, "after the later write")
 }
