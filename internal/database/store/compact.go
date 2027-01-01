@@ -171,7 +171,7 @@ func (c *compaction) copyOut(ctx context.Context) error {
 		return err
 	}
 	var err error
-	if c.fresh, err = importDatabase(ctx, c.part, c.part+exportSuffix); err != nil {
+	if c.fresh, err = importDatabase(ctx, c.part, c.part+exportSuffix, copyShares()); err != nil {
 		return err
 	}
 	if err := removeExport(c.part); err != nil {
@@ -182,8 +182,8 @@ func (c *compaction) copyOut(ctx context.Context) error {
 			return fmt.Errorf("set the copy's sequence %s: %w", seq, err)
 		}
 	}
-	// the import's rows are written into the copy's file here, so its close
-	// in the writer's hold writes only the replay
+	// the sequences are written into the copy's file here, as its rows are by
+	// now, so its close in the writer's hold writes only the replay
 	if _, err := c.fresh.ExecContext(ctx, `CHECKPOINT`); err != nil {
 		return fmt.Errorf("write the copy's file: %w", err)
 	}

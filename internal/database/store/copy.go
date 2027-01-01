@@ -6,13 +6,13 @@ package store
 // halves, so the copy's memory is never the database's. The database
 // writes what one snapshot of it holds to Parquet files in a folder beside
 // its file, row group by row group, in what its own bound gives it; then a
-// second DuckDB, opened on the copy's file with copyShare as its bound,
+// second DuckDB, opened on the copy's file with a share of copyShares,
 // reads them in and builds the copy's tables and keys. A primary key's
 // index is built in memory and can't be spilled: copied into a database
 // attached to the one it copies, it took that database's bound, and a
 // machine's database of 3.2 million events ran out of its 128 MiB. One copy
 // is made at a time, whichever database and whoever asked (copyTurn), so
-// copyShare is the most that upkeep takes beside the databases.
+// the widest of copyShares is the most that upkeep takes beside the databases.
 
 import (
 	"context"
@@ -29,13 +29,17 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// copyShare is the share of the DuckDB that builds a copy, beside the
-// database's own bound, for as long as the copy is made: a bound and not a
-// reservation, so a copy takes only what its keys need. The machine's
+// copyShares are the shares of the DuckDB that builds a copy, beside the
+// database's own bound, for as long as the copy is made: the first is tried,
+// and the next only where the copy does not fit it. A copy fills whatever it
+// is given with the tables' blocks, which it can put away as it goes, so a
+// 656 MB database's took 1,442 MB of the process under 1 GiB and 722 MB
+// under 256 MiB. What it can't put away is its keys' indexes: the machine's
 // database at the 512 MiB size limit, 3.2 million events, took between 256
-// and 512 MiB. Its two threads are the copy's alone, and gone with it.
-func copyShare() spec.DatabaseShare {
-	return spec.DatabaseShare{Threads: 2, Memory: 1 << 30}
+// and 512 MiB. One thread reads it in: two took more processor time in every
+// copy measured.
+func copyShares() []spec.DatabaseShare {
+	return []spec.DatabaseShare{{Threads: 1, Memory: 256 << 20}, {Threads: 1, Memory: 1 << 30}}
 }
 
 // copying holds the one copy under way in this process, of whichever
@@ -164,16 +168,34 @@ func sequenceMade(line string) (string, bool) {
 }
 
 // importDatabase makes the database at part from what exportDatabase wrote
-// to dir, opened with copyShare as its bound, and answers it open: its
-// file is whole once it is closed.
-func importDatabase(ctx context.Context, part, dir string) (*sql.DB, error) {
-	db, _, err := connectHot(ctx, part, copyShare())
+// to dir, and answers it open with all of it written to its file, which is
+// whole once it is closed. It is built in the first of shares it fits: one
+// that runs out of memory is removed and begun again in the next.
+func importDatabase(ctx context.Context, part, dir string, shares []spec.DatabaseShare) (db *sql.DB, err error) {
+	for i, share := range shares {
+		if i > 0 {
+			if err := removeCopy(part); err != nil {
+				return nil, err
+			}
+		}
+		if db, err = importWithin(ctx, part, dir, share); !errors.Is(err, spec.ErrDatabaseAtBound) {
+			break
+		}
+	}
+	return db, err
+}
+
+// importWithin is one try of importDatabase, in share.
+func importWithin(ctx context.Context, part, dir string, share spec.DatabaseShare) (*sql.DB, error) {
+	db, _, err := connectHot(ctx, part, share)
 	if err != nil {
 		return nil, err
 	}
 	// IMPORT takes no bound value: the path is quoted as a string literal.
-	if _, err := db.ExecContext(ctx, "IMPORT DATABASE "+quoted(dir)); err != nil {
-		return nil, errors.Join(fmt.Errorf("read the database into its copy: %w", err), closeBounded(part, closeWait+time.Second, db))
+	for _, q := range []string{"IMPORT DATABASE " + quoted(dir), "CHECKPOINT"} {
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			return nil, errors.Join(fmt.Errorf("read the database into its copy: %w", err), closeBounded(part, closeWait+time.Second, db))
+		}
 	}
 	return db, nil
 }

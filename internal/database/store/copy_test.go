@@ -107,6 +107,60 @@ func TestACompactionOfAKeyPastTheBoundCompletes(t *testing.T) {
 	}
 }
 
+// A copy is built in the first of its shares it fits: one whose key runs out
+// of the first is begun again in the next, whole, and one that fits the
+// first stays in it, however much the next would give.
+//
+// What it costs when this fails: a backup of every fleet takes a gigabyte
+// more of the Mac its agents run on, or a machine of millions of events is
+// never backed up again.
+func TestACopyIsBuiltInTheFirstShareItFits(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	w, path := keyedDB(t)
+	c, err := w.s.db.Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := c.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := path + ".out"
+	if err := errors.Join(exportDatabase(ctx, tx, dir), tx.Rollback(), c.Close()); err != nil {
+		t.Fatal(err)
+	}
+	tight, roomy := testShare(keyedBound), testShare("512MiB")
+	if db, err := importDatabase(ctx, path+".tight", dir, []spec.DatabaseShare{tight}); !errors.Is(err, spec.ErrDatabaseAtBound) {
+		t.Fatalf("the copy in %s alone came to %v, %v, want it refused for want of memory", keyedBound, db, err)
+	}
+	for _, c := range []struct {
+		name   string
+		shares []spec.DatabaseShare
+		want   string
+	}{
+		{"past the first", []spec.DatabaseShare{tight, roomy}, readBack(t, "512MiB")},
+		{"within the first", []spec.DatabaseShare{roomy, testShare("1GiB")}, readBack(t, "512MiB")},
+	} {
+		db, err := importDatabase(ctx, path+".copy", dir, c.shares)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		var rows int
+		var bound string
+		err = db.QueryRowContext(ctx, `SELECT count(*), current_setting('memory_limit') FROM events`).Scan(&rows, &bound)
+		if err := errors.Join(err, db.Close(), removeCopy(path+".copy")); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if rows != 600_000 || bound != c.want {
+			t.Errorf("%s: the copy holds %d events under %s, want 600000 under %s", c.name, rows, bound, c.want)
+		}
+	}
+	if s := copyShares(); s[0].Memory > 256<<20 || s[len(s)-1].Memory < 1<<30 {
+		t.Errorf("a copy is tried in %+v, want 256 MiB at most first and 1 GiB at last", s)
+	}
+}
+
 // A copy of wide rows, and an export of them, is written out in what a
 // fleet's database is given by default, while the writes beside it go on:
 // 44,000 rows of 2 KiB, 14,000 of them deleted. The rows keep their order,
@@ -172,7 +226,7 @@ func TestACopyOfWideRowsFitsTheDefaultBoundAndKeepsTheirOrder(t *testing.T) {
 // gives up with its caller, having written nothing.
 //
 // What it costs when this fails: a machine of ten fleets makes ten copies at
-// once, each with 1 GiB, and its agents are stopped for want of memory.
+// once, each with up to 1 GiB, and its agents are stopped for want of memory.
 func TestOneCopyIsMadeAtATime(t *testing.T) {
 	t.Parallel()
 	compacted, path := sweptDB(t)

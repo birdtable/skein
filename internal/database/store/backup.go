@@ -123,7 +123,7 @@ func copyDatabase(ctx context.Context, c *sql.Conn, part string) (err error) {
 	if err := tx.Commit(); err != nil {
 		return err
 	}
-	copied, err := importDatabase(ctx, part, part+exportSuffix)
+	copied, err := importDatabase(ctx, part, part+exportSuffix, copyShares())
 	if err != nil {
 		return err
 	}
@@ -133,7 +133,12 @@ func copyDatabase(ctx context.Context, c *sql.Conn, part string) (err error) {
 // removePart removes a part file, its log and the folder it was written
 // out to, where they are.
 func removePart(part string) error {
-	errs := []error{removeExport(part)}
+	return errors.Join(removeExport(part), removeCopy(part))
+}
+
+// removeCopy removes a part file and its log, where they are.
+func removeCopy(part string) error {
+	var errs []error
 	for _, p := range []string{part, part + ".wal"} {
 		if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			errs = append(errs, fmt.Errorf("remove the part of a backup: %w", err))
