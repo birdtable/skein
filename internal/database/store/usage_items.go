@@ -156,11 +156,7 @@ func itemTokens(ctx context.Context, db rowsDB, q spec.UsageAsk, d *itemData, ou
 				s = &spec.ItemTokens{Agent: agent, Item: item}
 				sums[k] = s
 			}
-			if in.Valid && outT.Valid && write.Valid {
-				s.Tokens += in.Int64 + outT.Int64 + write.Int64
-			} else {
-				s.UnreadCalls++
-			}
+			addCall(s, in, outT, write)
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -173,6 +169,20 @@ func itemTokens(ctx context.Context, db rowsDB, q spec.UsageAsk, d *itemData, ou
 		return cmp.Or(cmp.Compare(a.Agent, b.Agent), cmp.Compare(a.Item, b.Item))
 	})
 	return nil
+}
+
+// addCall adds a call's tokens to s, or counts the call as unread where one
+// of its figures is.
+func addCall(s *spec.ItemTokens, figures ...sql.NullInt64) {
+	var sum int64
+	for _, f := range figures {
+		if !f.Valid {
+			s.UnreadCalls++
+			return
+		}
+		sum += f.Int64
+	}
+	s.Tokens += sum
 }
 
 // items are the items call_ticket_v gives a call of session id at at: the

@@ -5,7 +5,6 @@ package store
 import (
 	"bytes"
 	"context"
-	"database/sql/driver"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -177,7 +176,7 @@ func (o operator) given() int64 {
 func scanned(ctx context.Context, w *Writer, s recorded) (int64, error) {
 	args := make([]any, len(s.args))
 	for i, a := range s.args {
-		args[i] = driver.NamedValue(a).Value
+		args[i] = a.Value
 	}
 	var key, plan string
 	if err := w.s.db.QueryRowContext(ctx, `EXPLAIN (ANALYZE, FORMAT JSON) `+s.q, args...).Scan(&key, &plan); err != nil {
