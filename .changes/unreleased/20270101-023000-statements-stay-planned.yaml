@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: `skein-database` no longer has DuckDB plan the same statements again for every event, decision and agent's state it stores. A busy fleet's database spent more than a third of its CPU on that.
+time: 2027-01-01T01:13:47Z
