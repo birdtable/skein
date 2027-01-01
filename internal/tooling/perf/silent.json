@@ -23,11 +23,11 @@
     "database": {"limit": 15}
   },
   "memory_mb": {
-    "engine": {"limit": 59, "target": 400},
+    "engine": {"limit": 50, "target": 400},
     "database": {"limit": 134}
   },
   "memory_idle_mb": {
-    "engine": {"limit": 58},
+    "engine": {"limit": 51},
     "database": {"limit": 120}
   },
   "calls_pre": {
