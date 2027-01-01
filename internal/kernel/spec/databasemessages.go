@@ -8,7 +8,7 @@ import (
 // DatabaseMessagesVersion is the version of the messages between the Engine
 // and skein-database. It is their own, not the release's or the door's: it
 // rises when a message's meaning or shape changes.
-const DatabaseMessagesVersion = 2
+const DatabaseMessagesVersion = 3
 
 // DatabaseReads are the reads the Engine asks of its database, each by the
 // name its message goes by, which is its port's method. None of them writes,
@@ -22,7 +22,7 @@ func DatabaseReads() []string {
 		"LedgerAfter", "LedgerLines", "LedgerPicked", "NoteNeeded", "OpenNotices", "Probes", "Query", "Queued", "Report",
 		"StartedConfig", "StartedConfigs", "Usage", "Waits",
 		// the machine's
-		"AccountWindows", "DatabaseSizes", "FleetList", "JobRuns", "MachineEventSums", "Projects", "RoomHeld", "RunsOfEngine",
+		"AccountWindows", "DatabaseSizes", "FleetList", "JobPeaks", "JobRuns", "LastProof", "MachineEventSums", "Projects", "RoomHeld", "RunsOfEngine",
 		"UpkeepSettings",
 		// either's
 		"DatabaseSchema",

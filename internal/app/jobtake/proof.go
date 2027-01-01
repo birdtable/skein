@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/proofline"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // A TreeAt reads the tree of the clean worktree at dir: "" and why where it
@@ -48,7 +49,7 @@ func (t *Timer) Proven(ctx context.Context, tier string, again bool, tell func(s
 	}
 	rctx, cancel := context.WithTimeout(ctx, provenWait)
 	defer cancel()
-	r, ok, err := proofline.ProvenRun(rctx, t.h.Runs, proofline.JobAsk{Machine: t.h.Machine, Tier: tier, Tree: tree, Command: t.command,
+	r, ok, err := proofline.ProvenRun(rctx, t.h.Runs, spec.JobProofAsk{Machine: t.h.Machine, Tier: tier, Tree: tree, Command: t.command,
 		Since: time.Now().Add(-proofline.Window)})
 	switch {
 	case err != nil:

@@ -372,7 +372,8 @@ job's run, a `quick` run, or any run while no other holds a slot of any job, so 
 that took its slot in the last 2 minutes counts at its whole need, since it has not used it yet. Runs
 that wait for memory go in turn, so small ones do not keep a big one waiting. Free memory is what the
 system says is available, and on macOS, while its memory pressure is normal, the inactive memory it
-takes back first. Where it can't be read, the run goes and `skein job` says so.
+takes back first. Where it can't be read, the run goes and `skein job` says so. Where what the last runs
+used can't be read, `skein job` says so once and waits only for the sizes machine.toml gives.
 
 A run ends with the process that started it. When a shell or an agent's background task that started
 `skein job` is gone, the command and everything it started are ended within a few seconds, and

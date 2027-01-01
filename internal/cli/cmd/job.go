@@ -119,8 +119,8 @@ func jobRun(d paths.Dirs, o JobOptions) int {
 		return 0
 	}
 	if h == nil {
-		room := jobs.Room{Dirs: d, Jobs: all, Name: o.Name, Needs: memoryNeeds(ctx, d, all), Mark: os.Getenv(spec.EnvJob), Out: errOut}      //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
-		h, err = jobs.AcquireClocked(ctx, s, os.Getenv, jobs.Floor(d, errOut), room.Short(), func(why string) { tellf("skein: %s\n", why) }) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment, and hatch's hang clock pauses while it waits
+		room := jobs.Room{Dirs: d, Jobs: all, Name: o.Name, Needs: memoryNeeds(ctx, d, all, tellf), Mark: os.Getenv(spec.EnvJob), Out: errOut} //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
+		h, err = jobs.AcquireClocked(ctx, s, os.Getenv, jobs.Floor(d, errOut), room.Short(), func(why string) { tellf("skein: %s\n", why) })   //nolint:forbidigo // cli.config.3: nothing hands the surface its environment, and hatch's hang clock pauses while it waits
 	}
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("no %s slot: %v", o.Name, err))

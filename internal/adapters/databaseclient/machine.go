@@ -23,6 +23,16 @@ func (c *Client) JobRuns(ctx context.Context, ask spec.JobRunsAsk) ([]spec.JobRu
 	return one[[]spec.JobRun](ctx, c, "JobRuns", ask)
 }
 
+// JobPeaks is the message of its name.
+func (c *Client) JobPeaks(ctx context.Context, ask spec.JobPeaksAsk) ([]spec.JobPeak, error) {
+	return one[[]spec.JobPeak](ctx, c, "JobPeaks", ask)
+}
+
+// LastProof is the message of its name.
+func (c *Client) LastProof(ctx context.Context, ask spec.JobProofAsk) (spec.JobRun, bool, error) {
+	return found[spec.JobRun](ctx, c, "LastProof", ask)
+}
+
 // MachineEventSums is the message of its name.
 func (c *Client) MachineEventSums(ctx context.Context, kind string, from time.Time, to time.Time) ([]spec.EventSum, error) {
 	return one[[]spec.EventSum](ctx, c, "MachineEventSums", kind, from, to)

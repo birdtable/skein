@@ -64,12 +64,20 @@ func TestTheBudgetsLimitsNameWhatTheRunMeasures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var run Run
+	for _, what := range []string{CostRound, CostStatus, CostSend, CostUp, CostJob, CostPark} {
+		run.Costs = append(run.Costs, Cost{What: what})
+	}
+	for _, unheld := range Unheld(run, l) {
+		t.Error(unheld)
+	}
+	run.Costs[1].What = "fleet" // a cost named by the command line's first word, as a rename left it
+	if got := Unheld(run, Limits{Large: map[string]map[string]float64{CostRound: {}, CostStatus: {}}}); len(got) != 1 || !strings.Contains(got[0], `"status"`) {
+		t.Errorf("a limit for a thing the run did not measure: %q, want status named", got)
+	}
 	known := map[string]bool{LedgerAsks: true, LedgerLines: true, AllocBytes: true, CgoCalls: true, Processes: true, LauncherCalls: true, GitReads: true}
 	for kind, by := range map[string]map[string]map[string]float64{"ratio": l.Ratio, "large": l.Large, "agents": l.Agents, "each": l.Each} {
 		for what, counts := range by {
-			if !strings.Contains(" round status send up park ", " "+what+" ") {
-				t.Errorf("%s limit for %q, which the run does not measure", kind, what)
-			}
 			for c := range counts {
 				if !known[c] {
 					t.Errorf("%s limit of %s's %q, a count the run does not read", kind, what, c)

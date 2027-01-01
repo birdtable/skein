@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: starting a `skein job` no longer reads every job run of the last 7 days to learn how much memory the job needs. It asks for that one answer, so on a machine with a long history each start costs the Engine and `skein-database` far less. Looking up the run that proved a tree, and the runs that were slow for load alone, ask the same way. When the history can't be read, the job says so once and still starts, held only by the sizes in `machine.toml`. `skein job history` costs the Engine less too: it writes each run as JSON once, not twice.
+time: 2027-01-01T10:10:00Z

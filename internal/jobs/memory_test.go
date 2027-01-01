@@ -159,16 +159,15 @@ func TestOneRunAlwaysGoes(t *testing.T) { //nolint:paralleltest // serial: it sw
 	}
 }
 
-// A job needs the size machine.toml gives it, else the most its last five
-// runs used, and one with neither is not known.
+// A job needs the size machine.toml gives it, else the most its last runs
+// used, and one with neither is not known.
 //
 // What it costs when this fails: a job waits on a size it needed a month ago,
 // or is never held back.
-func TestAJobNeedsItsSizeOrItsLastRuns(t *testing.T) {
+func TestAJobNeedsItsSizeOrItsLastRunsPeak(t *testing.T) {
 	t.Parallel()
-	run := func(job string, gb int64) kspec.JobRun { n := gb * gib; return kspec.JobRun{Job: job, RSSPeak: &n} }
-	runs := []kspec.JobRun{run("lint", 9), run("lint", 1), run("lint", 3), run("lint", 2), {Job: "lint"}, run("lint", 1), run("lint", 1), run("heavy-test", 7)}
-	got := MemoryNeeds(map[string]roster.Job{"heavy-test": {Memory: "5G"}, "lint": {}, "build": {}}, runs)
+	peaks := []kspec.JobPeak{{Job: "heavy-test", RSSPeak: 7 * gib}, {Job: "lint", RSSPeak: 3 * gib}}
+	got := MemoryNeeds(map[string]roster.Job{"heavy-test": {Memory: "5G"}, "lint": {}, "build": {}}, peaks)
 	if got["heavy-test"] != 5*gib || got["lint"] != 3*gib || len(got) != 2 {
 		t.Errorf("needs %v, want heavy-test 5 GB, lint 3 GB and build unknown", got)
 	}

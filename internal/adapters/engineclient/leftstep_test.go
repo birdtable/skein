@@ -27,7 +27,7 @@ func TestNoRowIsWrittenForAStepThatWasLeft(t *testing.T) {
 	c := AtSocket(isolate.TempDir(t))
 	reads := []string{"AgentStates", "AgentsShown", "AnchorState", "Anchors", "Answering", "Applied", "AppLooked", "AskHook", "Await", "Binding", "Bindings", "Config", "Contexts",
 		"DatabaseSchemas", "DatabaseSizes", "EventsAfter", "EventsEach", "EventsOfKind", "FactsHeld", "Fleets", "FleetHeldNotes", "Follow", "Held", "HeldNotes",
-		"HeldNotesWithin", "HeldStarts", "Holds", "Instance", "Instances", "JobRuns", "Jobs", "Keeping", "Last", "LastGiven", "LastHooks", "Launch",
+		"HeldNotesWithin", "HeldStarts", "Holds", "Instance", "Instances", "JobPeaks", "JobRuns", "Jobs", "Keeping", "Last", "LastGiven", "LastHooks", "LastProof", "Launch",
 		"Ledger", "LedgerAfter", "LedgerPicked", "Log", "MachineEventSums", "NoteWithin", "OpenNotices", "OwnRun", "Pending", "Projects", "Queued", "Reading", "Report",
 		"RoomHeld", "StartedConfig", "Up", "Usage", "Waits"}
 	owed := []string{
