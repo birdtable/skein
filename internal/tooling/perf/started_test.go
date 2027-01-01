@@ -140,3 +140,83 @@ func TestATalkIsAsLargeAsARealOne(t *testing.T) {
 		}
 	}
 }
+
+// Each part the started budget reads has a limit in the window it costs
+// anything in, CPU by the runner's model and memory the same on any, and so
+// has the sum of them; and no limit names a figure the run does not measure.
+//
+// What it costs when this fails: a part's cost grows under a green run that
+// prints it, or a misspelled limit holds nothing.
+func TestTheStartedLimitsHoldEachPart(t *testing.T) {
+	t.Parallel()
+	limits, err := ReadStartedLimits()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stays := []string{"engine", "database", StartedWaits, StartedTogether}
+	started := []string{StartedHooks, StartedJobs, StartedShows}
+	isWaits := func(of string) bool { return of == StartedWaits } // at rest they took no CPU the system counted, and the sum holds them
+	for _, w := range []struct {
+		name   string
+		limits SilentLimits
+		cpu    []string
+	}{{"busy", limits.Busy, slices.Concat(stays, started)}, {"rest", limits.Rest, slices.DeleteFunc(slices.Clone(stays), isWaits)}} {
+		want := map[string][]string{SilentCPU: w.cpu, SilentWakeups: silentPrograms(), SilentMemory: stays}
+		for figure, parts := range want {
+			for _, of := range parts {
+				if l := w.limits[figure][of]; l.Limit == nil && len(l.ByCPU) == 0 {
+					t.Errorf("started.json holds no limit for %s of %s, %s", figure, of, w.name)
+				}
+			}
+		}
+		for figure, by := range w.limits {
+			for of, l := range by {
+				if !slices.Contains(want[figure], of) {
+					t.Errorf("started.json holds %s of %q, %s, which the run does not read", figure, of, w.name)
+				}
+				if l.Limit != nil && *l.Limit <= 0 || (figure == SilentCPU) != (l.Limit == nil) {
+					t.Errorf("started.json holds %s of %s, %s, to %+v: CPU is by the runner's model, anything else one number over 0", figure, of, w.name, l)
+				}
+				for cpu, most := range l.ByCPU {
+					if cpu != strings.TrimSpace(cpu) || cpu == "" || most <= 0 {
+						t.Errorf("started.json holds %s of %s, %s, to %v on the CPU %q, which no run's line names, or which holds nothing", figure, of, w.name, most, cpu)
+					}
+				}
+			}
+		}
+	}
+}
+
+// The started limits are under what v0.8.1 measured for each fault the
+// budget is there to find: a job's start that read a week of runs, a
+// scheduled check asked about again each round, transcripts kept whole, and
+// hooks and waits that each ran the whole of skein. The readings are
+// v0.8.1's on a hosted runner, beside the release that mended them.
+//
+// What it costs when this fails: a limit was raised past a fault a release
+// shipped with, and the next one like it passes.
+func TestTheStartedLimitsGoRedOnEachFaultOfV081(t *testing.T) {
+	t.Parallel()
+	limits, err := ReadStartedLimits()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const cpu = "AMD EPYC 9V45 96-Core Processor"
+	busy, rest := limits.Busy.On(cpu), limits.Rest.On(cpu)
+	for _, c := range []struct {
+		fault, figure, of string
+		limits            SilentLimits
+		value             float64
+	}{
+		{"a job's start reads a week of runs", SilentCPU, StartedJobs, busy, 6.086},
+		{"a check is asked about each round", SilentCPU, "database", rest, 1.66},
+		{"transcripts are kept whole", SilentMemory, "engine", busy, 173.9},
+		{"a hook runs the whole of skein", SilentCPU, StartedHooks, busy, 23.85},
+		{"a wait runs the whole of skein", SilentMemory, StartedWaits, rest, 434.3},
+	} {
+		l := SilentLimits{c.figure: {c.of: c.limits[c.figure][c.of]}}
+		if broken := CheckSilent([]Figure{{Name: c.figure, Of: c.of, Value: c.value, Read: true}}, l); len(broken) != 1 {
+			t.Errorf("%s: %s of %s at %v breaks %q, want its limit", c.fault, c.figure, c.of, c.value, broken)
+		}
+	}
+}
