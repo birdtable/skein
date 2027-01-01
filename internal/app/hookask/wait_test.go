@@ -1,11 +1,13 @@
 package hookask
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -15,9 +17,10 @@ import (
 // its files read as, who its wait is, the read the Engine holds, and each
 // look skein was started for, with what it was handed.
 type idle struct {
+	mu    sync.Mutex // guards stamp and who, which a test changes while the wait reads them
 	stamp string
-	first bool
 	who   string
+	first bool
 	ended bool
 	down  bool
 	wake  chan int
@@ -46,9 +49,9 @@ func (i *idle) wait(t *testing.T, env map[string]string, payload string) <-chan 
 		Wait: func(string, Env) Waiting {
 			return Waiting{
 				Clock:  WaitClock{Ended: func() bool { return i.ended }, Hold: i.hold},
-				Claim:  func(who string) error { i.who = who; return nil },
-				Held:   func(who string) bool { return i.who == who },
-				Stamps: func() string { return i.stamp },
+				Claim:  func(who string) error { i.claim(who); return nil },
+				Held:   func(who string) bool { i.mu.Lock(); defer i.mu.Unlock(); return i.who == who },
+				Stamps: func() string { i.mu.Lock(); defer i.mu.Unlock(); return i.stamp },
 				First:  i.first,
 			}
 		},
@@ -57,6 +60,20 @@ func (i *idle) wait(t *testing.T, env map[string]string, payload string) <-chan 
 	code := make(chan int, 1)
 	go func() { code <- Serve(t.Context(), []string{"hook", Runtime, EvStop, WaitAtStop}, p) }()
 	return code
+}
+
+// claim makes who the agent's one wait.
+func (i *idle) claim(who string) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	i.who = who
+}
+
+// change has the watched files read as stamp.
+func (i *idle) change(stamp string) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	i.stamp = stamp
 }
 
 // hold is the Engine's held read.
@@ -122,29 +139,29 @@ func TestAnIdleSessionWaitsWithoutSkein(t *testing.T) {
 func TestTheSmallProgramLooksWhenSomethingMayHaveCome(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
-		i      idle
+		i      *idle
 		event  func(*idle)
 		within time.Duration
 		looks  int
 	}{
 		"a note no one is handed":              {event: func(i *idle) { i.wake <- 9 }, within: time.Hour, looks: 1},
-		"a file changed, the Engine silent":    {event: func(i *idle) { i.stamp = "b" }, within: 31 * time.Second, looks: 1},
-		"a file changed, the Engine down":      {i: idle{down: true}, event: func(i *idle) { i.stamp = "b" }, within: 3 * time.Second, looks: 1},
-		"nothing, the Engine down":             {i: idle{down: true}, event: func(*idle) {}, within: time.Hour},
-		"a stand-down that waited as it began": {i: idle{first: true}, event: func(*idle) {}, within: time.Hour, looks: 1},
+		"a file changed, the Engine silent":    {event: func(i *idle) { i.change("b") }, within: 31 * time.Second, looks: 1},
+		"a file changed, the Engine down":      {i: &idle{down: true}, event: func(i *idle) { i.change("b") }, within: 3 * time.Second, looks: 1},
+		"nothing, the Engine down":             {i: &idle{down: true}, event: func(*idle) {}, within: time.Hour},
+		"a stand-down that waited as it began": {i: &idle{first: true}, event: func(*idle) {}, within: time.Hour, looks: 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
-				i := c.i
+				i := cmp.Or(c.i, &idle{})
 				code := i.wait(t, skeins, `{}`)
 				pass(5 * time.Minute)
-				c.event(&i)
+				c.event(i)
 				pass(c.within)
 				if i.looks != c.looks {
 					t.Errorf("skein was started %d times, want %d", i.looks, c.looks)
 				}
-				i.who = "a newer stop"
+				i.claim("a newer stop")
 				if got := <-code; got != 0 {
 					t.Errorf("a replaced wait ended %d, want 0", got)
 				}
