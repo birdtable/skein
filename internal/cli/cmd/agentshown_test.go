@@ -53,38 +53,30 @@ func (k *keptShown) taken() [][]spec.AgentShown {
 	return was
 }
 
-// awaitSent is the messages sent once there are n of them, or those there are
-// after 20 seconds.
-func (k *keptShown) awaitSent(n int) [][]spec.AgentShown {
+// awaitSent is the messages sent once there is one, or none after 20 seconds.
+func (k *keptShown) awaitSent() [][]spec.AgentShown {
 	var all [][]spec.AgentShown
-	for end := time.Now().Add(20 * time.Second); len(all) < n && time.Now().Before(end); time.Sleep(5 * time.Millisecond) { //nolint:forbidigo // sleep-polls: a real worker's send, which signals nothing
+	for end := time.Now().Add(20 * time.Second); len(all) == 0 && time.Now().Before(end); time.Sleep(5 * time.Millisecond) { //nolint:forbidigo // sleep-polls: a real worker's send, which signals nothing
 		all = append(all, k.taken()...)
 	}
 	return all
 }
 
-// firstRound fails unless sent is one message of ten idle agents, then one of
-// the work in as many folders as one round leaves to be read at most.
+// firstRound fails unless sent is one message of ten idle agents, with the
+// folders one round reads at most.
 func firstRound(t *testing.T, sent [][]spec.AgentShown) {
 	t.Helper()
-	if len(sent) != 2 || len(sent[0]) != 10 {
-		t.Errorf("the first round sent %d messages, want one of ten agents and one of their work: %+v", len(sent), sent)
+	if len(sent) != 1 || len(sent[0]) != 10 {
+		t.Errorf("the first round sent %d messages, want one of ten agents: %+v", len(sent), sent)
 		return
 	}
 	folders := 0
-	for _, a := range sent[1] {
-		if a.Work == nil || a.State != nil {
-			t.Errorf("after the round, %s is sent as %+v, want its work alone", a.Agent, a)
-			continue
-		}
-		folders++
-		if a.Work.Dirty == nil || *a.Work.Dirty != 0 || a.Work.Unpushed == nil || *a.Work.Unpushed != 0 {
-			t.Errorf("%s's clean, pushed folder is sent as %+v", a.Agent, a.Work)
-		}
-	}
 	for _, a := range sent[0] {
 		if a.Work != nil {
-			t.Errorf("the round sent %s's work, which it waited on git for", a.Agent)
+			folders++
+			if a.Work.Dirty == nil || *a.Work.Dirty != 0 || a.Work.Unpushed == nil || *a.Work.Unpushed != 0 {
+				t.Errorf("%s's clean, pushed folder is sent as %+v", a.Agent, a.Work)
+			}
 		}
 		if a.State == nil || a.State.State != string(contract.Idle) || a.Context == nil || a.Context.Used != nil || a.Context.Why == "" || a.Need == nil || a.Need.Need != "" {
 			t.Errorf("%s is sent as %+v, want it idle, its context unread with a why, and needing nothing", a.Agent, a)
@@ -97,8 +89,7 @@ func firstRound(t *testing.T, sent [][]spec.AgentShown) {
 
 // A worker's first round sends every agent's row in one message. A turn's
 // start sends its agent's alone, with no round, and the round an agent's
-// event wakes sends that agent's alone. The unsaved work of each goes right
-// after its round, in a message of its own.
+// event wakes sends that agent's alone.
 //
 // What it costs when this fails: one agent's event writes the whole fleet's
 // rows, or a screen calls an agent idle after it was given work.
@@ -108,12 +99,12 @@ func TestARoundSendsTheRowsOfTheAgentsThatMoved(t *testing.T) { //nolint:paralle
 	swap(t, &EngineShown, func(string) spec.ShownAgents { return kept })
 	var last [][]spec.AgentShown
 	why, _, _ := eventRound(t, p, func(moves chan<- spec.Moved) {
-		firstRound(t, kept.awaitSent(2))
+		firstRound(t, kept.awaitSent())
 		if err := os.WriteFile(filepath.Join(p.home, "agents", "a9", "new.txt"), []byte("new"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		moves <- turn("a3", spec.SpoolTurnStart)
-		begun := kept.awaitSent(1)
+		begun := kept.awaitSent()
 		if len(begun) != 1 || len(begun[0]) != 1 || begun[0][0].Agent != "a3" || begun[0][0].State.State != string(contract.Working) {
 			t.Errorf("a3's turn start sent %+v, want a3 alone, working", begun)
 		}
@@ -126,7 +117,7 @@ func TestARoundSendsTheRowsOfTheAgentsThatMoved(t *testing.T) { //nolint:paralle
 			return list
 		})
 		moves <- turn("a9", spec.SpoolTurnEnd)
-		last = kept.awaitSent(2)
+		last = kept.awaitSent()
 	})
 	if why != "changed: the session of a9, turn.end" {
 		t.Errorf("the next round ran for %q", why)
@@ -134,13 +125,13 @@ func TestARoundSendsTheRowsOfTheAgentsThatMoved(t *testing.T) { //nolint:paralle
 	if !slices.Equal(kept.gone, []string{"gone"}) {
 		t.Errorf("the rounds dropped the rows of %v, want of the one agent the roster does not name", kept.gone)
 	}
-	if len(last) != 2 || len(last[0]) != 1 || len(last[1]) != 1 || last[1][0].Agent != "a9" || last[0][0].Agent != "a9" || last[0][0].State.State != string(contract.WaitingOnYou) {
-		t.Fatalf("the round of a9 sent %+v, want a9 alone, waiting, then its work", last)
+	if len(last) != 1 || len(last[0]) != 1 || last[0][0].Agent != "a9" || last[0][0].State.State != string(contract.WaitingOnYou) {
+		t.Fatalf("the round of a9 sent %+v, want a9 alone, waiting", last)
 	}
 	if s := last[0][0].State; !strings.Contains(s.Note, "permission prompt") {
 		t.Errorf("a9 is sent as %+v, with nothing of what it waits on", s)
 	}
-	if w := last[1][0].Work; w == nil || w.Dirty == nil || *w.Dirty != 1 || w.Why == "" {
+	if w := last[0][0].Work; w == nil || w.Dirty == nil || *w.Dirty != 1 || w.Why == "" {
 		t.Errorf("a9's turn ended with a file not committed, and its work is sent as %+v", w)
 	}
 }
@@ -178,7 +169,7 @@ func TestATurnBegunAsItsAgentIsReadIsShownWorking(t *testing.T) {
 	round := func(from time.Time, want contract.State) {
 		t.Helper()
 		idle := spec.AgentShown{Agent: "a1", State: &spec.ShownState{State: string(contract.Idle), Since: at.Add(-time.Hour)}}
-		if err := b.show(t.Context(), []spec.AgentShown{idle}, from); err != nil {
+		if err := b.show(t.Context(), []spec.AgentShown{idle}, nil, from); err != nil {
 			t.Fatal(err)
 		}
 		sent := kept.taken()

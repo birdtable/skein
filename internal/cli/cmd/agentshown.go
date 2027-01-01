@@ -29,9 +29,10 @@ var EngineShown func(state string) spec.ShownAgents //nolint:gochecknoglobals //
 
 // showRound sends what is shown of the agents a round begun at from read,
 // whether or not its world was read whole, and drops the row of each agent
-// its roster no longer names. The folders due are read after that, beside the
-// rounds (begunTurns.Folders), so no round waits on git for them. An Engine
-// that is down is told of where the round's other rows are sent (rowsAfter).
+// its roster no longer names. Where folders are due they are read beside the
+// rounds (begunTurns.Folders), so no round waits on git for them, and the rows
+// go with what they hold. An Engine that is down is told of where the round's
+// other rows are sent (rowsAfter).
 func (fl *crew) showRound(ctx context.Context, from time.Time) {
 	if fl.turns == nil || fl.turns.rows == nil {
 		return
@@ -42,8 +43,7 @@ func (fl *crew) showRound(ctx context.Context, from time.Time) {
 	}
 	kept := fl.turns.keep(ctx, roster)
 	shown, due := fl.shownNow()
-	err := errors.Join(kept, fl.turns.show(ctx, shown, from))
-	fl.turns.readBeside(due)
+	err := errors.Join(kept, fl.turns.show(ctx, shown, due, from))
 	if !errors.Is(err, spec.ErrEngineDown) {
 		fl.turns.said.Tell(fl.out(), err, "the Engine was not sent what a screen shows of some agents, which the next round sends again: %s", "the Engine is sent what a screen shows of every agent again")
 	}

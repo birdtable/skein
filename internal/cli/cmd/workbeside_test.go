@@ -2,11 +2,14 @@ package cmd
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -39,10 +42,10 @@ func besideRounds(t *testing.T, n int) (fl *crew, kept *keptShown, asked chan st
 	}
 	fl.AsRound()
 	ctx, cancel := context.WithCancel(t.Context())
-	ended := make(chan struct{})
+	ended, turns := make(chan struct{}), fl.turns
 	go func() {
 		defer close(ended)
-		fl.turns.Folders(ctx, nil)
+		turns.Folders(ctx, nil)
 	}()
 	t.Cleanup(func() {
 		cancel()
@@ -52,9 +55,9 @@ func besideRounds(t *testing.T, n int) (fl *crew, kept *keptShown, asked chan st
 }
 
 // folderNamed is the folder of agent, one of fl's builders.
-func folderNamed(t *testing.T, fl *crew, agent string, builders int) workFolder {
+func folderNamed(t *testing.T, fl *crew, agent string) workFolder {
 	t.Helper()
-	for _, a := range downSince(t, fl, builders, time.Now()) {
+	for _, a := range downSince(t, fl, len(fl.Roster.Agents), time.Now()) {
 		if a.Name == agent {
 			return fl.folderOf(a)
 		}
@@ -63,39 +66,67 @@ func folderNamed(t *testing.T, fl *crew, agent string, builders int) workFolder 
 	return workFolder{}
 }
 
-// A round's rows are sent while git still reads a folder it left, and the
-// work in the folders goes once git has answered for them, with no other
-// round.
+// A round ends while git still reads a folder it left. Its rows and the work
+// in its folders go in one message once git has answered, with no other round;
+// a round that leaves no folder sends the rows still waiting with its own, and
+// one whose turn began since as working.
 //
 // What it costs when this fails: each round after a turn's end waits on about
-// seven git programs a folder, and the fleet view with it, or unsaved work is
-// shown a round late.
+// seven git programs a folder; or the fleet view says an agent is idle that
+// works, or lags until some later round.
 func TestARoundWaitsOnNoFolder(t *testing.T) { //nolint:paralleltest // it swaps the package's seams
 	fl, kept, asked, answer := besideRounds(t, 2)
-	fl.turns.readBeside([]workFolder{folderNamed(t, fl, "builder-0", 2), folderNamed(t, fl, "builder-1", 2)})
-	if got := <-asked; got != "builder-0" {
-		t.Fatalf("git is asked about %s first", got)
+	first, second := folderNamed(t, fl, "builder-0"), folderNamed(t, fl, "builder-1")
+	began := time.Now()
+	round := func(from time.Time, folders []workFolder, agents ...string) {
+		t.Helper()
+		var told []spec.AgentShown
+		for _, a := range agents {
+			told = append(told, spec.AgentShown{Agent: a, State: &spec.ShownState{State: "idle", Since: began.Add(-time.Hour)}})
+		}
+		if err := fl.turns.show(t.Context(), told, folders, from); err != nil {
+			t.Fatal(err)
+		}
 	}
-	idle := spec.AgentShown{Agent: "builder-0", State: &spec.ShownState{State: "idle", Since: time.Now()}}
-	if err := fl.turns.show(t.Context(), []spec.AgentShown{idle}, time.Now()); err != nil {
-		t.Fatal(err)
-	}
-	if sent := kept.taken(); len(sent) != 1 || len(sent[0]) != 1 || sent[0][0].State == nil || sent[0][0].Work != nil {
-		t.Fatalf("while git reads, the round sent %+v, want builder-0's state", sent)
+	says := func(what string, sent [][]spec.AgentShown, want ...string) {
+		t.Helper()
+		var got []string
+		for _, m := range sent {
+			for _, a := range m {
+				line := a.Agent
+				if a.State != nil {
+					line += " " + a.State.State
+				}
+				if a.Work != nil && a.Work.Dirty != nil {
+					line += fmt.Sprintf(" %d dirty", *a.Work.Dirty)
+				}
+				got = append(got, line)
+			}
+		}
+		slices.Sort(got)
+		if len(sent) != 1 || !slices.Equal(got, want) {
+			t.Fatalf("%s: %d messages, %q, want one of %q", what, len(sent), got, want)
+		}
 	}
 	one, none := 1, 0
+	round(began, []workFolder{first, second}, "builder-0", "builder-1")
+	<-asked
+	if sent := kept.taken(); len(sent) != 0 {
+		t.Fatalf("while git reads, the round sent %+v", sent)
+	}
 	answer <- spec.Worktree{Dirty: &one, Unpushed: &none}
 	<-asked
 	answer <- cleanFolder()
-	sent := kept.awaitSent(1)
-	if len(sent) != 1 || len(sent[0]) != 2 {
-		t.Fatalf("the folders' work is sent as %+v, want one message of two agents", sent)
-	}
-	for _, a := range sent[0] {
-		if want := map[string]int{"builder-0": 1}[a.Agent]; a.Work == nil || a.Work.Dirty == nil || *a.Work.Dirty != want {
-			t.Errorf("%s's work is sent as %+v, want %d files not committed", a.Agent, a.Work, want)
-		}
-	}
+	says("git answered", kept.awaitSent(), "builder-0 idle 1 dirty", "builder-1 idle 0 dirty")
+
+	fl.turns.rows = &agentrows.Shown{Rows: kept, Project: "acme"} // one that sent nothing yet
+	round(began, []workFolder{first}, "builder-0")
+	<-asked
+	fl.turns.heard(turn("builder-0", spec.SpoolTurnStart), began.Add(time.Second))
+	round(began.Add(2*time.Second), nil, "builder-1")
+	says("a round that leaves no folder", kept.taken(), "builder-0 working", "builder-1 idle")
+	answer <- cleanFolder()
+	says("git answered after that round", kept.awaitSent(), "builder-0 0 dirty")
 }
 
 // A folder read beside the rounds as its agent goes down is not sent over
@@ -105,7 +136,9 @@ func TestARoundWaitsOnNoFolder(t *testing.T) { //nolint:paralleltest // it swaps
 // reads as clean, and stays down.
 func TestAnOlderReadingIsNotSentOverADownAgents(t *testing.T) { //nolint:paralleltest // it swaps the package's seams
 	fl, kept, asked, answer := besideRounds(t, 2)
-	fl.turns.readBeside([]workFolder{folderNamed(t, fl, "builder-0", 2), folderNamed(t, fl, "builder-1", 2)})
+	if err := fl.turns.show(t.Context(), nil, []workFolder{folderNamed(t, fl, "builder-0"), folderNamed(t, fl, "builder-1")}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
 	<-asked // builder-0's folder, as it was before the crash
 	one, none := 1, 0
 	beside := gitRead
@@ -121,7 +154,7 @@ func TestAnOlderReadingIsNotSentOverADownAgents(t *testing.T) { //nolint:paralle
 	<-asked
 	answer <- cleanFolder()
 	var told []string
-	for _, m := range kept.awaitSent(1) {
+	for _, m := range kept.awaitSent() {
 		for _, a := range m {
 			told = append(told, a.Agent)
 			if a.Agent == "builder-0" && (a.Work == nil || *a.Work.Dirty != 1) {
