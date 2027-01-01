@@ -1,4 +1,4 @@
 kind: Fixed
 body: |-
-  - Fixed: `skein usage` no longer reads every model call the fleet ever made to add up the tokens on its open items. It reads the calls of the sessions that worked on them, so it stays quick on a fleet that has run for months.
+  - Fixed: `skein fleet usage` no longer reads every model call the fleet ever made to add up the tokens on its open items. It reads the calls of the sessions that worked on them, so it stays quick on a fleet that has run for months.
 time: 2027-01-01T11:00:00Z
