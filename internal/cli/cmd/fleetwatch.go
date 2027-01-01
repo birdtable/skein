@@ -73,7 +73,8 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	var stuck stuckRoster
 	// the held notes each agent was nudged for, and what its rounds could not tell
 	nudged, untold := map[string]int{}, &loop.Untold{}
-	planted := fl.planted // fl is another each round
+	judged := judgedChecks{} // the scheduled checks not to ask about again
+	planted := fl.planted    // fl is another each round
 	// the slow work the rounds hand off, the Engine's prune: it runs beside
 	// them, and the watch ends once it has
 	bg := beside.New(ctx, fl.Dirs, fl.Roster.Project, fl.Now, fl.out().Info)
@@ -116,7 +117,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 		if len(fl.of) == 0 {
 			markDrift(ctx, fl.Roster, &st)
 		}
-		_, found, err := watchRound(ctx, fl.Roster, roundStatus{report: st, ok: true, from: looping}, spec.Channel.Notifier(machineOf(fl.Tree.Machine).NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), aside))
+		_, found, err := watchRound(ctx, fl.Roster, roundStatus{report: st, ok: true, from: looping, judged: judged}, spec.Channel.Notifier(machineOf(fl.Tree.Machine).NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), aside))
 		untold.Say(err, fl.warn, to.Info)
 		contexts.say(fl, st.Unread)
 		clocks.set(ctx, fl, wake, p, found, began)
