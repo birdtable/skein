@@ -260,8 +260,9 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 		wait(ctx, t, "a start of builder-5 after the update")
 	}
 	newer, small := hosted(t, env, "tidy", "builder-5"), bashHook(t, env, "tidy", "builder-5")
-	if small.Command != installed.at("skein-hook") {
-		t.Errorf("a session started after the update runs %s before a Bash call, want %s", small.Command, installed.at("skein-hook"))
+	// a start writes the program's path with its links followed, as /tmp is one on a Mac
+	if want, err := filepath.EvalSymlinks(installed.at("skein-hook")); err != nil || small.Command != want {
+		t.Errorf("a session started after the update runs %s before a Bash call, want %s (%v)", small.Command, want, err)
 	}
 	through("a session started after the update", as("builder-5", newer, small))
 	must("engine", "stop", "--back-to", release)
