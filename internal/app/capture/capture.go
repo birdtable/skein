@@ -66,7 +66,7 @@ const ProgressName = "intake.json"
 type Feed struct {
 	o      Options
 	feeder *factfeed.Feeder
-	cache  spec.TranscriptCache
+	cache  spec.TranscriptFeed
 	mu     sync.Mutex
 	owner  map[string]string // session -> agent
 	read   map[string]stamp  // path -> the file as a pass last gave it to the cache
@@ -124,7 +124,7 @@ func New(ctx context.Context, o Options) *Feed {
 		f.feeder = factfeed.New(ctx, factfeed.Options{Rows: o.Rows, Fleets: func() []string { return []string{o.Project} },
 			Resolve: f.resolve, Machine: o.Machine, After: o.After,
 			Read: spec.FactRead{Format: o.Reader.CheckpointVersion(), Steps: o.Reader.MaxSteps(), Messages: o.Reader.MaxMessages()}})
-		f.cache = o.Reader.NewCache(f.feeder)
+		f.cache = o.Reader.NewFeed(f.feeder)
 	}
 	f.begin()
 	return f
@@ -309,7 +309,7 @@ func (f *Feed) feedAll(ctx context.Context, files []entry, bound time.Duration, 
 		}
 		held, err := f.held(ctx, e)
 		if err == nil && !held {
-			_, err = f.cache.Read(e.Path)
+			err = f.cache.Feed(e.Path)
 		}
 		if err != nil {
 			failed = append(failed, fmt.Sprintf("%s (%v)", e.Path, err))
