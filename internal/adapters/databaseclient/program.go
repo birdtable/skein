@@ -16,7 +16,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/birdtable/go-files/trust"
@@ -52,26 +51,29 @@ type Program struct {
 	// it.
 	Up func(context.Context) error
 
-	record string
-
-	mu   sync.Mutex
-	addr string // the socket next's connections go to
 	next *http.Transport
 }
 
 // At is the skein-database whose state folder is state.
 func At(state string) *Program {
-	return &Program{record: filepath.Join(state, spec.DatabaseSocketFolder, spec.DatabaseSocketRecord)}
+	record := filepath.Join(state, spec.DatabaseSocketFolder, spec.DatabaseSocketRecord)
+	return &Program{next: &http.Transport{
+		// The record is read for each connection and not for each call: a
+		// program that ends closes its connections, so one that is open goes to
+		// the program that runs, and one started again in another folder is found.
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			addr, err := recorded(record)
+			if err != nil {
+				return nil, unrecorded{err}
+			}
+			return dial.Local(ctx, addr)
+		},
+		MaxIdleConnsPerHost: 1,
+	}}
 }
 
 // Close lets the program go: it may end once its rest has passed.
-func (p *Program) Close() {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.next != nil {
-		p.next.CloseIdleConnections()
-	}
-}
+func (p *Program) Close() { p.next.CloseIdleConnections() }
 
 // Health is what the program says of itself.
 func (p *Program) Health(ctx context.Context) (spec.DatabaseHealth, error) {
@@ -200,10 +202,6 @@ func (p *Program) up(ctx context.Context, down error) error {
 }
 
 func (p *Program) once(ctx context.Context, limit time.Duration, method, path string, ask, into any) error {
-	next, err := p.transport()
-	if err != nil {
-		return err
-	}
 	var body io.Reader
 	if ask != nil {
 		b, err := json.Marshal(ask)
@@ -221,7 +219,7 @@ func (p *Program) once(ctx context.Context, limit time.Duration, method, path st
 	if err != nil {
 		return err
 	}
-	resp, err := next.RoundTrip(req)
+	resp, err := p.next.RoundTrip(req)
 	if err != nil {
 		return unanswered(ctx, err)
 	}
@@ -284,10 +282,14 @@ func (r refused) Error() string { return r.text }
 func (r refused) Unwrap() error { return r.is }
 
 // unanswered is a call's err: the caller's own end and a permission refused
-// as they are, and everything else ErrNoAnswer.
+// as they are, a socket's record that gave no path in recorded's words, and
+// everything else ErrNoAnswer.
 func unanswered(ctx context.Context, err error) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
+	}
+	if no := (unrecorded{}); errors.As(err, &no) {
+		return no.error
 	}
 	if errors.Is(err, fs.ErrPermission) {
 		return err
@@ -307,27 +309,8 @@ func standing(h http.Header) spec.DatabaseStanding {
 	return s
 }
 
-// transport reaches the socket recorded now: one started again in another
-// folder is found.
-func (p *Program) transport() (*http.Transport, error) {
-	addr, err := recorded(p.record)
-	if err != nil {
-		return nil, err
-	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.next == nil || p.addr != addr {
-		if p.next != nil {
-			p.next.CloseIdleConnections()
-		}
-		p.addr = addr
-		p.next = &http.Transport{
-			DialContext:         func(ctx context.Context, _, _ string) (net.Conn, error) { return dial.Local(ctx, addr) },
-			MaxIdleConnsPerHost: 1,
-		}
-	}
-	return p.next, nil
-}
+// unrecorded is recorded's error, as a connection that could not be made.
+type unrecorded struct{ error }
 
 // recorded is the socket's path in the program's record: a file of this
 // account's alone, holding one absolute path.
