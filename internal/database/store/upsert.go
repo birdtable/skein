@@ -16,13 +16,16 @@ import (
 // state (hot.go).
 type upsert struct{ update, insert string }
 
-// newUpsert is the upsert of a row of table, whose key is the columns keys
-// and whose others are cols, each a list as a SELECT has it.
-func newUpsert(table, keys, cols string) upsert {
+// newUpsert is the upsert of a row whose key is the columns keys and whose
+// others are cols, each a list as a SELECT has it. update and insert are its
+// statements' first words, `UPDATE t SET` and `INSERT INTO t`, spelled out at
+// each call: the repo's rules on who writes a table, and on which rows are
+// written once, read the table there.
+func newUpsert(update, insert, keys, cols string) upsert {
 	ks, cs := columnList(keys), columnList(cols)
 	return upsert{
-		update: hot(`UPDATE ` + table + ` SET ` + strings.Join(cs, ` = ?, `) + ` = ? WHERE ` + strings.Join(ks, ` = ? AND `) + ` = ?`),
-		insert: hot(`INSERT INTO ` + table + ` (` + strings.Join(append(slices.Clone(ks), cs...), `, `) + `) VALUES (` +
+		update: hot(update + ` ` + strings.Join(cs, ` = ?, `) + ` = ? WHERE ` + strings.Join(ks, ` = ? AND `) + ` = ?`),
+		insert: hot(insert + ` (` + strings.Join(append(slices.Clone(ks), cs...), `, `) + `) VALUES (` +
 			strings.Repeat(`?, `, len(ks)+len(cs)-1) + `?)`),
 	}
 }

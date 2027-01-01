@@ -273,11 +273,10 @@ func (w *Writer) changeState(ctx context.Context, project, agent string, m agent
 // putStateRow writes them and heldRow reads them.
 const stateColumns = `machine, state, session_id, launcher, since, seen_at, wake_at`
 
-// The state of one agent, put and read at each of its moves.
-var (
-	statePut  = newUpsert(agentStateTable, `project, agent`, stateColumns)                          //nolint:gochecknoglobals // a statement's text, hot (hot.go)
-	stateRead = hot(`SELECT ` + stateColumns + ` FROM agent_state WHERE project = ? AND agent = ?`) //nolint:gochecknoglobals // a statement's text, hot (hot.go)
-)
+// stateRead reads the state of one agent, at each of its moves.
+//
+//nolint:gochecknoglobals // a statement's text, hot (hot.go)
+var stateRead = hot(`SELECT ` + stateColumns + ` FROM agent_state WHERE project = ? AND agent = ?`)
 
 // heldRow is agent of project's agent_state row as q reads it, nil when it
 // has none.

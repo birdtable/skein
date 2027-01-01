@@ -34,7 +34,7 @@ func (w *Writer) PutBinding(ctx context.Context, b spec.Binding) error {
 // bindingPut puts an agent's binding, as each turn's start and end does.
 //
 //nolint:gochecknoglobals // a statement's text, hot (hot.go)
-var bindingPut = newUpsert("bindings", `project, agent`, bindingColumns)
+var bindingPut = newUpsert(`UPDATE bindings SET`, `INSERT INTO bindings`, `project, agent`, bindingColumns)
 
 // keepBinding puts b's row in tx in place of its agent's.
 func keepBinding(ctx context.Context, tx *sql.Tx, b spec.Binding) error {
