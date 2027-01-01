@@ -1,3 +1,4 @@
-body: |
-  On a busy Mac `skein status` no longer hangs, or misses the Engine's answer, while macOS is slow to list the machine's processes: the Engine waits half a second for the list, then answers without it and says so.
+kind: Fixed
+body: |-
+  - Fixed: on a busy Mac `skein status` no longer hangs, or misses the Engine's answer, while macOS is slow to list the machine's processes: the Engine waits half a second for the list, then answers without it and says so.
 time: 2027-01-01T10:00:00+01:00

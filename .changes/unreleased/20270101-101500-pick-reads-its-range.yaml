@@ -1,2 +1,4 @@
-body: Reading the recent part of a fleet's history, as a round, the app's pages and `skein engine status` do, no longer reads the whole of it, so a fleet with a long history is quicker there and keeps the database less busy.
+kind: Fixed
+body: |-
+  - Fixed: reading the recent part of a fleet's history, as a round, the app's pages and `skein engine status` do, no longer reads the whole of it, so a fleet with a long history is quicker there and keeps the database less busy.
 time: 2027-01-01T10:15:00Z
