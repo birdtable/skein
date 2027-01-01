@@ -18,7 +18,7 @@ probe finds it at the first start, each session is marked, and its exit status i
 - The owner's shared Go plumbing is public modules, one repo each: skein takes go-files' `write`,
   go-run's `version` and go-proc, so a public `go install` fetches nothing private.
 - Every `task <name>` here is `go tool -modfile=tools/task.mod task <name>`: go-task, pinned in
-  `tools/task.mod` and run from the clone, never installed. `task build` stamps the version.
+  `tools/task.mod` and run from the clone, never installed. `task build` builds the four programs into the clone, stamped with the version, `task install` puts them on PATH and `task clean` removes them.
   A tier runs its members side by side, at most `SKEIN_GATES` at once (6 when unset, go-task's
   `--concurrency`), past the first red, and `gate summary` then lists the red
   ones, cheapest first, and what skipped and why. A member's own task ends 0, so its tier runs on;

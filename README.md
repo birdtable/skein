@@ -69,11 +69,12 @@ From source, with Go 1.27 or later:
 
 ```bash
 git clone https://github.com/birdtable/skein && cd skein
-go tool -modfile=tools/task.mod task build   # ./skein
-go build -o skein-engine ./cmd/skein-engine
-go build -o skein-hook ./cmd/skein-hook
-go build -o skein-database ./cmd/skein-database  # with cgo, for DuckDB
+go tool -modfile=tools/task.mod task build     # the four programs, into the clone
+go tool -modfile=tools/task.mod task install   # and onto your PATH: $GOBIN, or ~/go/bin
 ```
+
+`skein-database` is built with cgo, for DuckDB, so you need a C compiler. After an install over a skein that
+runs, `skein engine restart` has the new programs take over. `task clean` removes what `task build` made.
 
 `go install github.com/birdtable/skein/cmd/skein@latest` gives `skein` alone, without
 `skein-engine` and `skein-database`: it plans and checks a roster but starts no agent, so install

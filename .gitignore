@@ -1,4 +1,7 @@
 /skein
+/skein-hook
+/skein-engine
+/skein-database
 /dist/
 /.tools/
 /coverage.out

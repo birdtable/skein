@@ -53,10 +53,12 @@ func TestTheEngineRunSaysWhatEachDatabaseHolds(t *testing.T) {
 }
 
 // The engine-run answer says the Engine's own Go memory: a heap in use,
-// within what the Go runtime took from the system.
+// within what the Go runtime took from the system, what of the rest is idle
+// and went back, the next collection's goal and the highest heap.
 //
 // What it costs when this fails: the Engine's resident memory can't be
-// split between its Go heap and what DuckDB holds.
+// split between its Go heap and what DuckDB holds, nor memory Go kept told
+// from memory the system still counts.
 func TestTheEngineRunSaysItsGoMemory(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 10, 15, 0, 0, 0, time.UTC)
@@ -69,6 +71,14 @@ func TestTheEngineRunSaysItsGoMemory(t *testing.T) {
 	}
 	if got.GoMemory.HeapInuse <= 0 || got.GoMemory.Sys < got.GoMemory.HeapInuse {
 		t.Errorf("the Engine's Go memory read %+v, want a heap in use within what it took from the system", got.GoMemory)
+	}
+	g := got.GoMemory
+	if g.HeapIdle == nil || g.HeapReturned == nil || g.GCGoal == nil || g.HeapHighest == nil {
+		t.Fatalf("the Engine's Go memory leaves a figure unsaid: %+v", g)
+	}
+	if *g.HeapReturned > *g.HeapIdle || *g.HeapHighest != g.HeapInuse+*g.HeapIdle || *g.HeapHighest > g.Sys || *g.GCGoal <= 0 {
+		t.Errorf("idle %d, returned %d, goal %d, highest %d beside %d in use of %d: want returned within idle, and the highest the two together",
+			*g.HeapIdle, *g.HeapReturned, *g.GCGoal, *g.HeapHighest, g.HeapInuse, g.Sys)
 	}
 }
 

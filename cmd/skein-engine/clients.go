@@ -123,17 +123,27 @@ type wiring struct {
 // runs until its close, or ctx's end.
 func newDatabase(ctx context.Context, w wiring) *database {
 	db := &database{ctx: ctx, letGo: w.letGo}
-	db.q = databaseclient.NewQueue(func(ctx context.Context, m spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
+	db.q = databaseclient.NewQueue(func(ctx context.Context, m spec.DatabaseMessage) (a spec.DatabaseAnswer, err error) {
 		if !slices.Contains(spec.DatabaseWrites(), m.Name) {
 			return w.read(ctx, m)
 		}
-		db.sending(m)
-		a, err := w.write(ctx, m)
-		if err != nil {
-			a = spec.DatabaseAnswer{}
-			db.sending(spec.DatabaseMessage{}) // not answered: its row is not known to be stored
+		// Only a binding's: the facts and the events taken in are sent beside it.
+		binding := m.Name == putBinding
+		if binding {
+			db.sending(m)
 		}
-		db.tried(m.Name, a) // before the write's caller hears of it
+		answered := false
+		defer func() { // also where the send panics: the write may be stored
+			if !answered {
+				a = spec.DatabaseAnswer{}
+				if binding {
+					db.sending(spec.DatabaseMessage{}) // its row is not known to be stored
+				}
+			}
+			db.tried(m.Name, a) // before the write's caller hears of it
+		}()
+		a, err = w.write(ctx, m)
+		answered = err == nil
 		return a, err
 	}, writesHeld)
 	db.q.Say = func(format string, args ...any) { w.say("%s: %s", w.name, fmt.Sprintf(format, args...)) }
@@ -182,7 +192,8 @@ type database struct {
 	held     heldTables     // what is held of it, nil until it is a fleet's or the machine's
 }
 
-// sending has the held bindings keep what m, about to be sent, writes.
+// sending has the held bindings keep what m, a PutBinding about to be sent,
+// writes; the empty message leaves none kept.
 func (d *database) sending(m spec.DatabaseMessage) {
 	d.mu.Lock()
 	f := d.fleet

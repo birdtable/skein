@@ -1,4 +1,0 @@
-kind: Changed
-body: |-
-  - Changed: Skein Engine lets go of what it keeps in memory of an agent's transcript once the session has been quiet for 15 minutes and the database holds all of it, and keeps about 32 MB at most of all of them together. A session that goes on later is read from where it stopped, never again from its start. The last minute of a session that ended is now in the database within minutes too, where before it waited for the session to go on or for Skein Engine to restart.
-time: 2027-01-01T11:40:00Z

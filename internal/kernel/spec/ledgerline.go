@@ -184,6 +184,14 @@ func LedgerEnded[L LedgerRow](lines []L, agent string) (ran, clean Tri) {
 	return ran, clean
 }
 
+// LedgerLife is the actions the folds above read, LedgerHoldingAt,
+// LedgerHeldSince, LedgerLastStart and LedgerEnded: over a ledger's lines of
+// these alone each answers as over all of them. A reader of them asks for
+// these (LedgerLinesPicked); a fold that reads another action adds it here.
+func LedgerLife() []string {
+	return []string{LedgerQueued, LedgerStarted, LedgerResumed, LedgerAdopted, LedgerExpired, LedgerClosed, LedgerParked}
+}
+
 // A LedgerBook writes and reads whole lines of a fleet's ledger: the
 // Orchestrator's plan writes its starts and holds through it, and the plan's
 // rounds and the view read the ledger through it, importing no facts/ledger.
@@ -195,6 +203,10 @@ type LedgerBook interface {
 	// LedgerLines is every line of project's ledger, oldest first, and how
 	// many did not parse.
 	LedgerLines(project string) ([]LedgerLine, int, error)
+	// LedgerLinesPicked is LedgerLines of pick alone: a fleet's ledger grows
+	// for as long as it runs, and a reader of a few actions is not sent the
+	// rest.
+	LedgerLinesPicked(project string, pick LedgerPick) ([]LedgerLine, int, error)
 }
 
 // A LedgerTail is a LedgerBook that reads project's lines past the first

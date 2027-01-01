@@ -1,4 +1,0 @@
-kind: Fixed
-body: |-
-  - Fixed: with busy agents, Skein Engine asks the database for less. Each turn an agent began or ended had it read the fleet's held notes, holds, notices and queue again, though none of them had changed.
-time: 2027-01-01T03:00:00Z

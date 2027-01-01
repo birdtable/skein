@@ -9,7 +9,7 @@ You need Go 1.27 or later.
 
 ```bash
 go tool -modfile=tools/hatch.mod hatch hook arm   # once per clone: the pre-commit and pre-push hooks
-go tool -modfile=tools/task.mod task build        # ./skein
+go tool -modfile=tools/task.mod task build        # skein, skein-hook, skein-engine and skein-database, here
 go tool -modfile=tools/task.mod task pre-push     # what a branch push runs: static checks in seconds, format, vet, lint, secrets, no test
 go tool -modfile=tools/task.mod task check        # what a push to main runs, every member marked full too
 go tool -modfile=tools/task.mod task verify       # before a merge: check and the race detector

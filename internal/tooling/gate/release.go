@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -145,6 +146,19 @@ func clearNone(root string, e *lines) int {
 		return 1
 	}
 	return 0
+}
+
+// remove removes each file, going on past one it can't, and is 1 when one is
+// still there for it. A file that is not there is no error.
+func remove(paths []string, e *lines) int {
+	code := 0
+	for _, p := range paths {
+		if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) { //nolint:gosec // the files the Taskfile names
+			e.f("remove: %v\n", err)
+			code = 1
+		}
+	}
+	return code
 }
 
 // install writes src into dir under a temporary name beside the old binary

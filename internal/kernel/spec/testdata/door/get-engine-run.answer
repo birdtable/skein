@@ -23,6 +23,10 @@ databases[].unread []string omitempty
 go_memory spec.EngineGoMemory
 go_memory.heap_inuse_bytes int64
 go_memory.sys_bytes int64
+go_memory.heap_idle_bytes *int64
+go_memory.heap_returned_bytes *int64
+go_memory.gc_goal_bytes *int64
+go_memory.heap_highest_bytes *int64
 cost spec.EngineCost
 cost.cpu_ms *float64
 cost.alloc_bytes int64

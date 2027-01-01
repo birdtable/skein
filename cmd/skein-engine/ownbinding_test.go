@@ -221,3 +221,66 @@ func TestAWriteItsCallerLeftIsNotMissedByALaterOne(t *testing.T) {
 	mu.Unlock()
 	bindingsAlike(t, a, "after the later write")
 }
+
+// Facts sent while a binding is being written, which wait in a lane of their
+// own, leave that binding's row to be put into the list held.
+//
+// What it costs when this fails: in a busy fleet, which sends facts for
+// seconds on end, a turn's start or end has every binding read again.
+func TestFactsSentBesideABindingLeaveItsRowHeld(t *testing.T) {
+	t.Parallel()
+	a := askedFleet(t)
+	a.store.Announce(a.db.Moved)
+	ctx, at := t.Context(), time.Date(2026, 1, 3, 4, 4, 5, 0, time.UTC)
+	binding := func(step int) spec.Binding {
+		return spec.Binding{Project: "acme", Agent: "builder-1", SessionID: "s-1", At: at, Step: step}
+	}
+	if err := a.db.PutBinding(ctx, binding(0)); err != nil {
+		t.Fatal(err)
+	}
+	bindingsAlike(t, a, "first read")
+	a.do(func(name string) error {
+		if name != putBinding {
+			return nil
+		}
+		// the binding is under way: the facts go out and come back
+		_, err := a.db.PutFacts(ctx, "acme", nil, nil)
+		return err
+	})
+	if err := a.db.PutBinding(ctx, binding(1)); err != nil {
+		t.Fatal(err)
+	}
+	if bindingsAlike(t, a, "written beside facts") {
+		t.Error("the list was read again")
+	}
+}
+
+// A binding whose sending panicked may be stored: the list is read again
+// before it is next answered, and the binding's caller is told.
+//
+// What it costs when this fails: a tool call is judged by a binding that is no
+// longer the agent's, for as long as the list is held.
+func TestABindingWhoseSendingPanickedIsReadAgain(t *testing.T) {
+	t.Parallel()
+	a := askedFleet(t)
+	ctx, at := t.Context(), time.Date(2026, 1, 3, 4, 4, 5, 0, time.UTC)
+	binding := func(session string) spec.Binding {
+		return spec.Binding{Project: "acme", Agent: "builder-1", SessionID: session, At: at}
+	}
+	if err := a.db.PutBinding(ctx, binding("s-1")); err != nil {
+		t.Fatal(err)
+	}
+	bindingsAlike(t, a, "first read")
+	a.after(func(name string) error {
+		if name == putBinding {
+			panic("after it is stored")
+		}
+		return nil
+	})
+	if err := a.db.PutBinding(ctx, binding("s-2")); err == nil {
+		t.Error("its caller was told that it is stored")
+	}
+	if !bindingsAlike(t, a, "a write whose sending panicked") {
+		t.Error("the list was not read again")
+	}
+}

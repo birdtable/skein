@@ -182,3 +182,170 @@ func TestTheQueueStopsTryingAndTriesAgainAtTheNextEvent(t *testing.T) {
 		}
 	})
 }
+
+// A request is answered while a round of transcripts' facts and an event taken
+// in from its file are still being written, and the requests keep their order.
+//
+// What it costs when this fails: every hook's event waits behind a round of
+// facts, which takes seconds, so each tool call of the fleet stands still
+// for as long.
+func TestNoRequestWaitsBehindFactsOrATakenInEvent(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		const round = 3 * time.Second
+		var (
+			mu     sync.Mutex
+			stored []string
+		)
+		q := databaseclient.NewQueue(func(_ context.Context, m spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
+			if m.Name == "PutFacts" || m.Name == "PutEventLater" {
+				<-time.After(round)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			stored = append(stored, fmt.Sprintf("%s %d", m.Name, m.Number))
+			return spec.DatabaseAnswer{}, nil
+		}, 10)
+		ctx, stop := context.WithCancel(t.Context())
+		defer stop()
+		go q.Run(ctx)
+		began := time.Now()
+		send := func(name string, n uint64) <-chan time.Duration {
+			took := make(chan time.Duration, 1)
+			go func() {
+				if _, err := q.Send(ctx, spec.DatabaseMessage{Name: name, Run: "run", Number: n}); err != nil {
+					t.Errorf("%s %d: %v", name, n, err)
+				}
+				took <- time.Since(began)
+			}()
+			synctest.Wait()
+			return took
+		}
+		facts, event := send("PutFacts", 1), send("PutEventLater", 2)
+		for n, name := range []string{"PutEvent", "PutDecision", "PutEvent"} {
+			if took := <-send(name, uint64(n)+3); took != 0 {
+				t.Errorf("%s was answered after %s, want at once", name, took)
+			}
+		}
+		if took := <-facts; took != round {
+			t.Errorf("the facts were answered after %s, want %s", took, round)
+		}
+		if took := <-event; took != round {
+			t.Errorf("the taken in event was answered after %s, want %s: it waits for no facts", took, round)
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if want := []string{"PutEvent 3", "PutDecision 4", "PutEvent 5"}; len(stored) != 5 || !slices.Equal(stored[:3], want) {
+			t.Errorf("stored %v, want %v first", stored, want)
+		}
+	})
+}
+
+// Facts that are not answered stop only their own lane: a request goes on,
+// and what is said names the facts.
+//
+// What it costs when this fails: a hook's event is given up on, and its tool
+// call refused, for a round of facts that took too long.
+func TestFactsThatAreNotAnsweredHoldNoRequest(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		var said []string
+		q := databaseclient.NewQueue(func(_ context.Context, m spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
+			if m.Name == "PutFacts" {
+				return spec.DatabaseAnswer{}, databaseclient.ErrNoAnswer
+			}
+			<-time.After(time.Millisecond)
+			return spec.DatabaseAnswer{}, nil
+		}, 10)
+		q.Say = func(format string, args ...any) { said = append(said, fmt.Sprintf(format, args...)) }
+		ctx, stop := context.WithCancel(t.Context())
+		defer stop()
+		go q.Run(ctx)
+		failed := make(chan error, 1)
+		go func() {
+			_, err := q.Send(ctx, spec.DatabaseMessage{Name: "PutFacts", Run: "run", Number: 1})
+			failed <- err
+		}()
+		var err error
+		for n := uint64(2); err == nil; n++ {
+			if _, e := q.Send(ctx, spec.DatabaseMessage{Name: "PutEvent", Run: "run", Number: n}); e != nil {
+				t.Fatalf("event %d, while the facts are not answered: %v", n, e)
+			}
+			select {
+			case err = <-failed:
+			default:
+			}
+		}
+		if !errors.Is(err, databaseclient.ErrNoAnswer) {
+			t.Errorf("the facts' caller is told %v", err)
+		}
+		synctest.Wait()
+		if len(said) != 1 || !strings.Contains(said[0], "1 writes of transcripts' facts wait") || q.Waiting() != 1 {
+			t.Errorf("%d waiting, said %q, want the one write of facts named", q.Waiting(), said)
+		}
+	})
+}
+
+// A panic as a write is sent ends neither the process nor its lane: the write
+// is set aside and its caller told at once, it is said with where it panicked,
+// and the writes behind it and those of the other lanes are answered.
+//
+// What it costs when this fails: one bad write ends the Engine, and every tool
+// call of every fleet on the machine is refused; or the writes behind it wait
+// for ever, and nothing says so.
+func TestAPanicInOneLaneHoldsNoWrite(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"PutEvent", "PutEventLater", "PutFacts"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				var (
+					mu      sync.Mutex
+					said    []string
+					refused []uint64
+				)
+				q := databaseclient.NewQueue(func(_ context.Context, m spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
+					if m.Number == 1 {
+						<-time.After(time.Second) // until the others wait behind it
+						panic("a bad write")
+					}
+					return spec.DatabaseAnswer{}, nil
+				}, 10)
+				q.Say = func(format string, args ...any) {
+					mu.Lock()
+					defer mu.Unlock()
+					said = append(said, fmt.Sprintf(format, args...))
+				}
+				q.OnRefused(func(s databaseclient.SetAside) {
+					mu.Lock()
+					defer mu.Unlock()
+					refused = append(refused, s.Message.Number)
+				})
+				ctx, stop := context.WithCancel(t.Context())
+				defer stop()
+				go q.Run(ctx)
+				var sent sync.WaitGroup
+				for i, each := range []string{name, name, "PutEvent", "PutEventLater", "PutFacts"} {
+					n := uint64(i) + 1
+					sent.Go(func() {
+						a, err := q.Send(ctx, spec.DatabaseMessage{Name: each, Run: "run", Number: n})
+						if err != nil || (a.Refused != nil) != (n == 1) {
+							t.Errorf("%s %d: refused %v, %v, want only the first refused", each, n, a.Refused, err)
+						}
+					})
+					synctest.Wait() // it is in the queue
+				}
+				sent.Wait()
+				synctest.Wait()
+				mu.Lock()
+				defer mu.Unlock()
+				if aside := q.SetAside(); q.Waiting() != 0 || len(aside) != 1 || aside[0].Message.Number != 1 || !slices.Equal(refused, []uint64{1}) {
+					t.Errorf("%d waiting, set aside %+v, told of %v, want the first write alone", q.Waiting(), aside, refused)
+				}
+				if len(said) != 1 || !strings.Contains(said[0], "panicked: a bad write") || !strings.Contains(said[0], "queue_test.go") {
+					t.Errorf("said %q, want the panic once, with where it was", said)
+				}
+			})
+		})
+	}
+}
