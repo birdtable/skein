@@ -24,6 +24,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -313,22 +314,39 @@ func (s *Store) ledgerRows(ctx context.Context, machine string, after uint64, li
 	return rows, rs.Err()
 }
 
-// LedgerPicked writes machine's lines of pick, as LedgerAfter writes them.
-// A line's time is kept to the microsecond, so the time asked is a
-// microsecond early: the reader picks again.
+// LedgerPicked writes machine's lines of pick, as LedgerAfter writes them,
+// and with them those no reader can read (unreadableRow), so a reader counts
+// them (R5): with a time, every one at that time or after; with actions and
+// no time, those whose action column is one asked for. A line's time is kept
+// to the microsecond, so the time asked is a microsecond early: the reader
+// picks again. No payload of a row outside the time is read, nor, with no
+// time, of a row of another action.
 func (s *Store) LedgerPicked(ctx context.Context, machine string, pick spec.LedgerPick, w io.Writer) error {
-	var f rowFilter
-	if !pick.Since.IsZero() {
-		f.where += ` AND "at" >= ?`
-		f.args = append(f.args, pick.Since.UTC().Truncate(time.Microsecond).Add(-time.Microsecond))
-	}
+	return s.joined(ctx, machine, 0, filterOf(pick), w)
+}
+
+// filterOf is pick as the rows a read goes through and those of them it
+// keeps.
+func filterOf(pick spec.LedgerPick) rowFilter {
+	var actions string
+	var args []any
 	if len(pick.Actions) > 0 {
-		f.where += ` AND action IN (` + strings.TrimSuffix(strings.Repeat("?, ", len(pick.Actions)), ", ") + `)`
+		actions = `action IN (` + strings.TrimSuffix(strings.Repeat("?, ", len(pick.Actions)), ", ") + `)`
 		for _, a := range pick.Actions {
-			f.args = append(f.args, a)
+			args = append(args, a)
 		}
 	}
-	return s.joined(ctx, machine, 0, f, w)
+	if pick.Since.IsZero() {
+		if actions == "" {
+			return rowFilter{}
+		}
+		return rowFilter{rows: ` AND ` + actions, rowArgs: args}
+	}
+	f := rowFilter{rows: ` AND "at" >= ?`, rowArgs: []any{pick.Since.UTC().Truncate(time.Microsecond).Add(-time.Microsecond)}}
+	if actions != "" {
+		f.keep, f.keepArgs = `l.`+actions+` OR `+unreadableRow, args
+	}
+	return f
 }
 
 // unreadableRow is SQL true of a joined row that a reader may not read as a
@@ -338,11 +356,13 @@ func (s *Store) LedgerPicked(ctx context.Context, machine string, pick spec.Ledg
 const unreadableRow = `CASE WHEN c.bytes IS NULL OR sha256(c.bytes) <> lower(hex(l.payload_digest)) THEN true` +
 	` ELSE NOT regexp_matches(decode(c.bytes), '"schema":[12][,}]') END`
 
-// A rowFilter narrows a read of the ledger's rows: SQL after its WHERE, of
-// placeholders alone, and their values.
+// A rowFilter narrows a read of the ledger's rows, in SQL of placeholders
+// alone, and their values: rows, after a WHERE of the ledger's own columns,
+// is the rows gone through, and no other row's payload is read; keep, of a
+// row l joined to its payload c, is those of them written, "" every one.
 type rowFilter struct {
-	where string
-	args  []any
+	rows, keep        string
+	rowArgs, keepArgs []any
 }
 
 // joinedAfter is LedgerAfter's lines with their payloads joined to them,
@@ -357,12 +377,12 @@ func (s *Store) joinedAfter(ctx context.Context, machine string, after uint64, w
 // joined is joinedAfter of the rows f keeps.
 func (s *Store) joined(ctx context.Context, machine string, after uint64, f rowFilter, w io.Writer) error {
 	defer s.hot.whole()()
-	ends, err := s.ledgerEnds(ctx, machine, after)
+	ends, err := s.ledgerEnds(ctx, machine, after, f)
 	if err != nil {
 		return err
 	}
 	for _, e := range ends {
-		for lo := after; lo < e.seq; lo += joinedBatch {
+		for lo := e.after; lo < e.seq; lo += joinedBatch {
 			if err := s.joinedRange(ctx, e.machine, lo, min(lo+joinedBatch, e.seq), f, w); err != nil {
 				return err
 			}
@@ -371,16 +391,20 @@ func (s *Store) joined(ctx context.Context, machine string, after uint64, f rowF
 	return nil
 }
 
-// A ledgerEnd is a machine's last seq in the ledger.
+// A ledgerEnd is the seqs of a machine a read goes through: past after, up
+// to seq.
 type ledgerEnd struct {
-	machine string
-	seq     uint64
+	machine    string
+	after, seq uint64
 }
 
-// ledgerEnds is the last seq of each machine with a row past seq after,
-// machine's alone where it names one, in machine order.
-func (s *Store) ledgerEnds(ctx context.Context, machine string, after uint64) (_ []ledgerEnd, err error) {
-	rs, err := s.db.QueryContext(ctx, `SELECT machine, max(seq) FROM ledger WHERE (? = '' OR machine = ?) AND seq > ? GROUP BY machine ORDER BY machine`, machine, machine, after)
+// ledgerEnds is, of each machine with a row of f past seq after, machine's
+// alone where it names one, the seqs from its first such row to its last, in
+// machine order. Rows are not always appended in time order, so a row
+// between them may be outside f.
+func (s *Store) ledgerEnds(ctx context.Context, machine string, after uint64, f rowFilter) (_ []ledgerEnd, err error) {
+	q := `SELECT machine, min(seq), max(seq) FROM ledger WHERE (? = '' OR machine = ?) AND seq > ?` + f.rows + ` GROUP BY machine ORDER BY machine` //nolint:gosec // column names from this file; the values bound
+	rs, err := s.db.QueryContext(ctx, q, append([]any{machine, machine, after}, f.rowArgs...)...)
 	if err != nil {
 		return nil, fmt.Errorf("read %s's ledger: %w", machine, err)
 	}
@@ -388,9 +412,10 @@ func (s *Store) ledgerEnds(ctx context.Context, machine string, after uint64) (_
 	var ends []ledgerEnd
 	for rs.Next() {
 		var e ledgerEnd
-		if err := rs.Scan(&e.machine, &e.seq); err != nil {
+		if err := rs.Scan(&e.machine, &e.after, &e.seq); err != nil {
 			return nil, fmt.Errorf("read the end of %s's ledger: %w", machine, err)
 		}
+		e.after-- // the first row is past the one before it
 		ends = append(ends, e)
 	}
 	return ends, rs.Err()
@@ -402,14 +427,14 @@ func (s *Store) ledgerEnds(ctx context.Context, machine string, after uint64) (_
 // size in memory, which a bound below it refused.
 func (s *Store) joinedRange(ctx context.Context, machine string, lo, hi uint64, f rowFilter, w io.Writer) (err error) {
 	keep := ""
-	if f.where != "" {
-		keep = ` WHERE (true` + f.where + `) OR ` + unreadableRow
+	if f.keep != "" {
+		keep = ` WHERE ` + f.keep
 	}
-	q := `WITH l AS (SELECT * FROM ledger WHERE machine = ? AND seq > ? AND seq <= ?)` + //nolint:gosec // column names from this file; the values bound
+	q := `WITH l AS (SELECT * FROM ledger WHERE machine = ? AND seq > ? AND seq <= ?` + f.rows + `)` + //nolint:gosec // column names from this file; the values bound
 		` SELECT l.seq, l.machine, l.at, l.action, l.class, l.payload_digest, l.prev_hash, l.hash, c.bytes, ` + strings.Join(textColumnsOf("l."), ", ") +
 		` FROM l LEFT JOIN (SELECT digest, bytes FROM content WHERE digest IN (SELECT lower(hex(payload_digest)) FROM l)) c` +
 		` ON c.digest = lower(hex(l.payload_digest))` + keep + ` ORDER BY l.seq`
-	rs, err := s.db.QueryContext(ctx, q, append([]any{machine, lo, hi}, f.args...)...)
+	rs, err := s.db.QueryContext(ctx, q, slices.Concat([]any{machine, lo, hi}, f.rowArgs, f.keepArgs)...)
 	if err != nil {
 		return fmt.Errorf("read %s's ledger: %w", machine, err)
 	}
