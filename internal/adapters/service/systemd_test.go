@@ -22,7 +22,7 @@ const engineUnit = "skein-engine.service"
 
 // unitFor is the made-up Engine every unit test renders.
 func unitFor() spec.ServiceUnit {
-	return spec.ServiceUnit{Label: engineUnit, Skein: "/box/my tools/skein-engine", Dir: "/s/skein/engine",
+	return spec.ServiceUnit{Label: engineUnit, Title: "Skein Engine", Skein: "/box/my tools/skein-engine", Dir: "/s/skein/engine",
 		Log: "/s/skein/engine/engine.log", Args: []string{},
 		Env: map[string]string{"PATH": "/box/my tools:/box/bin", "STATE_HOME": "/s", "ODD": `50% "off" $HELD`}}
 }

@@ -63,7 +63,7 @@ func TestTheEnginesUnitAndTheUnitsFromBeforeIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	path, u, err := Unit(h, "/s/skein", Programs{Skein: "/box/b/skein", Engine: "/box/bin/skein-engine", GitFolder: "/box/g/bin"}, map[string]string{appdirs.HomeVar: "/h"}, off)
-	if err != nil || path != unit || u.Label != "dev.skein.engine" ||
+	if err != nil || path != unit || u.Label != "dev.skein.engine" || u.Title != "Skein Engine" ||
 		u.Dir != filepath.FromSlash("/s/skein/engine") || u.Log != filepath.FromSlash("/s/skein/engine/engine-panic.log") || u.Args == nil || len(u.Args) != 0 || u.Skein != "/box/bin/skein-engine" ||
 		u.Env["PATH"] != filepath.Dir("/box/b/skein")+":/box/g/bin:/os/bin" || u.Env[spec.EngineServiceEnv] != "1" || u.Restart != off {
 		t.Errorf("Unit = %s, %+v, %v", path, u, err)

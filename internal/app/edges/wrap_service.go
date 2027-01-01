@@ -19,7 +19,7 @@ func ServiceLink() Link {
 }
 
 // WrapService returns a spec.Service that calls s through r, one edge
-// event per call to the service manager (Install, Remove, Restart, Start
+// event per call to the service manager (Install, Move, Remove, Restart, Start
 // and State), its target the unit's label, and l, its row,
 // registered in Linked; it is an error only where Register refuses l.
 // What only names or reads a unit file (Label, Unit, UnitFile, Units, UnitHolds,
@@ -50,6 +50,15 @@ func (w *serviceEdge) Install(ctx context.Context, u spec.ServiceUnit) error {
 	return w.r.CallContext(ctx, w.adapter, "install", u.Label, func() (Sent, error) {
 		return Sent{}, w.s.Install(ctx, u)
 	})
+}
+
+// Move is spec.Service's Move, recorded.
+func (w *serviceEdge) Move(ctx context.Context, u spec.ServiceUnit) (moved bool, err error) {
+	err = w.r.CallContext(ctx, w.adapter, "move", u.Label, func() (Sent, error) {
+		moved, err = w.s.Move(ctx, u)
+		return Sent{}, err
+	})
+	return moved, err
 }
 
 // Remove is spec.Service's Remove, recorded.

@@ -16,7 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/birdtable/go-proc/proc"
+	"github.com/birdtable/skein/internal/kernel/programs"
 )
 
 // The Go runtime's metrics a reading takes.
@@ -82,7 +82,7 @@ func Children() int64 { return children.Load() }
 // and its first word that is not a flag, "git fetch", "tmux list-sessions",
 // "launchctl print".
 func Name(program string, args ...string) string {
-	name := proc.LocalProgramName(program)
+	name := programs.Plain(program)
 	for _, a := range args {
 		if a != "" && !strings.HasPrefix(a, "-") {
 			return name + " " + a

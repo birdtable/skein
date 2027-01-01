@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/kernel/programs"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -44,7 +45,10 @@ func TestReasonsAndTheEnginesNamesAreWrittenOnce(t *testing.T) {
 	for code, c := range reasons.Codes() {
 		held[code], held[c.Words] = true, true
 	}
-	homes := []string{"internal/kernel/reasons/reasons.go", "internal/kernel/spec/enginenames.go"}
+	for _, p := range programs.All() {
+		held[p.Title] = true
+	}
+	homes := []string{"internal/kernel/reasons/reasons.go", "internal/kernel/spec/enginenames.go", "internal/kernel/programs/programs.go"}
 	tree := repoTree(t)
 	for _, rel := range filesIn(t, func(rel string) bool {
 		return strings.HasSuffix(rel, ".go") && !strings.HasSuffix(rel, "_test.go") && !strings.Contains(rel, "testdata") && !slices.Contains(homes, rel)

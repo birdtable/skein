@@ -26,6 +26,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/programs"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -49,6 +50,11 @@ var skeinPath = func() string {
 	return p
 }
 
+// typedSkein is this skein by the path it is typed by (programs.Typed), for
+// what is written down and read after an update: the hooks, and the PATH of
+// what the Engine runs.
+func typedSkein() string { return programs.Typed(skeinPath(), programs.Skein()) }
+
 // ensurePlugin writes skein's plugin (the runtime's files for hook.Plugin) where any
 // file is missing or differs, through Change, so a dry run says what it
 // would write. Only the installed skein writes the machine's plugin; any
@@ -63,11 +69,11 @@ func ensurePlugin(d paths.Dirs) error {
 	if own {
 		con.Info("%s", con.Attn(ownPluginLine(d, dir)))
 	}
-	if err := writePlugin(dir, hook.Plugin(skeinPath())); err != nil {
+	if err := writePlugin(dir, hook.Plugin(typedSkein())); err != nil {
 		return err
 	}
 	if port := httpHookPort(d); port != 0 {
-		return writePlugin(httphook.Folder(dir), httphook.Plugin(hook.Plugin(skeinPath()), port))
+		return writePlugin(httphook.Folder(dir), httphook.Plugin(hook.Plugin(typedSkein()), port))
 	}
 	return nil
 }
@@ -107,8 +113,8 @@ func writePlugin(dir string, s spec.PluginSpec) error {
 // and runtime's settings set now, without which a fleet on a private tmux
 // sees none of its agents. A profile's AWS_PROFILE stays the shell's.
 func launchdEnv(d paths.Dirs) map[string]string {
-	env := engine.Env(d.Home, os.Environ(), carriedVars()...)                                              //nolint:forbidigo // a fleet's worker takes this shell's settings, as its own unit did
-	env["PATH"] = launchd().UnitPath(skeinPath(), os.Getenv("PATH"), spec.Wired.Runtime("").Env.Program()) //nolint:forbidigo // as above
+	env := engine.Env(d.Home, os.Environ(), carriedVars()...)                                               //nolint:forbidigo // a fleet's worker takes this shell's settings, as its own unit did
+	env["PATH"] = launchd().UnitPath(typedSkein(), os.Getenv("PATH"), spec.Wired.Runtime("").Env.Program()) //nolint:forbidigo // as above
 	return env
 }
 

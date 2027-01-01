@@ -63,7 +63,7 @@ func sayDatabaseStop(state string) {
 func engineAlreadyDown(ctx context.Context, d paths.Dirs, o EngineStopOptions) int {
 	sayDatabaseStop(d.State)
 	if o.BackTo != "" {
-		sayDatabasesBack(d, o.BackTo)
+		sayDatabasesBack(ctx, d, o.BackTo)
 		if con.DryRun() {
 			return ui.End(ui.Done("the Engine is not running; a dry run: nothing was set back"))
 		}

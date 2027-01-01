@@ -23,10 +23,14 @@ func nfpmsStanza(cfg string) string {
 	return strings.Join(out, "")
 }
 
+// desktopTree is the line of nfpms that packs the desktop entries and icons: the folder inside the
+// tree task release-desktop writes, and where the package puts it.
+var desktopTree = regexp.MustCompile(`      - \{src: \.tools/desktop(\S+), dst: (\S+), type: tree\}\n`)
+
 // debContentsFaults is what a package built from cfg would get wrong: not a deb and an rpm, not
 // for both Linux arches (the build's goarch, which nfpm packages once each), a file other than
-// /usr/bin/skein, /usr/bin/skein-hook, /usr/bin/skein-engine, /usr/bin/skein-database and the
-// licence, or anything under /etc or /lib/systemd.
+// /usr/bin/skein, /usr/bin/skein-hook, /usr/bin/skein-engine, /usr/bin/skein-database, the
+// licence and the tree of desktop entries task release-desktop writes, put where that tree has them, or anything under /etc or /lib/systemd.
 func debContentsFaults(cfg string) []string {
 	st := nfpmsStanza(cfg)
 	if st == "" {
@@ -48,16 +52,21 @@ func debContentsFaults(cfg string) []string {
 		}
 	}
 	installs := []string{"/usr/bin/skein-hook", "/usr/bin/skein-database", "/usr/share/doc/skein/LICENSE"}
+	desktop := desktopTree.FindStringSubmatch(st)
+	if desktop == nil || desktop[1] != desktop[2] {
+		out = append(out, "nfpms does not put the desktop entries where task release-desktop has them")
+	}
 	dsts := map[string]bool{}
 	for _, m := range regexp.MustCompile(`dst:\s*([^,}\s]+)`).FindAllStringSubmatch(st, -1) {
 		d := m[1]
 		switch {
 		case strings.HasPrefix(d, "/etc") || strings.HasPrefix(d, "/lib/systemd") || strings.HasPrefix(d, "/usr/lib/systemd"):
 			out = append(out, "nfpms puts "+d+" in the package: no unit or config, skein fleet init writes the user's (R6)")
+		case desktop != nil && d == desktop[2]:
 		case slices.Contains(installs, d):
 			dsts[d] = true
 		default:
-			out = append(out, "nfpms puts "+d+" in the package, which holds only skein, skein-hook, skein-engine, skein-database and the licence")
+			out = append(out, "nfpms puts "+d+" in the package, which holds only skein, skein-hook, skein-engine, skein-database, the licence and the desktop entries")
 		}
 	}
 	for _, want := range installs {
@@ -100,6 +109,12 @@ func TestDebContents(t *testing.T) {
 	plant("a config under /etc", unit, unit+"      - {src: skein.toml, dst: /etc/skein/skein.toml}\n", "/etc/skein")
 	plant("no rpm", "formats: [deb, rpm]", "formats: [deb]", "not deb and rpm")
 	plant("no licence", unit, "", "LICENSE")
+	desktop := desktopTree.FindStringSubmatch(cfg)
+	if desktop == nil {
+		t.Fatal("nfpms packs no desktop entries as this test expects")
+	}
+	plant("no desktop entries", desktop[0], "", "the desktop entries where")
+	plant("the desktop entries elsewhere", desktop[0], strings.Replace(desktop[0], "dst: ", "dst: /elsewhere", 1), "the desktop entries where")
 	plant("no skein-engine", "  - main: ./cmd/skein-engine\n", "  - main: ./cmd/skein-plain\n", "no package holds skein-engine")
 	plant("no skein-database", "      - {src: '.tools/engine/linux_{{ .Arch }}/skein-database', dst: /usr/bin/skein-database, file_info: {mode: 0755}}\n", "", "/usr/bin/skein-database")
 }

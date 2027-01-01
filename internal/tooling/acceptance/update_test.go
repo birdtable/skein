@@ -26,6 +26,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/kernel/names"
+	skeinprograms "github.com/birdtable/skein/internal/kernel/programs"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
@@ -41,7 +42,8 @@ var summary = os.Getenv("GITHUB_STEP_SUMMARY") //nolint:gochecknoglobals // read
 // tree's and restarts the Engine, with three agents running, one paused and a
 // note held for a stopped one. The first try fails, its skein-database half a
 // file, so the programs kept beside the new ones go back. Then the update, one
-// more to the release after it while skein-database runs, back as our notes
+// more to the release after it while skein-database runs, that one in an app
+// with links in the programs' places, as a Mac's archive is, back as our notes
 // say, and the update again. Each tool call is the command the session was
 // launched with, never one of a later release. What the fleet holds is read
 // through the installed programs or off the files, never through this tree's
@@ -235,8 +237,8 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 	check("after the update", "restart")
 
 	ran := databaseRuns("after the update", next)
-	replaced(ctx, t, env, func() { installed.put(t, later.dir) })
-	between("the release after it, the Engine not yet restarted")
+	replaced(ctx, t, env, func() { installed.putApp(t, later.dir) })
+	between("the release after it, in an app where the system has them, the Engine not yet restarted")
 	check("after an update while skein-database ran", "restart")
 	if now := databaseRuns("after an update while skein-database ran", later); now == ran {
 		t.Errorf("the skein-database of before the update still answers, process %d", now)
@@ -545,6 +547,10 @@ func (p *programs) put(t *testing.T, from string) {
 		case !runs:
 			isolate.Program(t, file, b)
 			continue
+		case isLink(file): // into an app, where nothing is swapped
+			if err = os.Rename(file, aside); err == nil {
+				isolate.Program(t, file, b)
+			}
 		default:
 			isolate.Program(t, file+".new", b)
 			err = filewrite.Swap(file, file+".new", aside)
@@ -554,6 +560,43 @@ func (p *programs) put(t *testing.T, from string) {
 		}
 		p.was[name] = aside
 	}
+}
+
+// putApp installs from's programs in an app, as a macOS archive holds them:
+// each but skein in a bundle of its own, under the name a person is shown, and
+// a link to it where the plain program was. Where a program's file has an
+// ending, no release has an app, and it is put.
+func (p *programs) putApp(t *testing.T, from string) {
+	t.Helper()
+	if gp.LocalFileName("skein") != "skein" {
+		p.put(t, from)
+		return
+	}
+	p.was = map[string]string{}
+	for _, part := range skeinprograms.All() {
+		b, err := os.ReadFile(filepath.Join(from, part.Name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		in := isolate.InApp(t, part.Name)
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(p.dir, in)), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		isolate.Program(t, filepath.Join(p.dir, in), b)
+		if file := p.at(part.Name); there(t, file) {
+			p.was[part.Name] = p.aside(part.Name)
+			err = os.Rename(file, p.was[part.Name])
+		}
+		if err := errors.Join(err, os.Symlink(in, p.at(part.Name))); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// isLink is whether file is a link.
+func isLink(file string) bool {
+	_, err := os.Readlink(file)
+	return err == nil
 }
 
 // putBack puts back what the last put replaced, and moves aside what it added.
