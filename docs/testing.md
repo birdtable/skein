@@ -151,6 +151,46 @@ measured plus its noise. A new figure comes with a judge and a planted regressio
 red on, in `internal/tooling/perf`'s tests, which the `silent-controls` member runs, and a row in
 the plant and in `silentPlants` where a program's own code can move it.
 
+## The started budget
+
+The silent budget reads the two programs that stay. This one counts everything skein runs, with 44
+agents: first at work, then idle at their prompts. Its figures are in
+`internal/tooling/perf/started.json`, a row each for the Engine, skein-database, the hook processes,
+the processes that wait beside idle agents, the job starts, `skein fleet show`, and their sum. CPU is
+what each process took, read from the system as it ended; memory is the mean of twenty reads. A part
+that could not be read leaves the sum unread, never smaller.
+
+The hooks are the program and arguments of the `hooks.json` in the plugin `skein fleet start` gave the
+sessions, so the run starts what a session starts, `skein-hook` included, and says which program each
+event runs.
+In the busy window each agent makes a tool call, or ends a turn, every ten seconds, its session
+writes on in its transcript, and eleven jobs start a minute. A hook that refuses or fails, or an event
+with no row in the fleet's database afterwards, fails the run. `calls_late` counts the calls begun over
+a second late; its limit is 0, held at the full size alone, since a runner that falls behind costs less
+than a fleet does.
+
+After the work the agents stay idle for six and a half minutes before the rest is read. In that time two
+of the Engine's full passes let go of the transcripts gone quiet, which costs once. The run prints what
+it cost in a table of its own, with no limit, so the rest holds only what an idle fleet pays for good.
+
+The limits are set from ten hosted runs of v0.8.2, nine of them for the rest. Each is the highest
+reading and a quarter more. CPU has a limit for each model of runner it was read on, since the same code
+costs more on one than on another; on a model not listed the run says the figure is not held. Two runs
+on one model read the busy database a third apart, so a model read once has half more, and so has CPU at
+rest: its window holds five of the Engine's passes, one a minute, and one more or less is a fifth of it.
+After a release a limit only falls, and `TestTheStartedLimitsGoRedOnEachFaultOfV081` holds each under
+what the fault it is for measured.
+
+A process that waits beside an agent may start another to look, whose CPU no read of the live process
+shows. So at the end each idle agent is sent a note, and the run says what its wake-up cost: the CPU of
+the wait with all it started, and the time from the send to the wake.
+
+The fleet has a history like a real machine's: a ledger of 100,000 rows with one scheduled check that
+came due, 40,000 job runs, and transcripts of the size Claude writes. A cost that grows with any of
+them shows here, and not in the silent budget, whose fleet is new. `SKEIN_BENCH=1 go test
+./internal/tooling/acceptance -run '^TestTheStartedBudgetHoldsEveryProcess$' -v` runs a small form
+in about five minutes, which prints the table and holds no limit.
+
 ## Which packages a push tests
 
 `task select` prints them. gta lists the packages the change reaches from `origin/main`: each

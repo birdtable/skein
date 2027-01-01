@@ -1,0 +1,43 @@
+{
+  "busy": {
+    "cpu_core_pct": {
+      "engine": {"limit_by_cpu": {"AMD EPYC 7763 64-Core Processor": 12, "AMD EPYC 9V45 96-Core Processor": 8.5, "AMD EPYC 9V74 80-Core Processor": 8.4, "INTEL(R) XEON(R) PLATINUM 8573C": 8.5, "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz": 11}},
+      "database": {"limit_by_cpu": {"AMD EPYC 7763 64-Core Processor": 22, "AMD EPYC 9V45 96-Core Processor": 16, "AMD EPYC 9V74 80-Core Processor": 18, "INTEL(R) XEON(R) PLATINUM 8573C": 20, "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz": 24}},
+      "hooks": {"limit_by_cpu": {"AMD EPYC 7763 64-Core Processor": 8.5, "AMD EPYC 9V45 96-Core Processor": 6.9, "AMD EPYC 9V74 80-Core Processor": 6.5, "INTEL(R) XEON(R) PLATINUM 8573C": 6.6, "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz": 8.2}},
+      "waits": {"limit_by_cpu": {"AMD EPYC 7763 64-Core Processor": 0.73, "AMD EPYC 9V45 96-Core Processor": 0.61, "AMD EPYC 9V74 80-Core Processor": 0.6, "INTEL(R) XEON(R) PLATINUM 8573C": 0.59, "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz": 0.7}},
+      "jobs": {"limit_by_cpu": {"AMD EPYC 7763 64-Core Processor": 1.9, "AMD EPYC 9V45 96-Core Processor": 1.5, "AMD EPYC 9V74 80-Core Processor": 1.4, "INTEL(R) XEON(R) PLATINUM 8573C": 1.4, "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz": 1.7}},
+      "shows": {"limit_by_cpu": {"AMD EPYC 7763 64-Core Processor": 1.9, "AMD EPYC 9V45 96-Core Processor": 1.5, "AMD EPYC 9V74 80-Core Processor": 1.5, "INTEL(R) XEON(R) PLATINUM 8573C": 1.4, "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz": 1.7}},
+      "together": {"limit_by_cpu": {"AMD EPYC 7763 64-Core Processor": 46, "AMD EPYC 9V45 96-Core Processor": 35, "AMD EPYC 9V74 80-Core Processor": 36, "INTEL(R) XEON(R) PLATINUM 8573C": 38, "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz": 47}}
+    },
+    "wakeups_per_s": {
+      "engine": {"limit": 1100},
+      "database": {"limit": 1800}
+    },
+    "memory_mb": {
+      "engine": {"limit": 140},
+      "database": {"limit": 310},
+      "waits": {"limit": 110},
+      "together": {"limit": 550}
+    },
+    "calls_late": {
+      "hooks": {"limit": 0}
+    }
+  },
+  "rest": {
+    "cpu_core_pct": {
+      "engine": {"limit_by_cpu": {"AMD EPYC 7763 64-Core Processor": 0.29, "AMD EPYC 9V45 96-Core Processor": 0.2, "AMD EPYC 9V74 80-Core Processor": 0.23, "INTEL(R) XEON(R) PLATINUM 8573C": 0.21, "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz": 0.22}},
+      "database": {"limit_by_cpu": {"AMD EPYC 7763 64-Core Processor": 0.35, "AMD EPYC 9V45 96-Core Processor": 0.23, "AMD EPYC 9V74 80-Core Processor": 0.27, "INTEL(R) XEON(R) PLATINUM 8573C": 0.36, "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz": 0.35}},
+      "together": {"limit_by_cpu": {"AMD EPYC 7763 64-Core Processor": 0.66, "AMD EPYC 9V45 96-Core Processor": 0.42, "AMD EPYC 9V74 80-Core Processor": 0.5, "INTEL(R) XEON(R) PLATINUM 8573C": 0.57, "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz": 0.56}}
+    },
+    "wakeups_per_s": {
+      "engine": {"limit": 22},
+      "database": {"limit": 25}
+    },
+    "memory_mb": {
+      "engine": {"limit": 130},
+      "database": {"limit": 300},
+      "waits": {"limit": 130},
+      "together": {"limit": 540}
+    }
+  }
+}

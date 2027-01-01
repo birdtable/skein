@@ -28,9 +28,12 @@ const (
 	SilentCallsPost = "calls_post"
 )
 
+// bashTool is Claude's tool that runs a shell line.
+const bashTool = "Bash"
+
 // SilentTools are the tools the calls' figures hold: Bash, which the gate
 // and the job slot read, and Read, which stands for every tool with none.
-var SilentTools = []string{"Bash", "Read"} //nolint:gochecknoglobals // the tools the budget holds, read only
+var SilentTools = []string{bashTool, "Read"} //nolint:gochecknoglobals // the tools the budget holds, read only
 
 // The events a call runs hooks on.
 const (

@@ -173,8 +173,12 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 		e[runcost.TraceEnv] = "1"
 		return clitest.RunIn(t, filepath.Dir(roster), e, args...) // the folder init wrote the roster in, where run runs
 	}
-	// what the setup and the worker's rounds kept of the clones is dropped, so
-	// the first command reads each with git, and those measured find what it kept
+	// what was kept of the clones is dropped, so the first command reads each
+	// with git, and those measured find what it kept. A round that read no
+	// clone kept nothing, so a command that does goes before the look.
+	if r := clitest.RunIn(t, filepath.Dir(roster), env, "fleet", "show"); r.Code > 1 {
+		t.Fatalf("status: exit %d:\n%s", r.Code, r.Out())
+	}
 	kept := filepath.Join(env[clitest.VarCache], "skein", "_machine", "git")
 	dropKept(ctx, t, kept)
 	if r := traced("fleet", "show"); r.Code > 1 {
