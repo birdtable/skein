@@ -49,7 +49,10 @@ type Options struct {
 	// long after its last write a transcript is looked at each pass between
 	// (quick.go): FullEvery and HotFor where zero.
 	FullEvery, HotFor time.Duration
-	Now               func() time.Time
+	// Keep is about how many bytes of memory what is kept of the transcripts
+	// may take (letgo.go): KeepBytes where zero.
+	Keep int64
+	Now  func() time.Time
 	// After is how long the Feeder holds a note no pass flushed: FlushAfter when zero.
 	After time.Duration
 	// Cache is skein's cache folder, where each pass keeps its Progress for
@@ -76,11 +79,12 @@ type Feed struct {
 	// lastFull when the last pass listed them all (quick.go).
 	kept     map[string]*listing
 	lastFull time.Time
-	// whole is each file the record held to its end before the cache was
-	// ever given it, as it was then: the cache is given it once it changes
+	// whole is each file the record holds as far as it can be read and the
+	// cache keeps nothing of, as it was then: the cache is given it once it
+	// changes
 	whole map[string]stamp
-	// given is each file the cache was given: what became of its notes is
-	// the cache's to learn
+	// given is each file the cache was given and did not let go of since:
+	// what became of its notes is the cache's to learn
 	given map[string]bool
 	// keys is each file's device and inode, by its path, as the last full
 	// pass read them
@@ -208,6 +212,8 @@ func (f *Feed) Round(ctx context.Context, agents []Agent) []string {
 	defer cancel()
 	if err := f.feeder.Flush(putCtx); err != nil {
 		out = append(out, "the transcripts' calls were not put in the record: "+err.Error())
+	} else if full {
+		f.letQuietGo(putCtx, agents, files, now)
 	}
 	f.count(files)
 	f.keep()
@@ -297,6 +303,7 @@ func (f *Feed) list(agents []Agent) ([]entry, []string) {
 // worker just started asks for no history of a transcript that gained nothing.
 func (f *Feed) feedAll(ctx context.Context, files []entry, bound time.Duration, all bool) (failed []string, later int) {
 	end := f.o.Now().Add(bound)
+	over := false // what is kept stayed over Keep when it was last made less: not tried again this round
 	for _, e := range files {
 		if !all && !e.changed {
 			continue
@@ -318,11 +325,15 @@ func (f *Feed) feedAll(ctx context.Context, files []entry, bound time.Duration, 
 		f.mu.Lock()
 		f.read[e.Path] = stamp{e.Mod, e.Size}
 		f.mu.Unlock()
+		if keep := cmp.Or(f.o.Keep, KeepBytes); !over && f.cache.Bytes() > keep {
+			f.keepUnder(ctx, keep/2, end)
+			over = f.cache.Bytes() > keep
+		}
 	}
 	return failed, later
 }
 
-// held is whether the record holds e to its end and the cache was never given it: asked of the
+// held is whether the record holds e to its end and the cache keeps nothing of it: asked of the
 // record once, and again only when e changed since. A file it is not is the cache's from here on.
 func (f *Feed) held(ctx context.Context, e entry) (bool, error) {
 	at := stamp{e.Mod, e.Size}
