@@ -19,9 +19,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/databaseclient"
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
-	runtimeclaude "github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/database/store"
-	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
@@ -229,9 +227,10 @@ type quietMachine struct {
 	again   func(context.Context) engineclient.Client // both programs started again after end, owning the fleet, warmed up
 	state   string                                    // skein's state folder, where skein-database is found
 	warm    time.Time                                 // when the window's Engine had warmed up, from which its rows count
-	hooks   []byte
-	before  map[string]int64 // what the database held after the cold cycle
-	cold    map[string]int64 // what the cold cycle gained: one restart, no window
+	skein   string                                    // the release's skein, which started the sessions
+	hooks   []byte                                    // what their plugin's hooks.json holds
+	before  map[string]int64                          // what the database held after the cold cycle
+	cold    map[string]int64                          // what the cold cycle gained: one restart, no window
 	rows    perf.ReadRows
 	shown   func(context.Context) ([]spec.AgentShown, error) // what the fleet's database holds for a screen, with both programs ended
 	answer  perf.Answer
@@ -382,6 +381,8 @@ func (m quietMachine) rowsGained(ctx context.Context, t *testing.T) []perf.Figur
 // the fleet a history with both ended, before the cold cycle.
 func quietFleet(t *testing.T, engineProgram string, size int, fill func(context.Context, map[string]string)) quietMachine {
 	t.Helper()
+	release := filepath.Dir(engineProgram)
+	testkit.Build("cmd/skein-hook").Install(t, release, "skein-hook") // beside skein, whose hooks run skein itself without it
 	dir, env, run := unkeptFleetMachine(t)
 	ctx, cancel := context.WithTimeout(t.Context(), quietSetup)
 	defer cancel()
@@ -415,7 +416,8 @@ func quietFleet(t *testing.T, engineProgram string, size int, fill func(context.
 	if r := run("fleet", "init"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("fleet", "start"); r.Code != 0 || !strings.Contains(r.Out(), fmt.Sprintf("%d started", size)) {
+	skein := filepath.Join(release, "skein") // the release's own: its start writes the hooks it has sessions run
+	if r := clitest.RunAt(t, skein, dir, env, "fleet", "start"); r.Code != 0 || !strings.Contains(r.Out(), fmt.Sprintf("%d started", size)) {
 		t.Fatalf("up: exit %d:\n%s", r.Code, r.Out())
 	}
 	if _, err := client.Own(ctx, spec.Fleet{Name: "tidy", File: roster}); err != nil {
@@ -485,10 +487,7 @@ func quietFleet(t *testing.T, engineProgram string, size int, fill func(context.
 	again(ctx)
 	warm := time.Now()
 
-	plugin, err := runtimeclaude.HooksJSON(hook.Plugin(filepath.Join(filepath.Dir(engineProgram), "skein")))
-	if err != nil {
-		t.Fatalf("the plugin's hooks: %v", err)
-	}
+	plugin := startedHooks(t, env)
 	answer := func(ctx context.Context, tool string, _ *perf.CallRuns) error {
 		in := `{"session_id": "silent", "hook_event_name": "PreToolUse", "tool_name": "` + tool + `", "tool_input": {}}`
 		if r := clitest.RunStdin(t, dir, env, in, "hook", "claude", "PreToolUse"); r.Code != 0 { //nolint:contextcheck // clitest runs the built binary under its own timeout, with no context to take
@@ -496,7 +495,30 @@ func quietFleet(t *testing.T, engineProgram string, size int, fill func(context.
 		}
 		return nil
 	}
-	return quietMachine{dir: dir, env: env, watched: quietProcesses(ctx, t, client, stateOf(env), "tidy"), end: end, again: again, state: stateOf(env), warm: warm, hooks: plugin, before: cycled, cold: cold, rows: rows, shown: shown, answer: answer}
+	return quietMachine{dir: dir, env: env, watched: quietProcesses(ctx, t, client, stateOf(env), "tidy"), end: end, again: again, state: stateOf(env), warm: warm, skein: skein, hooks: plugin, before: cycled, cold: cold, rows: rows, shown: shown, answer: answer}
+}
+
+// startedHooks is the hooks.json of the plugin the sessions on env's tmux
+// were started with: what a start wrote, never one made here, which would
+// name what this test thinks a release runs.
+func startedHooks(t *testing.T, env map[string]string) []byte {
+	t.Helper()
+	words := strings.Fields(calls(t, env))
+	var dirs []string
+	for i, w := range words[:max(len(words)-1, 0)] {
+		if w == "--plugin-dir" {
+			dirs = append(dirs, strings.Trim(words[i+1], `'"`))
+		}
+	}
+	slices.Sort(dirs)
+	if dirs = slices.Compact(dirs); len(dirs) != 1 {
+		t.Fatalf("the sessions were started with the plugins %q, want the release's one", dirs)
+	}
+	b, err := os.ReadFile(filepath.Join(dirs[0], "hooks", "hooks.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }
 
 // warmUp waits for the loop's first round and one after it, the cold
