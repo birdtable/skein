@@ -75,8 +75,8 @@ An upgrade into another folder, or going back, leaves the `skein-database` befor
 ends one of another release or from another folder than its own, and starts the one beside itself before it
 writes. What it had to write waits for that. Where the old one can't be ended, the Engine's log says which process to end.
 Claude Code's hooks run `skein-hook`, a small program that asks the Engine and ends. What the Engine doesn't
-answer it hands to the `skein` beside it, and a session's start, its inbox and its wait at a stop run `skein`
-directly. Each start of an agent writes which program the hooks run: with no `skein-hook` beside `skein`
+answer it hands to the `skein` beside it, and a session's start and its inbox run `skein` directly. The wait of an
+idle agent is `skein-hook`'s too: it holds the one read, and starts `skein` only when something may have come. Each start of an agent writes which program the hooks run: with no `skein-hook` beside `skein`
 they run `skein` for everything, as they do from the `.rpm`, which doesn't carry it. A session that was up before an
 update keeps the hooks it started with.
 

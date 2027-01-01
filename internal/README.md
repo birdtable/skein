@@ -39,7 +39,8 @@ If you're looking for something, start here.
                  asking the launcher;
                  hookask/, a hook's question to skein-engine, shared by skein's own hook and
                  the small hook program (cmd/skein-hook): who the session is, each entry's
-                 budget, the ask through a restart, and an unanswered ask handed to skein
+                 budget, the ask through a restart, an unanswered ask handed to skein, and
+                 the wait at a stop, which either program runs
     facts/       the architecture design's L2: the stores of what happened, each the one place its file
                  is read and written (below)
     app/rostertree/  machine.toml, skein.toml, kinds/ and agents/ read from disk, each file once,

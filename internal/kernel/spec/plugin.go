@@ -9,7 +9,7 @@ import "strconv"
 // A PluginSpec is what a runtime's plugin is built from, all of it the
 // core's: skein, by an absolute path, which every entry runs that Small
 // does not; the small hook program's path, "" for none, which runs each entry
-// Own does not name, being one only skein itself answers; the events it
+// Own does not name, being one skein itself is run for; the events it
 // registers, in order; each entry's budget in seconds, by its event and the
 // word after it ("" on a plain entry); the entries that wake a session idle
 // at its prompt, by event, with the word of the second entry that does it,
