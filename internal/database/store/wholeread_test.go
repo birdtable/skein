@@ -179,7 +179,10 @@ func TestADatabaseInMemoryIsNeverClosedToGiveBlocksBack(t *testing.T) {
 
 // Statements that run beside give-backs made again and again are all
 // answered, a write, a write rolled back, a read of the ledger and a read of
-// every payload, and every write is there after them.
+// every payload, and every write is there after them. It ends by what was
+// done and not by a clock: a give-back needs a moment with no statement
+// running, and a slow machine has few of them in a second, while a fast one
+// makes three before a statement ran beside them.
 //
 // What it costs when this fails: a hook's write or a screen's read is
 // refused, or a rollback refused its memory has DuckDB end the whole
@@ -188,11 +191,16 @@ func TestNothingIsRefusedWhileBlocksAreGivenBack(t *testing.T) {
 	t.Parallel()
 	w, fill := wholeLedger(t)
 	fill()
-	ctx := t.Context()
+	const wanted, reads, undos = 3, 10, 60
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
 	over := make(chan struct{})
-	defer time.AfterFunc(3*time.Second, func() { close(over) }).Stop()
+	end := sync.OnceFunc(func() { close(over) })
 	var wg sync.WaitGroup
-	var wrote atomic.Int64
+	var wrote, read, undone atomic.Int64
+	enough := func() bool {
+		return w.s.hot.letGone.Load() >= wanted && read.Load() >= reads && undone.Load() >= undos
+	}
 	again := func(what string, every time.Duration, do func(ctx context.Context, i int) error) {
 		wg.Go(func() {
 			tick := time.NewTicker(every)
@@ -201,11 +209,19 @@ func TestNothingIsRefusedWhileBlocksAreGivenBack(t *testing.T) {
 				select {
 				case <-over:
 					return
+				case <-ctx.Done():
+					return
 				case <-tick.C:
 				}
 				if err := do(ctx, i); err != nil {
-					t.Errorf("%s, try %d: %v", what, i, err)
+					if ctx.Err() == nil { // one the minute's end cut off was not refused
+						t.Errorf("%s, try %d: %v", what, i, err)
+					}
+					end()
 					return
+				}
+				if enough() {
+					end()
 				}
 			}
 		})
@@ -226,13 +242,16 @@ func TestNothingIsRefusedWhileBlocksAreGivenBack(t *testing.T) {
 			return err
 		}
 		_, err = tx.ExecContext(ctx, `CREATE TEMP TABLE undone AS SELECT bytes FROM content LIMIT 500`)
-		return errors.Join(err, tx.Rollback())
+		err = errors.Join(err, tx.Rollback())
+		undone.Add(1)
+		return err
 	})
 	again("a read of the ledger", 50*time.Millisecond, func(ctx context.Context, _ int) error {
 		return w.LedgerAfter(ctx, "box", 17900, io.Discard)
 	})
 	again("a read of every payload", 150*time.Millisecond, func(ctx context.Context, _ int) error {
 		var n int64
+		defer read.Add(1)
 		defer w.s.hot.filled.Store(true)
 		return w.s.db.QueryRowContext(ctx, `SELECT count(DISTINCT md5(bytes)) FROM content`).Scan(&n)
 	})
@@ -241,11 +260,12 @@ func TestNothingIsRefusedWhileBlocksAreGivenBack(t *testing.T) {
 		return w.letGo(ctx)
 	})
 	wg.Wait()
-	if n := w.s.hot.letGone.Load(); n < 3 {
-		t.Errorf("the blocks were given back %d times, want 3 at least for the test to say anything", n)
+	if !enough() {
+		t.Errorf("%d give-backs, %d reads and %d rollbacks before the test ended, want %d, %d and %d at least for it to say anything",
+			w.s.hot.letGone.Load(), read.Load(), undone.Load(), wanted, reads, undos)
 	}
 	var n int64
-	if err := w.s.db.QueryRowContext(ctx, `SELECT count(*) FROM beside`).Scan(&n); err != nil || n != wrote.Load() {
+	if err := w.s.db.QueryRowContext(t.Context(), `SELECT count(*) FROM beside`).Scan(&n); err != nil || n != wrote.Load() {
 		t.Errorf("%d writes are there, %v, want %d", n, err, wrote.Load())
 	}
 	t.Logf("%d writes, %d give-backs", n, w.s.hot.letGone.Load())
