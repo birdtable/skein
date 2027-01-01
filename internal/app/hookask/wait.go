@@ -38,6 +38,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/birdtable/skein/internal/kernel/step"
 )
 
 // A WaitClock is the wait's clock, its session's end and the read it holds.
@@ -149,7 +151,11 @@ func (h *holding) wait(ctx context.Context, clk WaitClock, limit time.Duration, 
 	}
 	done, after := make(chan answer, 1), h.after // read here: the call may outlive this one
 	go func() {
-		mark, err := clk.Hold(ctx, after, limit)
+		var mark int
+		err := step.Guard(ctx, func() (err error) {
+			mark, err = clk.Hold(ctx, after, limit)
+			return err
+		})()
 		done <- answer{mark, err}
 	}()
 	check := time.NewTicker(clk.Check)
