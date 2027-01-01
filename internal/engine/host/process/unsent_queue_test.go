@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -22,7 +23,7 @@ func (a takingLater) PutEventLater(ctx context.Context, e spec.SpoolEvent, paylo
 // While skein-database is away, an unsent event is tried again and again and
 // takes no place in the queue between its tries: its file is what keeps it. A
 // write nothing else keeps stays queued. Both are stored once the database
-// answers, the event once.
+// answers, the event once, in either order: neither waits for the other.
 //
 // What it costs when this fails: a database away for minutes has the queue
 // full of copies of one event, each with its content in memory, and the
@@ -37,6 +38,7 @@ func TestAnUnsentEventTriedAgainFillsNoQueue(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
 				back := make(chan struct{})
+				var mu sync.Mutex // the two are sent side by side
 				var stored []string
 				q := databaseclient.NewQueue(func(ctx context.Context, m spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
 					select {
@@ -48,6 +50,8 @@ func TestAnUnsentEventTriedAgainFillsNoQueue(t *testing.T) {
 							return spec.DatabaseAnswer{}, err
 						}
 					}
+					mu.Lock()
+					defer mu.Unlock()
 					stored = append(stored, m.Name)
 					return spec.DatabaseAnswer{}, nil
 				}, 10)
@@ -86,6 +90,9 @@ func TestAnUnsentEventTriedAgainFillsNoQueue(t *testing.T) {
 					t.Errorf("the event once the database answers: %v", err)
 				}
 				<-time.After(time.Minute)
+				mu.Lock()
+				defer mu.Unlock()
+				slices.Sort(stored)
 				if want := []string{"PutDecision", "PutEventLater"}; !slices.Equal(stored, want) || q.Waiting() != 0 {
 					t.Errorf("stored %q with %d waiting, want %q", stored, q.Waiting(), want)
 				}
