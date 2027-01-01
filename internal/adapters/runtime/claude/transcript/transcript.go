@@ -465,8 +465,8 @@ func (p *Parser) repeat(id string, at time.Time, out int64) bool {
 		}
 		if m := p.f.Minutes[s.Minute]; m != nil && out > s.Out {
 			m.Tokens.Output += out - s.Out
-			s.Out = out
 		}
+		s.Out = max(s.Out, out) // with no minute held too: a checkpoint carries it to a parser that holds one
 		return true
 	}
 	p.seen[p.seenAt%len(p.seen)] = reply{ID: id, Minute: at.Unix() / 60, Out: out}
@@ -761,7 +761,7 @@ func (p *Parser) notice(text string, at time.Time) {
 	b.End = &end
 	b.Status = StatusCompleted
 	if s := noticeStatus.FindStringSubmatch(text); s != nil {
-		b.Status = s[1]
+		b.Status = strings.Clone(s[1])
 	}
 	p.background(i)
 }
@@ -816,7 +816,7 @@ func (p *Parser) result(bl block, raw json.RawMessage, at time.Time) {
 	id := first(ur.AgentID, ur.ShellID)
 	if id == "" {
 		if m := taskID.FindStringSubmatch(resultText(bl.Content)); m != nil {
-			id = m[1]
+			id = strings.Clone(m[1])
 		}
 	}
 	if id != "" {
@@ -857,6 +857,34 @@ func resultText(raw json.RawMessage) string {
 		}
 	}
 	return ""
+}
+
+// Shed lets go of what only File gives, each of which the facts carry: the minutes, steps, messages,
+// compactions, starts and MCP hours. The parser goes on as before, its facts and its checkpoint the
+// ones it would have given, and a later File is without them.
+func (p *Parser) Shed() {
+	f := &p.f
+	p.stepBase += len(f.Steps) // a pending call keeps its number, and finds its step gone
+	p.sentBase += len(f.Sent)
+	f.Steps, f.Sent, f.Received, f.Compactions, f.Starts = nil, nil, nil, nil, nil
+	if len(f.Minutes) > 0 {
+		f.Minutes = map[int64]*Minute{}
+	}
+	if len(p.mcp) > 0 {
+		p.mcp = map[mcpKey]*MCPCall{}
+	}
+}
+
+// weight is about how many bytes p holds once it shed: its fixed parts, and the strings and lists
+// that grow with what its session does.
+func (p *Parser) weight() int64 {
+	const fixed, kept = 4 << 10, 200 // a parser with its digest; an entry of a list or a map, with its short strings
+	f := &p.f
+	n := fixed + cap(p.carry) + len(f.LastText) + kept*(len(p.pending)+len(p.msgRing)+2*len(f.Background))
+	if p.e != nil {
+		n += len(p.e.head) + kept*(cap(p.e.s.Calls)+2*len(p.e.s.Open)+len(p.e.s.Sessions))
+	}
+	return int64(n)
 }
 
 // File is what the parser has read so far, as a copy that later Feeds
@@ -994,7 +1022,7 @@ func assignment(w string) bool {
 func firstLine(s string) string {
 	s = strings.TrimSpace(s)
 	if i := strings.IndexByte(s, '\n'); i >= 0 {
-		return s[:i]
+		return strings.Clone(s[:i]) // a part kept as it is keeps the whole script in memory
 	}
 	return s
 }
@@ -1018,7 +1046,8 @@ func join(a, b string) string {
 	return a + ": " + b
 }
 
-// cut is s at most n bytes, on a character boundary.
+// cut is s at most n bytes, on a character boundary. What is cut is a copy: a step's target kept as
+// a part of its input would keep the whole input in memory.
 func cut(s string, n int) string {
 	if len(s) <= n {
 		return s
@@ -1026,7 +1055,7 @@ func cut(s string, n int) string {
 	for n > 0 && !utf8Start(s[n]) {
 		n--
 	}
-	return s[:n]
+	return strings.Clone(s[:n])
 }
 
 func utf8Start(b byte) bool { return b&0xC0 != 0x80 }

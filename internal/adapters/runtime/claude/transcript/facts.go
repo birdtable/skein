@@ -61,7 +61,7 @@ type emitState struct {
 	At       time.Time     // the newest line's time: a cost-state line has none
 	Sessions []string      // those whose Session fact went out
 	Prompt   string        // the main thread's prompt now
-	Calls    []fact.Call   // the newest calls, oldest first
+	Calls    []recentCall  // the newest calls, oldest first
 	Open     []fact.Action // tool calls with no result yet, oldest first
 	// Sum is the sha256's own state over the bytes before the checkpoint's
 	// offset, HeadLen and HeadSum the length and digest of the first of
@@ -72,10 +72,27 @@ type emitState struct {
 	HeadSum []byte `json:",omitempty"`
 }
 
+// A recentCall is what the state holds of a call, which a later line of its message may raise. Its
+// fields go by fact.Call's names, as every checkpoint of this version spells them.
+type recentCall struct {
+	ID, Session                string
+	Seq                        int64
+	At                         time.Time
+	Model, StopReason          string
+	Out, Thinking, WebSearches int64
+	Offset                     int64
+}
+
 // kept is c as the state holds it.
-func kept(c fact.Call) fact.Call {
-	return fact.Call{ID: c.ID, Session: c.Session, Seq: c.Seq, At: c.At, Model: c.Model, StopReason: c.StopReason,
+func kept(c fact.Call) recentCall {
+	return recentCall{ID: c.ID, Session: c.Session, Seq: c.Seq, At: c.At, Model: c.Model, StopReason: c.StopReason,
 		Out: c.Out, Thinking: c.Thinking, WebSearches: c.WebSearches, Offset: c.Offset}
+}
+
+// call is k as a fact, with what the call's first line alone says left empty.
+func (k recentCall) call() fact.Call {
+	return fact.Call{ID: k.ID, Session: k.Session, Seq: k.Seq, At: k.At, Model: k.Model, StopReason: k.StopReason,
+		Out: k.Out, Thinking: k.Thinking, WebSearches: k.WebSearches, Offset: k.Offset}
 }
 
 // Emit turns the parser's facts on: Facts gives what it read since. The
@@ -377,19 +394,23 @@ func (e *emitter) assistant(l line, fl *factLine, at time.Time, off int64) (call
 		if e.s.Calls[i].ID == c.ID {
 			// a later line of the same message: its output so far, which
 			// only grows, and the first line's place
-			raise(&e.s.Calls[i], c)
+			k := &e.s.Calls[i]
+			k.raise(c)
 			if q, ok := e.queue[c.ID]; ok {
-				raise(&e.out.Calls[q], c)
+				o := &e.out.Calls[q]
+				o.Out, o.Thinking, o.WebSearches, o.StopReason = k.Out, k.Thinking, k.WebSearches, k.StopReason
 			} else {
 				e.queue[c.ID] = len(e.out.Calls)
-				e.out.Calls = append(e.out.Calls, e.s.Calls[i])
+				e.out.Calls = append(e.out.Calls, k.call())
 			}
 			return c.ID
 		}
 	}
-	e.s.Calls = append(e.s.Calls, kept(c))
-	if len(e.s.Calls) > recentCalls {
-		e.s.Calls = e.s.Calls[1:] // the oldest dropped; append moves the window to a new array as it fills, so a call costs no copy of it
+	if len(e.s.Calls) < recentCalls {
+		e.s.Calls = append(e.s.Calls, kept(c))
+	} else { // the oldest dropped, in place: a window that slid along its array would hold an array of twice its size
+		copy(e.s.Calls, e.s.Calls[1:])
+		e.s.Calls[recentCalls-1] = kept(c)
 	}
 	e.queue[c.ID] = len(e.out.Calls)
 	e.out.Calls = append(e.out.Calls, c)
@@ -397,7 +418,7 @@ func (e *emitter) assistant(l line, fl *factLine, at time.Time, off int64) (call
 }
 
 // raise is k with what a later line of its message says.
-func raise(k *fact.Call, c fact.Call) {
+func (k *recentCall) raise(c fact.Call) {
 	k.Out, k.Thinking, k.WebSearches = max(k.Out, c.Out), max(k.Thinking, c.Thinking), max(k.WebSearches, c.WebSearches)
 	k.StopReason = first(c.StopReason, k.StopReason)
 }

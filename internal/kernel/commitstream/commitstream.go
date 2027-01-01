@@ -44,16 +44,18 @@ type Stream struct {
 var _ spec.CommitStream = (*Stream)(nil)
 
 // A reader is one Follow's commits not yet taken, one per fleet, table,
-// agent, what and machine, the latest, and its wake, set when one is added.
+// agent, what, machine and writer's run, the latest, and its wake, set when one is added.
 type reader struct {
 	pending map[foldKey]spec.Moved
 	wake    chan struct{}
 }
 
 // foldKey is what a reader's commits not yet taken fold by.
-type foldKey struct{ project, table, agent, what, machine string }
+type foldKey struct{ project, table, agent, what, machine, by string }
 
-func keyOf(m spec.Moved) foldKey { return foldKey{m.Project, m.Table, m.Agent, m.What, m.Machine} }
+func keyOf(m spec.Moved) foldKey {
+	return foldKey{m.Project, m.Table, m.Agent, m.What, m.Machine, m.By.Run}
+}
 
 // New is program's stream with nothing committed yet, its run a name
 // of its own, so a cursor from another process is never resumed.
@@ -181,7 +183,7 @@ func before(a, b spec.Moved) bool {
 	}
 	ka, kb := keyOf(a), keyOf(b)
 	return cmp.Or(strings.Compare(ka.project, kb.project), strings.Compare(ka.table, kb.table),
-		strings.Compare(ka.agent, kb.agent), strings.Compare(ka.what, kb.what), strings.Compare(ka.machine, kb.machine)) < 0
+		strings.Compare(ka.agent, kb.agent), strings.Compare(ka.what, kb.what), strings.Compare(ka.machine, kb.machine), strings.Compare(ka.by, kb.by)) < 0
 }
 
 func (s *Stream) drop(r *reader) {

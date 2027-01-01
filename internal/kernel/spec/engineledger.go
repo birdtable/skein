@@ -41,6 +41,8 @@ type EngineLedger interface { //nolint:iface // port: the engine's client implem
 // A LedgerPick is which lines of a chain a reader wants: those at Since or
 // after, the zero time every one, and of Actions, none every one. It only
 // narrows what is sent: an answer may hold more, so the reader picks again.
+// Lines no reader can read come with it (R5): with a Since, those at it or
+// after; with Actions alone, those of these actions.
 type LedgerPick struct {
 	Since   time.Time
 	Actions []string

@@ -91,5 +91,12 @@ func Budget(event, guard string) int {
 // answers, never put to the Engine: the session's start and its brief, a
 // watched file's change and the wait at a stop.
 func Own(event, guard string) bool {
-	return event == EvSessionStart || event == EvFileChanged || (event == EvStop && guard == WaitAtStop)
+	return SkeinRuns(event) || (event == EvStop && guard == WaitAtStop)
+}
+
+// SkeinRuns is whether the plugin runs skein itself for event's entries: Own's
+// but the wait at a stop, which the small hook program waits out in a
+// fraction of skein's memory.
+func SkeinRuns(event string) bool {
+	return event == EvSessionStart || event == EvFileChanged
 }

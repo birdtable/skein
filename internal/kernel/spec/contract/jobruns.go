@@ -16,7 +16,8 @@ import (
 // in their key's order (the start, the job, the slot), each machine's
 // alone, from Since, of Agent, after After and at most Limit of them where
 // asked; a keep with a before drops that machine's older runs and no other
-// machine's; and a run the record would not keep is ErrRefusedRow.
+// machine's; and a run the record would not keep is ErrRefusedRow. Its small
+// questions are JobAsks'.
 func JobHistory(t *testing.T, factory func(*testing.T) spec.JobHistory) {
 	t.Helper()
 	const box, check, away, checkCommand = "box", "check", "other", "task check"
@@ -82,6 +83,7 @@ func JobHistory(t *testing.T, factory func(*testing.T) spec.JobHistory) {
 		}
 	}
 	runs(spec.JobRunsAsk{Machine: box}, other)
+	JobAsks(t, factory)
 }
 
 func sameJobRun(a, b spec.JobRun) bool {
@@ -130,10 +132,33 @@ func (k *Kept) JobRuns(_ context.Context, ask spec.JobRunsAsk) ([]spec.JobRun, e
 	if k.Down != nil {
 		return nil, k.Down
 	}
-	out := slices.DeleteFunc(slices.Clone(k.jobRuns), func(r spec.JobRun) bool { return !ask.Asks(r) })
-	slices.SortFunc(out, func(a, b spec.JobRun) int { return a.Key().Compare(b.Key()) })
+	out := k.runsIn(ask.Asks)
 	if ask.Limit > 0 && len(out) > ask.Limit {
 		out = out[:ask.Limit]
 	}
 	return out, nil
+}
+
+// runsIn is the runs of k that asks names, in their key's order.
+func (k *Kept) runsIn(asks func(spec.JobRun) bool) []spec.JobRun {
+	out := slices.DeleteFunc(slices.Clone(k.jobRuns), func(r spec.JobRun) bool { return !asks(r) })
+	slices.SortFunc(out, func(a, b spec.JobRun) int { return a.Key().Compare(b.Key()) })
+	return out
+}
+
+// JobPeaks is spec.JobHistory's.
+func (k *Kept) JobPeaks(_ context.Context, ask spec.JobPeaksAsk) ([]spec.JobPeak, error) {
+	if k.Down != nil {
+		return nil, k.Down
+	}
+	return peaksOf(k.runsIn(spec.JobRunsAsk{Machine: ask.Machine, Since: ask.Since}.Asks), ask.Runs), nil
+}
+
+// LastProof is spec.JobHistory's.
+func (k *Kept) LastProof(_ context.Context, ask spec.JobProofAsk) (spec.JobRun, bool, error) {
+	if k.Down != nil {
+		return spec.JobRun{}, false, k.Down
+	}
+	r, ok := proofOf(k.runsIn(spec.JobRunsAsk{Machine: ask.Machine, Since: ask.Since}.Asks), ask)
+	return r, ok, nil
 }

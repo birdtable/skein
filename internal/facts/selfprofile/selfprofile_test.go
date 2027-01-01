@@ -22,7 +22,7 @@ func serving(t *testing.T, state string) {
 	t.Helper()
 	ctx, stop := context.WithCancel(t.Context())
 	ended := make(chan struct{})
-	go func() { defer close(ended); Serve(ctx, state, 5*time.Millisecond, t.Logf) }()
+	go func() { defer close(ended); Serve(ctx, state, 5*time.Millisecond, nil, t.Logf) }()
 	t.Cleanup(func() { stop(); <-ended })
 }
 
@@ -201,5 +201,45 @@ func TestOnlyOldProfilesAreRemoved(t *testing.T) {
 	}
 	if len(left) != Kept+1 || left[0].Name() != "0-mine" || left[1].Name() != names[2] {
 		t.Errorf("left: %v", left)
+	}
+}
+
+// An Engine whose folder is watched takes an ask when it is told, and looks
+// for one it was not told of before the ask runs out.
+//
+// What it costs when this fails: a quiet Engine wakes each second to look for
+// an ask nobody made, or says it is down when asked for a profile.
+func TestAnAskIsTakenWhenItIsTold(t *testing.T) { //nolint:paralleltest // the CPU profile is the process's one
+	state := isolate.TempDir(t)
+	if Told >= TakenIn {
+		t.Errorf("an ask that was not told waits %s and runs out after %s", Told, TakenIn)
+	}
+	moved, watched := make(chan struct{}), make(chan string, 1)
+	ctx, stop := context.WithCancel(t.Context())
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		Serve(ctx, state, time.Hour, func(dir string) <-chan struct{} {
+			select {
+			case watched <- dir:
+			default:
+			}
+			return moved
+		}, t.Logf)
+	}()
+	defer func() { stop(); <-ended }()
+	if dir := <-watched; dir != home(state) {
+		t.Fatalf("watches %s, want %s", dir, home(state))
+	}
+	dir, err := Ask(state, Least, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case moved <- struct{}{}:
+	case <-time.After(20 * time.Second): // the look before it found the ask, and writes it
+	}
+	if err := Wait(t.Context(), state, dir, Least); err != nil {
+		t.Fatal(err)
 	}
 }

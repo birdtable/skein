@@ -127,9 +127,11 @@ func newDatabase(ctx context.Context, w wiring) *database {
 		if !slices.Contains(spec.DatabaseWrites(), m.Name) {
 			return w.read(ctx, m)
 		}
+		db.sending(m)
 		a, err := w.write(ctx, m)
 		if err != nil {
 			a = spec.DatabaseAnswer{}
+			db.sending(spec.DatabaseMessage{}) // not answered: its row is not known to be stored
 		}
 		db.tried(m.Name, a) // before the write's caller hears of it
 		return a, err
@@ -149,7 +151,8 @@ func newDatabase(ctx context.Context, w wiring) *database {
 			return db.q.Send(ctx, m)
 		}
 	}
-	db.Client = databaseclient.New(send, rand.Text())
+	db.run = rand.Text()
+	db.Client = databaseclient.New(send, db.run)
 	run, stop := context.WithCancel(ctx)
 	db.stop = stop
 	go db.q.Run(run)
@@ -170,12 +173,23 @@ type database struct {
 	q     *databaseclient.Queue
 	stop  context.CancelFunc
 	letGo func()
+	run   string // what its writes' messages name this client by
 
 	mu       sync.Mutex
 	onWrite  func(write string, a spec.DatabaseAnswer)
 	replaced func()
 	fleet    *fleetDatabase // asFleet's, nil until asked for
 	held     heldTables     // what is held of it, nil until it is a fleet's or the machine's
+}
+
+// sending has the held bindings keep what m, about to be sent, writes.
+func (d *database) sending(m spec.DatabaseMessage) {
+	d.mu.Lock()
+	f := d.fleet
+	d.mu.Unlock()
+	if f != nil {
+		f.kept.bindings.sending(m)
+	}
 }
 
 // holds has d drop held, what is held of it, as its writes and its life say.

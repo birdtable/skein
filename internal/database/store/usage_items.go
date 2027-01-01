@@ -7,7 +7,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -69,7 +71,6 @@ type session struct {
 // itemData is what gives a call its item: every session, its work rows and
 // the times each was spawned, and the items that ended.
 type itemData struct {
-	withEnded string // the WITH that makes ended
 	sessions  map[string]session
 	work      map[string][]workRow
 	spawns    map[string][]time.Time
@@ -77,17 +78,32 @@ type itemData struct {
 	inherited map[string]string // a subagent's item, its parent's at its spawn; "" for none
 }
 
-// itemCalls are the calls up to the ask's end of the project's claimed
-// sessions that can give an open item a call: a session with a work row or
-// NOW line on an item not merged or closed, and a subagent, whose item is
-// its parent's. A call of any other session gives no open item. It follows
-// withEnded.
-const itemCalls = ` SELECT c.session_id, c.tokens_in, c.tokens_out, c.cache_write, c."at"
-  FROM api_calls c JOIN sessions s ON s.id = c.session_id
- WHERE s.project = ? AND s.agent IS NOT NULL AND c."at" <= ?
-   AND (s.parent_session_id IS NOT NULL
-     OR s.id IN (SELECT session_id FROM work WHERE ticket NOT IN (SELECT ticket FROM ended))
-     OR s.id IN (SELECT session_id FROM now_work WHERE ticket NOT IN (SELECT ticket FROM ended)))`
+// itemCalls are the calls of the sessions in the list after it, up to the
+// ask's end. The list is joined and not asked with IN: a join's keys reach the
+// scan as its filter, and an IN of more than a few is a join that hands every
+// call the fleet ever made to it.
+const itemCalls = `SELECT c.session_id, c.tokens_in, c.tokens_out, c.cache_write, c."at"
+  FROM api_calls c JOIN (SELECT unnest([%s]) AS id) o ON o.id = c.session_id WHERE c."at" <= ?`
+
+// openSessions are project's claimed sessions a call of which can be on an open
+// item, in order: one with a row of its own on an item not merged or closed,
+// and a subagent with no row of its own whose inherited item is open.
+func (d *itemData) openSessions(project string) []string {
+	var out []string
+	for id := range d.agentsOf(project) {
+		rows, own := d.work[id]
+		open := slices.ContainsFunc(rows, func(w workRow) bool { return !d.ended[w.ticket] })
+		if !own {
+			t := d.inherit(id)
+			open = t != "" && !d.ended[t]
+		}
+		if open {
+			out = append(out, id)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
 
 // withEnded is the WITH that makes ended: the items whose latest outcome,
 // as ticket_outcome_v takes it, is merged or closed.
@@ -107,7 +123,16 @@ type itemKey struct{ agent, item string }
 // call_ticket_v gives the item up to the ask's end; a call two rows tie
 // for counts on both, as the view gives it both.
 func itemTokens(ctx context.Context, db rowsDB, q spec.UsageAsk, d *itemData, out *spec.FleetUsage) (err error) {
-	rows, err := db.QueryContext(ctx, d.withEnded+itemCalls, q.Project, q.To.UTC())
+	open := d.openSessions(q.Project)
+	if len(open) == 0 {
+		return nil
+	}
+	args := make([]any, 0, len(open)+1)
+	for _, id := range open {
+		args = append(args, id)
+	}
+	list := strings.TrimSuffix(strings.Repeat("?, ", len(open)), ", ")
+	rows, err := db.QueryContext(ctx, fmt.Sprintf(itemCalls, list), append(args, q.To.UTC())...)
 	if err != nil {
 		return err
 	}
@@ -131,11 +156,7 @@ func itemTokens(ctx context.Context, db rowsDB, q spec.UsageAsk, d *itemData, ou
 				s = &spec.ItemTokens{Agent: agent, Item: item}
 				sums[k] = s
 			}
-			if in.Valid && outT.Valid && write.Valid {
-				s.Tokens += in.Int64 + outT.Int64 + write.Int64
-			} else {
-				s.UnreadCalls++
-			}
+			addCall(s, in, outT, write)
 		}
 	}
 	if err := rows.Err(); err != nil {
@@ -148,6 +169,20 @@ func itemTokens(ctx context.Context, db rowsDB, q spec.UsageAsk, d *itemData, ou
 		return cmp.Or(cmp.Compare(a.Agent, b.Agent), cmp.Compare(a.Item, b.Item))
 	})
 	return nil
+}
+
+// addCall adds a call's tokens to s, or counts the call as unread where one
+// of its figures is.
+func addCall(s *spec.ItemTokens, figures ...sql.NullInt64) {
+	var sum int64
+	for _, f := range figures {
+		if !f.Valid {
+			s.UnreadCalls++
+			return
+		}
+		sum += f.Int64
+	}
+	s.Tokens += sum
 }
 
 // items are the items call_ticket_v gives a call of session id at at: the
@@ -232,7 +267,7 @@ func readItemData(ctx context.Context, db rowsDB) (*itemData, error) {
 	if err != nil {
 		return nil, err
 	}
-	d := &itemData{withEnded: ended, sessions: map[string]session{}, work: map[string][]workRow{},
+	d := &itemData{sessions: map[string]session{}, work: map[string][]workRow{},
 		spawns: map[string][]time.Time{}, ended: map[string]bool{}, inherited: map[string]string{}}
 	reads := []struct {
 		q   string

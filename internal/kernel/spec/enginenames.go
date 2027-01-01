@@ -9,9 +9,14 @@ const (
 	EngineLaunchAgent = "dev.skein.engine"
 )
 
-// What a person is told the two are called: prose says these, and a command,
+// HookProgram is the small hook program: what an agent's session runs for
+// each event the Engine answers, in place of the whole of skein.
+const HookProgram = "skein-hook"
+
+// What a person is told the three are called: prose says these, and a command,
 // a file or a path to type says the program's name.
 const (
 	EngineTitle   = "Skein Engine"
 	DatabaseTitle = "Skein Database"
+	HookTitle     = "Skein Hook"
 )

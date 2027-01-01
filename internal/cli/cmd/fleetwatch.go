@@ -51,7 +51,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	clocks := newClocks(ctx, fl)
 	// what the agents' transcripts say, put in the fleet's record for the spend an item's budget reads
 	feed := newCapture(ctx, fl)
-	triggers := []plan.Trigger{ledgerTrigger(ctx, fl, book, onRoom.Load, feedHeard(feed, clocks.heard)), clocks.timers.Trigger, clocks.turns.Trigger, clocks.turns.Folders, plan.Moves(watchPoll(), printed.Load)}
+	triggers := []plan.Trigger{ledgerTrigger(ctx, fl, book, onRoom.Load, feedHeard(feed, clocks.heard)), clocks.timers.Trigger, clocks.turns.Trigger, clocks.turns.Folders, plan.Moves(watchPoll(), printed.Load, treeTold(ctx))}
 	if m := machineOf(fl.Tree.Machine).Memory; m != nil && m.Available != "" {
 		if floor, err := roster.ParseSize(m.Available); err == nil {
 			triggers = append(triggers, plan.Freed(10*time.Second, MachineInfo, fl.Dirs.State, floor, onMemory.Load))
@@ -73,7 +73,8 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	var stuck stuckRoster
 	// the held notes each agent was nudged for, and what its rounds could not tell
 	nudged, untold := map[string]int{}, &loop.Untold{}
-	planted := fl.planted // fl is another each round
+	judged := judgedChecks{} // the scheduled checks not to ask about again
+	planted := fl.planted    // fl is another each round
 	// the slow work the rounds hand off, the Engine's prune: it runs beside
 	// them, and the watch ends once it has
 	bg := beside.New(ctx, fl.Dirs, fl.Roster.Project, fl.Now, fl.out().Info)
@@ -116,7 +117,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 		if len(fl.of) == 0 {
 			markDrift(ctx, fl.Roster, &st)
 		}
-		_, found, err := watchRound(ctx, fl.Roster, roundStatus{report: st, ok: true, from: looping}, spec.Channel.Notifier(machineOf(fl.Tree.Machine).NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), aside))
+		_, found, err := watchRound(ctx, fl.Roster, roundStatus{report: st, ok: true, from: looping, judged: judged}, spec.Channel.Notifier(machineOf(fl.Tree.Machine).NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), aside))
 		untold.Say(err, fl.warn, to.Info)
 		contexts.say(fl, st.Unread)
 		clocks.set(ctx, fl, wake, p, found, began)
@@ -274,7 +275,7 @@ func reread(ctx context.Context, fl *crew) *crew {
 		return fl
 	}
 	nfl.Watching, nfl.Taken, nfl.PastLimit, nfl.Account, nfl.Rows, nfl.DiskWaits, nfl.By, nfl.Mark = fl.Watching, fl.Taken, fl.PastLimit, fl.Account, fl.Rows, fl.DiskWaits, fl.By, fl.Mark
-	nfl.turns = fl.turns
+	nfl.turns, nfl.budgets = fl.turns, fl.budgets
 	nfl.roundLines()
 	return nfl
 }

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -87,10 +88,11 @@ func TestAWholeLedgerReadStaysUnderTheMemoryBound(t *testing.T) {
 		}
 	}
 
-	// A pick over the same batches holds its bound, though it reads every
-	// payload to keep the unreadable ones: these are all readable.
+	// A pick over the same batches holds its bound, though with a time it
+	// reads every payload since, to keep the unreadable ones: these are all
+	// readable.
 	var none bytes.Buffer
-	if err := w.LedgerPicked(t.Context(), "box", spec.LedgerPick{Actions: []string{"no line's action"}}, &none); err != nil {
+	if err := w.LedgerPicked(t.Context(), "box", spec.LedgerPick{Since: time.Unix(0, 0), Actions: []string{"no line's action"}}, &none); err != nil {
 		t.Fatalf("a pick: %.200s", err)
 	}
 	if none.Len() != 0 {

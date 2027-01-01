@@ -2,8 +2,9 @@
 // hook program (cmd/skein-hook) and skein's own hook (internal/hook) share:
 // who the session is, the entries and their budgets, the ask with its wait
 // through an Engine's restart, and the hand-off of an ask the Engine did not
-// answer to skein's own hook, which decides what that means (R9). It reads
-// no file and starts no process: the Engine and the streams come in.
+// answer to skein's own hook, which decides what that means (R9), and the
+// wait at a stop. It reads no file and starts no process: the Engine, the
+// files' stamps and the streams come in.
 package hookask
 
 import (

@@ -231,12 +231,32 @@ type TranscriptCache interface {
 	Parsed() int64
 }
 
+// A TranscriptFeed gives a store what each transcript gained. Of a file it
+// keeps what it needs to read on, and nothing its store was given: who wants
+// a transcript's steps, messages or minutes asks a TranscriptCache or the store.
+type TranscriptFeed interface {
+	// Feed reads the transcript at path as far as it is written now.
+	Feed(path string) error
+	// Parsed is how many transcript bytes the feed has parsed.
+	Parsed() int64
+	// Bytes is about how much memory what the feed keeps takes.
+	Bytes() int64
+	// At is where a checkpoint of the transcript at path made now would
+	// have it read on, false where the feed keeps nothing of it.
+	At(path string) (int64, bool)
+	// Drop lets go of what the feed keeps of the transcript at path: given
+	// it again, the feed goes on from where its store holds it.
+	Drop(path string)
+}
+
 // A TranscriptReader is what the view and the report call of the runtime's
 // transcripts: cmd/skein hands it in, so neither names the runtime.
 type TranscriptReader interface {
 	// NewCache is an empty cache, resuming from store and noting in it what
 	// it reads where store is not nil.
 	NewCache(store TranscriptStore) TranscriptCache
+	// NewFeed is a feed into store that has read nothing yet.
+	NewFeed(store TranscriptStore) TranscriptFeed
 	// ReadTail reads the transcript at path from its end back, for the last
 	// line's time and the last reply's context, and with mode the newest
 	// permission mode too.

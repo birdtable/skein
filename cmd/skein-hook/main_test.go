@@ -46,7 +46,7 @@ func TestMain(m *testing.M) {
 func TestSkeinIsHandedOnlyTheAskThisProgramMade(t *testing.T) {
 	t.Parallel()
 	forged := hookask.EnvAsked + `={"cause":"slow"}`
-	env := handEnv([]string{"HELD=1", forged}, nil)
+	env := handEnv([]string{"HELD=1", forged, hookask.EnvLook + "=1"}, nil)
 	if !slices.Equal(env, []string{"HELD=1"}) {
 		t.Errorf("no ask made: %q", env)
 	}
@@ -76,7 +76,7 @@ func TestSkeinRunsOnTheSameLineWithThePayload(t *testing.T) { //nolint:parallelt
 	}
 	out, errw := capture(t)
 	h := &hookask.Handed{ID: "q1", Cause: hookask.CauseDown, By: time.Unix(1700000000, 0)}
-	code := handOff(self, nil, []string{"hook", "claude", "PreToolUse", "gate"}, append(testkit.Clean(os.Environ()), childVar+"=1"), strings.NewReader(`{"tool_name":"Bash"}`), h)
+	code := handOff(self, nil, []string{"hook", "claude", "PreToolUse", "gate"}, handEnv(append(testkit.Clean(os.Environ()), childVar+"=1"), h), strings.NewReader(`{"tool_name":"Bash"}`))
 	said, warned := out(), errw()
 	if code != 5 || said != "hook claude PreToolUse gate|"+h.Encode()+`|{"tool_name":"Bash"}` || warned != "stood in" {
 		t.Errorf("exit %d, stdout %q, stderr %q", code, said, warned)
@@ -93,14 +93,23 @@ func TestWithNoSkeinBesideItAToolCallIsRefused(t *testing.T) { //nolint:parallel
 	missing := errors.New("no skein here")
 	_, errw := capture(t)
 	h := &hookask.Handed{Cause: hookask.CauseDown, By: time.Now().Add(time.Minute)}
-	if code := handOff("", missing, []string{"hook", "claude", "PreToolUse"}, nil, strings.NewReader("{}"), h); code != 2 {
+	if code := handOff("", missing, []string{"hook", "claude", "PreToolUse"}, handEnv(nil, h), strings.NewReader("{}")); code != 2 {
 		t.Errorf("a tool call: exit %d, want 2, refused", code)
 	}
 	if said := errw(); !strings.Contains(said, "refused") || !strings.Contains(said, "no skein here") {
 		t.Errorf("a tool call refused saying %q", said)
 	}
-	if code := handOff("", missing, []string{"hook", "claude", "Stop"}, nil, strings.NewReader("{}"), h); code != 0 {
+	if code := handOff("", missing, []string{"hook", "claude", "Stop"}, handEnv(nil, h), strings.NewReader("{}")); code != 0 {
 		t.Errorf("a stop: exit %d, want 0", code)
+	}
+}
+
+// What it costs when this fails: nobody can tell which release's hook program
+// lies beside skein after an update.
+func TestItSaysItsBuild(t *testing.T) {
+	t.Parallel()
+	if got := versionLine("v9.9.9", "abc1234"); got != "skein-hook v9.9.9 (abc1234)" {
+		t.Errorf("a release's: %q", got)
 	}
 }
 

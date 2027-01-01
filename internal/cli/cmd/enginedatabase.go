@@ -7,6 +7,7 @@ package cmd
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/skein/internal/app/engine"
@@ -131,16 +132,38 @@ func restartWithNone(ctx context.Context, d paths.Dirs, who string) int {
 	return engineStart(ctx, d, who)
 }
 
-// programWarnings is doctor's lines for the two programs beside skein.
+// programWarnings is doctor's lines for the programs beside skein.
 func programWarnings(ctx context.Context, d paths.Dirs) []string {
-	return append(append(missingPrograms(), oldPrograms(ctx, d.State)...), foreignPrograms(ctx, d)...)
+	return slices.Concat(missingPrograms(), oldPrograms(ctx, d.State), brokenDatabases(ctx, d.State), foreignPrograms(ctx, d))
+}
+
+// brokenDatabases is a line for each database that the skein-database that
+// runs can't open, with why. One that can't be asked is oldPrograms's to say.
+func brokenDatabases(ctx context.Context, state string) []string {
+	if state == "" || Database.Held == nil || Database.Health == nil {
+		return nil
+	}
+	if _, held, err := Database.Held(state); err != nil || !held {
+		return nil
+	}
+	h, err := Database.Health(ctx, state)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, b := range h.Broken {
+		out = append(out, fmt.Sprintf("the database %s is not open: %s. Its next request tries again, and %s %s puts a backup in its place",
+			b.Name, b.Reason, names.Tool, names.Restore))
+	}
+	return out
 }
 
 // programMissing is what is said of a program that is not beside skein.
 const programMissing = "%s is missing: a release carries it beside skein, and go install gives skein alone"
 
-// missingPrograms is a line for each program that is not beside this skein,
-// where a release puts it and a start looks for it.
+// missingPrograms is a line for each program skein can't do without that is
+// not beside it, where a release puts it and a start looks for it. The small
+// hook program is not one: without it the hooks run skein, as an .rpm's do.
 func missingPrograms() []string {
 	if Runnable == nil {
 		return nil

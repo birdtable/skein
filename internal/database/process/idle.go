@@ -5,6 +5,8 @@ package process
 
 import (
 	"context"
+	"errors"
+	"io"
 	"slices"
 	"time"
 
@@ -91,9 +93,18 @@ func (d *databases) shut(name string, idle time.Duration) (bool, error) {
 		return false, nil
 	}
 	db := one.db
-	one.db, one.idle = nil, true
+	one.db, one.idle, one.shut = nil, true, nil // its next call opens it again, or says why not
 	d.mu.Unlock()
-	return true, db.Close()
+	return true, d.closed(name, db)
+}
+
+// closed closes db, name's, and tells unclosed where that never returned.
+func (d *databases) closed(name string, db io.Closer) error {
+	err := db.Close()
+	if errors.Is(err, spec.ErrNotClosed) {
+		d.unclosed(name, err)
+	}
+	return err
 }
 
 // touch notes that name is used now.

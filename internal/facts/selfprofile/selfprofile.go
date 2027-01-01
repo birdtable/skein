@@ -59,6 +59,9 @@ const (
 	// Every is how often the Engine looks for an ask, one that runs a
 	// profile too.
 	Every = time.Second
+	// Told is how often it looks where an ask is told by the system's own
+	// notice: one that was lost is still taken within TakenIn.
+	Told = 5 * time.Second
 	// TakenIn is how long an ask waits to be taken: one older is dropped.
 	TakenIn = 10 * time.Second
 	// over is how long past its span a profile may take to be written.
@@ -157,19 +160,27 @@ func takeBack(state, name string) error {
 	return nil
 }
 
-// Serve writes each profile asked for in state until ctx ends, looking every
-// so often, and says each. It writes one at a time, and refuses the others.
-func Serve(ctx context.Context, state string, every time.Duration, say func(format string, a ...any)) {
-	look := time.NewTicker(every)
-	defer look.Stop()
+// Serve writes each profile asked for in state until ctx ends, and says each.
+// It writes one at a time, and refuses the others. It looks for an ask every
+// so often, or, where told watches a folder by the system's notice, as soon as
+// one is put there and every Told; nil, or a nil channel, is no notice.
+func Serve(ctx context.Context, state string, every time.Duration, told func(dir string) <-chan struct{}, say func(format string, a ...any)) {
 	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-look.C:
+		var moved <-chan struct{}
+		next := every
+		if told != nil { // before the look, so an ask put there after it is told
+			if moved = told(home(state)); moved != nil {
+				next = max(every, Told)
+			}
 		}
 		asks := take(state, time.Now(), say)
 		if len(asks) == 0 {
+			select {
+			case <-ctx.Done():
+				return
+			case <-moved:
+			case <-time.After(next):
+			}
 			continue
 		}
 		a := asks[0]
@@ -178,7 +189,10 @@ func Serve(ctx context.Context, state string, every time.Duration, say func(form
 			a.At.Local().Format(time.TimeOnly), time.Now().Add(a.Span).Format(time.TimeOnly), dir)
 		refuse(state, asks[1:], busy, say)
 		say("writes a profile of itself over %s to %s, as asked", a.Span, dir)
-		if err := write(ctx, dir, a.Span, look.C, func() { refuse(state, take(state, time.Now(), say), busy, say) }); err != nil {
+		look := time.NewTicker(every)
+		err := write(ctx, dir, a.Span, look.C, func() { refuse(state, take(state, time.Now(), say), busy, say) })
+		look.Stop()
+		if err != nil {
 			say("the profile in %s is not whole: %v", dir, err)
 		}
 		if err := prune(filepath.Dir(dir), time.Now()); err != nil {

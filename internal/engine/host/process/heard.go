@@ -62,6 +62,7 @@ func (f *Fleets) heard(m spec.Moved) {
 	if k, ok := db.(keeping); ok {
 		k.Moved(moved)
 	}
+	moved[0].By = spec.SentWrite{} // the database's word to the Engine, not the Engine's to its readers
 	f.stream.Moved(m.Project, moved)
 	if m.Table == spec.MovedHostTimers {
 		f.timersMoved()

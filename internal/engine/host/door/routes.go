@@ -5,6 +5,7 @@ package door
 // with its status. The writes of a fleet's rows are rows.go's.
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -257,10 +258,17 @@ func refuse(w http.ResponseWriter, status int, err error) {
 	answer(w, status, spec.EngineRefusal{Contract: spec.DoorVersion, Error: err.Error()})
 }
 
+// written is an answer that is JSON already, and is sent as it is.
+type written []byte
+
 // answer writes v as JSON with status.
 func answer(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
+	if b, ok := v.(written); ok {
+		_, _ = bytes.NewReader(b).WriteTo(w) //nolint:errcheck // as below
+		return
+	}
 	_ = json.NewEncoder(w).Encode(v) //nolint:errcheck // the status is sent; a write that fails has no one left to tell
 }
 

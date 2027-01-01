@@ -144,18 +144,30 @@ func (c *hotConn) shaped(q string, args []driver.NamedValue) (nullShape, []drive
 type preparing struct {
 	// path is the database's file, absolute, "" for one in memory.
 	path string
-	// mu holds inner, gen, open and swapping.
+	// mu holds inner, gen, open, swapping, hung, why, again and shut.
 	mu sync.Mutex
-	// inner is the driver's connector of the file now in place, and gen its
-	// generation: a swap raises it, and a connection of an older one is
-	// never handed out again.
+	// inner is the driver's connector of the file now in place, nil where it
+	// did not open again after a swap, and gen its generation: a swap raises
+	// it, and a connection of an older one is never handed out again.
 	inner driver.Connector
 	gen   uint64
 	// open counts the connections of each generation not yet closed.
 	open map[uint64]int
-	// swapping, while a swap runs, is closed as it ends: a connection asked
-	// for meanwhile waits for it.
+	// swapping, while a swap runs or the file is opened again, is closed as
+	// it ends: a connection asked for meanwhile waits for it.
 	swapping chan struct{}
+	// why is how the last opening after a swap failed, nil where it did not,
+	// and again is when the next try may start (reopen.go).
+	why   error
+	again time.Time
+	// reopenEvery, when not zero, is the pause between two tries instead of
+	// reopenPause: the tests set it.
+	reopenEvery time.Duration
+	// shut is that the database was closed: its file is not opened again.
+	shut bool
+	// tell, where set, is told when the file is not open, and when it is
+	// again (TellFile).
+	tell atomic.Pointer[func(err error)]
 	// remake is a connector of the file at the database's path again.
 	remake func() (driver.Connector, error)
 	// closeWithin, when not zero, is how long a close of the file is waited
@@ -187,21 +199,33 @@ func (c *preparing) within() time.Duration {
 	return cmp.Or(c.closeWithin, closeWait+time.Second)
 }
 
-// Driver is the driver of the connector it wraps.
+// Driver is the driver of the connector it wraps, nil while its file is not
+// open.
 func (c *preparing) Driver() driver.Driver {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.inner == nil {
+		return nil
+	}
 	return c.inner.Driver()
 }
 
 // Connect opens a connection of the connector it wraps, its hot statements
-// prepared as they first run; while a swap runs, it waits for its end. A
+// prepared as they first run; while a swap runs, it waits for its end, and
+// where the file did not open again after one it has it tried again. A
 // connection that can't run a prepared statement by its own methods is
 // handed back as it is.
 func (c *preparing) Connect(ctx context.Context) (driver.Conn, error) {
 	c.mu.Lock()
-	for c.swapping != nil {
-		ch := c.swapping
+	for c.swapping != nil || c.inner == nil {
+		var ch <-chan struct{} = c.swapping
+		if c.swapping == nil {
+			if err := c.notOpen(); err != nil {
+				c.mu.Unlock()
+				return nil, err
+			}
+			ch = c.reopening()
+		}
 		c.mu.Unlock()
 		select {
 		case <-ch:
@@ -211,10 +235,6 @@ func (c *preparing) Connect(ctx context.Context) (driver.Conn, error) {
 		c.mu.Lock()
 	}
 	inner, gen := c.inner, c.gen
-	if inner == nil {
-		c.mu.Unlock()
-		return nil, errReopen
-	}
 	c.open[gen]++
 	c.mu.Unlock()
 	conn, err := inner.Connect(ctx)
@@ -246,9 +266,17 @@ func (c *preparing) current(gen uint64) bool {
 }
 
 // Close closes the connector it wraps, which database/sql does as the
-// database closes.
+// database closes. An opening of the file under way ends first, and none
+// begins after it.
 func (c *preparing) Close() error {
 	c.mu.Lock()
+	c.shut = true
+	for c.swapping != nil {
+		ch := c.swapping
+		c.mu.Unlock()
+		<-ch
+		c.mu.Lock()
+	}
 	inner, hung := c.inner, c.hung
 	c.mu.Unlock()
 	if hung != nil {

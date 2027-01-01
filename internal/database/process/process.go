@@ -79,12 +79,20 @@ const (
 // It stops listening first, then closes each database, and lets the lock go
 // last, so whoever waits for the lock finds every database closed. Another
 // that holds the lock is ErrRunning.
+//
+// A database whose close never returned ends it too, with
+// spec.ErrNotClosed: its file is safe to open in another process alone, once
+// this one is gone. The lock then goes as the process does, and not before.
 func Run(ctx context.Context, c Config) (err error) {
 	h, err := hold(ctx, c.State, c.Start)
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, h.l.Release()) }()
+	defer func() {
+		if !errors.Is(err, spec.ErrNotClosed) {
+			err = errors.Join(err, h.l.Release())
+		}
+	}()
 	c.told(StepLocked)
 	if err := h.at(StepNoted); err != nil {
 		return err
@@ -109,8 +117,8 @@ func Run(ctx context.Context, c Config) (err error) {
 	return c.serve(ctx, h, l)
 }
 
-// serve answers until ctx ends or the rest is over, then closes the
-// databases.
+// serve answers until ctx ends, the rest is over or a database's close never
+// returned, then closes the databases.
 func (c Config) serve(ctx context.Context, h *held, l *listen.Listener) error {
 	rest := c.Rest
 	if rest == 0 {
@@ -119,11 +127,17 @@ func (c Config) serve(ctx context.Context, h *held, l *listen.Listener) error {
 	idle := listen.NewIdle(rest, grace)
 	eng := &engine{away: time.Now().UTC()} // away until its first granted write
 	l.Listener = connections{Listener: l.Listener, hold: idle.Hold, engine: eng}
+	ctx, end := context.WithCancelCause(ctx)
+	defer end(nil)
 	opens, stop := context.WithCancel(ctx)
 	defer stop()
 	var all *databases
 	stream := commitstream.New(spec.DatabaseProgram, func() []string { return all.projects() })
 	all = newDatabases(opens, c.Databases, idle.Hold, stream.Moved)
+	all.say = c.say
+	all.unclosed = func(name string, err error) {
+		end(fmt.Errorf("%s ends, so that another can open %s's database: %w", spec.DatabaseTitle, name, err))
+	}
 	go func() { <-opens.Done(); stream.Stop() }() // a follower's stream ends as it stops, never holding it open
 	if err := h.at(StepServing); err != nil {
 		return err
@@ -134,6 +148,9 @@ func (c Config) serve(ctx context.Context, h *held, l *listen.Listener) error {
 	err := listen.Serve(ctx, []*listen.Listener{l}, listen.Same(eng.says(c.Waiting, c.answers(all, stream, eng, keep))),
 		listen.Options{Idle: idle, Grace: grace, ReadHeaderTimeout: headerWait, KeepAlive: quietConnection, ConnContext: peerContext})
 	stop()
+	if why := context.Cause(ctx); errors.Is(why, spec.ErrNotClosed) {
+		err = errors.Join(why, err)
+	}
 	return errors.Join(err, h.at(stepEnding), all.close(h.at))
 }
 

@@ -70,6 +70,12 @@ func fold(fs ...fact.Facts) folded {
 	return o
 }
 
+// raise is k as the index holds it after c, a later fact of its call.
+func raise(k *fact.Call, c fact.Call) {
+	k.Out, k.Thinking, k.WebSearches = max(k.Out, c.Out), max(k.Thinking, c.Thinking), max(k.WebSearches, c.WebSearches)
+	k.StopReason = first(c.StopReason, k.StopReason)
+}
+
 // ended is a as the index holds it after its row in m: the first write's,
 // with what a later one says of its end.
 func ended(m map[string]fact.Action, a fact.Action) fact.Action {

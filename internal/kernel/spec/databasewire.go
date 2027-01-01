@@ -50,7 +50,7 @@ type DatabaseRefusal struct {
 func databaseErrorKinds() map[string]error {
 	return map[string]error{
 		"at_bound": ErrDatabaseAtBound, "no_agent_state": ErrNoAgentState, "no_binding": ErrNoBinding,
-		"no_config": ErrNoConfig, "not_closed": ErrNotClosed, "not_stepped": ErrNotStepped, "not_yet": ErrNotYet,
+		"no_config": ErrNoConfig, "not_closed": ErrNotClosed, "not_reopened": ErrNotReopened, "not_stepped": ErrNotStepped, "not_yet": ErrNotYet,
 		"notice_exists": ErrNoticeExists, "not_writer": ErrNotWriter, "refused_row": ErrRefusedRow, "replaced": ErrDatabaseReplaced,
 	}
 }
@@ -104,8 +104,8 @@ func (r *DatabaseRefusal) Unwrap() error {
 // message's number in it. A database stores the same one once, however
 // often it is sent.
 type SentWrite struct {
-	Run    string
-	Number uint64
+	Run    string `json:"run,omitempty"`
+	Number uint64 `json:"number,omitempty"`
 }
 
 type keptElsewhereKey struct{}

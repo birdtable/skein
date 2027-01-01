@@ -51,11 +51,14 @@ func releaseBuilds(cfg string) []releaseBuild {
 }
 
 // archiveContentsFaults is what a release built from cfg would leave out of an archive: the
-// skein and skein-engine binaries of ./cmd/skein and ./cmd/skein-engine for darwin and linux on amd64 and arm64,
+// skein, skein-engine and skein-hook binaries of their folders in ./cmd for darwin and linux on amd64 and arm64,
 // skein-database as the release's engine jobs built it for the archive's own target, and README.md and CHANGELOG.md
 // beside them. LICENSE and NOTICE are TestSkeinIsApacheAndEveryArchiveCarriesTheLicenceAndTheNotice's.
 func archiveContentsFaults(cfg string) []string {
-	out := append(buildFaults(cfg, "skein"), buildFaults(cfg, "skein-engine")...)
+	var out []string
+	for _, program := range builtByGoReleaser() {
+		out = append(out, buildFaults(cfg, program)...)
+	}
 	files := archiveFiles([]byte(cfg))
 	if len(files) == 0 {
 		return append(out, ".goreleaser.yaml's archive lists no files")
@@ -70,6 +73,9 @@ func archiveContentsFaults(cfg string) []string {
 	}
 	return out
 }
+
+// builtByGoReleaser are the programs GoReleaser builds: all a release has but skein-database.
+func builtByGoReleaser() []string { return []string{"skein", "skein-engine", "skein-hook"} }
 
 // buildFaults is what cfg's build of ./cmd/<program> would leave out of an archive: the program
 // itself, its name, its version's stamp, or one of the four targets; and that it is built with cgo,
@@ -102,11 +108,11 @@ func buildFaults(cfg, program string) []string {
 	return out
 }
 
-// Every release archive carries skein and skein-engine, built without cgo for each of the four
+// Every release archive carries skein, skein-engine and skein-hook, built without cgo for each of the four
 // targets, skein-database for the archive's own target, and README.md and CHANGELOG.md beside them;
 // the licence and the notice are held by TestSkeinIsApacheAndEveryArchiveCarriesTheLicenceAndTheNotice.
-// The hook is skein's own hook command, so it is no binary of its own. The plants: each build
-// entry taken out, a target taken out, an Engine built with cgo, and the changelog and
+// The plants: each build
+// entry taken out, a target taken out, each program built with cgo, and the changelog and
 // skein-database each taken out of the archive.
 //
 // What it costs when this fails: a release ships an archive with no skein in it, or none for
@@ -118,7 +124,7 @@ func TestArchiveContents(t *testing.T) {
 		t.Error(f)
 	}
 
-	for _, program := range []string{"skein", "skein-engine"} {
+	for _, program := range builtByGoReleaser() {
 		noBuild := regexp.MustCompile(`(?m)^  - main: \./cmd/`+program+`\n(?:    .*\n)*`).ReplaceAllString(cfg, "")
 		if noBuild == cfg {
 			t.Fatalf("the plant took nothing out: the %s build entry is not written as this test expects", program)
@@ -126,10 +132,11 @@ func TestArchiveContents(t *testing.T) {
 		if f := archiveContentsFaults(noBuild); len(f) != 1 || !strings.Contains(f[0], "builds no ./cmd/"+program+",") {
 			t.Errorf("a release with no %s build: %v", program, f)
 		}
-	}
-	before, after, _ := strings.CutLast(cfg, "CGO_ENABLED=0")
-	if f := archiveContentsFaults(before + "CGO_ENABLED=1" + after); len(f) != 1 || !strings.Contains(f[0], "build of skein-engine lacks - CGO_ENABLED=0") {
-		t.Errorf("a release whose Engine is built with cgo: %v", f)
+		before, entry, _ := strings.Cut(cfg, "\n  - main: ./cmd/"+program+"\n")
+		cgo := before + "\n  - main: ./cmd/" + program + "\n" + strings.Replace(entry, "CGO_ENABLED=0", "CGO_ENABLED=1", 1)
+		if f := archiveContentsFaults(cgo); len(f) != 1 || !strings.Contains(f[0], "build of "+program+" lacks - CGO_ENABLED=0") {
+			t.Errorf("a release whose %s is built with cgo: %v", program, f)
+		}
 	}
 	noArm := strings.Replace(cfg, "goarch: [amd64, arm64]", "goarch: [amd64]", 1)
 	if noArm == cfg {

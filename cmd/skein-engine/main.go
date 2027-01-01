@@ -47,6 +47,7 @@ import (
 	"github.com/birdtable/skein/internal/app/prune"
 	dredact "github.com/birdtable/skein/internal/domain/redact"
 	"github.com/birdtable/skein/internal/engine/host/door"
+	"github.com/birdtable/skein/internal/engine/host/hookport"
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
@@ -198,7 +199,7 @@ func runOn(ctx context.Context, args []string, getenv func(string) string, errw 
 		}
 	}
 	go whenReplaced(ctx, watching(ctx, say, "an upgrade is noticed"), runs, end)
-	go selfprofile.Serve(ctx, d.State, selfprofile.Every, say)
+	go selfprofile.Serve(ctx, d.State, selfprofile.Every, folderMoves(ctx), say)
 	machine := event.LocalMachine()
 	rows, own := &ownRows{}, withoutUnit(os.Environ())
 	useInbox(rows, d.State, machine)
@@ -217,6 +218,7 @@ func runOn(ctx context.Context, args []string, getenv func(string) string, errw 
 	dbs := on(context.WithoutCancel(ctx), d, exe, say) // the writes of the Engine's own stop are still sent
 	defer dbs.end()
 	rounds.counts(dbs.asked)
+	procs := &processReader{read: proc.ReadTable, wait: tableWait}
 	c := process.Config{
 		Lock:    filepath.Join(d.State, process.LockName),
 		Abandon: abandons(startedBy(getenv)),
@@ -245,7 +247,7 @@ func runOn(ctx context.Context, args []string, getenv func(string) string, errw 
 		HandOwned:      rows.handOwned,
 		HandMachine:    rows.handMachine,
 		HandInside:     rows.handInside,
-		Processes:      func() []spec.EngineProcess { return append(processes(), rounds.loops(os.Getpid())...) },
+		Processes:      func() []spec.EngineProcess { return append(procs.processes(), rounds.loops(os.Getpid())...) },
 		OwnCPU:         proc.OwnCPU,
 		Exits:          proc.WatchExits,
 		Traces:         engineclient.TracesAt(d.State),
@@ -256,7 +258,7 @@ func runOn(ctx context.Context, args []string, getenv func(string) string, errw 
 		Say:            say,
 		JobHistoryKeep: jobHistoryKeep(d),
 		Decide:         answersIn(own, decide(getenv, skein)),
-		HookPort:       hookPort(d, say),
+		HookPort:       hookPort(d, say, hookport.Listen),
 		Down:           ledger.DownLine,
 		Sweep:          sweepRule(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
 		Schedule:       backupSchedule(d),

@@ -28,6 +28,9 @@ func (Reader) NewCache(store spec.TranscriptStore) spec.TranscriptCache {
 	return c
 }
 
+// NewFeed is the package's NewFeed.
+func (Reader) NewFeed(store spec.TranscriptStore) spec.TranscriptFeed { return NewFeed(store) }
+
 // ReadTail is the package's ReadTail.
 func (Reader) ReadTail(path string, mode bool) (spec.TranscriptTail, error) {
 	return ReadTail(path, mode)

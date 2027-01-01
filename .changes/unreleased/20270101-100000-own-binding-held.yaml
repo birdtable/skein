@@ -1,0 +1,4 @@
+kind: Changed
+body: |-
+  - Changed: a turn's start or end no longer has the Engine read every binding of the fleet again. It keeps the row it wrote, and reads the list again only when a binding moved another way.
+time: 2027-01-01T10:00:00Z

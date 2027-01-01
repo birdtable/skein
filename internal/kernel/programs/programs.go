@@ -27,8 +27,35 @@ func Database() Part {
 	return Part{Name: spec.DatabaseProgram, Title: spec.DatabaseTitle, Identifier: "dev.skein.database"}
 }
 
+// Hook is the small hook program, which an agent's session runs.
+func Hook() Part {
+	return Part{Name: spec.HookProgram, Title: spec.HookTitle, Identifier: "dev.skein.hook"}
+}
+
 // All is every program a release shows a person, the main one first.
-func All() []Part { return []Part{Skein(), Engine(), Database()} }
+func All() []Part { return []Part{Skein(), Engine(), Database(), Hook()} }
+
+// HookOf is the small hook program in the release of skein, by the path it
+// is typed by, where runs says it runs, and "" where there is none to use. One
+// that would hand what it can't answer to another skein than this is none: a
+// build under a name of its own beside an installed skein has that one's.
+func HookOf(skein string, runs func(path string) bool) string {
+	if runs == nil {
+		return ""
+	}
+	hook := Beside(skein, Hook())
+	if !runs(hook) {
+		return ""
+	}
+	mine, err := os.Stat(skein)
+	if err != nil {
+		return ""
+	}
+	if its, err := os.Stat(Beside(hook, Skein())); err != nil || !os.SameFile(mine, its) {
+		return ""
+	}
+	return Typed(hook, Hook())
+}
 
 // Beside is where p is in the release that from is a program of. Where p is
 // not there it is the path in from's folder that p is missing from: whoever

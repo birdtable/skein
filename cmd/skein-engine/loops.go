@@ -63,6 +63,7 @@ func (l loopsWiring) wire() {
 	wireSeams(l.rows, l.state, l.say)
 	cmd.Lines = l.logs.session
 	cmd.LoopRounds = l.rounds.measure
+	cmd.FileMoves = fileMoves
 	environ.MustBeCarried()
 }
 

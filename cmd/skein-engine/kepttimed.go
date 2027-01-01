@@ -11,6 +11,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -190,7 +191,7 @@ func (m *machineDatabase) JobRuns(ctx context.Context, ask spec.JobRunsAsk) ([]s
 	if ask.After != nil || ask.Limit > 0 {
 		return m.Client.JobRuns(ctx, ask)
 	}
-	key := ask.Machine + "\x00" + ask.Agent
+	key := ask.Machine + "\x00" + ask.Agent + "\x00" + strconv.FormatBool(ask.LoadSuspect)
 	held, ok, drops := m.runs.held(key)
 	if ok && !ask.Since.Before(held[0].since) {
 		var out []spec.JobRun

@@ -3,7 +3,11 @@ package cmd
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -106,6 +110,60 @@ func TestARoundAsksForUsageOnceAMinuteAndOnlyForABudget(t *testing.T) { //nolint
 		if asked != c.asked {
 			t.Errorf("%s: four rounds in 61 s asked the Engine %d times, want %d", name, asked, c.asked)
 		}
+	}
+}
+
+// A round reads the roster again and keeps what the last read said of the
+// budgets while no file of the roster moved; a changed one is read at once.
+//
+// What it costs when this fails: every round reads and parses the budgets of
+// every kind again, or a budget just set is not warned of for a minute.
+func TestARoundKeepsTheBudgetsUntilTheRosterChanges(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineUsage and the clock
+	budgeted := strings.Replace(fmt.Sprintf(twoAgents, 2), "[agents]", "[budgets]\nper_run = { tokens = 1_000 }\n\n[agents]", 1)
+	p := newProject(t, budgeted)
+	var asked int
+	swap(t, &EngineUsage, func(string) spec.EngineUsage { return countedRows{&asked} })
+	if _, err := Engine.List(envDirs(t).State).Hand(t.Context(), spec.Fleet{Name: "acme", File: realOf(t, p.file)}); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	swap(t, &fleetNow, func() time.Time { return now })
+	// A file or folder changed within the settle window is read at each load.
+	then := time.Now().Add(-time.Hour)
+	for _, root := range []string{filepath.Dir(p.file), envDirs(t).Config} {
+		err := filepath.WalkDir(root, func(path string, _ fs.DirEntry, err error) error {
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			return os.Chtimes(path, then, then)
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	fl, code := openFleet(envDirs(t), p.file)
+	if fl == nil {
+		t.Fatal(code)
+	}
+	round := func() {
+		fl = reread(t.Context(), fl)
+		fl.readBudgets(t.Context(), &StatusReport{Project: "acme"})
+	}
+	round()
+	round()
+	round()
+	if asked != 1 {
+		t.Errorf("three rounds over an unchanged roster read the budgets %d times, want once", asked)
+	}
+	if err := os.WriteFile(p.file, []byte(strings.Replace(budgeted, "1_000", "2_000", 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	round()
+	if asked != 2 {
+		t.Errorf("a round after the roster changed left the budgets read %d times, want 2", asked)
 	}
 }
 

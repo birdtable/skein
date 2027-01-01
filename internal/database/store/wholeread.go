@@ -77,7 +77,7 @@ func (w *Writer) letGo(ctx context.Context) error {
 		}
 		return err
 	})
-	if errors.Is(err, errReopen) || errors.Is(err, spec.ErrNotClosed) {
+	if errors.Is(err, spec.ErrNotReopened) || errors.Is(err, spec.ErrNotClosed) {
 		return err
 	}
 	return nil // what the read left stays, which costs memory and no read
