@@ -676,7 +676,11 @@ Unset, a bound fits the database's file as it opens: twice the file's size, neve
 96M for a fleet's or 128M for the machine's, and never over 1G, so a fleet with three weeks of
 history gets the room its reads need without a line in machine.toml. A bound that is set is held
 as set, whatever the file's size. DuckDB caches the file's blocks up to its bound and gives them
-back under it, so the bound is what an open database may hold, not what it takes. The Engine reads
+back under it, so the bound is what an open database may hold, not what it takes. After a read of most of the file
+(the history at a fleet's first round, a sweep, a backup, a compaction) `skein-database` closes the
+file and opens it again where that read left over 32M of blocks, which takes some tens of
+milliseconds and gives them all back. It does so only at a moment when no statement runs, and where
+there is none it tries again at the next round. The Engine reads
 these as it starts `skein-database`, the program that opens them, so a change takes effect at the next `skein engine restart`, which ends both programs and starts them again. `skein fleet check` refuses a bound under 64M, which a fleet's whole history
 did not fit in, and a thread count outside 1 to 64, naming the key.
 
