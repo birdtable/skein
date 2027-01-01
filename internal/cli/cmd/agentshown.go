@@ -29,8 +29,9 @@ var EngineShown func(state string) spec.ShownAgents //nolint:gochecknoglobals //
 
 // showRound sends what is shown of the agents a round begun at from read,
 // whether or not its world was read whole, and drops the row of each agent
-// its roster no longer names. An Engine that is down is told of
-// where the round's other rows are sent (rowsAfter).
+// its roster no longer names. The folders due are read after that, beside the
+// rounds (begunTurns.Folders), so no round waits on git for them. An Engine
+// that is down is told of where the round's other rows are sent (rowsAfter).
 func (fl *crew) showRound(ctx context.Context, from time.Time) {
 	if fl.turns == nil || fl.turns.rows == nil {
 		return
@@ -39,14 +40,18 @@ func (fl *crew) showRound(ctx context.Context, from time.Time) {
 	for _, a := range fl.Roster.Agents {
 		roster = append(roster, a.Name)
 	}
-	if err := errors.Join(fl.turns.keep(ctx, roster), fl.turns.show(ctx, fl.shownNow(ctx), from)); !errors.Is(err, spec.ErrEngineDown) {
+	kept := fl.turns.keep(ctx, roster)
+	shown, due := fl.shownNow()
+	err := errors.Join(kept, fl.turns.show(ctx, shown, from))
+	fl.turns.readBeside(due)
+	if !errors.Is(err, spec.ErrEngineDown) {
 		fl.turns.said.Tell(fl.out(), err, "the Engine was not sent what a screen shows of some agents, which the next round sends again: %s", "the Engine is sent what a screen shows of every agent again")
 	}
 }
 
-// shownNow is what is shown of each agent this round read, with its unsaved
-// work where that is due (workDue).
-func (fl *crew) shownNow(ctx context.Context) []spec.AgentShown {
+// shownNow is what is shown of each agent this round read, and the folders
+// whose unsaved work is due (workDue).
+func (fl *crew) shownNow() ([]spec.AgentShown, []workFolder) {
 	var read []AgentStatus
 	for _, a := range fl.report.Agents {
 		if fl.readNow(a.Name) {
@@ -54,7 +59,7 @@ func (fl *crew) shownNow(ctx context.Context) []spec.AgentShown {
 		}
 	}
 	if len(read) == 0 {
-		return nil
+		return nil, nil
 	}
 	var holding func(string) (string, bool)
 	var err error
@@ -64,7 +69,7 @@ func (fl *crew) shownNow(ctx context.Context) []spec.AgentShown {
 		holding, err = holdsRead(fl.Dirs, fl.Roster.Project)
 	}
 	seen, unread := seenHeld(fl.Dirs, fl.Roster.Project, read, holding, err)
-	out := make([]spec.AgentShown, 0, len(read))
+	out, due := make([]spec.AgentShown, 0, len(read)), []workFolder(nil)
 	for i, a := range read {
 		s := spec.AgentShown{Agent: a.Name, State: a.shownState(), Context: a.shownContext(), Pane: a.pane}
 		need, needs := contract.NeedFor(seen[i])
@@ -72,20 +77,38 @@ func (fl *crew) shownNow(ctx context.Context) []spec.AgentShown {
 			s.Need = &spec.ShownNeed{Need: string(need), Why: a.needWhy(need, s.State, holding)}
 		}
 		if i := slices.IndexFunc(fl.Agents, func(p plan.Agent) bool { return p.Name == a.Name }); i >= 0 && fl.turns.workDue(a.Name, a.State) {
-			s.Work = fl.readWork(ctx, loop.Down{Agent: fl.Agents[i], RanAt: a.started})
+			due = append(due, fl.folderOf(loop.Down{Agent: fl.Agents[i], RanAt: a.started}))
 		}
 		out = append(out, s)
 	}
-	return out
+	return out, due
+}
+
+// workFolder is an agent's folder, whose unsaved work is to be read, and the
+// run that work is of.
+type workFolder struct {
+	agent, dir string
+	instance   bool
+	ranAt      time.Time
+}
+
+// folderOf is a's folder in the run begun at a.RanAt.
+func (fl *crew) folderOf(a loop.Down) workFolder {
+	return workFolder{agent: a.Name, dir: workDir(fl, a.Agent), instance: a.Instance, ranAt: a.RanAt}
+}
+
+// work is the unsaved work in f as git reads it now.
+func (f workFolder) work(ctx context.Context) *spec.ShownWork {
+	why, st := lifecycle.Unsaved(ctx, f.dir, f.instance, gitRead)
+	w := shownWork(why, spec.Settled{Dirty: st.Dirty, Unpushed: st.Unpushed})
+	w.At = f.ranAt
+	return w
 }
 
 // readWork is the unsaved work in a's folder as git reads it now, in the run
 // begun at a.RanAt.
 func (fl *crew) readWork(ctx context.Context, a loop.Down) *spec.ShownWork {
-	why, st := lifecycle.Unsaved(ctx, workDir(fl, a.Agent), a.Instance, gitRead)
-	w := shownWork(why, spec.Settled{Dirty: st.Dirty, Unpushed: st.Unpushed})
-	w.At = a.RanAt
-	return w
+	return fl.folderOf(a).work(ctx)
 }
 
 // downWork is loop.Crew's DownWork, from the agents' rows. A worker's round

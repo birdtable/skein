@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: a fleet's round no longer waits on git. After an agent's turn ends, its folder's unsaved work is read beside the rounds and shown as soon as git answers, so the fleet view and the next step of the round come sooner on a busy fleet.
+time: 2027-01-01T00:35:00Z
