@@ -173,18 +173,17 @@ After the work the agents stay idle for six and a half minutes before the rest i
 of the Engine's full passes let go of the transcripts gone quiet, which costs once. The run prints what
 it cost in a table of its own, with no limit, so the rest holds only what an idle fleet pays for good.
 
-Each limit is the highest of five hosted runs and a quarter more, and for CPU at rest half more: its
-window holds five of the Engine's passes, one a minute, and one more or less is a fifth of it. CPU has a
-limit for each model those runners had; on another the run says it is not held.
+The limits are set from ten hosted runs of v0.8.2, nine of them for the rest. Each is the highest
+reading and a quarter more. CPU has a limit for each model of runner it was read on, since the same code
+costs more on one than on another; on a model not listed the run says the figure is not held. Two runs
+on one model read the busy database a third apart, so a model read once has half more, and so has CPU at
+rest: its window holds five of the Engine's passes, one a minute, and one more or less is a fifth of it.
+After a release a limit only falls, and `TestTheStartedLimitsGoRedOnEachFaultOfV081` holds each under
+what the fault it is for measured.
 
 A process that waits beside an agent may start another to look, whose CPU no read of the live process
 shows. So at the end each idle agent is sent a note, and the run says what its wake-up cost: the CPU of
 the wait with all it started, and the time from the send to the wake.
-
-A limit is the highest hosted reading of the release that set it, and a quarter more. CPU has one for
-each model of runner it was read on, and a run on another model says the figure is not held. A limit
-only falls, and `TestTheStartedLimitsGoRedOnEachFaultOfV081` holds each under what the fault it is for
-measured.
 
 The fleet has a history like a real machine's: a ledger of 100,000 rows with one scheduled check that
 came due, 40,000 job runs, and transcripts of the size Claude writes. A cost that grows with any of

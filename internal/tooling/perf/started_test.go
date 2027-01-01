@@ -233,18 +233,18 @@ func TestTheStartedLimitsGoRedOnEachFaultOfV081(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const cpu = "AMD EPYC 9V45 96-Core Processor"
+	const cpu = "AMD EPYC 7763 64-Core Processor"
 	busy, rest := limits.Busy.On(cpu), limits.Rest.On(cpu)
 	for _, c := range []struct {
 		fault, figure, of string
 		limits            SilentLimits
 		value             float64
 	}{
-		{"a job's start reads a week of runs", SilentCPU, StartedJobs, busy, 6.086},
-		{"a check is asked about each round", SilentCPU, "database", rest, 1.66},
-		{"transcripts are kept whole", SilentMemory, "engine", busy, 173.9},
-		{"a hook runs the whole of skein", SilentCPU, StartedHooks, busy, 23.85},
-		{"a wait runs the whole of skein", SilentMemory, StartedWaits, rest, 434.3},
+		{"a job's start reads a week of runs", SilentCPU, StartedJobs, busy, 6.924},
+		{"a check is asked about each round", SilentCPU, "database", rest, 2.64},
+		{"transcripts are kept whole", SilentMemory, "engine", busy, 176.4},
+		{"a hook runs the whole of skein", SilentCPU, StartedHooks, busy, 38.44},
+		{"a wait runs the whole of skein", SilentMemory, StartedWaits, rest, 416.1},
 	} {
 		l := SilentLimits{c.figure: {c.of: c.limits[c.figure][c.of]}}
 		if broken := CheckSilent([]Figure{{Name: c.figure, Of: c.of, Value: c.value, Read: true}}, l); len(broken) != 1 {
