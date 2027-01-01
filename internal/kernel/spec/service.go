@@ -45,6 +45,12 @@ type Service interface {
 	// host take it: it runs now and at every login. A unit the host holds
 	// unchanged is left; a changed one replaces it.
 	Install(ctx context.Context, u ServiceUnit) error
+	// Move has u's unit, installed and enabled, start its program from
+	// another path, as u now says. One that runs runs again from there, a
+	// stopped one stays stopped, and moved is false for one not installed,
+	// not enabled, or there already. One the host does not take is put back
+	// as it was. A move cut short is finished by the same call.
+	Move(ctx context.Context, u ServiceUnit) (moved bool, err error)
 	// Remove has the host drop label's unit, which ends its process with a
 	// terminate, and removes its file. A label the host holds from a file
 	// that is not UnitFile's is dropped, and that file left.

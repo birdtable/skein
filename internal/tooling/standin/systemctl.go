@@ -175,6 +175,7 @@ func (c unitCall) show() (int, bool) {
 	props := map[string]string{
 		"LoadState": "not-found", "UnitFileState": "", "ActiveState": u.active, "SubState": "dead",
 		"Result": "success", "MainPID": strconv.Itoa(u.pid), "FragmentPath": "",
+		"NeedDaemonReload": "no", // it keeps no copy of a unit's file
 	}
 	if file := filepath.Join(c.folder, name); isFile(file) {
 		props["LoadState"], props["UnitFileState"], props["FragmentPath"] = "loaded", u.enabled, file

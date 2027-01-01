@@ -59,6 +59,18 @@ func Typed(path string, p Part) string {
 	return typed
 }
 
+// SameRelease is whether the files at a and b, both p, are typed by one path:
+// a program in a Mac's app and the link to it, or that link's and the plain
+// program put in its place. False where either is not there.
+func SameRelease(a, b string, p Part) bool {
+	one, err := p.Typed(a)
+	if err != nil {
+		return false
+	}
+	other, err := p.Typed(b)
+	return err == nil && one == other
+}
+
 // Plain is the name a program is counted and looked up under, by its path or
 // its command line's first word: the typed name for one of skein's, under
 // either of its names, and the file's own for any other.

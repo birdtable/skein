@@ -115,19 +115,12 @@ func GitFolder(path string, runnable func(string) bool) string {
 type Programs struct{ Skein, Engine, GitFolder string }
 
 // Unit is the Engine's unit, and the file svc holds it in: at.Engine, the
-// Engine's program by the full path it is typed by, with no argument, in the Engine's
+// Engine's program by its full path, with no argument, in the Engine's
 // folder of skein's state folder state, its streams to the panic file there
 // (the Engine sends its own to its day log as it starts), with env and a PATH
 // that starts at the folder skein is typed from and keeps at.GitFolder, and the
 // variable by which the Engine knows its unit started it, started again as
 // restart says.
-//
-// The typed path is the one every release has: in a Mac's app it is the link
-// beside the app, so an update changes no unit that is loaded, and a unit
-// written by this release starts the older Engine a person goes back to.
-//
-// TODO(birdtable/go-proc v0.61.0): service.Move takes a loaded unit to the
-// path inside the app, by which the system shows the app's name.
 func Unit(svc spec.Service, state string, at Programs, env map[string]string, restart spec.ServiceRestart) (string, spec.ServiceUnit, error) {
 	label := svc.EngineLabel()
 	path, err := svc.UnitFile(label)
@@ -141,7 +134,7 @@ func Unit(svc spec.Service, state string, at Programs, env map[string]string, re
 	env["PATH"] = svc.UnitPath(programs.Typed(at.Skein, programs.Skein()), at.GitFolder)
 	env[spec.EngineServiceEnv] = "1"
 	env[spec.EngineDayLogEnv] = "1"
-	return path, spec.ServiceUnit{Label: label, Title: programs.Engine().Title, Skein: programs.Typed(at.Engine, programs.Engine()), Dir: dir, Log: filepath.Join(dir, spec.EnginePanicFile), Env: env,
+	return path, spec.ServiceUnit{Label: label, Title: programs.Engine().Title, Skein: at.Engine, Dir: dir, Log: filepath.Join(dir, spec.EnginePanicFile), Env: env,
 		Args: []string{}, Restart: restart}, nil
 }
 

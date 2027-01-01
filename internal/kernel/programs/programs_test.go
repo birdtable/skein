@@ -53,6 +53,9 @@ func TestInAnAppEachProgramFindsTheOthersAndItsLink(t *testing.T) {
 			if got := Typed(path, from); got != link {
 				t.Errorf("%s is typed as %s, want %s", path, got, link)
 			}
+			if !SameRelease(path, link, from) || SameRelease(path, filepath.Join(release(t), proc.LocalFileName(from.Name)), from) {
+				t.Errorf("%s is not told from another release's", path)
+			}
 			for _, to := range All() {
 				if b, err := os.ReadFile(Beside(path, to)); err != nil || string(b) != to.Name {
 					t.Errorf("beside %s, %s is %q (%v)", path, to.Name, b, err)

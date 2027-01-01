@@ -271,6 +271,27 @@ func (h Host) Install(ctx context.Context, u spec.ServiceUnit) error {
 	return h.withUnit(ctx, u, gp.Install)
 }
 
+// Move has u's unit start its program from where u has it, through
+// go-proc/service's Move. An interrupt does not cut it: each call of the tool
+// has its own limit, and a unit taken down by it is brought up again.
+func (h Host) Move(ctx context.Context, u spec.ServiceUnit) (bool, error) {
+	if err := h.ours(u.Label); err != nil {
+		return false, err
+	}
+	to, err := h.unitPlan(u)
+	if err != nil {
+		return false, err
+	}
+	from, err := gp.Stored(nameOf(u.Label), gp.User)
+	if err != nil {
+		return false, err
+	}
+	if err := logFolder(u.Log); err != nil {
+		return false, err
+	}
+	return gp.Move(context.WithoutCancel(ctx), from, to, h.runner(u.Label))
+}
+
 // Enable writes u's unit for the next login and starts and stops nothing.
 func (h Host) Enable(ctx context.Context, u spec.ServiceUnit) error {
 	return h.withUnit(ctx, u, gp.Enable)
