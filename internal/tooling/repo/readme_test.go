@@ -62,14 +62,18 @@ func TestTheREADMEsRosterPassesCheck(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	blocks := tomlBlock.FindAllSubmatch(b, -1)
-	if len(blocks) == 0 {
-		t.Fatal("the README shows no roster, so this checked nothing")
-	}
-	for _, m := range blocks {
+	rosters := 0
+	for _, m := range tomlBlock.FindAllSubmatch(b, -1) {
+		if !strings.Contains(string(m[1]), "[agents]") {
+			continue // a role's own file
+		}
+		rosters++
 		if _, err := rostertree.ParseRoster("README.md", m[1]); err != nil {
 			t.Errorf("the README's roster fails check: %v", err)
 		}
+	}
+	if rosters == 0 {
+		t.Fatal("the README shows no roster, so this checked nothing")
 	}
 }
 

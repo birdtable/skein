@@ -216,9 +216,9 @@ func assetFaults(doc string, built map[string]bool, sum string) []string {
 func TestTheInstallSectionDownloadsWhatTheReleaseBuilds(t *testing.T) {
 	t.Parallel()
 	built, sum := releaseAssets(t, readRepoFile(t, ".goreleaser.yaml"))
-	install := section(readRepoFile(t, "README.md"), "## Installation")
+	install := section(readRepoFile(t, "docs/install.md"), "## The archive")
 	holds := section(readRepoFile(t, "docs/releasing.md"), "## What a release holds")
-	for _, c := range []struct{ name, doc string }{{"README.md Installation", install}, {"docs/releasing.md What a release holds", holds}} {
+	for _, c := range []struct{ name, doc string }{{"docs/install.md The archive", install}, {"docs/releasing.md What a release holds", holds}} {
 		if c.doc == "" {
 			t.Errorf("%s: not read", c.name)
 		}

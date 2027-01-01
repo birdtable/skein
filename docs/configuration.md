@@ -166,6 +166,30 @@ nothing and holds no credential. The key is read and checked, and no start runs 
 ssh. [SECURITY.md](../SECURITY.md) says what you
 trust with it.
 
+## Paradev
+
+[Paradev](https://paradev.com), called Superset before, is a desktop app that gives each agent a
+workspace of its own. Its setting here keeps the old name: `launcher = "superset"`. Skein works through
+the app's own `superset` command, so have Paradev running and that command on your `PATH`.
+
+Paradev keeps workspaces in projects, and Skein looks for one with your fleet's name. Make it once, from
+a clone of the repository:
+
+```bash
+superset projects create --local --name acme --import ~/code/shop
+```
+
+To use a project with another name, give its name or its id in `skein.toml`. Where two projects have the same name,
+only the id will do (`superset projects list --local`):
+
+```toml
+[superset]
+project = "shop"
+```
+
+Each agent's workspace is then called `acme-builder`, `acme-reviewer` and so on, and carries the tag
+`skein:acme`. A workspace you made yourself is never closed, even with that name or tag.
+
 ## The Orca launcher
 
 `launcher = "orca"`, in `skein.toml` or in a kind's or an agent's file, runs each agent as a

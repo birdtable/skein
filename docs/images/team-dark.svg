@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="452" viewBox="0 0 900 452" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="A team of eighteen agents, nine of them running. A hub, a steward, a planner and an architect report to you. Three leads and an end-to-end tester report to the hub. Builders, reviewers, a fixer and a designer report to their lead.">
+<style>
+@media (prefers-reduced-motion: no-preference){
+.off,.no,.note,.s{animation:14s linear 3 both}
+.off{animation-name:off}.no{animation-name:no}.note{animation-name:note}
+.s1{animation-name:s1}.s2{animation-name:s2}.s3{animation-name:s3}.s4{animation-name:s4}
+}
+@keyframes off{0%{opacity:0}2%,26%{opacity:1}29%,100%{opacity:0}}
+@keyframes no{0%,46%{opacity:0}48%,64%{opacity:1}66%,100%{opacity:0}}
+@keyframes note{0%,8%{opacity:0;transform:translateY(0)}10%,12%{opacity:1;transform:translateY(0)}23%{opacity:1;transform:translateY(80px)}26%,68%{opacity:0;transform:translateY(80px)}70%,72%{opacity:1;transform:translateY(80px)}83%{opacity:1;transform:translateY(0)}86%,100%{opacity:0;transform:translateY(0)}}
+@keyframes s1{0%,24%{opacity:1}28%,88%{opacity:.5}92%,100%{opacity:1}}
+@keyframes s2{0%{opacity:1}4%,24%{opacity:.5}28%,42%{opacity:1}46%,88%{opacity:.5}92%,100%{opacity:1}}
+@keyframes s3{0%{opacity:1}4%,42%{opacity:.5}46%,64%{opacity:1}68%,88%{opacity:.5}92%,100%{opacity:1}}
+@keyframes s4{0%{opacity:1}4%,64%{opacity:.5}68%,100%{opacity:1}}
+</style>
+<rect width="900" height="452" rx="10" fill="#0d1117"/>
+<polyline points="450,44 450,62" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<polyline points="120,62 780,62" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<polyline points="120,62 120,80" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<polyline points="340,62 340,80" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<polyline points="560,62 560,80" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<polyline points="780,62 780,80" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<rect x="400" y="12" width="100" height="32" rx="16" fill="#e6e6e6"/>
+<text x="450" y="33" font-size="14" fill="#0d1117" font-weight="600" text-anchor="middle">You</text>
+<rect x="20" y="80" width="200" height="52" rx="8" fill="#161b22" stroke="#3a414a"/>
+<text x="34" y="102" font-size="14" fill="#e6e6e6" font-weight="600" text-anchor="start">hub</text>
+<text x="34" y="120" font-size="12" fill="#9aa1ab" font-weight="400" text-anchor="start">hands out the work</text>
+<circle cx="204" cy="97" r="4.5" fill="#3fb950" stroke="#3fb950" stroke-width="1.5"/>
+<rect x="240" y="80" width="200" height="52" rx="8" fill="#0d1117" stroke="#4b525c" stroke-dasharray="4 3"/>
+<text x="254" y="102" font-size="14" fill="#e6e6e6" font-weight="600" text-anchor="start">steward</text>
+<text x="254" y="120" font-size="12" fill="#9aa1ab" font-weight="400" text-anchor="start">keeps cards and rules tidy</text>
+<circle cx="424" cy="97" r="4.5" fill="none" stroke="#7d8590" stroke-width="1.5"/>
+<rect x="460" y="80" width="200" height="52" rx="8" fill="#0d1117" stroke="#4b525c" stroke-dasharray="4 3"/>
+<text x="474" y="102" font-size="14" fill="#e6e6e6" font-weight="600" text-anchor="start">planner</text>
+<text x="474" y="120" font-size="12" fill="#9aa1ab" font-weight="400" text-anchor="start">plans what comes next</text>
+<circle cx="644" cy="97" r="4.5" fill="none" stroke="#7d8590" stroke-width="1.5"/>
+<rect x="680" y="80" width="200" height="52" rx="8" fill="#161b22" stroke="#3a414a"/>
+<text x="694" y="102" font-size="14" fill="#e6e6e6" font-weight="600" text-anchor="start">architect</text>
+<text x="694" y="120" font-size="12" fill="#9aa1ab" font-weight="400" text-anchor="start">designs, can't push</text>
+<circle cx="864" cy="97" r="4.5" fill="#3fb950" stroke="#3fb950" stroke-width="1.5"/>
+<polyline points="120,132 120,172" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<polyline points="120,152 780,152" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<polyline points="340,152 340,172" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<polyline points="560,152 560,172" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<polyline points="780,152 780,172" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<rect x="20" y="172" width="200" height="52" rx="8" fill="#161b22" stroke="#3a414a"/>
+<text x="34" y="194" font-size="14" fill="#e6e6e6" font-weight="600" text-anchor="start">shop-lead</text>
+<text x="34" y="212" font-size="12" fill="#9aa1ab" font-weight="400" text-anchor="start">splits the shop work</text>
+<circle cx="204" cy="189" r="4.5" fill="#3fb950" stroke="#3fb950" stroke-width="1.5"/>
+<rect x="240" y="172" width="200" height="52" rx="8" fill="#161b22" stroke="#3a414a"/>
+<text x="254" y="194" font-size="14" fill="#e6e6e6" font-weight="600" text-anchor="start">pay-lead</text>
+<text x="254" y="212" font-size="12" fill="#9aa1ab" font-weight="400" text-anchor="start">splits the payment work</text>
+<circle cx="424" cy="189" r="4.5" fill="#3fb950" stroke="#3fb950" stroke-width="1.5"/>
+<rect x="460" y="172" width="200" height="52" rx="8" fill="#0d1117" stroke="#4b525c" stroke-dasharray="4 3"/>
+<text x="474" y="194" font-size="14" fill="#e6e6e6" font-weight="600" text-anchor="start">app-lead</text>
+<text x="474" y="212" font-size="12" fill="#9aa1ab" font-weight="400" text-anchor="start">splits the app work</text>
+<circle cx="644" cy="189" r="4.5" fill="none" stroke="#7d8590" stroke-width="1.5"/>
+<rect x="680" y="172" width="200" height="52" rx="8" fill="#161b22" stroke="#3a414a"/>
+<text x="694" y="194" font-size="14" fill="#e6e6e6" font-weight="600" text-anchor="start">tester</text>
+<text x="694" y="212" font-size="12" fill="#9aa1ab" font-weight="400" text-anchor="start">tries it all together</text>
+<circle cx="864" cy="189" r="4.5" fill="#3fb950" stroke="#3fb950" stroke-width="1.5"/>
+<polyline points="30,224 30,375" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<polyline points="30,255 42,255" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<rect x="42" y="240" width="178" height="30" rx="8" fill="#161b22" stroke="#3a414a"/>
+<text x="54" y="259" font-size="12.5" fill="#e6e6e6" font-weight="400" text-anchor="start">shop-builder-1</text>
+<circle cx="206" cy="255.0" r="4.5" fill="#3fb950" stroke="#3fb950" stroke-width="1.5"/>
+<polyline points="30,295 42,295" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<rect x="42" y="280" width="178" height="30" rx="8" fill="#161b22" stroke="#3a414a"/>
+<text x="54" y="299" font-size="12.5" fill="#e6e6e6" font-weight="400" text-anchor="start">shop-builder-2</text>
+<circle cx="206" cy="295.0" r="4.5" fill="#3fb950" stroke="#3fb950" stroke-width="1.5"/>
+<polyline points="30,335 42,335" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<rect x="42" y="320" width="178" height="30" rx="8" fill="#161b22" stroke="#3a414a"/>
+<text x="54" y="339" font-size="12.5" fill="#e6e6e6" font-weight="400" text-anchor="start">shop-reviewer</text>
+<circle cx="206" cy="335.0" r="4.5" fill="#3fb950" stroke="#3fb950" stroke-width="1.5"/>
+<text x="194" y="339" font-size="11" fill="#9aa1ab" font-weight="400" text-anchor="end">can't push</text>
+<polyline points="30,375 42,375" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<rect x="42" y="360" width="178" height="30" rx="8" fill="#0d1117" stroke="#4b525c" stroke-dasharray="4 3"/>
+<text x="54" y="379" font-size="12.5" fill="#e6e6e6" font-weight="400" text-anchor="start">shop-fixer</text>
+<circle cx="206" cy="375.0" r="4.5" fill="none" stroke="#7d8590" stroke-width="1.5"/>
+<polyline points="250,224 250,335" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<polyline points="250,255 262,255" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<rect x="262" y="240" width="178" height="30" rx="8" fill="#161b22" stroke="#3a414a"/>
+<text x="274" y="259" font-size="12.5" fill="#e6e6e6" font-weight="400" text-anchor="start">pay-builder-1</text>
+<circle cx="426" cy="255.0" r="4.5" fill="#3fb950" stroke="#3fb950" stroke-width="1.5"/>
+<polyline points="250,295 262,295" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<rect x="262" y="280" width="178" height="30" rx="8" fill="#0d1117" stroke="#4b525c" stroke-dasharray="4 3"/>
+<text x="274" y="299" font-size="12.5" fill="#e6e6e6" font-weight="400" text-anchor="start">pay-builder-2</text>
+<circle cx="426" cy="295.0" r="4.5" fill="none" stroke="#7d8590" stroke-width="1.5"/>
+<polyline points="250,335 262,335" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<rect x="262" y="320" width="178" height="30" rx="8" fill="#0d1117" stroke="#4b525c" stroke-dasharray="4 3"/>
+<text x="274" y="339" font-size="12.5" fill="#e6e6e6" font-weight="400" text-anchor="start">pay-reviewer</text>
+<circle cx="426" cy="335.0" r="4.5" fill="none" stroke="#7d8590" stroke-width="1.5"/>
+<text x="414" y="339" font-size="11" fill="#9aa1ab" font-weight="400" text-anchor="end">can't push</text>
+<polyline points="470,224 470,335" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<polyline points="470,255 482,255" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<rect x="482" y="240" width="178" height="30" rx="8" fill="#0d1117" stroke="#4b525c" stroke-dasharray="4 3"/>
+<text x="494" y="259" font-size="12.5" fill="#e6e6e6" font-weight="400" text-anchor="start">app-designer</text>
+<circle cx="646" cy="255.0" r="4.5" fill="none" stroke="#7d8590" stroke-width="1.5"/>
+<polyline points="470,295 482,295" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<rect x="482" y="280" width="178" height="30" rx="8" fill="#0d1117" stroke="#4b525c" stroke-dasharray="4 3"/>
+<text x="494" y="299" font-size="12.5" fill="#e6e6e6" font-weight="400" text-anchor="start">app-builder</text>
+<circle cx="646" cy="295.0" r="4.5" fill="none" stroke="#7d8590" stroke-width="1.5"/>
+<polyline points="470,335 482,335" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<rect x="482" y="320" width="178" height="30" rx="8" fill="#0d1117" stroke="#4b525c" stroke-dasharray="4 3"/>
+<text x="494" y="339" font-size="12.5" fill="#e6e6e6" font-weight="400" text-anchor="start">app-reviewer</text>
+<circle cx="646" cy="335.0" r="4.5" fill="none" stroke="#7d8590" stroke-width="1.5"/>
+<text x="634" y="339" font-size="11" fill="#9aa1ab" font-weight="400" text-anchor="end">can't push</text>
+<text x="694" y="256" font-size="12.5" fill="#e6e6e6" font-weight="600" text-anchor="start">For example</text>
+<g class="s s1">
+<text x="694" y="276" font-size="12" fill="#9aa1ab" font-weight="400" text-anchor="start">1  A builder sends its</text>
+<text x="704" y="292" font-size="12" fill="#9aa1ab" font-weight="400" text-anchor="start">reviewer a note.</text>
+</g>
+<g class="s s2">
+<text x="694" y="313" font-size="12" fill="#9aa1ab" font-weight="400" text-anchor="start">2  The note starts it.</text>
+</g>
+<g class="s s3">
+<text x="694" y="334" font-size="12" fill="#9aa1ab" font-weight="400" text-anchor="start">3  It tries to push.</text>
+<text x="704" y="350" font-size="12" fill="#9aa1ab" font-weight="400" text-anchor="start">Skein blocks that.</text>
+</g>
+<g class="s s4">
+<text x="694" y="371" font-size="12" fill="#9aa1ab" font-weight="400" text-anchor="start">4  It sends a note back.</text>
+</g>
+<g class="off" opacity="0">
+<rect x="42" y="320" width="178" height="30" rx="8" fill="#0d1117"/>
+<rect x="42" y="320" width="178" height="30" rx="8" fill="#0d1117" stroke="#4b525c" stroke-dasharray="4 3"/>
+<text x="54" y="339" font-size="12.5" fill="#e6e6e6" font-weight="400" text-anchor="start">shop-reviewer</text>
+<circle cx="206" cy="335.0" r="4.5" fill="none" stroke="#7d8590" stroke-width="1.5"/>
+<text x="194" y="339" font-size="11" fill="#9aa1ab" font-weight="400" text-anchor="end">can't push</text>
+</g>
+<g class="no" opacity="0">
+<rect x="42" y="320" width="178" height="30" rx="8" fill="#161b22" stroke="#ff7b72" stroke-width="1.5"/>
+<text x="54" y="339" font-size="12.5" fill="#e6e6e6" font-weight="400" text-anchor="start">shop-reviewer</text>
+<text x="194" y="339" font-size="11" fill="#ff7b72" font-weight="600" text-anchor="end">blocked</text>
+<circle cx="206" cy="335" r="4.5" fill="#3fb950" stroke="#3fb950" stroke-width="1.5"/>
+</g>
+<circle class="note" cx="230" cy="255" r="6" fill="#79b8ff" opacity="0"/>
+<polyline points="20,410 880,410" fill="none" stroke="#4b525c" stroke-width="1.5"/>
+<circle cx="26" cy="431" r="4.5" fill="#3fb950" stroke="#3fb950" stroke-width="1.5"/>
+<text x="38" y="435" font-size="12" fill="#9aa1ab" font-weight="400" text-anchor="start">running</text>
+<circle cx="106" cy="431" r="4.5" fill="none" stroke="#7d8590" stroke-width="1.5"/>
+<text x="118" y="435" font-size="12" fill="#9aa1ab" font-weight="400" text-anchor="start">off until a note or a person starts it</text>
+<text x="880" y="435" font-size="12" fill="#9aa1ab" font-weight="400" text-anchor="end">18 agents. Each line means &#8220;reports to&#8221;.</text>
+</svg>
