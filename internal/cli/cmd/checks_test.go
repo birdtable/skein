@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
@@ -108,12 +109,14 @@ func TestAJudgedCheckIsNotAskedAboutAgain(t *testing.T) { //nolint:paralleltest 
 		mine   []spec.SpoolEvent
 		after  time.Duration // from the check's time to the round's, a minute where 0
 		do     func(t *testing.T)
+		taken  bool // the unsent end gets its row once the events are read
 		second int64
 		sent   int
 	}{
 		{name: "sent", mine: []spec.SpoolEvent{check, ended}, sent: 1},
 		{name: "not missed", mine: []spec.SpoolEvent{check}},
 		{name: "not missed yet within the minute", mine: []spec.SpoolEvent{check}, after: 59 * time.Second, second: 1},
+		{name: "not missed with its end taken in since the events were read", mine: []spec.SpoolEvent{check}, second: 1, taken: true},
 		{name: "not missed with its end unsent", mine: []spec.SpoolEvent{check}, second: 1, do: func(t *testing.T) {
 			t.Helper()
 			e := ended
@@ -135,6 +138,20 @@ func TestAJudgedCheckIsNotAskedAboutAgain(t *testing.T) { //nolint:paralleltest 
 			now := at.Add(cmp.Or(tc.after, time.Minute))
 			var g fleet
 			g.gatherChecks("builder", tc.mine, now)
+			took := func() {}
+			if tc.taken {
+				e := ended
+				e.ID, e.Project, e.Agent = "e1", "acme", "builder"
+				sent, err := unsent.Hold(envDirs(t).State, e)
+				if err != nil {
+					t.Fatal(err)
+				}
+				took = sent
+			}
+			for i := range g.checks {
+				g.checks[i].before = statusread.ReadUnsent(envDirs(t).State, "acme", now)
+			}
+			took()
 			round := func(j judgedChecks) int64 {
 				asks.Store(0)
 				sendChecks(t.Context(), &roster.Formation{Project: "acme"}, envDirs(t), g.checks, j, now)

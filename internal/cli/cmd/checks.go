@@ -27,6 +27,8 @@ type dueCheck struct {
 	agent string
 	check watch.Check
 	mine  []spec.SpoolEvent
+	// before is the events with no row, listed before mine were read
+	before statusread.Unsent
 }
 
 // settleAfter is how long past its time a check not missed is still asked
@@ -115,9 +117,12 @@ func sendChecks(ctx context.Context, f *roster.Formation, d paths.Dirs, due []du
 }
 
 // settled is whether nothing of c's session running at its time is still to
-// come: its time is settleAfter past, and no event of it waits for a row.
+// come: its time is settleAfter past, and no event of it waited for a row
+// before mine were read, nor does now. One taken in between is in neither
+// mine nor the later list.
 func (c dueCheck) settled(d paths.Dirs, project string, now time.Time) bool {
-	return now.Sub(c.check.At) >= settleAfter && statusread.NoEventWaits(d.State, project, c.agent, c.check.Session, now)
+	return now.Sub(c.check.At) >= settleAfter && c.before.None(c.agent, c.check.Session) &&
+		statusread.ReadUnsent(d.State, project, now).None(c.agent, c.check.Session)
 }
 
 // since reads the ledger's lines of c's agent since its check was set: done

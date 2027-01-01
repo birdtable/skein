@@ -172,8 +172,13 @@ func watchRound(ctx context.Context, f *roster.Formation, rs roundStatus, n spec
 // cost a fetch, a listing and a show of each day's file, a share of a round
 // that grew with the fleet's history.
 func watchGather(ctx context.Context, f *roster.Formation, st StatusReport, ok bool, from, now time.Time) fleet {
+	before := statusread.ReadUnsent(st.dirs.State, f.Project, now)                                   // listed before the events: settled
 	split, err := statusread.WiredSplit(st.dirs, f.Project, now.Add(-24*time.Hour), now, watch.Pare) //nolint:contextcheck // the EventSource port takes no context; each read bounds its own wait
-	return gatherFleet(ctx, f, st, ok, window{read: event.Read{Unread: split.Unread, Behind: split.Behind}, byAgent: split.ByAgent, err: err, from: from}, now)
+	g := gatherFleet(ctx, f, st, ok, window{read: event.Read{Unread: split.Unread, Behind: split.Behind}, byAgent: split.ByAgent, err: err, from: from}, now)
+	for i := range g.checks {
+		g.checks[i].before = before
+	}
+	return g
 }
 
 // reportGather is what the morning report reads of f: gatherFleet's, on
