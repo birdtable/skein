@@ -107,8 +107,30 @@ jobs:
         with:
           name: mem-${{ strategy.job-index }}
           path: /tmp/skein-probe/kept
+  upkeep:
+    if: inputs.busy == 'upkeep'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: upkeep
+        env:
+          SIDE: ${{ inputs.sides }}
+          LIMITS: ${{ inputs.runs }}
+          OPS: ${{ inputs.days }}
+        run: |
+          lscpu | grep 'Model name'; nproc; free -m | head -2
+          export GOPROXY=https://proxy.golang.org GOFLAGS=-mod=mod SKEIN_TEST=all
+          git worktree add -f /tmp/side "$SIDE" >/dev/null 2>&1
+          bash .github/probe/upkeep.sh /tmp/side "$GITHUB_WORKSPACE/.github/probe" "$LIMITS" "$OPS"
   probe:
-    if: inputs.busy != 'prof' && inputs.busy != 'mem'
+    if: inputs.busy != 'prof' && inputs.busy != 'mem' && inputs.busy != 'upkeep'
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:

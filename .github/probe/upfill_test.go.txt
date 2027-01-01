@@ -1,0 +1,29 @@
+//go:build cgo
+
+package perf
+
+import (
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/database/store"
+	"github.com/birdtable/skein/internal/facts/event"
+	"github.com/birdtable/skein/internal/kernel/paths"
+)
+
+func TestProbeUpfill(t *testing.T) {
+	d := paths.Dirs{State: "/tmp/skein-probe/up"}
+	w, err := store.OpenFleetWriter(t.Context(), d, "tidy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	path, _ := d.FleetDatabase("tidy")
+	began := time.Now()
+	if err := ProbeFill(t.Context(), path, FleetDB{Agents: 44, Days: 17, Events: 300, Ledger: 40, PayloadEvery: 8, PayloadBytes: 16 << 10, Recent: 300, Seed: 1}, event.LocalMachine()); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("filled in %s", time.Since(began))
+}

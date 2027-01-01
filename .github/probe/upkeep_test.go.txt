@@ -1,0 +1,190 @@
+//go:build cgo
+
+package store
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strconv"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+var probeFrame = regexp.MustCompile(`(?m)^github.com/birdtable/skein/internal/([^(]*\(?[^)]*\)?[^(]*)\(`)
+
+func probeStatus(key string) float64 {
+	b, _ := os.ReadFile("/proc/self/status")
+	for line := range strings.Lines(string(b)) {
+		if f := strings.Fields(line); len(f) > 1 && f[0] == key+":" {
+			kb, _ := strconv.ParseFloat(f[1], 64)
+			return kb / 1024
+		}
+	}
+	return 0
+}
+
+// TestProbeUpkeep does one piece of work on a copy of the filled database, under one memory limit,
+// in a process of its own: "<op> <MiB>" is in /tmp/skein-probe/op, a limit of 0 what its size gives.
+func TestProbeUpkeep(t *testing.T) {
+	b, err := os.ReadFile("/tmp/skein-probe/op")
+	if err != nil {
+		t.Skip("no op")
+	}
+	var op string
+	var mib int64
+	if _, err := fmt.Sscan(string(b), &op, &mib); err != nil {
+		t.Fatal(err)
+	}
+	d := paths.Dirs{State: t.TempDir()}
+	path, err := d.FleetDatabase("tidy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	from, _ := paths.Dirs{State: "/tmp/skein-probe/up"}.FleetDatabase("tidy")
+	if err := probeCopy(from, path); err != nil {
+		t.Fatal(err)
+	}
+	size, _ := FileSize(path)
+	share := spec.FleetShare().Fit(size)
+	if mib > 0 {
+		share.Memory = mib << 20
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+	defer cancel()
+	stop, most, at := make(chan struct{}), 0.0, ""
+	watched := make(chan struct{})
+	go func() {
+		defer close(watched)
+		for {
+			select {
+			case <-stop:
+				return
+			case <-time.After(20 * time.Millisecond):
+			}
+			if now := probeStatus("VmRSS"); now > most*1.1 {
+				buf := make([]byte, 1<<20)
+				buf = buf[:runtime.Stack(buf, true)]
+				most, at = now, ""
+				for _, m := range probeFrame.FindAllStringSubmatch(string(buf), 14) {
+					at += " < " + m[1][strings.LastIndex(m[1], "/")+1:]
+				}
+			}
+		}
+	}()
+	began, cpu := time.Now(), probeCPU()
+	w, err := OpenFleetWriterOn(ctx, d, "tidy", share)
+	if err != nil {
+		t.Fatalf("UPKEEP %s %d open: %v", op, mib, err)
+	}
+	opened, openPeak := time.Since(began), probeStatus("VmHWM")
+	openCPU := probeCPU() - cpu
+	if op != "open" { // the work's own peak, and not the open's
+		_ = os.WriteFile("/proc/self/clear_refs", []byte("5"), 0o644)
+	}
+	before := probeStatus("VmRSS")
+	began, cpu = time.Now(), probeCPU()
+	what, err := probeOp(ctx, w, d, op)
+	if err == nil {
+		what += fmt.Sprintf(" of a file of %d MB", size>>20)
+	}
+	close(stop)
+	<-watched
+	t.Logf("UPKEEP %-10s limit %4d MiB: %6.2f s, cpu %6.2f s, rss %4.0f to %4.0f MB, peak %5.0f MB; open %.2f s, cpu %.2f s, peak %.0f MB; %s err=%v", op, share.Memory>>20,
+		time.Since(began).Seconds(), probeCPU()-cpu, before, probeStatus("VmRSS"), probeStatus("VmHWM"), opened.Seconds(), openCPU, openPeak, what, err)
+	t.Logf("UPKEEP %s %d highest at%s", op, mib, at)
+	_ = w.Close()
+}
+
+func probeCPU() float64 {
+	var u syscall.Rusage
+	_ = syscall.Getrusage(syscall.RUSAGE_SELF, &u)
+	return time.Duration(u.Utime.Nano() + u.Stime.Nano()).Seconds()
+}
+
+func probeCopy(from, to string) error {
+	if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
+		return err
+	}
+	in, err := os.Open(from)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.Create(to)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(out, in)
+	return errors.Join(err, out.Close())
+}
+
+func probeOp(ctx context.Context, w *Writer, d paths.Dirs, op string) (string, error) {
+	now := time.Now()
+	var epoch time.Time // the filled history's last day
+	if err := w.s.db.QueryRowContext(ctx, `SELECT max("at") FROM events WHERE id LIKE 'ev-%'`).Scan(&epoch); err != nil {
+		return "", err
+	}
+	count := func(q string, a ...any) (string, error) {
+		rows, err := w.s.db.QueryContext(ctx, q, a...)
+		if err != nil {
+			return "", err
+		}
+		n := 0
+		for rows.Next() {
+			n++
+		}
+		return fmt.Sprint(n, " rows"), errors.Join(rows.Err(), rows.Close())
+	}
+	where := `FROM events WHERE project = ? AND src = 'hook' AND session_id <> '' AND "at" >= ? AND ` + notCompaction
+	week := epoch.Add(-8 * 24 * time.Hour)
+	switch op {
+	case "open":
+		return "", nil
+	case "hooks":
+		got, err := w.LastHooks(ctx, spec.LastHooksAsk{Project: "tidy", From: now.Add(-24 * time.Hour), To: now, Kinds: []string{spec.SpoolTurnEnd}, After: []string{spec.SpoolToolAfter}})
+		return fmt.Sprint(len(got), " sessions"), err
+	case "seed-now": // the kept hook state's read over eight full days
+		return count(`SELECT session_id, kind, id, "at", agent, fields::VARCHAR, named FROM (
+			SELECT *, row_number() OVER (PARTITION BY session_id, kind ORDER BY "at" DESC, id DESC) = 1 AS latest,
+				agent IS NOT NULL AND row_number() OVER (PARTITION BY session_id, kind, agent IS NULL ORDER BY "at" DESC, id DESC) = 1 AS named
+			`+where+`) WHERE latest OR named`, "tidy", week)
+	case "seed-keys":
+		return count(`WITH picked AS (SELECT arg_max(rowid, ("at", id)) AS latest, arg_max(rowid, ("at", id)) FILTER (agent IS NOT NULL) AS named `+where+` GROUP BY session_id, kind)
+			SELECT session_id, kind, id, "at", agent, fields::VARCHAR, rowid IN (SELECT named FROM picked WHERE named IS NOT NULL) FROM events
+			WHERE rowid IN (SELECT latest FROM picked UNION SELECT named FROM picked WHERE named IS NOT NULL)`, "tidy", week)
+	case "day": // a round's first window
+		got, err := w.EventsOfKind(ctx, "tidy", "", now.Add(-24*time.Hour), now)
+		return fmt.Sprint(len(got), " events"), err
+	case "usage":
+		got, err := w.Usage(ctx, spec.UsageAsk{Project: "tidy", Day: now.Add(-24 * time.Hour), Week: now.Add(-7 * 24 * time.Hour), To: now})
+		return fmt.Sprint(len(got.Agents), " agents"), err
+	case "backup":
+		return "", w.Backup(ctx, filepath.Join(d.State, "backup.duckdb"))
+	case "sweep": // the oldest day of the history, each session's total written
+		if _, err := w.s.db.ExecContext(ctx, `INSERT INTO session_totals (session_id, model, tokens_in, tokens_out, thinking, cache_read, cache_write, web_searches, "at", source_id, at_offset)
+			SELECT DISTINCT session_id, 'm', 0, 0, 0, 0, 0, 0, now(), 0, 0 FROM events WHERE session_id IS NOT NULL`); err != nil {
+			return "", err
+		}
+		var first time.Time
+		if err := w.s.db.QueryRowContext(ctx, `SELECT min("at") FROM events`).Scan(&first); err != nil {
+			return "", err
+		}
+		got, err := w.Sweep(ctx, first.Add(24*time.Hour))
+		return fmt.Sprint(got), err
+	case "compact":
+		got, err := w.Compact(ctx, spec.CompactRule{MinFree: 0, Hold: time.Minute, MaxReplay: 2000})
+		return fmt.Sprintf("%+v", got), err
+	}
+	return "", errors.New("no such op")
+}
