@@ -165,7 +165,7 @@ func beside(b *bytes.Buffer, files []licenceFile) error {
 // licences no module shows, as DuckDB's library holds.
 func notices(dir string, targets, after []string, out string, o, e *lines) int {
 	var b bytes.Buffer
-	b.WriteString("The modules skein, skein-engine and skein-database link on " + strings.Join(targets, " ") + ", each with its licence, as go-licenses read them at the release.\n")
+	b.WriteString("The modules skein, skein-engine, skein-hook and skein-database link on " + strings.Join(targets, " ") + ", each with its licence, as go-licenses read them at the release.\n")
 	b.WriteString("skein's own licence is LICENSE, and its notice NOTICE.\n\n")
 	files, err := reports(&b, dir, targets)
 	if err == nil {

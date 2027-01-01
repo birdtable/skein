@@ -55,7 +55,16 @@ var skeinPath = func() string {
 // what the Engine runs.
 func typedSkein() string { return programs.Typed(skeinPath(), programs.Skein()) }
 
-// ensurePlugin writes skein's plugin (the runtime's files for hook.Plugin) where any
+// hookPlugin is the plugin the running skein writes: its entries run the
+// small hook program of its release, and skein itself where that one is not
+// beside it, as after a go install of skein alone, which doctor says.
+func hookPlugin() spec.PluginSpec {
+	s := hook.Plugin(typedSkein())
+	s.Small = programs.HookOf(skeinPath(), Runnable)
+	return s
+}
+
+// ensurePlugin writes skein's plugin (the runtime's files for hookPlugin) where any
 // file is missing or differs, through Change, so a dry run says what it
 // would write. Only the installed skein writes the machine's plugin; any
 // other binary writes its own, and says so: a test build never takes them.
@@ -69,11 +78,11 @@ func ensurePlugin(d paths.Dirs) error {
 	if own {
 		con.Info("%s", con.Attn(ownPluginLine(d, dir)))
 	}
-	if err := writePlugin(dir, hook.Plugin(typedSkein())); err != nil {
+	if err := writePlugin(dir, hookPlugin()); err != nil {
 		return err
 	}
 	if port := httpHookPort(d); port != 0 {
-		return writePlugin(httphook.Folder(dir), httphook.Plugin(hook.Plugin(typedSkein()), port))
+		return writePlugin(httphook.Folder(dir), httphook.Plugin(hookPlugin(), port))
 	}
 	return nil
 }

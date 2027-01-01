@@ -104,6 +104,15 @@ func TestWithNoSkeinBesideItAToolCallIsRefused(t *testing.T) { //nolint:parallel
 	}
 }
 
+// What it costs when this fails: nobody can tell which release's hook program
+// lies beside skein after an update.
+func TestItSaysItsBuild(t *testing.T) {
+	t.Parallel()
+	if got := versionLine("v9.9.9", "abc1234"); got != "skein-hook v9.9.9 (abc1234)" {
+		t.Errorf("a release's: %q", got)
+	}
+}
+
 // capture points this process's stdout and stderr at pipes until the test
 // ends, and gives each one's text so far, read once its writer is closed.
 func capture(t *testing.T) (out, errw func() string) {

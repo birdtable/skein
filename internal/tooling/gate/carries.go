@@ -21,10 +21,10 @@ import (
 )
 
 // joined is the programs each archive and package carries beside skein:
-// skein-engine, which GoReleaser builds, and skein-database, which the
-// release's engine jobs build with cgo and it joins in.
+// skein-engine and skein-hook, which GoReleaser builds, and skein-database,
+// which the release's engine jobs build with cgo and it joins in.
 func joined() []string {
-	return []string{kernelspec.EngineProgram, kernelspec.DatabaseProgram}
+	return []string{kernelspec.EngineProgram, kernelspec.DatabaseProgram, kernelspec.HookProgram}
 }
 
 // carries holds what GoReleaser made in dist to carrying the joined programs:
@@ -63,7 +63,7 @@ func carries(dist string, o, e *lines) int {
 	if len(faults) > 0 {
 		return 1
 	}
-	o.f("carries: %d archives and %d packages each carry %s; each Linux one is statically linked\n", len(archives), packages, strings.Join(joined(), " and "))
+	o.f("carries: %d archives and %d packages each carry %s; each Linux one is statically linked\n", len(archives), packages, strings.Join(joined(), ", "))
 	return 0
 }
 

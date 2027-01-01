@@ -6,11 +6,11 @@
 # draft); verdict refuses a tag whose
 # tree no green drain proved (test.yml's proved-tree-<tree>, through validate-sha and tree-proof);
 # engine builds skein-database, with cgo for DuckDB's library, on each system's own runner, twice,
-# once for build and once for rebuild; build and rebuild each have GoReleaser build skein and skein-engine,
+# once for build and once for rebuild; build and rebuild each have GoReleaser build skein, skein-engine and skein-hook,
 # join that pass's skein-database for each target, and make the four archives, four Linux packages and checksums.txt,
 # and go-nameplate makes each macOS archive an app with skein's names and icon (task release-pack);
 # build holds them to it, runs the Linux archive's binary and holds every archive and package to
-# carrying skein-engine and skein-database; install unpacks the archive for its runner, on Linux and on macOS, into a
+# carrying skein-engine, skein-database and skein-hook; install unpacks the archive for its runner, on Linux and on macOS, into a
 # home of its own and runs it; os is skipped, since this call names no system for it: go test on
 # macOS, arm and Intel, is the nightly's, which holds no release; and check holds the two builds to the
 # same bytes and hands back the assets and the version's notes as one artifact; publish, the call's
@@ -95,7 +95,7 @@ jobs:
         go tool -modfile=tools/task.mod task release-pack
       # Every archive held to checksums.txt, entry by entry, every package held to its line, then
       # the Linux archive's skein, unpacked alone, runs `skein version` and prints this tag (hatch
-      # release check --run); every archive and package carries skein-engine and skein-database, and each Linux one is
+      # release check --run); every archive and package carries skein-engine, skein-database and skein-hook, and each Linux one is
       # statically linked, and skein's names and icon are in each macOS archive and package (task release-carries).
       check-command: |
         v=${TAG#v}

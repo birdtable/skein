@@ -47,7 +47,7 @@ budgets:
   - {id: cover, limit: 300, reason: "coverage of every package, on demand"}
   - {id: build, limit: 120, reason: "go build of ./cmd/skein"}
   - {id: linked-tmp, limit: 240, reason: "the tests of every package that resolves a folder (LINKED_PKGS, #896) under a linked TMPDIR, at the test timeout"}
-  - {id: licences, limit: 180, reason: "go-licenses check and two reports on four targets, then the notices: 94 s on a hosted runner over the three programs a release ships, skein, skein-engine and skein-database, and over the limit is red in the release's build too"}
+  - {id: licences, limit: 180, reason: "go-licenses check and two reports on four targets, then the notices: 94 s on a hosted runner over skein, skein-engine and skein-database, before skein-hook, whose modules skein links too, and over the limit is red in the release's build too"}
   - {id: head-check, limit: 900, reason: "lint over the tree, tooling/repo, a head's packages plain and under race, on a Linux seat"}
   - {id: actionlint, limit: 60, reason: "actionlint over one workflow, its first build from the module cache included"}
   - {id: hook-p99, limit: 120, reason: "go build and 101 cold hook starts; the hook's own limit is its p99, 300 ms, in the member"}

@@ -29,7 +29,7 @@ var desktopTree = regexp.MustCompile(`      - \{src: \.tools/desktop(\S+), dst: 
 
 // debContentsFaults is what a package built from cfg would get wrong: not a deb and an rpm, not
 // for both Linux arches (the build's goarch, which nfpm packages once each), a file other than
-// /usr/bin/skein, /usr/bin/skein-hook, /usr/bin/skein-engine, /usr/bin/skein-database, the
+// /usr/bin/skein, /usr/bin/skein-engine, /usr/bin/skein-hook, /usr/bin/skein-database, the
 // licence and the tree of desktop entries task release-desktop writes, put where that tree has them, or anything under /etc or /lib/systemd.
 func debContentsFaults(cfg string) []string {
 	st := nfpmsStanza(cfg)
@@ -43,15 +43,15 @@ func debContentsFaults(cfg string) []string {
 	} else if f := list(formats[1]); !slices.Contains(f, "deb") || !slices.Contains(f, "rpm") {
 		out = append(out, "nfpms formats are "+formats[1]+", not deb and rpm")
 	}
-	// nfpm puts every Linux build in bindir: skein and skein-engine
-	for _, program := range []string{"skein", "skein-engine"} {
+	// nfpm puts every Linux build in bindir: skein, skein-engine and skein-hook
+	for _, program := range []string{"skein", "skein-engine", "skein-hook"} {
 		if !slices.ContainsFunc(releaseBuilds(cfg), func(b releaseBuild) bool {
 			return b.main == "./cmd/"+program && slices.Contains(b.goos, "linux") && slices.Contains(b.goarch, "amd64") && slices.Contains(b.goarch, "arm64")
 		}) {
 			out = append(out, "there is no "+program+" build for linux on amd64 and arm64, so no package holds "+program)
 		}
 	}
-	installs := []string{"/usr/bin/skein-hook", "/usr/bin/skein-database", "/usr/share/doc/skein/LICENSE"}
+	installs := []string{"/usr/bin/skein-database", "/usr/share/doc/skein/LICENSE"}
 	desktop := desktopTree.FindStringSubmatch(st)
 	if desktop == nil || desktop[1] != desktop[2] {
 		out = append(out, "nfpms does not put the desktop entries where task release-desktop has them")
@@ -74,6 +74,9 @@ func debContentsFaults(cfg string) []string {
 			out = append(out, "nfpms does not put "+want+" in the package")
 		}
 	}
+	if !strings.Contains(st, "        pretrans: packaging/rpm-pretrans.sh\n") {
+		out = append(out, "nfpms gives the rpm no packaging/rpm-pretrans.sh, so it can't update a release whose skein-hook was a folder")
+	}
 	if !regexp.MustCompile(`(?m)^    bindir:\s*/usr/bin\s*$`).MatchString(st) {
 		out = append(out, "nfpms bindir is not /usr/bin, so skein is not /usr/bin/skein")
 	}
@@ -82,9 +85,11 @@ func debContentsFaults(cfg string) []string {
 
 // The release's Linux packages hold skein, skein-hook, skein-engine, skein-database and the
 // licence, for amd64 and arm64 in both formats, and no unit file or anything under /etc (R6). This holds the
-// config as data; that the built packages carry the last two is what task release-carries holds in
+// config as data; that the built packages carry each program is what task release-carries holds in
 // the release and its dry run. The plants: a systemd unit added to the contents, the rpm taken out,
-// a config file under /etc, and the licence, the skein-engine build and skein-database each taken out.
+// a config file under /etc, and the licence, the skein-engine and skein-hook builds and skein-database each
+// taken out, skein-hook packed a second time, and the rpm without the script that
+// clears the old folder there.
 //
 // What it costs when this fails: a package installs a unit or a config as root, or leaves out the
 // hook binary or the licence a download must carry.
@@ -116,5 +121,9 @@ func TestDebContents(t *testing.T) {
 	plant("no desktop entries", desktop[0], "", "the desktop entries where")
 	plant("the desktop entries elsewhere", desktop[0], strings.Replace(desktop[0], "dst: ", "dst: /elsewhere", 1), "the desktop entries where")
 	plant("no skein-engine", "  - main: ./cmd/skein-engine\n", "  - main: ./cmd/skein-plain\n", "no package holds skein-engine")
-	plant("no skein-database", "      - {src: '.tools/engine/linux_{{ .Arch }}/skein-database', dst: /usr/bin/skein-database, file_info: {mode: 0755}}\n", "", "/usr/bin/skein-database")
+	plant("no skein-hook", "  - main: ./cmd/skein-hook\n", "  - main: ./cmd/skein-plain\n", "no package holds skein-hook")
+	plant("no script for the rpm", "        pretrans: packaging/rpm-pretrans.sh\n", "", "packaging/rpm-pretrans.sh")
+	database := "      - {src: '.tools/engine/linux_{{ .Arch }}/skein-database', dst: /usr/bin/skein-database, file_info: {mode: 0755}}\n"
+	plant("no skein-database", database, "", "/usr/bin/skein-database")
+	plant("skein-hook packed a second time", database, database+strings.ReplaceAll(database, "skein-database", "skein-hook"), "skein-hook in the package")
 }

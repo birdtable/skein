@@ -131,7 +131,7 @@ func restartWithNone(ctx context.Context, d paths.Dirs, who string) int {
 	return engineStart(ctx, d, who)
 }
 
-// programWarnings is doctor's lines for the two programs beside skein.
+// programWarnings is doctor's lines for the programs beside skein.
 func programWarnings(ctx context.Context, d paths.Dirs) []string {
 	return append(append(missingPrograms(), oldPrograms(ctx, d.State)...), foreignPrograms(ctx, d)...)
 }
@@ -147,7 +147,7 @@ func missingPrograms() []string {
 	}
 	own := EngineBeside(skeinPath())
 	var out []string
-	for _, p := range []string{own, engine.DatabaseBeside(own)} {
+	for _, p := range []string{own, engine.DatabaseBeside(own), programs.Beside(own, programs.Hook())} {
 		if !Runnable(p) {
 			out = append(out, fmt.Sprintf(programMissing, p))
 		}

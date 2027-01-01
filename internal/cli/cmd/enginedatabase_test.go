@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -131,20 +132,20 @@ func TestARestartThatLeavesTheDatabaseStartsNoEngine(t *testing.T) { //nolint:pa
 	}
 }
 
-// Doctor names each of the two programs that is not beside this skein.
+// Doctor names each of the programs that is not beside this skein.
 //
 // What it costs when this fails: an install with half its programs reads as
 // whole until a command fails.
 func TestDoctorNamesTheProgramThatIsMissing(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineBeside and Runnable
 	bin := isolate.TempDir(t)
 	swap(t, &EngineBeside, func(string) string { return filepath.Join(bin, "skein-engine") })
-	for _, missing := range []string{"", "skein-engine", "skein-database"} {
+	for _, missing := range []string{"", "skein-engine", "skein-database", "skein-hook"} {
 		swap(t, &Runnable, func(p string) bool {
 			return missing == "" || !strings.HasPrefix(filepath.Base(p), missing)
 		})
 		got := missingPrograms()
 		if missing == "" && len(got) != 0 {
-			t.Errorf("with both there: %q", got)
+			t.Errorf("with all there: %q", got)
 		}
 		if missing != "" && (len(got) != 1 || !strings.HasPrefix(got[0], filepath.Join(bin, missing))) {
 			t.Errorf("without %s: %q", missing, got)
@@ -153,6 +154,26 @@ func TestDoctorNamesTheProgramThatIsMissing(t *testing.T) { //nolint:paralleltes
 	swap(t, &Runnable, nil)
 	if got := missingPrograms(); len(got) != 0 {
 		t.Errorf("with no way to tell: %q", got)
+	}
+}
+
+// The plugin a start writes runs the small hook program beside this skein, and
+// skein itself where that program is not there.
+//
+// What it costs when this fails: every tool call pays for the whole of skein,
+// or, with no small program, for a hook that can't start.
+func TestTheHooksRunTheSmallProgramWhereItIs(t *testing.T) { //nolint:paralleltest // serial: it swaps skeinPath and Runnable
+	bin := isolate.TempDir(t)
+	skein, small := filepath.Join(bin, "skein"), filepath.Join(bin, "skein-hook")
+	if err := os.WriteFile(skein, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	swap(t, &skeinPath, func() string { return skein })
+	for want, there := range map[string]bool{small: true, "": false} {
+		swap(t, &Runnable, func(p string) bool { return there && p == small })
+		if got := hookPlugin(); got.Small != want || got.Program != skein {
+			t.Errorf("with the small program there %t: the hooks run %q and %q, want %q and %q", there, got.Small, got.Program, want, skein)
+		}
 	}
 }
 
