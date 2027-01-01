@@ -29,6 +29,11 @@ func probeOf(t *testing.T, name string) probed {
 	}
 	var p probed
 	for _, pid := range pids {
+		// A child that ended and waits for its parent has no command line, and spends nothing.
+		args, _ := os.ReadFile("/proc/" + pid + "/cmdline")
+		if len(args) == 0 {
+			continue
+		}
 		stat, err := os.ReadFile("/proc/" + pid + "/stat")
 		if err != nil {
 			t.Fatal(err)
@@ -38,7 +43,6 @@ func probeOf(t *testing.T, name string) probed {
 			n, _ := strconv.ParseFloat(ticks, 64)
 			p.cpu += n * 10
 		}
-		args, _ := os.ReadFile("/proc/" + pid + "/cmdline")
 		t.Logf("PROCESS %s %s: %q, its parent %s, ticks %v", name, pid, args, f[1], f[11:15])
 		io, err := os.ReadFile("/proc/" + pid + "/io")
 		if err != nil {
