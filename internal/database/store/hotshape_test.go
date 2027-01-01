@@ -244,7 +244,7 @@ func TestEveryHotInsertTakesItsValuesAsTheyCome(t *testing.T) {
 			continue // planned on every run, whatever its types
 		}
 		if err := c.Raw(func(conn any) error {
-			p, err := conn.(*hotConn).innerConn.PrepareContext(ctx, q)
+			p, err := conn.(*hotConn).PrepareContext(ctx, q)
 			if err != nil {
 				return err
 			}
