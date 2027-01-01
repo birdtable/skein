@@ -35,20 +35,20 @@ func (l looking) Stat(path string) (spec.TranscriptEntry, error) {
 	return l.TranscriptReader.Stat(path)
 }
 
-func (l looking) NewCache(store spec.TranscriptStore) spec.TranscriptCache {
-	return lookingCache{l.TranscriptReader.NewCache(store), l}
+func (l looking) NewFeed(store spec.TranscriptStore) spec.TranscriptFeed {
+	return lookingFeed{l.TranscriptReader.NewFeed(store), l}
 }
 
-type lookingCache struct {
-	spec.TranscriptCache
+type lookingFeed struct {
+	spec.TranscriptFeed
 	l looking
 }
 
-func (c lookingCache) Read(path string) (*spec.TranscriptFile, error) {
+func (c lookingFeed) Feed(path string) error {
 	c.l.looks.Add(1)
 	n, _ := c.l.given.LoadOrStore(path, new(atomic.Int64))
 	n.(*atomic.Int64).Add(1) //nolint:forcetypeassert // the map holds only these
-	return c.TranscriptCache.Read(path)
+	return c.TranscriptFeed.Feed(path)
 }
 
 // given is how often the cache was given the file at path.
