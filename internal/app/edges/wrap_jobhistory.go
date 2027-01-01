@@ -30,10 +30,29 @@ func (w jobHistoryEdge) KeepJobRun(ctx context.Context, run spec.JobRun, before 
 }
 
 // JobRuns is spec.JobHistory's JobRuns, recorded.
-func (w jobHistoryEdge) JobRuns(ctx context.Context, ask spec.JobRunsAsk) (runs []spec.JobRun, err error) {
-	err = w.r.CallContext(ctx, w.adapter, "job-runs", ask.Machine, func() (Sent, error) {
-		runs, err = w.h.JobRuns(ctx, ask)
+func (w jobHistoryEdge) JobRuns(ctx context.Context, ask spec.JobRunsAsk) ([]spec.JobRun, error) {
+	return jobAnswer(ctx, w, "job-runs", ask.Machine, ask, w.h.JobRuns)
+}
+
+// JobPeaks is spec.JobHistory's JobPeaks, recorded.
+func (w jobHistoryEdge) JobPeaks(ctx context.Context, ask spec.JobPeaksAsk) ([]spec.JobPeak, error) {
+	return jobAnswer(ctx, w, "job-peaks", ask.Machine, ask, w.h.JobPeaks)
+}
+
+// jobAnswer is read's answer to ask, recorded as op on machine.
+func jobAnswer[A, T any](ctx context.Context, w jobHistoryEdge, op, machine string, ask A, read func(context.Context, A) (T, error)) (got T, err error) {
+	err = w.r.CallContext(ctx, w.adapter, op, machine, func() (Sent, error) {
+		got, err = read(ctx, ask)
 		return Sent{}, err
 	})
-	return runs, err
+	return got, err
+}
+
+// LastProof is spec.JobHistory's LastProof, recorded.
+func (w jobHistoryEdge) LastProof(ctx context.Context, ask spec.JobProofAsk) (run spec.JobRun, ok bool, err error) {
+	err = w.r.CallContext(ctx, w.adapter, "job-proof", ask.Machine, func() (Sent, error) {
+		run, ok, err = w.h.LastProof(ctx, ask)
+		return Sent{}, err
+	})
+	return run, ok, err
 }

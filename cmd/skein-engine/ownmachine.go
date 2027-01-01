@@ -124,6 +124,24 @@ func (r *ownRows) JobRuns(ctx context.Context, ask spec.JobRunsAsk) ([]spec.JobR
 	return p.JobRuns(ctx, ask)
 }
 
+// JobPeaks is spec.JobHistory's.
+func (r *ownRows) JobPeaks(ctx context.Context, ask spec.JobPeaksAsk) ([]spec.JobPeak, error) {
+	p, err := machinePart(r, process.Machine.JobHistory)
+	if err != nil {
+		return nil, err
+	}
+	return p.JobPeaks(ctx, ask)
+}
+
+// LastProof is spec.JobHistory's.
+func (r *ownRows) LastProof(ctx context.Context, ask spec.JobProofAsk) (spec.JobRun, bool, error) {
+	p, err := machinePart(r, process.Machine.JobHistory)
+	if err != nil {
+		return spec.JobRun{}, false, err
+	}
+	return p.LastProof(ctx, ask)
+}
+
 // PutMachineEvents is spec.MachineEvents'.
 func (r *ownRows) PutMachineEvents(ctx context.Context, events []spec.SpoolEvent) error {
 	p, err := machinePart(r, process.Machine.MachineEvents)

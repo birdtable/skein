@@ -1,0 +1,5 @@
+spec.EngineJobPeaks
+contract int
+peaks []spec.JobPeak
+peaks[].job string
+peaks[].rss_peak int64

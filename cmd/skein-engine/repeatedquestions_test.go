@@ -206,7 +206,7 @@ func movingWrites(read, write string) bool {
 var readTables = func() map[string]string { //nolint:gochecknoglobals // a table, read only
 	m := map[string]string{
 		"Projects": projectsHeld, "FleetList": fleetsHeld, "RoomHeld": roomHeld, "UpkeepSettings": settingsHeld,
-		"LedgerAfter": spec.MovedLedger, "LastHooks": spec.MovedEvents, "EventsAfter": spec.MovedEvents, "JobRuns": runsHeld,
+		"LedgerAfter": spec.MovedLedger, "LastHooks": spec.MovedEvents, "EventsAfter": spec.MovedEvents, "JobRuns": runsHeld, "JobPeaks": runsHeld, "LastProof": runsHeld,
 	}
 	for table, read := range heldLists() {
 		m[read] = table

@@ -1,8 +1,8 @@
 package door
 
 // The calls on skein job's runs, which the machine's database keeps, so no
-// fleet needs to be owned for them: a run kept, and the machine's read, a
-// page at a time.
+// fleet needs to be owned for them: a run kept, the machine's read, a page at
+// a time, and the two small answers a run asks for as it starts.
 
 import (
 	"context"
@@ -16,7 +16,7 @@ import (
 // jobRunPageRows bounds the runs one page's read sorts out.
 const jobRunPageRows = 2000
 
-// jobRunsRoutes adds the job history's two calls to mux, reaching k's.
+// jobRunsRoutes adds the job history's calls to mux, reaching k's.
 func jobRunsRoutes(mux *http.ServeMux, k Keeper) {
 	inMachine(mux, k.JobHistory, spec.EngineKeepJobRunPath, func(m *spec.EngineKeepJobRun) *int { return &m.Contract },
 		func(ctx context.Context, h spec.JobHistory, m *spec.EngineKeepJobRun) (any, error) {
@@ -26,6 +26,22 @@ func jobRunsRoutes(mux *http.ServeMux, k Keeper) {
 		func(ctx context.Context, h spec.JobHistory, m *spec.EngineJobRunsAsk) (any, error) {
 			runs, more, err := jobRunPage(ctx, h, m.Ask)
 			return spec.EngineJobRuns{Contract: spec.DoorVersion, Runs: runs, More: more}, err
+		})
+	inMachine(mux, k.JobHistory, spec.EngineJobPeaksPath, func(m *spec.EngineJobPeaksAsk) *int { return &m.Contract },
+		func(ctx context.Context, h spec.JobHistory, m *spec.EngineJobPeaksAsk) (any, error) {
+			out := spec.EngineJobPeaks{Contract: spec.DoorVersion}
+			var err error
+			out.Peaks, err = h.JobPeaks(ctx, m.Ask)
+			return out, err
+		})
+	inMachine(mux, k.JobHistory, spec.EngineJobProofPath, func(m *spec.EngineJobProofAsk) *int { return &m.Contract },
+		func(ctx context.Context, h spec.JobHistory, m *spec.EngineJobProofAsk) (any, error) {
+			out := spec.EngineJobProof{Contract: spec.DoorVersion}
+			r, ok, err := h.LastProof(ctx, m.Ask)
+			if ok {
+				out.Run = &r
+			}
+			return out, err
 		})
 }
 

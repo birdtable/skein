@@ -31,17 +31,19 @@ func (s FleetDB) Key() string {
 //
 // Both sizes hold the same day in the round's window (Recent): with scale,
 // a 42-agent fleet's 47,858 events, for each of the 40 agents its share.
+// With scale, the large one's machine holds the week of job runs a busy one
+// does, about 40,000, without it a tenth, and the small one's a tenth of that.
 func BudgetSizes(scale bool, seed uint64) (small, large FleetDB) {
 	if scale {
 		large = ScaleFleetDB(seed)
-		large.Recent = 47858 / 42
+		large.Recent, large.JobRuns = 47858/42, 40000
 		small = large
-		small.Days = 3
+		small.Days, small.JobRuns = 3, large.JobRuns/10
 		return small, large
 	}
-	large = FleetDB{Agents: 40, Days: 7, Events: 30, Ledger: 5, PayloadEvery: 10, PayloadBytes: 2 << 10, Recent: 100, Seed: seed}
+	large = FleetDB{Agents: 40, Days: 7, Events: 30, Ledger: 5, PayloadEvery: 10, PayloadBytes: 2 << 10, Recent: 100, JobRuns: 4000, Seed: seed}
 	small = large
-	small.Days = 1
+	small.Days, small.JobRuns = 1, large.JobRuns/10
 	return small, large
 }
 

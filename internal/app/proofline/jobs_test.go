@@ -35,12 +35,12 @@ func TestTheJobHistoryProvesATierByItsLatestGreenRun(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	ask := JobAsk{Machine: "box", Tier: "stop", Tree: tree[:7], Command: stop, Since: at.Add(-time.Hour)}
+	ask := spec.JobProofAsk{Machine: "box", Tier: "stop", Tree: tree[:7], Command: stop, Since: at.Add(-time.Hour)}
 	r, ok, err := ProvenRun(context.Background(), kept, ask)
 	if err != nil || !ok || r.Agent != "builder-2" {
 		t.Errorf("the same command: %+v %v %v, want builder-2's green run", r, ok, err)
 	}
-	anyCmd := JobAsk{Machine: "box", Tier: "stop", Tree: tree, Since: at.Add(-time.Hour)}
+	anyCmd := spec.JobProofAsk{Machine: "box", Tier: "stop", Tree: tree, Since: at.Add(-time.Hour)}
 	if r, ok, _ = ProvenRun(context.Background(), kept, anyCmd); !ok || r.Agent != "builder-4" {
 		t.Errorf("any command: %+v %v, want builder-4's", r, ok)
 	}

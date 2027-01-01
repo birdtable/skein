@@ -92,16 +92,16 @@ const (
 
 // memoryNeeds is what a run of each job of all needs free
 // (jobs.MemoryNeeds). A history that can't be read leaves machine.toml's
-// sizes alone (R9).
-func memoryNeeds(ctx context.Context, d paths.Dirs, all map[string]roster.Job) map[string]int64 {
+// sizes alone, said once with tell (R9).
+func memoryNeeds(ctx context.Context, d paths.Dirs, all map[string]roster.Job, tell func(string, ...any)) map[string]int64 {
 	if EngineJobHistory == nil {
 		return jobs.MemoryNeeds(all, nil)
 	}
 	ctx, cancel := context.WithTimeout(ctx, memoryWithin)
 	defer cancel()
-	runs, err := EngineJobHistory(d.State).JobRuns(ctx, spec.JobRunsAsk{Machine: agentrows.Machine(), Since: time.Now().Add(-memoryPast)})
+	peaks, err := EngineJobHistory(d.State).JobPeaks(ctx, spec.JobPeaksAsk{Machine: agentrows.Machine(), Since: time.Now().Add(-memoryPast), Runs: jobs.MemoryRuns})
 	if err != nil {
-		runs = nil
+		tell("skein: what the last runs used was not read, so this run waits for memory only by machine.toml's sizes: %v\n", err)
 	}
-	return jobs.MemoryNeeds(all, runs)
+	return jobs.MemoryNeeds(all, peaks)
 }

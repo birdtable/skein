@@ -46,3 +46,29 @@ func (c Client) JobRuns(ctx context.Context, ask spec.JobRunsAsk) ([]spec.JobRun
 		ask.After = new(got.Runs[len(got.Runs)-1].Key())
 	}
 }
+
+// JobPeaks is spec.JobHistory's, one small answer however long the history.
+func (c Client) JobPeaks(ctx context.Context, ask spec.JobPeaksAsk) ([]spec.JobPeak, error) {
+	var got spec.EngineJobPeaks
+	err := c.ask(ctx, spec.EngineJobPeaksPath, spec.EngineJobPeaksAsk{Contract: spec.DoorVersion, Ask: ask}, &got)
+	if err == nil {
+		err = contract(got.Contract)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return got.Peaks, nil
+}
+
+// LastProof is spec.JobHistory's, one run at most.
+func (c Client) LastProof(ctx context.Context, ask spec.JobProofAsk) (spec.JobRun, bool, error) {
+	var got spec.EngineJobProof
+	err := c.ask(ctx, spec.EngineJobProofPath, spec.EngineJobProofAsk{Contract: spec.DoorVersion, Ask: ask}, &got)
+	if err == nil {
+		err = contract(got.Contract)
+	}
+	if err != nil || got.Run == nil {
+		return spec.JobRun{}, false, err
+	}
+	return *got.Run, true, nil
+}
