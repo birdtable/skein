@@ -1,23 +1,23 @@
 {
   "busy": {
     "cpu_core_pct": {
-      "engine": {"limit_by_cpu": {"AMD EPYC 9V45 96-Core Processor": 6.9, "AMD EPYC 9V74 80-Core Processor": 6.9}},
-      "database": {"limit_by_cpu": {"AMD EPYC 9V45 96-Core Processor": 13, "AMD EPYC 9V74 80-Core Processor": 14}},
-      "hooks": {"limit_by_cpu": {"AMD EPYC 9V45 96-Core Processor": 5.4, "AMD EPYC 9V74 80-Core Processor": 6.2}},
-      "waits": {"limit_by_cpu": {"AMD EPYC 9V45 96-Core Processor": 0.46, "AMD EPYC 9V74 80-Core Processor": 0.54}},
-      "jobs": {"limit_by_cpu": {"AMD EPYC 9V45 96-Core Processor": 1.7, "AMD EPYC 9V74 80-Core Processor": 2}},
-      "shows": {"limit_by_cpu": {"AMD EPYC 9V45 96-Core Processor": 1.3, "AMD EPYC 9V74 80-Core Processor": 1.5}},
-      "together": {"limit_by_cpu": {"AMD EPYC 9V45 96-Core Processor": 29, "AMD EPYC 9V74 80-Core Processor": 31}}
+      "engine": {"limit_by_cpu": {"AMD EPYC 7763 64-Core Processor": 9.5, "AMD EPYC 9V45 96-Core Processor": 7.1, "AMD EPYC 9V74 80-Core Processor": 6.9, "INTEL(R) XEON(R) PLATINUM 8573C": 8.5}},
+      "database": {"limit_by_cpu": {"AMD EPYC 7763 64-Core Processor": 18, "AMD EPYC 9V45 96-Core Processor": 14, "AMD EPYC 9V74 80-Core Processor": 14, "INTEL(R) XEON(R) PLATINUM 8573C": 20}},
+      "hooks": {"limit_by_cpu": {"AMD EPYC 7763 64-Core Processor": 7.4, "AMD EPYC 9V45 96-Core Processor": 5.7, "AMD EPYC 9V74 80-Core Processor": 5.9, "INTEL(R) XEON(R) PLATINUM 8573C": 6.6}},
+      "waits": {"limit_by_cpu": {"AMD EPYC 7763 64-Core Processor": 0.66, "AMD EPYC 9V45 96-Core Processor": 0.51, "AMD EPYC 9V74 80-Core Processor": 0.53, "INTEL(R) XEON(R) PLATINUM 8573C": 0.59}},
+      "jobs": {"limit_by_cpu": {"AMD EPYC 7763 64-Core Processor": 1.6, "AMD EPYC 9V45 96-Core Processor": 1.2, "AMD EPYC 9V74 80-Core Processor": 1.3, "INTEL(R) XEON(R) PLATINUM 8573C": 1.4}},
+      "shows": {"limit_by_cpu": {"AMD EPYC 7763 64-Core Processor": 1.7, "AMD EPYC 9V45 96-Core Processor": 1.2, "AMD EPYC 9V74 80-Core Processor": 1.4, "INTEL(R) XEON(R) PLATINUM 8573C": 1.4}},
+      "together": {"limit_by_cpu": {"AMD EPYC 7763 64-Core Processor": 39, "AMD EPYC 9V45 96-Core Processor": 29, "AMD EPYC 9V74 80-Core Processor": 30, "INTEL(R) XEON(R) PLATINUM 8573C": 38}}
     },
     "wakeups_per_s": {
-      "engine": {"limit": 990},
-      "database": {"limit": 1600}
+      "engine": {"limit": 1100},
+      "database": {"limit": 1800}
     },
     "memory_mb": {
       "engine": {"limit": 140},
-      "database": {"limit": 280},
+      "database": {"limit": 300},
       "waits": {"limit": 110},
-      "together": {"limit": 520}
+      "together": {"limit": 540}
     },
     "calls_late": {
       "hooks": {"limit": 0}
@@ -25,19 +25,19 @@
   },
   "rest": {
     "cpu_core_pct": {
-      "engine": {"limit_by_cpu": {"AMD EPYC 9V45 96-Core Processor": 0.42, "AMD EPYC 9V74 80-Core Processor": 0.49}},
-      "database": {"limit_by_cpu": {"AMD EPYC 9V45 96-Core Processor": 0.72, "AMD EPYC 9V74 80-Core Processor": 0.62}},
-      "together": {"limit_by_cpu": {"AMD EPYC 9V45 96-Core Processor": 1.2, "AMD EPYC 9V74 80-Core Processor": 1.1}}
+      "engine": {"limit_by_cpu": {"AMD EPYC 7763 64-Core Processor": 0.27, "AMD EPYC 9V45 96-Core Processor": 0.2, "AMD EPYC 9V74 80-Core Processor": 0.23, "INTEL(R) XEON(R) PLATINUM 8573C": 0.21}},
+      "database": {"limit_by_cpu": {"AMD EPYC 7763 64-Core Processor": 0.32, "AMD EPYC 9V45 96-Core Processor": 0.23, "AMD EPYC 9V74 80-Core Processor": 0.26, "INTEL(R) XEON(R) PLATINUM 8573C": 0.36}},
+      "together": {"limit_by_cpu": {"AMD EPYC 7763 64-Core Processor": 0.59, "AMD EPYC 9V45 96-Core Processor": 0.42, "AMD EPYC 9V74 80-Core Processor": 0.48, "INTEL(R) XEON(R) PLATINUM 8573C": 0.57}}
     },
     "wakeups_per_s": {
-      "engine": {"limit": 37},
-      "database": {"limit": 58}
+      "engine": {"limit": 21},
+      "database": {"limit": 25}
     },
     "memory_mb": {
-      "engine": {"limit": 140},
-      "database": {"limit": 270},
-      "waits": {"limit": 120},
-      "together": {"limit": 530}
+      "engine": {"limit": 130},
+      "database": {"limit": 300},
+      "waits": {"limit": 130},
+      "together": {"limit": 540}
     }
   }
 }

@@ -169,6 +169,14 @@ with no row in the fleet's database afterwards, fails the run. `calls_late` coun
 a second late; its limit is 0, held at the full size alone, since a runner that falls behind costs less
 than a fleet does.
 
+After the work the agents stay idle for six and a half minutes before the rest is read. In that time two
+of the Engine's full passes let go of the transcripts gone quiet, which costs once. The run prints what
+it cost in a table of its own, with no limit, so the rest holds only what an idle fleet pays for good.
+
+Each limit is the highest of five hosted runs and a quarter more, and for CPU at rest half more: its
+window holds five of the Engine's passes, one a minute, and one more or less is a fifth of it. CPU has a
+limit for each model those runners had; on another the run says it is not held.
+
 A process that waits beside an agent may start another to look, whose CPU no read of the live process
 shows. So at the end each idle agent is sent a note, and the run says what its wake-up cost: the CPU of
 the wait with all it started, and the time from the send to the wake.

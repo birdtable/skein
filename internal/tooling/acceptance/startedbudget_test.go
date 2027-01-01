@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
+	"github.com/birdtable/skein/internal/app/capture"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
@@ -32,7 +33,7 @@ type startedRun struct {
 	lines, jobs  int           // the ledger's lines in all, and the machine's job runs
 	talks, calls int           // each agent's transcripts, and the tool calls in each
 	warm, busy   time.Duration // the turns' begin before the busy window, and the window
-	settle, rest time.Duration // the pause after it, and the rest's window
+	settle, rest time.Duration // what the work leaves to do after it, and the rest's window
 	every        time.Duration // between one agent's tool calls
 	job          time.Duration // between two job starts
 }
@@ -40,7 +41,7 @@ type startedRun struct {
 // The run that holds the limits, and the short one that only prints.
 func startedRunOf(scale bool) startedRun {
 	if scale {
-		return startedRun{agents: 44, days: 3, lines: 100_000, jobs: 40_000, talks: 4, calls: 180, warm: time.Minute, busy: 10 * time.Minute, settle: 90 * time.Second, rest: 5 * time.Minute, every: 10 * time.Second, job: time.Minute / 11}
+		return startedRun{agents: 44, days: 3, lines: 100_000, jobs: 40_000, talks: 4, calls: 180, warm: time.Minute, busy: 10 * time.Minute, settle: 2*capture.FullEvery + 30*time.Second, rest: 5 * time.Minute, every: 10 * time.Second, job: time.Minute / 11}
 	}
 	return startedRun{agents: 4, days: 1, lines: 4_000, jobs: 4_000, talks: 2, calls: 20, warm: 10 * time.Second, busy: 30 * time.Second, settle: 35 * time.Second, rest: 15 * time.Second, every: 4 * time.Second, job: time.Minute / 11}
 }
@@ -55,8 +56,10 @@ func startedRunOf(scale bool) startedRun {
 // a ledger of 100,000 lines and a check that came due, on a machine that kept
 // 40,000 job runs and four transcripts of about 7 MB an agent. In the busy window each agent has a
 // tool call every ten seconds, and every sixth time ends its turn and begins
-// another, and eleven job runs start a minute. Then every agent stops, and the rest
-// is read with each one's wait beside it, and at last each is sent a note, which
+// another, and eleven job runs start a minute. Then every agent stops, and what
+// the work leaves to do is a table with no limit: two of the Engine's full
+// passes over the transcripts let go of the quiet ones, a question of the
+// database each, once. The rest is read after them, with each agent's wait beside it, and at last each is sent a note, which
 // its wait wakes it for. Each hook is the program the hooks.json of the
 // sessions' own plugin names, as the release's skein wrote it, with the arguments it names, and its CPU is what the system counted
 // for that process when it ended. The stand-ins the Engine starts are in no
@@ -112,7 +115,7 @@ func TestTheStartedBudgetHoldsEveryProcess(t *testing.T) {
 	t.Log("started budget   " + s.said(run.busy))
 
 	s.each(func(a string) { s.tells(a, "Stop", "", `"stop_hook_active": false`) })
-	pause(ctx, t, run.settle)
+	settle := s.window(ctx, t, run.settle, nil)
 	if n := len(s.living()); n != run.agents {
 		t.Errorf("%d waits run beside %d agents at their prompt", n, run.agents)
 	}
@@ -121,6 +124,7 @@ func TestTheStartedBudgetHoldsEveryProcess(t *testing.T) {
 	s.close()
 	s.lost(ctx, t)
 
+	t.Log("\n" + perf.SilentTable(fmt.Sprintf("started budget: after the work, %d agents at their prompt, a window of %s, no limit", run.agents, run.settle), settle, perf.SilentLimits{}))
 	cpu := runnerCPU(t)
 	for _, w := range []struct {
 		what   string
