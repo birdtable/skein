@@ -65,3 +65,60 @@ tools:
         archive: 8efe605309c98798e1ee0cffdcf8c05ca26819b4cd44c0b03650f1e963e9bdb6
         member: syft
         sha256: 2bbe674996bbe831dcc68fa50b0c5e68acd728c5d9da7cc68d88713a9ef6b748
+  # resvg draws skein's icon for the macOS archives and the Linux packages; the archive's licence is
+  # Apache-2.0 or MIT. The publisher gives no checksum file, so its lines in internal/tooling/repo/testdata/
+  # release-checksums are the digests GitHub holds for the release's files.
+  - id: resvg
+    why: the drawing of skein's icon, packaging/Skein.svg, at each size (task release-pack, task release-desktop)
+    version: 0.51.0
+    released: "2026-12-07"
+    from: release
+    platforms:
+      darwin/amd64:
+        url: https://github.com/linebender/resvg/releases/download/v0.51.0/resvg-macos-x86_64.zip
+        archive: 7456793302f49bafba1f7438c4e6d23e86c9596d1d3fa017c9b0e6afc4c25b1b
+        member: resvg
+        sha256: a77189b151dfbe9ad7f6df94592828661482b97445b3e84b2222b8091177640e
+      darwin/arm64:
+        url: https://github.com/linebender/resvg/releases/download/v0.51.0/resvg-macos-aarch64.zip
+        archive: 6720c6c1cea5ea65297571a49f765183c3074977a9e84554cdc036296c5c7b57
+        member: resvg
+        sha256: 83b83a7cceeb6266d4915d9af3062c228bdd4a0234715ac7cd06bd702c9cf9d6
+      linux/amd64:
+        url: https://github.com/linebender/resvg/releases/download/v0.51.0/resvg-linux-x86_64.tar.gz
+        archive: e2a3e1fd663fe4d1bb9569b8080dd86115194a47cdf3462c98bdcb2f1c453bb8
+        member: resvg
+        sha256: fa6d8b1fb091c23cb1528fb42a2f747a0d406887dca199d1d31e216aed0550ce
+      linux/arm64:
+        url: https://github.com/linebender/resvg/releases/download/v0.51.0/resvg-linux-aarch64.tar.gz
+        archive: 1446361095f6adec060b7fdab67aa41c3fc223d370fb99e3974d117c5dbe24cd
+        member: resvg
+        sha256: 90a93a3dbd7565341c06710a82b74d77d68a4a679fdb82b60b578331c44b6fe1
+  # rcodesign signs the macOS apps ad hoc, with no certificate, on Linux as on a Mac; the archive's
+  # licence is MPL-2.0. Each archive is checked against the publisher's SHA256SUMS of the release.
+  - id: rcodesign
+    why: the ad hoc signature of each app in a macOS archive (task release-pack)
+    version: 0.29.0
+    released: "2024-11-29"
+    from: release
+    platforms:
+      darwin/amd64:
+        url: https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign/0.29.0/apple-codesign-0.29.0-x86_64-apple-darwin.tar.gz
+        archive: 14ef11bedd51a8d95eafd767939ae96d5900e5a61511bef75bb21db6e7c74140
+        member: apple-codesign-0.29.0-x86_64-apple-darwin/rcodesign
+        sha256: 21588902f0698182c21b14d9623c424eb32595f675ace5b31dc1c3f3b0223ec1
+      darwin/arm64:
+        url: https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign/0.29.0/apple-codesign-0.29.0-aarch64-apple-darwin.tar.gz
+        archive: d1a532150adaf90048260d76359261aa716abafc45c53c5dc18845029184334a
+        member: apple-codesign-0.29.0-aarch64-apple-darwin/rcodesign
+        sha256: 6c4623db45f1d89af439a2ce42fd65798ef56aaaa3e4ced48879be05f750aacb
+      linux/amd64:
+        url: https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign/0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz
+        archive: dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002
+        member: apple-codesign-0.29.0-x86_64-unknown-linux-musl/rcodesign
+        sha256: dab9a7465f96aba3c81e793775510f745b91a46b6418e89f7317b5d8fc7bcea2
+      linux/arm64:
+        url: https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign/0.29.0/apple-codesign-0.29.0-aarch64-unknown-linux-musl.tar.gz
+        archive: 4af92c87ddf52f5f2d1258a3b4e56c7dcb8f1b2468df744976c5f139e031961f
+        member: apple-codesign-0.29.0-aarch64-unknown-linux-musl/rcodesign
+        sha256: 79e9d9a5e36df464f42d23da5ccb97f041b0ad3207e57c9dc0053198193441f5

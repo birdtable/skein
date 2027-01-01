@@ -38,6 +38,7 @@ func pinnedTools() []struct{ tool, module, pkg string } {
 		{"gta", "github.com/digitalocean/gta", "github.com/digitalocean/gta/cmd/gta"},
 		{"actionlint", "github.com/rhysd/actionlint", "github.com/rhysd/actionlint/cmd/actionlint"},
 		{"gotestsum", "gotest.tools/gotestsum", "gotest.tools/gotestsum"},
+		{"nameplate", "github.com/birdtable/go-nameplate", "github.com/birdtable/go-nameplate/cmd/nameplate"},
 	}
 }
 

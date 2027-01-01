@@ -25,8 +25,8 @@ func nfpmsStanza(cfg string) string {
 
 // debContentsFaults is what a package built from cfg would get wrong: not a deb and an rpm, not
 // for both Linux arches (the build's goarch, which nfpm packages once each), a file other than
-// /usr/bin/skein, /usr/bin/skein-hook, /usr/bin/skein-engine, /usr/bin/skein-database and the
-// licence, or anything under /etc or /lib/systemd.
+// /usr/bin/skein, /usr/bin/skein-hook, /usr/bin/skein-engine, /usr/bin/skein-database, the
+// licence and the tree task release-desktop writes under /usr/share, or anything under /etc or /lib/systemd.
 func debContentsFaults(cfg string) []string {
 	st := nfpmsStanza(cfg)
 	if st == "" {
@@ -47,7 +47,7 @@ func debContentsFaults(cfg string) []string {
 			out = append(out, "there is no "+program+" build for linux on amd64 and arm64, so no package holds "+program)
 		}
 	}
-	installs := []string{"/usr/bin/skein-hook", "/usr/bin/skein-database", "/usr/share/doc/skein/LICENSE"}
+	installs := []string{"/usr/bin/skein-hook", "/usr/bin/skein-database", "/usr/share/doc/skein/LICENSE", "/usr/share/"}
 	dsts := map[string]bool{}
 	for _, m := range regexp.MustCompile(`dst:\s*([^,}\s]+)`).FindAllStringSubmatch(st, -1) {
 		d := m[1]
@@ -57,7 +57,7 @@ func debContentsFaults(cfg string) []string {
 		case slices.Contains(installs, d):
 			dsts[d] = true
 		default:
-			out = append(out, "nfpms puts "+d+" in the package, which holds only skein, skein-hook, skein-engine, skein-database and the licence")
+			out = append(out, "nfpms puts "+d+" in the package, which holds only skein, skein-hook, skein-engine, skein-database, the licence and the desktop entries")
 		}
 	}
 	for _, want := range installs {
@@ -100,6 +100,7 @@ func TestDebContents(t *testing.T) {
 	plant("a config under /etc", unit, unit+"      - {src: skein.toml, dst: /etc/skein/skein.toml}\n", "/etc/skein")
 	plant("no rpm", "formats: [deb, rpm]", "formats: [deb]", "not deb and rpm")
 	plant("no licence", unit, "", "LICENSE")
+	plant("no desktop entries", "      - {src: .tools/desktop/usr/share/, dst: /usr/share/, type: tree}\n", "", "/usr/share/")
 	plant("no skein-engine", "  - main: ./cmd/skein-engine\n", "  - main: ./cmd/skein-plain\n", "no package holds skein-engine")
 	plant("no skein-database", "      - {src: '.tools/engine/linux_{{ .Arch }}/skein-database', dst: /usr/bin/skein-database, file_info: {mode: 0755}}\n", "", "/usr/bin/skein-database")
 }

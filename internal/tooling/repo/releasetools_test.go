@@ -84,6 +84,15 @@ func releaseTools(t *testing.T, b []byte) []releaseTool {
 	return all
 }
 
+// releaseTag is the tag the publisher releases tool's version under: v and the version, but for
+// rcodesign, whose repository holds several programs and names the program in each one's tag.
+func releaseTag(tool releaseTool) string {
+	if tool.id == "rcodesign" {
+		return "apple-codesign/" + tool.version
+	}
+	return "v" + tool.version
+}
+
 // published is the sha256 each archive has in a publisher's checksum file, by the archive's
 // name: "<sha256>  <name>" lines, as goreleaser and syft write them.
 func published(b []byte) map[string]string {
@@ -134,8 +143,8 @@ func TestReleaseToolPins(t *testing.T) {
 				t.Errorf("%s: no pin for %s", tool.id, plat)
 				continue
 			}
-			if !strings.HasPrefix(p.url, "https://github.com/") || !strings.Contains(p.url, "/releases/download/v"+tool.version+"/") {
-				t.Errorf("%s %s: url %s is not on the publisher's v%s release", tool.id, plat, p.url, tool.version)
+			if !strings.HasPrefix(p.url, "https://github.com/") || !strings.Contains(p.url, "/releases/download/"+releaseTag(tool)+"/") {
+				t.Errorf("%s %s: url %s is not on the publisher's %s release", tool.id, plat, p.url, releaseTag(tool))
 			}
 			if !hex.MatchString(p.archive) || !hex.MatchString(p.sha256) || p.member == "" {
 				t.Errorf("%s %s: archive, member and sha256 must each be set, the sha256s 64 lowercase hex", tool.id, plat)
@@ -145,7 +154,7 @@ func TestReleaseToolPins(t *testing.T) {
 			}
 		}
 	}
-	for _, want := range []string{"goreleaser", "syft"} {
+	for _, want := range []string{"goreleaser", "syft", "resvg", "rcodesign"} {
 		if !slices.Contains(ids, want) {
 			t.Errorf("tools.yaml pins no release of %s: it holds %v", want, ids)
 		}

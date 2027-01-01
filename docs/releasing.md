@@ -108,9 +108,12 @@ script it names must exist, and every asset it lists must be one the release bui
      (`task ci-engine-link`), and says how many entries its table holds;
    - **build:** GoReleaser builds `skein` and `skein-engine`, joins the engine jobs' `skein-database` for each target, and
      makes the archives, the Linux packages and `checksums.txt`, and publishes nothing. Its before hook, `task run
-     IDS=licences`, stops on a module whose licence is off the list. `hatch release check`
-     holds each archive and package to `checksums.txt`, and `task release-carries` holds each to
-     carrying both and each Linux one to being static;
+     IDS=licences`, stops on a module whose licence is off the list. Another, `task release-desktop`, writes the
+     Linux packages' desktop entries and icons. Then `task release-pack` makes each macOS archive
+     an app, by [go-nameplate](https://github.com/birdtable/go-nameplate), and writes its line in `checksums.txt`
+     again. `hatch release check` holds each archive and package to `checksums.txt`, and
+     `task release-carries` holds each to carrying both, each Linux one to being static, and each
+     macOS archive and package to skein's names and icon;
    - **rebuild:** the same build again, on a hosted runner of its own, with `skein-database`'s second pass. Each
      build takes the commit's time and no path of the runner (`-trimpath`, `mod_timestamp`, and
      every archive file's `mtime`, and `task release-times` before the packages, since the .rpm
@@ -228,21 +231,28 @@ is not a task of the Taskfile (`TestTheLongRunsAreTargets`).
   `CHANGELOG.md`, `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES`. The last is the licence text of
   every module the three binaries link, and DuckDB's own licence files, for DuckDB's library and
   what it holds of other fleets (`tools/notices-duckdb.txt`).
+- In a macOS archive the three programs lie in `skein-app/Skein.app`, as `Skein`, `Skein Engine` and
+  `Skein Database`, the last two each in an app of its own under `Contents/Helpers`, with the icon
+  and an ad hoc code seal, which macOS asks of every program and which names nobody. `skein`, `skein-engine` and `skein-database` at the top are links to them.
+  The names, the identifiers and the drawing are `packaging/nameplate.json`'s. An identifier never
+  changes once released: macOS keeps a person's answers under it.
 - `skein-database` is built with cgo, and on macOS it needs macOS 15.0 or later.
   On Linux every program is statically linked and needs no glibc or C++ library of a given version.
 - A `.deb` and an `.rpm` for each Linux arch: `skein_<version>_linux_amd64.deb`,
   `skein_<version>_linux_arm64.deb`, `skein_<version>_linux_amd64.rpm` and
   `skein_<version>_linux_arm64.rpm`. Each holds `/usr/bin/skein`, `/usr/bin/skein-hook` (the
-  same binary under the hook command's name), `/usr/bin/skein-engine`, `/usr/bin/skein-database` and the licence, and
+  same binary under the hook command's name), `/usr/bin/skein-engine`, `/usr/bin/skein-database`, the licence and, for each
+  program but the hook, a desktop entry hidden from the menu and its icon, and
   depends on no other package; no unit file or config:
   `skein fleet init` writes the user's unit, not root. The release check holds each to its line in
   `checksums.txt`; it does not unpack them.
 - `checksums.txt`, the sha256 of each archive and package.
 - The release notes: the version's change files, in plain words.
 
-The binaries are not signed and not notarised. On macOS, a binary you download with a
-browser may need its quarantine attribute cleared before it runs (`xattr -d
-com.apple.quarantine skein`). A download fetched with `gh release download` or `curl`
+The programs are not notarised and carry no developer's certificate; the macOS app's ad hoc seal names
+nobody. `checksums.txt` is the proof of a download. macOS does not open a copy you downloaded with a
+browser until its quarantine attribute is cleared (`xattr -dr com.apple.quarantine skein skein-app`).
+A download fetched with `gh release download` or `curl`
 carries no quarantine attribute.
 
 ## How to check a download

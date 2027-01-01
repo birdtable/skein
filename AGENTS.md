@@ -99,7 +99,8 @@ probe finds it at the first start, each session is marked, and its exit status i
     the pinned gitleaks, stamped, into the clone's `.tools/bin` and touch nothing outside it, copy hatch, gotestsum and golangci-lint there from the build cache, which other
     checkouts' builds write, and run those copies, and `task secrets-history` runs it by `hatch secrets` over HEAD's history and the
     tracked files, and GoReleaser is fetched there by hatch and checked by the sha256
-    `tools.yaml` holds (`task goreleaser-bin`).
+    `tools.yaml` holds (`task goreleaser-bin`), and so are resvg and rcodesign (`task nameplate-tools`), with which
+    go-nameplate's command packs the names and the icon.
 - `go test` runs under 4m (test, race) and 5m (accept). A loaded machine sets `SKEIN_TEST_TIMEOUT` and
   `SKEIN_ACCEPT_TIMEOUT` in its environment, never in a commit; the test members and the pre-push hook take them.
 - The long runs by hand: a shuffled suite (`task shuffle`) and a flake hunt (`task flake-hunt`), each with when to run
@@ -248,7 +249,7 @@ builds `skein-database`, with cgo, on each system's own hosted runner (`task rel
 for each arch, fully static; both darwin targets on macOS 15), twice, a pass for build and one for
 rebuild. Then build has
 GoReleaser, at the pinned version, build skein and `skein-engine`, join each target's `skein-database`, and make the four archives, the four Linux packages and
-`checksums.txt` and publish nothing (`task release-carries` holds each to carrying both): its before hook, `task run IDS=licences`, stops on a module whose licence is off the
+`checksums.txt` and publish nothing (`task release-pack` then makes each macOS archive an app with skein's names, icon and ad hoc code seal, and `task release-carries` holds each to carrying both and the names): its before hook, `task run IDS=licences`, stops on a module whose licence is off the
 list and writes `THIRD_PARTY_NOTICES`, which every archive carries beside LICENSE and NOTICE, and
 `hatch release check` holds each archive and package to `checksums.txt` and runs the Linux archive's `skein
 version`. rebuild builds the tag again (`-trimpath` and the commit's time

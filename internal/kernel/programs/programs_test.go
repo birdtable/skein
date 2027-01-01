@@ -1,8 +1,6 @@
 package programs
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
@@ -10,10 +8,59 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/birdtable/go-nameplate"
 	"github.com/birdtable/go-proc/proc"
 
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
+
+// app is a folder as a macOS archive leaves it: Skein.app in skein-app, each
+// program but skein in a bundle of its own in it, under the name a person is
+// shown, and a link to each by its typed name.
+func app(t *testing.T) string {
+	t.Helper()
+	dir := isolate.TempDir(t)
+	contents := filepath.Join("skein-app", "Skein.app", "Contents")
+	for _, p := range All() {
+		file := filepath.Join(contents, "Helpers", p.Title+".app", "Contents", "MacOS", p.Title)
+		if p == Skein() {
+			file = filepath.Join(contents, "MacOS", p.Title)
+		}
+		if err := errors.Join(os.MkdirAll(filepath.Dir(filepath.Join(dir, file)), 0o750),
+			os.WriteFile(filepath.Join(dir, file), []byte(p.Name), 0o600), os.Symlink(file, filepath.Join(dir, p.Name))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+// In the app each program finds the others, from its link and from its own
+// file, and is typed by its link.
+//
+// What it costs when this fails: on a Mac an Engine finds no skein and no
+// skein-database, or an agent's hooks are written with a path inside the app,
+// which an older release does not have.
+func TestInAnAppEachProgramFindsTheOthersAndItsLink(t *testing.T) {
+	t.Parallel()
+	dir := app(t)
+	for _, from := range All() {
+		link := filepath.Join(dir, from.Name)
+		file, err := filepath.EvalSymlinks(link)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, path := range []string{link, file} {
+			if got := Typed(path, from); got != link {
+				t.Errorf("%s is typed as %s, want %s", path, got, link)
+			}
+			for _, to := range All() {
+				if b, err := os.ReadFile(Beside(path, to)); err != nil || string(b) != to.Name {
+					t.Errorf("beside %s, %s is %q (%v)", path, to.Name, b, err)
+				}
+			}
+		}
+	}
+}
 
 // release is a folder with a file for each of skein's programs, by its typed
 // name.
@@ -116,17 +163,8 @@ func TestTheReleaseIsPackedUnderTheseNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var plate struct {
-		Parts   []Part `json:"parts"`
-		Drawing string `json:"drawing"`
-		Linux   struct {
-			Comment    string   `json:"comment"`
-			Categories []string `json:"categories"`
-		} `json:"linux"`
-	}
-	d := json.NewDecoder(bytes.NewReader(b))
-	d.DisallowUnknownFields()
-	if err := d.Decode(&plate); err != nil {
+	plate, err := nameplate.Parse(b)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(plate.Parts, All()) {

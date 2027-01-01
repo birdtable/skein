@@ -581,7 +581,7 @@ func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 	for _, want := range []string{
 		"schedule:", "workflow_dispatch:",
 		"uses: birdtable/ci/.github/workflows/go-release.yml@", "dry-run: true",
-		"task release-engine", "goreleaser release --snapshot --clean", "task release-carries",
+		"task release-engine", "goreleaser release --snapshot --clean\n        go tool -modfile=tools/task.mod task release-pack\n", "task release-carries",
 		"needs: [nightly, release-dry-run]",
 		"vuln: ${{ needs.nightly.outputs.vuln }}",
 	} {

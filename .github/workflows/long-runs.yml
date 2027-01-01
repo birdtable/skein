@@ -240,8 +240,10 @@ jobs:
           exit 1
         }
         go tool -n -modfile=tools/go-licenses.mod go-licenses > /dev/null
-        go tool -modfile=tools/task.mod task goreleaser-bin
-      build-command: .tools/bin/goreleaser release --snapshot --clean
+        go tool -modfile=tools/task.mod task goreleaser-bin nameplate-tools
+      build-command: |
+        .tools/bin/goreleaser release --snapshot --clean
+        go tool -modfile=tools/task.mod task release-pack
       check-command: |
         set -eu
         set --

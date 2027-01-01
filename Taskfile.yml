@@ -139,6 +139,9 @@ vars:
   PASS: >-
     ROOT={{shellQuote .ROOT}} OUT={{shellQuote .OUT}} MEMBERS={{shellQuote .MEMBERS}} BUDGETS={{shellQuote .BUDGETS}}
     GATE={{shellQuote .GATE}} BASE={{shellQuote .BASE}} LOAD={{.LOAD}} BUSY={{shellQuote .BUSY}}{{if .PREBUILT}} PREBUILT=1{{end}}
+  # go-nameplate's command, and what each call of it reads: skein's names, its drawing and resvg, which draws it.
+  NAMEPLATE: go tool -modfile=tools/nameplate.mod nameplate
+  PLATE: '--data packaging/nameplate.json --resvg .tools/bin/resvg{{exeExt}}'
 
 # The tool paths and the selection, shared by the tasks that need them and computed once a run.
 x-tools: &tools
@@ -917,6 +920,14 @@ tasks:
     vars: *tools
     status: ['{{.HATCH}} tools check --platform {{OS}}/{{ARCH}} goreleaser']
     cmds: ['{{.HATCH}} tools fetch --platform {{OS}}/{{ARCH}} goreleaser']
+  nameplate-tools:
+    desc: resvg and rcodesign at the versions tools.yaml pins, in .tools/bin, checked by their sha256 (hatch tools), for release-desktop and release-pack
+    run: once
+    deps: [tools-bin]
+    dir: '{{.ROOT}}'
+    vars: *tools
+    status: ['{{.HATCH}} tools check --platform {{OS}}/{{ARCH}} resvg rcodesign']
+    cmds: ['{{.HATCH}} tools fetch --platform {{OS}}/{{ARCH}} resvg rcodesign']
   smoke-install:
     desc: The release archive, built as a snapshot with this system's own skein-database, unpacked and run in a home of its own
     deps: [goreleaser-bin, build, {task: release-engine, vars: {TARGET: '{{OS}}_{{ARCH}}'}}]
@@ -929,6 +940,7 @@ tasks:
           CMD: >-
             {{.ROOT}}/.tools/bin/goreleaser{{exeExt}} release --snapshot --skip=publish,nfpm --clean &&
             a=$(echo {{.ROOT}}/dist/skein_*_{{OS}}_{{ARCH}}.tar.gz) && [ -f "$a" ] &&
+            {{if eq OS "darwin"}}go tool -modfile=tools/task.mod task release-pack ARCHIVES="$a" &&{{end}}
             SKEIN_SMOKE_ARCHIVE=$a {{.HATCH}} tests --timeout 120s --red-when failed,none-ran,any-skipped --green-word ok --red-word FAIL
             --json {{.OUT}}/smoke-install.json -count=1 -run '^TestTheReleaseArchiveRunsInAFreshHome$' ./internal/tooling/acceptance
 
@@ -1060,21 +1072,53 @@ tasks:
   # .goreleaser.yaml's mtime says, so LICENSE as checked out and each engine job's program as downloaded are
   # set to the commit's time, and the build's and the rebuild's .rpm are the same bytes.
   release-times:
-    desc: LICENSE and every file under .tools/engine at the commit's time, for the .rpm GoReleaser packs
+    desc: LICENSE and every file under .tools/engine and .tools/desktop at the commit's time, for the .rpm GoReleaser packs
     deps: [gate-bin]
     dir: '{{.ROOT}}'
     vars:
       AT: {sh: git log -1 --format=%ct}
-    cmds: ['{{.G}} mtime {{.AT}} LICENSE .tools/engine']
+    cmds: ['{{.G}} mtime {{.AT}} LICENSE .tools/engine .tools/desktop']
+
+  # skein's names and icon, from packaging/nameplate.json, by go-nameplate's command, which installs
+  # and registers nothing. release-desktop is GoReleaser's before hook, since the packages are made
+  # inside its run; release-pack comes after it, since it writes the finished archives and their lines in
+  # checksums.txt again. The same input gives the same bytes, which the release's rebuild holds it to.
+  release-desktop:
+    desc: The desktop entry and the icons of each program the Linux packages carry, into .tools/desktop
+    deps: [nameplate-tools]
+    dir: '{{.ROOT}}'
+    cmds:
+      - rm -rf .tools/desktop
+      - '{{.NAMEPLATE}} linux {{.PLATE}} --out .tools/desktop'
+  release-pack:
+    desc: Each macOS archive in dist (or ARCHIVES) packed as Skein.app, with its names, icon and ad hoc signature, and read back
+    deps: [nameplate-tools]
+    dir: '{{.ROOT}}'
+    cmds:
+      # an archive's name carries its version: skein_<version>_darwin_<arch>.tar.gz
+      - >-
+        for a in {{default "dist/skein_*_darwin_*.tar.gz" .ARCHIVES}}; do v=${a##*/skein_} &&
+        {{.NAMEPLATE}} pack {{.PLATE}} --rcodesign .tools/bin/rcodesign{{exeExt}} --version "${v%%_*}" --checksums "${a%/*}/checksums.txt" "$a" &&
+        {{.NAMEPLATE}} check {{.PLATE}} --version "${v%%_*}" --checksums "${a%/*}/checksums.txt" "$a" || exit 1; done
 
   # Every archive in dist carries skein-engine, which GoReleaser built, and skein-database, which the
   # engine jobs did, beside skein, every .deb and .rpm puts them in /usr/bin, and each Linux one is
-  # statically linked (gate carries, which reads the files and starts nothing).
+  # statically linked (gate carries, which reads the files and starts nothing). Each macOS one is the app
+  # release-pack made, and each .deb and .rpm holds the desktop entries and icons: the .deb's are read
+  # back whole, unpacked, and the .rpm's by their paths.
   release-carries:
-    desc: Every archive and Linux package in dist carries skein-engine and skein-database, and Linux's are statically linked
-    deps: [gate-bin]
+    desc: Every archive and Linux package in dist carries skein-engine and skein-database, Linux's statically linked, and skein's names and icon
+    deps: [gate-bin, nameplate-tools]
     dir: '{{.ROOT}}'
-    cmds: ['{{.G}} carries dist']
+    cmds:
+      - '{{.G}} carries dist'
+      - >-
+        for a in dist/skein_*_darwin_*.tar.gz; do v=${a##*/skein_} &&
+        {{.NAMEPLATE}} check {{.PLATE}} --version "${v%%_*}" --checksums dist/checksums.txt "$a" || exit 1; done
+      - cmd: >-
+          for a in dist/*.deb; do rm -rf .tools/unpacked && dpkg-deb -x "$a" .tools/unpacked &&
+          {{.NAMEPLATE}} linux {{.PLATE}} --unpacked .tools/unpacked || exit 1; done
+        platforms: [linux]
 
   # A release: the tag, never pushed, its steps in order.
   release:
