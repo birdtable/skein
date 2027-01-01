@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: a session just started, resumed or woken is no longer reported as "hook not firing" before its first hook event. It has 30 seconds to report one; a hook that never fires is still reported, that much later.
+time: 2027-01-01T04:30:00Z
