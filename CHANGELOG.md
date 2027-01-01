@@ -9,6 +9,69 @@ Each change writes its own line in plain words as it is made (a change file, `ch
 and `make release` gathers them into the version's entry before the tag is made: what a
 person running skein would notice, not the commit log.
 
+## v0.8.1 (1 January 2027)
+
+**To update on a Mac:** unpack with `tar`, over the old programs. The `mv` line of older notes fails, because skein now comes as an app with links to it.
+
+```bash
+tar -xzf skein_0.8.1_darwin_arm64.tar.gz -C ~/.local/bin --exclude '*.md' --exclude LICENSE --exclude '*NOTICE*'
+skein engine restart
+```
+
+Keep `skein-app` in the same folder as `skein`, `skein-engine` and `skein-database`. On Linux, replace the three programs together as before, then run `skein engine restart`. Agents that run stay up. On a Mac, `skein-database` needs macOS 15 or later.
+
+**What is new:** skein uses less CPU and less memory than v0.8.0, busy and at rest.
+
+| On Linux, skein's programs together | v0.8.1 | v0.8.0 | v0.7.0 |
+|---|---|---|---|
+| 44 busy agents, 17 days of history, two runs: memory | 269 and 255 MB | 616 and 615 MB | 576 and 595 MB |
+| 44 busy agents, 17 days of history, two runs: CPU, of one core | 9 and 8 % | 14 and 12 % | 18 and 18 % |
+| 44 busy agents, 3 days of history: memory | 244 MB | 289 MB | 266 MB |
+| 44 busy agents, 3 days of history: CPU, of one core | 9 % | 13 % | 19 % |
+| A fleet at rest, two runs: memory | 158 and 158 MB | 172 and 176 MB | 142 and 145 MB |
+| A fleet at rest, two runs: CPU, of one core | 0.29 and 0.41 % | 0.35 and 0.47 % | 0.36 and 0.50 % |
+
+All of this was measured on Linux. No memory was measured on a Mac, and one of the changes, by which a quiet database gives memory back, acts on Linux only.
+
+skein's programs also have names and an icon of their own now: Skein, Skein Engine and Skein Database. The commands you type stay the same.
+
+**To go back to v0.8.0:** run `skein engine stop --back-to v0.8.0` first, then put that release's programs back and run `skein engine start`. Every row is kept. `--back-to v0.7.1` and `--back-to v0.7.0` work the same way; those two have no `skein-database`, so take it away. On a Mac, the older Engine runs without its login item until you next log in.
+
+**Not tried on a real Mac:** our tests use a stand-in for the system's own tool here.
+
+- `skein engine restart` moving the Engine's login item into the app, and `skein engine stop --back-to` moving it back. If the move fails, the command says so and the Engine still starts.
+- How the names and the icon look in System Settings and Activity Monitor. The login item may still be listed there as `skein-engine`.
+
+**Known limits:**
+
+- At rest, skein still uses 10 to 20 MB more memory than v0.7.0 did, measured on Linux.
+- Those in [v0.8.0's notes](https://github.com/birdtable/skein/blob/v0.8.1/.changes/v0.8.0.md) still hold, but for its memory figures.
+
+Coming from 0.6 or older, read [v0.7.0's notes](https://github.com/birdtable/skein/blob/v0.8.1/.changes/v0.7.0.md) first: your own files change with that update.
+
+Proven with Claude Code 2.1.358. The hosted tests use a stand-in for Claude Code.
+
+- Fixed: the Engine costs less in a large fleet. Each round looked up every session's process again for every agent, so a fleet of 44 made about 2,000 lookups; it now looks up each agent's own.
+- Fixed: a finished tool call costs the Engine less. The patterns that clear secrets from a tool's output were compiled again for every call; they are now kept until the roster changes.
+- Fixed: the Engine takes less memory in a busy fleet. The day of events it keeps for its rounds held room for about a third more events than it had; it now keeps an eighth at most.
+- Fixed: a fleet's round no longer waits on git. After an agent's turn ends, its folder's unsaved work is read beside the rounds, so a round on a busy fleet ends sooner, and what the fleet view shows still comes as soon as git has answered.
+- Fixed: the first status read after skein-database starts no longer holds eight days of a fleet's events in memory to pick each session's latest; it now picks them first and reads only those.
+- Fixed: the Engine reads and checks the file that says where the database listens once for each connection, where it did so for every call.
+- Fixed: `skein-database` takes less CPU for each event, decision and agent's state it stores. It had DuckDB read and plan many of the same statements again each time.
+- Changed: a backup or a compaction builds its copy in 256 MiB of memory instead of up to 1 GiB, so the start of a fleet with a large history no longer takes over a gigabyte for some seconds. A copy that doesn't fit is begun again with up to 1 GiB.
+- On Linux, systemd shows the Engine's service as "Skein Engine". Where the Engine starts at login, the next
+  `skein fleet init` writes the new text, and the Engine that runs goes on.
+- Changed: once a fleet's whole history has been read, as at its first round, by a sweep or by a backup, `skein-database` gives the memory of that read back instead of keeping it for as long as the fleet runs.
+- Fixed: `skein engine stop --back-to v0.8.0` now sets the databases back to v0.8.0's layout.
+- On a Mac, skein comes as an app, `skein-app/Skein.app`, whose programs are named Skein,
+  Skein Engine and Skein Database. What you type stays the same: `skein`, `skein-engine` and
+  `skein-database` are links into it, so keep `skein-app` beside them. Install and update with the README's
+  new `tar` line; the old `mv` line fails on an update. The Linux packages carry the names and the icon too.
+- The app, `skein agent`, `skein engine status` and `skein doctor` call skein's parts "Skein Engine" and "Skein Database". The files, the commands and the names of JSON fields are as they were; a reason inside a JSON field says the new names.
+- After the update to this release, `skein engine restart` moves the Engine's login item to the program
+  named Skein Engine in `Skein.app`, and `skein engine stop --back-to` moves it back.
+  It also removes the login item `dev.skein.view`, which ran a command skein no longer has.
+- Fixed: a session just started, resumed or woken is no longer reported as "hook not firing" before its first hook event. It has 30 seconds to report one; a hook that never fires is still reported, that much later.
 ## v0.8.0 (1 January 2027)
 
 Replace `skein`, `skein-engine` and the new `skein-database` together, in one folder, then run `skein engine restart` right away. It brings your databases to this release's layout, each copied first, and starts the new Engine. Agents that run stay up. On a Mac, `skein-database` needs macOS 15 or later, as `skein-engine` did.

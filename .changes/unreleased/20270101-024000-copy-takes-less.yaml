@@ -1,4 +1,0 @@
-kind: Changed
-body: |-
-  - Changed: a backup or a compaction builds its copy in 256 MiB of memory instead of up to 1 GiB, so the start of a fleet with a large history no longer takes over a gigabyte for some seconds. A copy that doesn't fit is begun again with up to 1 GiB.
-time: 2027-01-01T01:40:00Z

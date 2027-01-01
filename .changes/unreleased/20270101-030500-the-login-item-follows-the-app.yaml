@@ -1,3 +1,0 @@
-kind: Changed
-body: "- After the update to this release, `skein engine restart` moves the Engine's login item to the program\n  named Skein Engine in `Skein.app`, and `skein engine stop --back-to` moves it back.\n  It also removes the login item `dev.skein.view`, which ran a command skein no longer has."
-time: 2027-01-01T03:05:00Z

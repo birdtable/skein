@@ -1,4 +1,0 @@
-kind: Fixed
-body: |-
-  - Fixed: a finished tool call costs the Engine less. The patterns that clear secrets from a tool's output were compiled again for every call; they are now kept until the roster changes.
-time: 2027-01-01T00:20:00Z

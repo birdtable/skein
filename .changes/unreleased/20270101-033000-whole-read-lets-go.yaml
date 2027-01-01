@@ -1,4 +1,0 @@
-kind: Changed
-body: |-
-  - Changed: once a fleet's whole history has been read, as at its first round, by a sweep or by a backup, `skein-database` gives the memory of that read back instead of keeping it for as long as the fleet runs.
-time: 2027-01-01T02:30:00Z

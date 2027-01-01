@@ -1,3 +1,0 @@
-kind: Changed
-body: "- On Linux, systemd shows the Engine's service as \"Skein Engine\". Where the Engine starts at login, the next\n  `skein fleet init` writes the new text, and the Engine that runs goes on."
-time: 2027-01-01T02:00:00Z
