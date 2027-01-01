@@ -275,15 +275,19 @@ func (m quietMachine) idleMemory(ctx context.Context, t *testing.T) []perf.Figur
 		t.Fatalf("let tidy go: %v", err)
 	}
 	began := time.Now()
+	waited, stop := context.WithTimeout(ctx, idleWait)
+	defer stop()
 	for databaseOpen(ctx, t, client) {
-		if time.Since(began) > idleWait {
+		if waited.Err() != nil {
 			return unreadIdle(watched, fmt.Sprintf("the fleet's database was still open %s after the fleet was let go", idleWait))
 		}
 		aSecond(ctx, t)
 	}
 	t.Logf("silent budget   the fleet's database closed %s after it was let go", time.Since(began).Round(time.Second))
 	sayMemory(t, "at the close", watched)
-	for closed := time.Now(); time.Since(closed) < idleSettle; {
+	settled, done := context.WithTimeout(ctx, idleSettle)
+	defer done()
+	for settled.Err() == nil {
 		aSecond(ctx, t)
 		if databaseOpen(ctx, t, client) {
 			return unreadIdle(watched, "the fleet's database was opened again after its idle close")
