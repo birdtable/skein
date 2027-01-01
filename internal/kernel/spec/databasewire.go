@@ -104,8 +104,8 @@ func (r *DatabaseRefusal) Unwrap() error {
 // message's number in it. A database stores the same one once, however
 // often it is sent.
 type SentWrite struct {
-	Run    string
-	Number uint64
+	Run    string `json:"run,omitempty"`
+	Number uint64 `json:"number,omitempty"`
 }
 
 type keptElsewhereKey struct{}

@@ -91,13 +91,22 @@ func (w *Writer) moved(batch []job, errs []error, marks [][]spec.Moved) {
 			own = marks[i]
 		}
 		for _, m := range own {
-			add(m)
+			add(by(m, j))
 		}
 		if j.table != "" && !slices.ContainsFunc(own, func(m spec.Moved) bool { return m.Table == j.table }) {
-			add(spec.Moved{Table: j.table})
+			add(by(spec.Moved{Table: j.table}, j))
 		}
 	}
 	if len(out) > 0 {
 		(*tell)(out)
 	}
+}
+
+// by is m naming the message whose write j is, where it moved the bindings:
+// the one table whose mover the Engine tells apart.
+func by(m spec.Moved, j job) spec.Moved {
+	if m.Table == spec.MovedBindings {
+		m.By = j.by
+	}
+	return m
 }

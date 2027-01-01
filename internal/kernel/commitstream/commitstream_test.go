@@ -212,3 +212,33 @@ func TestTheStreamKeepsTheLastLineOfEachMachine(t *testing.T) {
 		t.Errorf("told %v, want %v", got, want)
 	}
 }
+
+// A move of the bindings that another writer made is not folded into a later
+// one of the Engine's own.
+//
+// What it costs when this fails: an Engine that falls behind keeps a binding
+// another writer has since moved.
+func TestAnotherWritersMoveIsNotFoldedAway(t *testing.T) {
+	t.Parallel()
+	s, now := followed(t)
+	slow, err := s.Follow(t.Context(), spec.StreamCursor{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved := func(run string, n uint64) {
+		s.Moved("acme", []spec.Moved{{Table: spec.MovedBindings, By: spec.SentWrite{Run: run, Number: n}}})
+		next(t, now)
+	}
+	moved("engine", 1)
+	moved("", 0)
+	moved("engine", 2)
+	moved("engine", 3)
+	s.Moved("tidy", tables("agent_state"))
+	var got []spec.SentWrite
+	for m := next(t, slow); m.Project != "tidy"; m = next(t, slow) {
+		got = append(got, m.By)
+	}
+	if !slices.Contains(got, spec.SentWrite{}) || got[len(got)-1] != (spec.SentWrite{Run: "engine", Number: 3}) {
+		t.Errorf("a slow reader got the writers %+v, want the other's kept and the Engine's latest", got)
+	}
+}
