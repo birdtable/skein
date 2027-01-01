@@ -191,13 +191,15 @@ func TestAQuietRoundAsksWhatItKnowsOfNoDatabase(t *testing.T) {
 			t.Parallel()
 			ctx, client := quietFleet(t, n)
 			// This test's own question reads the databases too, and a round that
-			// ran beside it counts what it read: such a round is left out.
+			// ran beside it counts what it read: such a round is left out. It asks
+			// over two safety rounds apart, and never in step with them,
+			// so most rounds run beside no question; the Engine keeps them.
 			var asked []time.Time
 			for {
 				select {
 				case <-ctx.Done():
 					t.Fatalf("no three quiet rounds of %d agents: %v", n, ctx.Err())
-				case <-time.After(2 * time.Second):
+				case <-time.After(25 * time.Second):
 				}
 				from := time.Now()
 				own, err := client.OwnRun(ctx)

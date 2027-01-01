@@ -217,6 +217,7 @@ func runOn(ctx context.Context, args []string, getenv func(string) string, errw 
 	dbs := on(context.WithoutCancel(ctx), d, exe, say) // the writes of the Engine's own stop are still sent
 	defer dbs.end()
 	rounds.counts(dbs.asked)
+	procs := &processReader{read: proc.ReadTable, wait: tableWait}
 	c := process.Config{
 		Lock:    filepath.Join(d.State, process.LockName),
 		Abandon: abandons(startedBy(getenv)),
@@ -245,7 +246,7 @@ func runOn(ctx context.Context, args []string, getenv func(string) string, errw 
 		HandOwned:      rows.handOwned,
 		HandMachine:    rows.handMachine,
 		HandInside:     rows.handInside,
-		Processes:      func() []spec.EngineProcess { return append(processes(), rounds.loops(os.Getpid())...) },
+		Processes:      func() []spec.EngineProcess { return append(procs.processes(), rounds.loops(os.Getpid())...) },
 		OwnCPU:         proc.OwnCPU,
 		Exits:          proc.WatchExits,
 		Traces:         engineclient.TracesAt(d.State),
