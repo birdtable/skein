@@ -11,7 +11,9 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/buildname"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/programs"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -132,20 +134,22 @@ func TestARestartThatLeavesTheDatabaseStartsNoEngine(t *testing.T) { //nolint:pa
 	}
 }
 
-// Doctor names each of the programs that is not beside this skein.
+// Doctor names each of the programs skein can't do without that is not beside
+// it, and not the small hook program, without which the hooks run skein.
 //
 // What it costs when this fails: an install with half its programs reads as
-// whole until a command fails.
+// whole until a command fails, or doctor warns for good on a machine whose
+// package leaves the small program out.
 func TestDoctorNamesTheProgramThatIsMissing(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineBeside and Runnable
 	bin := isolate.TempDir(t)
 	swap(t, &EngineBeside, func(string) string { return filepath.Join(bin, "skein-engine") })
-	for _, missing := range []string{"", "skein-engine", "skein-database", "skein-hook"} {
+	for _, missing := range []string{"", "skein-engine", "skein-database"} {
 		swap(t, &Runnable, func(p string) bool {
-			return missing == "" || !strings.HasPrefix(filepath.Base(p), missing)
+			return !strings.HasPrefix(filepath.Base(p), "skein-hook") && (missing == "" || !strings.HasPrefix(filepath.Base(p), missing))
 		})
 		got := missingPrograms()
 		if missing == "" && len(got) != 0 {
-			t.Errorf("with all there: %q", got)
+			t.Errorf("with both there and no skein-hook: %q", got)
 		}
 		if missing != "" && (len(got) != 1 || !strings.HasPrefix(got[0], filepath.Join(bin, missing))) {
 			t.Errorf("without %s: %q", missing, got)
@@ -174,6 +178,36 @@ func TestTheHooksRunTheSmallProgramWhereItIs(t *testing.T) { //nolint:parallelte
 		if got := hookPlugin(); got.Small != want || got.Program != skein {
 			t.Errorf("with the small program there %t: the hooks run %q and %q, want %q and %q", there, got.Small, got.Program, want, skein)
 		}
+	}
+}
+
+// A folder where the small hook program goes, as the Linux packages up to
+// v0.8.1 had and an update can leave, is no program: the hooks run skein. It is
+// asked with the check cmd/skein wires.
+//
+// What it costs when this fails: every hook of every agent runs a folder, so
+// none starts, and each closed guard refuses its tool call.
+func TestTheHooksRunSkeinWhereAFolderIsInTheSmallProgramsPlace(t *testing.T) { //nolint:paralleltest // serial: it swaps skeinPath and Runnable
+	skein := filepath.Join(isolate.TempDir(t), "skein")
+	small := programs.Beside(skein, programs.Hook())
+	swap(t, &skeinPath, func() string { return skein })
+	swap(t, &Runnable, machine.Runnable)
+	for _, p := range []string{skein, small} {
+		if err := os.WriteFile(p, nil, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := hookPlugin(); got.Small != small {
+		t.Fatalf("with the program there the hooks run %q, want %q", got.Small, small)
+	}
+	if err := os.Remove(small); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(small, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if got := hookPlugin(); got.Small != "" || got.Program != skein {
+		t.Errorf("with a folder there the hooks run %q and %q, want skein alone", got.Small, got.Program)
 	}
 }
 

@@ -1106,12 +1106,12 @@ tasks:
         {{.NAMEPLATE}} check {{.PLATE}} --version "${v%%_*}" --checksums "${a%/*}/checksums.txt" "$a" || exit 1; done
 
   # Every archive in dist carries skein-engine and skein-hook, which GoReleaser built, and skein-database, which the
-  # engine jobs did, beside skein, every .deb and .rpm puts them in /usr/bin, and each Linux one is
+  # engine jobs did, beside skein, every .deb and .rpm puts them in /usr/bin, the .rpm without skein-hook, and each Linux one is
   # statically linked (gate carries, which reads the files and starts nothing). Each macOS one is the app
   # release-pack made, and each .deb and .rpm holds the desktop entries and icons: the .deb's are read
   # back whole, unpacked, and the .rpm's by their paths.
   release-carries:
-    desc: Every archive and Linux package in dist carries skein-engine, skein-database and skein-hook, Linux's statically linked, and skein's names and icon
+    desc: Every archive and Linux package in dist carries skein-engine, skein-database and, but for the .rpm, skein-hook, Linux's statically linked, and skein's names and icon
     deps: [gate-bin, nameplate-tools]
     dir: '{{.ROOT}}'
     cmds:

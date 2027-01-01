@@ -57,7 +57,7 @@ func typedSkein() string { return programs.Typed(skeinPath(), programs.Skein()) 
 
 // hookPlugin is the plugin the running skein writes: its entries run the
 // small hook program of its release, and skein itself where that one is not
-// beside it, as after a go install of skein alone, which doctor says.
+// beside it, as in an .rpm or after a go install of skein alone.
 func hookPlugin() spec.PluginSpec {
 	s := hook.Plugin(typedSkein())
 	s.Small = programs.HookOf(skeinPath(), Runnable)

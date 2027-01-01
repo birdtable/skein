@@ -86,33 +86,37 @@ archives:
       # holds every archive to carrying skein-engine, skein-database and skein-hook (task release-carries).
       - {src: '.tools/engine/{{ .Os }}_{{ .Arch }}/skein-database*', strip_parent: true, info: {mode: 0755, mtime: '{{ .CommitDate }}'}}
 
-# The Linux packages: a .deb and an .rpm of skein, skein-hook, skein-engine and skein-database, for
-# amd64 and arm64, from one stanza; nfpm puts each build above in bindir by itself. All of them are fully static, so
+# The Linux packages, a .deb and an .rpm for amd64 and arm64, a stanza each; nfpm puts each build named in
+# ids in bindir by itself. Both hold skein, skein-engine and skein-database, and the .deb skein-hook too: the
+# packages up to v0.8.1 had a folder at /usr/bin/skein-hook, and rpm can't put a program where a folder is,
+# so an agent of an .rpm's skein runs skein as its hook. All of them are fully static, so
 # the packages depend on no glibc or libstdc++. No unit file and nothing under
 # /etc: `skein setup` writes the user's unit, not root (R6). TestDebContents holds this as data.
 # For each program a person is shown, a desktop entry hidden from the menu and its icon, from
 # packaging/nameplate.json (task release-desktop).
 nfpms:
-  - id: skein
+  - &package
+    id: skein
+    ids: [skein, skein-engine, skein-hook]
     package_name: skein
-    formats: [deb, rpm]
+    formats: [deb]
     maintainer: skein
     description: Keeps a project's fleet of AI coding agents to the roster it wrote down.
     license: Apache-2.0
     bindir: /usr/bin
     mtime: '{{ .CommitDate }}'
-    # the rpm header's build host is the machine's name unless set, and the release's two builds
-    # run on two runners
-    rpm:
-      buildhost: localhost
-      # rpm can't put a program where the release before has a folder, and /usr/bin/skein-hook was one
-      # up to v0.8.1
-      scripts:
-        pretrans: packaging/rpm-pretrans.sh
     contents:
       - {src: '.tools/engine/linux_{{ .Arch }}/skein-database', dst: /usr/bin/skein-database, file_info: {mode: 0755}}
       - {src: LICENSE, dst: /usr/share/doc/skein/LICENSE}
       - {src: .tools/desktop/usr/share/, dst: /usr/share/, type: tree}
+  - <<: *package
+    id: skein-rpm
+    ids: [skein, skein-engine]
+    formats: [rpm]
+    # the rpm header's build host is the machine's name unless set, and the release's two builds
+    # run on two runners
+    rpm:
+      buildhost: localhost
 
 checksum:
   name_template: checksums.txt

@@ -40,7 +40,7 @@ internal/tooling/clitest/clitest.go env-HOME 1 - stays: the one place that spell
 internal/tooling/clitest/clitest.go env-XDG 5 - stays: the one place that spells the keys a case names a run's folders by; one variable moves several folders on Windows, so no system's own names tell the keys apart, and ChildEnv sets the folders
 internal/tooling/clitest/clitest.go prog-launchctl 2 - stays: the stand-ins' own names; go-proc's Tool() gives each only by its manager's name
 internal/tooling/clitest/clitest.go prog-systemctl 2 - stays: the stand-ins' own names; go-proc's Tool() gives each only by its manager's name
-internal/tooling/gate/carries.go path-usr 2 - stays: where a Linux package puts the program
+internal/tooling/gate/carries.go path-usr 1 - stays: where a Linux package puts the program
 internal/tooling/gate/osreach.go path-dev 2 - stays: git's own words in a diff
 internal/tooling/isolate/home.go env-HOME 1 - stays: the one place a test's home is set, for every system
 internal/tooling/isolate/home.go env-USERPROFILE 1 - stays: the one place a test's home is set, for every system

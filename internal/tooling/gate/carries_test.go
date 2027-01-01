@@ -142,9 +142,9 @@ func rpm(paths ...string) []byte {
 // skein-database, built on each system's runner and joined in, and gate carries
 // holds it: four archives each with skein and the three at the top, each Linux
 // one statically linked, and a .deb and an .rpm for each Linux arch putting the
-// three in /usr/bin. The plants, for each of the three: an archive without it, a Linux one that
-// names an interpreter, a .deb and an .rpm without it; and an archive without
-// skein, a package missing, and a .deb and an .rpm without one program's icon.
+// three in /usr/bin, the .rpm without skein-hook. The plants, for each of the three: an archive without it, a
+// Linux one that names an interpreter, a .deb and an .rpm without it; and an archive without skein, a package
+// missing, a .deb and an .rpm without one program's icon, and an .rpm with skein-hook, a program or a folder.
 //
 // What it costs when this fails: a release goes out whose archives or
 // packages lack one of the programs skein runs, or carry a Linux one that
@@ -174,8 +174,8 @@ func TestEveryArchiveAndPackageCarriesEachProgramAndLinuxsAreStatic(t *testing.T
 		"skein_1.0.0_linux_arm64.tar.gz":  tarBytes(t, map[string][]byte{"./skein": nil, "./skein-engine": static, "./skein-database": static, "./skein-hook": static}),
 		"skein_1.0.0_linux_amd64.deb":     deb(t, with(desktop, hook, engine, database)...),
 		"skein_1.0.0_linux_arm64.deb":     deb(t, with(desktop, hook, engine, database)...),
-		"skein_1.0.0_linux_amd64.rpm":     rpm(with(desktop, hook, engine, database, "/usr/share/doc/skein/LICENSE")...),
-		"skein_1.0.0_linux_arm64.rpm":     rpm(with(desktop, hook, engine, database)...),
+		"skein_1.0.0_linux_amd64.rpm":     rpm(with(desktop, engine, database, "/usr/share/doc/skein/LICENSE")...),
+		"skein_1.0.0_linux_arm64.rpm":     rpm(with(desktop, engine, database)...),
 	}
 	run := func(name string, change map[string][]byte) (int, string) {
 		t.Helper()
@@ -211,7 +211,9 @@ func TestEveryArchiveAndPackageCarriesEachProgramAndLinuxsAreStatic(t *testing.T
 		{"an archive without skein", map[string][]byte{"skein_1.0.0_darwin_arm64.tar.gz": tarBytes(t, map[string][]byte{"skein-engine": mach, "skein-database": mach, "skein-hook": mach})}, "darwin_arm64.tar.gz does not carry skein at its top"},
 		{"an .rpm missing", map[string][]byte{"skein_1.0.0_linux_arm64.rpm": nil}, "holds 3 .deb and .rpm, want 4"},
 		{"a .deb without an icon", map[string][]byte{"skein_1.0.0_linux_arm64.deb": deb(t, with(lacking, hook, engine, database)...)}, "arm64.deb holds no " + path.Base(last)},
-		{"an .rpm without an icon", map[string][]byte{"skein_1.0.0_linux_amd64.rpm": rpm(with(lacking, hook, engine, database)...)}, "amd64.rpm holds no " + path.Base(last)},
+		{"an .rpm without an icon", map[string][]byte{"skein_1.0.0_linux_amd64.rpm": rpm(with(lacking, engine, database)...)}, "amd64.rpm holds no " + path.Base(last)},
+		{"an .rpm with skein-hook", map[string][]byte{"skein_1.0.0_linux_amd64.rpm": rpm(with(desktop, hook, engine, database)...)}, "amd64.rpm puts " + hook + ","},
+		{"an .rpm with the old folder", map[string][]byte{"skein_1.0.0_linux_amd64.rpm": rpm(with(desktop, hook+"/skein", engine, database)...)}, "amd64.rpm puts " + hook + ","},
 	}
 	// without is an archive's programs, each with the bytes given, but one
 	without := func(gone string, body []byte) map[string][]byte {
@@ -231,8 +233,12 @@ func TestEveryArchiveAndPackageCarriesEachProgramAndLinuxsAreStatic(t *testing.T
 		plants = append(plants,
 			plant{"an archive without " + gone, map[string][]byte{"skein_1.0.0_darwin_arm64.tar.gz": tarBytes(t, without(gone, mach))}, "arm64.tar.gz does not carry " + gone + " at its top"},
 			plant{"a Linux " + gone + " with an interpreter", map[string][]byte{"skein_1.0.0_linux_amd64.tar.gz": tarBytes(t, linked)}, "amd64.tar.gz's " + gone + " is not statically linked: it names an interpreter"},
-			plant{"a .deb without " + gone, map[string][]byte{"skein_1.0.0_linux_arm64.deb": deb(t, with(desktop, kept...)...)}, "arm64.deb puts no " + lost},
-			plant{"an .rpm without " + gone, map[string][]byte{"skein_1.0.0_linux_amd64.rpm": rpm(with(desktop, kept...)...)}, "amd64.rpm puts no " + lost})
+			plant{"a .deb without " + gone, map[string][]byte{"skein_1.0.0_linux_arm64.deb": deb(t, with(desktop, kept...)...)}, "arm64.deb puts no " + lost})
+		if lost == hook {
+			continue // the .rpm is to be without it
+		}
+		kept = slices.DeleteFunc(kept, func(p string) bool { return p == hook })
+		plants = append(plants, plant{"an .rpm without " + gone, map[string][]byte{"skein_1.0.0_linux_amd64.rpm": rpm(with(desktop, kept...)...)}, "amd64.rpm puts no " + lost})
 	}
 	for _, plant := range plants {
 		if code, said := run(plant.name, plant.change); code != 1 || !strings.Contains(said, plant.want) || strings.Count(said, "\n") != 1 {

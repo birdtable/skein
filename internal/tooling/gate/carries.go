@@ -29,10 +29,10 @@ func joined() []string {
 
 // carries holds what GoReleaser made in dist to carrying the joined programs:
 // each of the four archives holds skein and each of them at its top, each .deb
-// and .rpm puts each in /usr/bin and holds the desktop entry and the icon of
-// every program a person is shown, and each one in a Linux archive is statically
-// linked, so the packages depend on no glibc or libstdc++. It reads every file
-// itself and starts nothing.
+// and .rpm puts each in /usr/bin, but skein-hook in no .rpm, and holds the
+// desktop entry and the icon of every program a person is shown, and each one in
+// a Linux archive is statically linked, so the packages depend on no glibc or
+// libstdc++. It reads every file itself and starts nothing.
 func carries(dist string, o, e *lines) int {
 	var faults []string
 	archives, _ := filepath.Glob(filepath.Join(dist, "*.tar.gz")) //nolint:errcheck // the pattern is fixed and well formed
@@ -46,12 +46,13 @@ func carries(dist string, o, e *lines) int {
 	for _, kind := range []struct {
 		pattern string
 		files   func(string) ([]string, error)
-	}{{"*.deb", debFiles}, {"*.rpm", rpmFiles}} {
+		without string
+	}{{"*.deb", debFiles, ""}, {"*.rpm", rpmFiles, kernelspec.HookProgram}} {
 		got, _ := filepath.Glob(filepath.Join(dist, kind.pattern)) //nolint:errcheck // the pattern is fixed and well formed
 		for _, p := range got {
 			packages++
 			files, err := kind.files(p)
-			faults = append(faults, packageFaults(p, files, err)...)
+			faults = append(faults, packageFaults(p, kind.without, files, err)...)
 		}
 	}
 	if packages != 4 {
@@ -63,7 +64,7 @@ func carries(dist string, o, e *lines) int {
 	if len(faults) > 0 {
 		return 1
 	}
-	o.f("carries: %d archives and %d packages each carry %s; each Linux one is statically linked\n", len(archives), packages, strings.Join(joined(), ", "))
+	o.f("carries: %d archives and %d packages each carry %s, the .rpm no %s; each Linux one is statically linked\n", len(archives), packages, strings.Join(joined(), ", "), kernelspec.HookProgram)
 	return 0
 }
 
@@ -101,16 +102,22 @@ func shown(p programs.Part) []string {
 }
 
 // packageFaults is each joined program the package at path p does not put in
-// /usr/bin, and each desktop entry and icon it lacks, from the files it holds,
-// or that they could not be read.
-func packageFaults(p string, files []string, err error) []string {
+// /usr/bin, anything it puts at the one it is to be without ("" for none), and
+// each desktop entry and icon it lacks, from the files it holds, or that they
+// could not be read. An .rpm is without skein-hook: rpm stops halfway where a
+// package has a program and the disk the folder the releases up to v0.8.1 had.
+func packageFaults(p, without string, files []string, err error) []string {
 	if err != nil {
 		return []string{fmt.Sprintf("%s: %v", p, err)}
 	}
 	var faults []string
 	for _, program := range joined() {
-		if !slices.Contains(files, "/usr/bin/"+program) {
-			faults = append(faults, p+" puts no /usr/bin/"+program)
+		at := "/usr/bin/" + program
+		switch {
+		case program != without && !slices.Contains(files, at):
+			faults = append(faults, p+" puts no "+at)
+		case program == without && slices.ContainsFunc(files, func(f string) bool { return f == at || strings.HasPrefix(f, at+"/") }):
+			faults = append(faults, p+" puts "+at+", where an older release left a folder")
 		}
 	}
 	for _, part := range programs.All() {

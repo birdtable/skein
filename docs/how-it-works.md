@@ -77,7 +77,7 @@ writes. What it had to write waits for that. Where the old one can't be ended, t
 Claude Code's hooks run `skein-hook`, a small program that asks the Engine and ends. What the Engine doesn't
 answer it hands to the `skein` beside it, and a session's start, its inbox and its wait at a stop run `skein`
 directly. Each start of an agent writes which program the hooks run: with no `skein-hook` beside `skein`
-they run `skein` for everything, and `skein doctor` names the missing program. A session that was up before an
+they run `skein` for everything, as they do from the `.rpm`, which doesn't carry it. A session that was up before an
 update keeps the hooks it started with.
 
 **When the Engine isn't running.** A person's `skein fleet start`, `skein agent start`, `skein agent run`, `skein agent pause` or `skein agent send` hands its round

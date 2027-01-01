@@ -139,15 +139,16 @@ func programWarnings(ctx context.Context, d paths.Dirs) []string {
 // programMissing is what is said of a program that is not beside skein.
 const programMissing = "%s is missing: a release carries it beside skein, and go install gives skein alone"
 
-// missingPrograms is a line for each program that is not beside this skein,
-// where a release puts it and a start looks for it.
+// missingPrograms is a line for each program skein can't do without that is
+// not beside it, where a release puts it and a start looks for it. The small
+// hook program is not one: without it the hooks run skein, as an .rpm's do.
 func missingPrograms() []string {
 	if Runnable == nil {
 		return nil
 	}
 	own := EngineBeside(skeinPath())
 	var out []string
-	for _, p := range []string{own, engine.DatabaseBeside(own), programs.Beside(own, programs.Hook())} {
+	for _, p := range []string{own, engine.DatabaseBeside(own)} {
 		if !Runnable(p) {
 			out = append(out, fmt.Sprintf(programMissing, p))
 		}

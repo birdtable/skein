@@ -243,14 +243,14 @@ is not a task of the Taskfile (`TestTheLongRunsAreTargets`).
 - A `.deb` and an `.rpm` for each Linux arch: `skein_<version>_linux_amd64.deb`,
   `skein_<version>_linux_arm64.deb`, `skein_<version>_linux_amd64.rpm` and
   `skein_<version>_linux_arm64.rpm`. Each holds `/usr/bin/skein`, `/usr/bin/skein-engine`,
-  `/usr/bin/skein-database`, `/usr/bin/skein-hook`, the licence and, for each
+  `/usr/bin/skein-database`, the `.deb` alone `/usr/bin/skein-hook`, the licence and, for each
   program, a desktop entry hidden from the menu and its icon, and
   depends on no other package; no unit file or config:
   `skein fleet init` writes the user's unit, not root. The release check holds each to its line in
   `checksums.txt`; it does not unpack them.
   The packages up to v0.8.1 had a folder at `/usr/bin/skein-hook`, with skein in it. dpkg puts the
-  program in its place. rpm can't, so the `.rpm` removes that folder before it installs
-  (`packaging/rpm-pretrans.sh`), and going back to one of those releases is `rpm -e skein`, then the old package.
+  program in its place. rpm can't, and a package runs no script of ours as root, so the `.rpm` has no
+  `skein-hook` and its agents' hooks run `skein`.
 - `checksums.txt`, the sha256 of each archive and package.
 - The release notes: the version's change files, in plain words.
 
