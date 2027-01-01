@@ -166,6 +166,7 @@ func runRecording(t *testing.T, env, record string) {
 		t.Fatal(err)
 	}
 	r := &recorder{to: out}
+	go stacksOn(t.Context(), record)
 	loops := func(w loopsWiring) fleetLoop {
 		made := skeinsLoop(w)
 		files, err := spec.WiredConfigFiles()
@@ -243,7 +244,7 @@ func recorded(t *testing.T, file string) []said {
 
 // recordingFleet is quietFleet's fleet, its Engine a child of this test that
 // records, and the file it records to.
-func recordingFleet(t *testing.T, n int) (context.Context, engineclient.Client, string) {
+func recordingFleet(t *testing.T, n int) (context.Context, engineclient.Client, string, *watched) {
 	t.Helper()
 	home := testkit.ShortDir(t)
 	placed := placedPairs(t, home)
@@ -324,7 +325,8 @@ func recordingFleet(t *testing.T, n int) (context.Context, engineclient.Client, 
 			t.Fatal(err)
 		}
 	}
-	return ctx, client, record
+	w := watchOn(t, state, stacksFrom(record))
+	return ctx, client, record, w
 }
 
 // repeated is each question asked twice with no write between that may have
@@ -365,7 +367,7 @@ func repeated(all []said) (questions, files []string) {
 // so skein takes CPU from the agents in the measure they work.
 func TestABusyFleetAsksNoQuestionTwiceWithNothingMovedBetween(t *testing.T) {
 	t.Parallel()
-	ctx, client, record := recordingFleet(t, 3)
+	ctx, client, record, w := recordingFleet(t, 3)
 	rounds := func(all []said) (n int) {
 		for _, s := range all {
 			if s.Name == sealLine {
@@ -389,7 +391,7 @@ func TestABusyFleetAsksNoQuestionTwiceWithNothingMovedBetween(t *testing.T) {
 		}
 		if from == 0 {
 			// a round is in the Engine's own run once it ended
-			own, err := client.OwnRun(ctx)
+			own, err := w.ownRun(ctx, client)
 			if err != nil {
 				t.Fatal(err)
 			}
