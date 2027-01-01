@@ -19,6 +19,7 @@ var databaseLayouts = map[string]DatabaseLayout{ //nolint:gochecknoglobals // wh
 	"v0.7.0": {Machine: 4, Fleet: 3},
 	"v0.7.1": {Machine: 4, Fleet: 3},
 	"v0.8.0": {Machine: 7, Fleet: 5},
+	"v0.8.1": {Machine: 7, Fleet: 5},
 }
 
 // DatabaseReleases are the releases DatabaseLayoutOf knows, in order.
