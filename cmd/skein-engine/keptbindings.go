@@ -7,7 +7,8 @@ package main
 // move of its stream, whichever comes first. The move names the write that
 // made it, and one that is not such a PutBinding drops the list, as every
 // other write of a binding does. The Engine's writes of one database go one
-// at a time, so at most one row waits.
+// at a time, but for the facts and the events taken in, which move no binding,
+// so at most one row waits.
 
 import (
 	"cmp"

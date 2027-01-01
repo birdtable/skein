@@ -27,11 +27,14 @@ const (
 	retryLate  = time.Minute
 	// setAsideKept is how many refused writes are kept to be shown, the newest.
 	setAsideKept = 100
+	// endWithin is how long a lane has to return once its queue's ctx ended,
+	// which ends the send it waits for.
+	endWithin = 2 * time.Second
 )
 
-// A SetAside is a write the database refused: it is not sent again. A
-// start refused for the binding in its way is none while its caller waits,
-// who decides it again.
+// A SetAside is a write the database refused, or one whose sending panicked:
+// it is not sent again. A start refused for the binding in its way is none
+// while its caller waits, who decides it again.
 type SetAside struct {
 	Message spec.DatabaseMessage
 	Why     string
@@ -52,6 +55,7 @@ type lane struct {
 	added chan struct{}
 	down  chan struct{} // closed, and made anew, by each try after the tries stopped
 	why   error         // what that try failed on
+	now   *queued       // the write last taken to be sent; the queue's mu guards it
 }
 
 func newLane(holds string) *lane {
@@ -322,14 +326,62 @@ func (q *Queue) leave(ctx context.Context, w *queued) (answered bool) {
 
 // Run sends the queued writes, one at a time in each lane, until ctx ends. It
 // is called once.
+//
+// Each lane's sending is a step, so a panic in it ends neither the process nor
+// another lane. It is said, the write that was being sent is set aside and its
+// caller told, and the lane goes on with the next (fell).
 func (q *Queue) Run(ctx context.Context) {
 	defer close(q.stopped)
 	step.Go(ctx, func() { q.letGo(ctx) })
 	var sending sync.WaitGroup
 	for _, l := range q.lanes() {
-		sending.Go(func() { q.run(ctx, l) })
+		sending.Go(func() {
+			var why error
+			for ctx.Err() == nil {
+				before := why
+				why = step.Run(ctx, step.Limits{Grace: endWithin}, func(ctx context.Context) error {
+					if before != nil {
+						q.fell(ctx, l, before)
+					}
+					q.run(ctx, l)
+					return nil
+				})
+			}
+		})
 	}
 	sending.Wait()
+}
+
+// fell sets aside the write l was sending when its sending ended on why, a
+// panic, unless it was answered before that, and says so. The write may be
+// stored all the same. It is not sent again: what panicked on it would again,
+// and every write behind it would wait for ever.
+func (q *Queue) fell(ctx context.Context, l *lane, why error) {
+	select {
+	case <-time.After(retryFirst): // one that panics each time keeps no core busy
+	case <-ctx.Done():
+	}
+	q.mu.Lock()
+	w := l.now
+	l.now = nil
+	i := slices.Index(q.waiting, w)
+	var s SetAside
+	if i >= 0 {
+		w.a = spec.DatabaseAnswer{Refused: spec.RefusalOf(fmt.Errorf("sending it failed inside skein, so it is set aside: %w", why))}
+		s = SetAside{Message: w.m, Why: w.a.Refused.Text}
+		q.waiting = slices.Delete(q.waiting, i, i+1)
+		q.keep(s)
+		close(w.done)
+	}
+	q.mu.Unlock()
+	if i >= 0 && q.refused != nil {
+		q.refused(s)
+	}
+	var stack []byte
+	if p, is := errors.AsType[*step.Panic](why); is {
+		stack = p.Stack
+	}
+	q.say("sending the %s %v, and goes on with the next of them\n%s", l.holds, why, stack)
 }
 
 // run is Run for the writes of l.
@@ -423,7 +475,8 @@ func (q *Queue) first(l *lane) (*queued, spec.DatabaseMessage) {
 	if i < 0 || q.other != "" {
 		return nil, spec.DatabaseMessage{}
 	}
-	return q.waiting[i], q.waiting[i].m
+	l.now = q.waiting[i]
+	return l.now, l.now.m
 }
 
 // answered takes w out of the queue with a, the answer to it as sent for the

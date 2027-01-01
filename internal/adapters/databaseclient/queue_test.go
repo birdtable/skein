@@ -285,3 +285,67 @@ func TestFactsThatAreNotAnsweredHoldNoRequest(t *testing.T) {
 		}
 	})
 }
+
+// A panic as a write is sent ends neither the process nor its lane: the write
+// is set aside and its caller told at once, it is said with where it panicked,
+// and the writes behind it and those of the other lanes are answered.
+//
+// What it costs when this fails: one bad write ends the Engine, and every tool
+// call of every fleet on the machine is refused; or the writes behind it wait
+// for ever, and nothing says so.
+func TestAPanicInOneLaneHoldsNoWrite(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"PutEvent", "PutEventLater", "PutFacts"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				var (
+					mu      sync.Mutex
+					said    []string
+					refused []uint64
+				)
+				q := databaseclient.NewQueue(func(_ context.Context, m spec.DatabaseMessage) (spec.DatabaseAnswer, error) {
+					if m.Number == 1 {
+						<-time.After(time.Second) // until the others wait behind it
+						panic("a bad write")
+					}
+					return spec.DatabaseAnswer{}, nil
+				}, 10)
+				q.Say = func(format string, args ...any) {
+					mu.Lock()
+					defer mu.Unlock()
+					said = append(said, fmt.Sprintf(format, args...))
+				}
+				q.OnRefused(func(s databaseclient.SetAside) {
+					mu.Lock()
+					defer mu.Unlock()
+					refused = append(refused, s.Message.Number)
+				})
+				ctx, stop := context.WithCancel(t.Context())
+				defer stop()
+				go q.Run(ctx)
+				var sent sync.WaitGroup
+				for i, each := range []string{name, name, "PutEvent", "PutEventLater", "PutFacts"} {
+					n := uint64(i) + 1
+					sent.Go(func() {
+						a, err := q.Send(ctx, spec.DatabaseMessage{Name: each, Run: "run", Number: n})
+						if err != nil || (a.Refused != nil) != (n == 1) {
+							t.Errorf("%s %d: refused %v, %v, want only the first refused", each, n, a.Refused, err)
+						}
+					})
+					synctest.Wait() // it is in the queue
+				}
+				sent.Wait()
+				synctest.Wait()
+				mu.Lock()
+				defer mu.Unlock()
+				if aside := q.SetAside(); q.Waiting() != 0 || len(aside) != 1 || aside[0].Message.Number != 1 || !slices.Equal(refused, []uint64{1}) {
+					t.Errorf("%d waiting, set aside %+v, told of %v, want the first write alone", q.Waiting(), aside, refused)
+				}
+				if len(said) != 1 || !strings.Contains(said[0], "panicked: a bad write") || !strings.Contains(said[0], "queue_test.go") {
+					t.Errorf("said %q, want the panic once, with where it was", said)
+				}
+			})
+		})
+	}
+}
