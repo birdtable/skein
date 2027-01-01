@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"cmp"
 	"errors"
 	"strings"
 	"sync/atomic"
@@ -10,6 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -89,8 +91,9 @@ func TestAClosedSeatsScheduledCheckIsSentAtItsTime(t *testing.T) { //nolint:para
 }
 
 // A loop asks the ledger once for a due check it can judge: sent, done or
-// not missed. One whose ledger was not read, or not missed on events still
-// behind, is asked again, and a restarted loop sends none twice.
+// not missed. One whose ledger was not read, or not missed on what may not
+// be all (a minute not past, an event with no row, an unread line), is asked
+// again, and a restarted loop sends none twice.
 func TestAJudgedCheckIsNotAskedAboutAgain(t *testing.T) { //nolint:paralleltest // serial: it swaps the binary's Book for one that counts
 	t.Cleanup(inbox.Register())
 	now := time.Date(2026, 12, 24, 4, 53, 0, 0, time.UTC)
@@ -103,21 +106,35 @@ func TestAJudgedCheckIsNotAskedAboutAgain(t *testing.T) { //nolint:paralleltest 
 	for _, tc := range []struct { //nolint:paralleltest // as above
 		name   string
 		mine   []spec.SpoolEvent
-		behind bool
+		after  time.Duration // from the check's time to the round's, a minute where 0
+		do     func(t *testing.T)
 		second int64
 		sent   int
 	}{
 		{name: "sent", mine: []spec.SpoolEvent{check, ended}, sent: 1},
 		{name: "not missed", mine: []spec.SpoolEvent{check}},
-		{name: "not missed on events behind", mine: []spec.SpoolEvent{check}, behind: true, second: 1},
+		{name: "not missed yet within the minute", mine: []spec.SpoolEvent{check}, after: 59 * time.Second, second: 1},
+		{name: "not missed with its end unsent", mine: []spec.SpoolEvent{check}, second: 1, do: func(t *testing.T) {
+			t.Helper()
+			e := ended
+			e.ID, e.Project, e.Agent = "e1", "acme", "builder"
+			if _, err := unsent.Hold(envDirs(t).State, e); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{name: "not missed with an unread line", mine: []spec.SpoolEvent{check}, second: 1, do: func(*testing.T) {
+			ledger.Use(unreadLine{askedBook{kept, &asks}})
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			isolatedDirs(t)
+			ledger.Use(askedBook{kept, &asks})
+			if tc.do != nil {
+				tc.do(t)
+			}
+			now := at.Add(cmp.Or(tc.after, time.Minute))
 			var g fleet
 			g.gatherChecks("builder", tc.mine, now)
-			for i := range g.checks {
-				g.checks[i].behind = tc.behind
-			}
 			round := func(j judgedChecks) int64 {
 				asks.Store(0)
 				sendChecks(t.Context(), &roster.Formation{Project: "acme"}, envDirs(t), g.checks, j, now)
@@ -154,6 +171,14 @@ func TestAJudgedCheckIsNotAskedAboutAgain(t *testing.T) { //nolint:paralleltest 
 			t.Errorf("a check whose ledger was not read is kept as judged: %v", judged)
 		}
 	})
+}
+
+// unreadLine is a Book with a line no reader can read.
+type unreadLine struct{ askedBook }
+
+func (u unreadLine) Lines(d paths.Dirs, project string) ([]ledger.Line, int, error) {
+	lines, _, err := u.askedBook.Lines(d, project)
+	return lines, 1, err
 }
 
 // noLedger is a Book that can't be read.

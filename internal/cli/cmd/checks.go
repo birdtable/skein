@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -26,10 +27,11 @@ type dueCheck struct {
 	agent string
 	check watch.Check
 	mine  []spec.SpoolEvent
-	// behind is that the events were not all read yet, so not missed is not
-	// judged
-	behind bool
 }
+
+// settleAfter is how long past its time a check not missed is still asked
+// about: an end of its session may be on its way.
+const settleAfter = time.Minute
 
 // judgedChecks is the checks a fleet's loop has judged, sent, done or not
 // missed, which it does not ask about again: the answer stays. It is the
@@ -94,7 +96,7 @@ func sendChecks(ctx context.Context, f *roster.Formation, d paths.Dirs, due []du
 			since = c.check.Set
 		}
 	}
-	lines, _, err := ledger.ReadPick(d, f.Project, spec.LedgerPick{Since: since, Actions: []string{ledger.Closed, ledger.Parked, ledger.Sent}})
+	lines, bad, err := ledger.ReadPick(d, f.Project, spec.LedgerPick{Since: since, Actions: []string{ledger.Closed, ledger.Parked, ledger.Sent}})
 	if err != nil {
 		return
 	}
@@ -106,10 +108,25 @@ func sendChecks(ctx context.Context, f *roster.Formation, d paths.Dirs, due []du
 			if postCheck(ctx, f, d, c, now) {
 				judged.keep(c)
 			}
-		case !c.behind:
+		case bad == 0 && c.settled(d, f.Project, now):
 			judged.keep(c)
 		}
 	}
+}
+
+// settled is whether nothing of c's session running at its time is still to
+// come: its time is settleAfter past, and no event of its agent or session
+// waits for a row. A list that can't be read is not settled (R5).
+func (c dueCheck) settled(d paths.Dirs, project string, now time.Time) bool {
+	if now.Sub(c.check.At) < settleAfter {
+		return false
+	}
+	agents, err := unsent.Agents(d.State, project, now)
+	if _, waits := agents[c.agent]; err != nil || waits {
+		return false
+	}
+	sessions, err := unsent.Sessions(d.State, project)
+	return err == nil && !sessions[c.check.Session]
 }
 
 // since reads the ledger's lines of c's agent since its check was set: done
