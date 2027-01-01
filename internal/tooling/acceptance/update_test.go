@@ -378,8 +378,9 @@ func fleetOf(t *testing.T, dir string, agents []string) {
 	}
 }
 
-// sessionGiven is the session id on a claude command line.
-var sessionGiven = regexp.MustCompile(`--session-id[\s=]+([0-9a-f-]{36})`)
+// sessionGiven is the session id on a claude command line, a new session's or
+// the one it resumes.
+var sessionGiven = regexp.MustCompile(`--(?:session-id|resume)[\s=]+([0-9a-f-]{36})`)
 
 // hosted is the session id agent's start launched, off the command line the
 // fake tmux keeps for the session it hosts.
