@@ -142,6 +142,46 @@ func TestAFeedNotesWhatAQuietTranscriptGainedLast(t *testing.T) {
 	}
 }
 
+// What a feed says it keeps is about what the heap holds of it, within a factor of two: of many short
+// sessions, and of fewer whose last reply is long and whose calls are many and partly unanswered.
+//
+// What it costs when this fails: a fleet's loop holds many times its bound of transcripts and says it is
+// under it.
+func TestWhatAFeedSaysItKeepsIsWhatTheHeapHolds(t *testing.T) { //nolint:paralleltest // serial: it reads the whole process's heap
+	for name, c := range map[string]struct{ files, calls, text int }{"short sessions": {400, 2, 20}, "long ones": {100, 300, 12 << 10}} { //nolint:paralleltest // serial, as above
+		t.Run(name, func(t *testing.T) {
+			dir, feed := isolate.TempDir(t), NewFeed(&store{})
+			var paths []string
+			for i := range c.files {
+				var b bytes.Buffer
+				for k := range c.calls {
+					fmt.Fprintf(&b, `{"type":"assistant","sessionId":"s%d","timestamp":"2026-10-21T12:00:00Z","message":{"id":"m%d","model":"claude-opus-5-5","content":[{"type":"text","text":"ok"},{"type":"tool_use","id":"t%d","name":"Bash","input":{"command":"go test ./internal/orders"}}]}}`+"\n", i, k, k)
+					if k%4 != 0 {
+						fmt.Fprintf(&b, `{"type":"user","sessionId":"s%d","timestamp":"2026-10-21T12:00:01Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t%d","content":"ok"}]}}`+"\n", i, k)
+					}
+				}
+				fmt.Fprintf(&b, `{"type":"assistant","sessionId":"s%d","timestamp":"2026-10-21T12:00:02Z","message":{"id":"last","model":"claude-opus-5-5","content":[{"type":"text","text":%q}]}}`+"\n", i, strings.Repeat("a", c.text))
+				paths = append(paths, filepath.Join(dir, fmt.Sprintf("s%d.jsonl", i)))
+				if err := os.WriteFile(paths[i], b.Bytes(), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			before := held()
+			for _, p := range paths {
+				if err := feed.Feed(p); err != nil {
+					t.Fatal(err)
+				}
+			}
+			is, says := held()-before, feed.Bytes()
+			t.Logf("%d KB held, %d KB said", is>>10, says>>10)
+			if says < is/2 || says > is*2 {
+				t.Errorf("the feed says it keeps %d KB and the heap holds %d KB of it", says>>10, is>>10)
+			}
+			runtime.KeepAlive(feed)
+		})
+	}
+}
+
 // held is the bytes the heap holds once what nothing holds is gone.
 func held() int64 {
 	runtime.GC()
