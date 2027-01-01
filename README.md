@@ -43,7 +43,7 @@ Download the archive for your system from the
 [releases page](https://github.com/birdtable/skein/releases): `darwin_arm64`, `darwin_amd64`,
 `linux_amd64` or `linux_arm64`. It holds `skein`, `skein-engine` and, in a release
 after v0.7.0, `skein-database`, which must sit in the same folder on your `PATH`. On a Mac, from
-v0.8.1 on, the three are links into `skein-app/Skein.app`, so that the system shows them as Skein,
+v0.8.1 on, the three are links into `skein-app/Skein.app`, whose programs are named Skein,
 Skein Engine and Skein Database: keep `skein-app` beside the links, and don't rename the app.
 
 ```bash
@@ -62,8 +62,8 @@ Upgrading from 0.5 or older? Read "Before you update" in [v0.6.0's notes](CHANGE
 On Linux the same page has a `.deb` and an `.rpm`, which put the same programs and
 `skein-hook`, skein under its hook command's name, in `/usr/bin`. On
 a Mac, `skein-database` needs macOS 15 or later. The programs carry no developer's certificate: macOS
-doesn't open a copy a browser downloaded, so fetch it with `curl` as above, and Login Items shows skein's
-name with a plain icon. Windows may refuse the unsigned programs you build there (Smart App Control).
+doesn't open a copy a browser downloaded, so fetch it with `curl` as above. Windows may
+refuse the unsigned programs you build there (Smart App Control).
 
 From source, with Go 1.27 or later:
 
