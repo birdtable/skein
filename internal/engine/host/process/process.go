@@ -169,6 +169,10 @@ type Config struct {
 	// oldest was kept, for the line that says a delay is a delay
 	// (unsent.go).
 	Waiting func() (int, time.Time, error)
+	// KeepUnsent keeps an event recorded in answering a guard's question
+	// whose write with its decision failed, for TakeIn (decide.go). With nil
+	// each such event is written on its own, before the decision.
+	KeepUnsent func(spec.EventPut) error
 	// TakeInFleet, when not nil, is TakeIn of one fleet's events alone,
 	// which a hook's question has taken in before it is answered: a
 	// session's start, kept unsent since it never asks the Engine, binds its
@@ -280,7 +284,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	fl.traces = c.Traces
 	fl.procs, fl.ownCPU = c.Processes, c.OwnCPU
 	fl.decide, fl.host, fl.say, fl.registered, fl.jobKeep = c.Decide, c.Machine, c.Say, c.Registered, c.JobHistoryKeep
-	fl.takeFleet = c.TakeInFleet
+	fl.takeFleet, fl.keepUnsent = c.TakeInFleet, c.KeepUnsent
 	closeDatabases, err := openDatabases(ctx, c, fl)
 	if err != nil {
 		return err

@@ -8,7 +8,7 @@ import (
 // DatabaseMessagesVersion is the version of the messages between the Engine
 // and skein-database. It is their own, not the release's or the door's: it
 // rises when a message's meaning or shape changes.
-const DatabaseMessagesVersion = 3
+const DatabaseMessagesVersion = 4
 
 // DatabaseReads are the reads the Engine asks of its database, each by the
 // name its message goes by, which is its port's method. None of them writes,

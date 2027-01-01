@@ -21,8 +21,8 @@ type asked struct {
 	c *databaseclient.Client
 }
 
-func (a *asked) PutDecision(ctx context.Context, d spec.Decision) error {
-	return a.c.PutDecision(ctx, d)
+func (a *asked) PutDecision(ctx context.Context, d spec.Decision, events []spec.EventPut) error {
+	return a.c.PutDecision(ctx, d, events)
 }
 
 func (a *asked) DenyDecision(ctx context.Context, d spec.Decision) error {

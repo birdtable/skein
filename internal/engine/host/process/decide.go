@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
@@ -28,7 +29,7 @@ type PutEvent = func(ctx context.Context, e spec.SpoolEvent, payload []byte) err
 // events recorded in giving them. Its writes are made in the order they came,
 // one whose ctx has ended too: only the wait for it ends.
 type decisions interface {
-	PutDecision(ctx context.Context, d spec.Decision) error
+	PutDecision(ctx context.Context, d spec.Decision, events []spec.EventPut) error
 	PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte) error
 	DenyDecision(ctx context.Context, d spec.Decision) error
 }
@@ -45,9 +46,10 @@ var errTooLate = fmt.Errorf("%w: the answer was ready too late for the hook, whi
 // answering it written into the fleet's database; which events are the hook's
 // own is decide's to say. A guard's question also gets a row under its id
 // (stored): an answer whose row is not confirmed inTime before the hook gives up
-// is not given. A question to be answered alone reads no row and writes none.
-// A deciding the hook's limit cut short is spec.ErrEngineSlow, whatever the
-// call it stopped ended on.
+// is not given. The events of a guard's question go in with that row, one
+// write for the call to wait on (heldEvents). A question to be answered alone
+// reads no row and writes none. A deciding the hook's limit cut short is
+// spec.ErrEngineSlow, whatever the call it stopped ended on.
 func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer, error) {
 	var none spec.HookAnswer
 	if f.decide == nil {
@@ -77,7 +79,12 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 	}
 	until, cancel := answerBy(ctx, ask)
 	defer cancel()
-	a, err := f.decide(until, ask, f.fleet(ask.Caller.Project), record.PutEvent, f.bindingsFor(ask.Caller.Project, rows))
+	put, held := record.PutEvent, &heldEvents{put: record.PutEvent}
+	if ask.Guard != "" && f.keepUnsent != nil {
+		put = held.hold
+		defer f.keepHeld(held) // whatever ends the answer before they are stored
+	}
+	a, err := f.decide(until, ask, f.fleet(ask.Caller.Project), put, f.bindingsFor(ask.Caller.Project, rows))
 	if ask.Guard == "" {
 		// Its events were kept unsent, not written: they go in below every
 		// request now, and no answer waits on them.
@@ -104,18 +111,73 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 		ID: ask.ID, Project: ask.Caller.Project, Machine: f.host, Agent: ask.Caller.Agent, Run: ask.Caller.Run,
 		Rule: ask.Guard, Hook: ask.Event, Outcome: outcome, Asked: asked, Decided: f.now(),
 	}
-	if err := f.stored(until, record, d); err != nil {
+	if err := f.stored(until, record, d, held); err != nil {
 		return none, err
 	}
 	return a, nil
 }
 
-// stored writes d and waits for it until until ends. An error is an answer not
-// to give, and the hook refuses the call: an allow is then followed by its
-// deny, which nothing waits for, since the allow may still be stored after it.
-// One the queue did not take is never stored, and has none.
-func (f *Fleets) stored(until context.Context, record decisions, d spec.Decision) error {
-	err := record.PutDecision(until, d)
+// heldEvents are the events recorded in answering a guard's question, held
+// until its decision is written with them. One recorded after that is put at
+// once.
+type heldEvents struct {
+	put PutEvent
+
+	mu     sync.Mutex
+	events []spec.EventPut
+	taken  bool
+}
+
+// hold is a PutEvent that holds e.
+func (h *heldEvents) hold(ctx context.Context, e spec.SpoolEvent, payload []byte) error {
+	h.mu.Lock()
+	if !h.taken {
+		h.events = append(h.events, spec.EventPut{Event: e, Payload: payload})
+		h.mu.Unlock()
+		return nil
+	}
+	h.mu.Unlock()
+	return h.put(ctx, e, payload)
+}
+
+// take is the events held, which are the caller's from then on.
+func (h *heldEvents) take() []spec.EventPut {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	events := h.events
+	h.events, h.taken = nil, true
+	return events
+}
+
+// keepHeld keeps unsent what h still holds, for the take-in.
+func (f *Fleets) keepHeld(h *heldEvents) { f.keepEach(h.take()) }
+
+// keepEach keeps each of events unsent: its write with its decision failed,
+// was given up on, or never began. One whose write is made all the same is
+// the same row when it is taken in.
+func (f *Fleets) keepEach(events []spec.EventPut) {
+	for _, p := range events {
+		if err := f.keepUnsent(p); err != nil {
+			said(f.say)("the event %s of %s has no row and can't be kept for one: %v", p.Event.ID, p.Event.Project, err)
+		}
+	}
+}
+
+// stored writes d with the events h holds and waits for it until until ends.
+// Events that are not written with it are kept unsent, and events the
+// database refuses keep no decision out: it goes in without them. An error is
+// an answer not to give, and the hook refuses the call: an allow is then
+// followed by its deny, which nothing waits for, since the allow may still be
+// stored after it. One the queue did not take is never stored, and has none.
+func (f *Fleets) stored(until context.Context, record decisions, d spec.Decision, h *heldEvents) error {
+	events := h.take()
+	err := record.PutDecision(until, d, events)
+	if err != nil && len(events) > 0 {
+		f.keepEach(events)
+		if errors.Is(err, spec.ErrRefusedRow) {
+			err = record.PutDecision(until, d, nil)
+		}
+	}
 	late, untaken := until.Err() != nil, errors.Is(err, spec.ErrQueueFull)
 	switch {
 	case err == nil && !late:

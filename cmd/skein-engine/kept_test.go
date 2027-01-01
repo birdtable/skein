@@ -289,7 +289,7 @@ func TestAWriteDropsWhatItsCommitMovedBeforeItsCallerIsAnswered(t *testing.T) {
 		"a note that answers an ask": a.db.HoldNote(ctx, spec.HeldNote{Project: "acme", Machine: "box", Agent: "builder-1", ID: "n-answer", At: at,
 			From: "hub", Text: "yes", Decides: "a-builder-1"}),
 		"a session's end": a.db.EndSession(ctx, "acme", "builder-1", "s-builder-1", at),
-		"a decision":      a.db.PutDecision(ctx, spec.Decision{ID: "d-1", Project: "acme", Machine: "box", Agent: "builder-1", Outcome: spec.DecisionAllow, Asked: at, Decided: at}),
+		"a decision":      a.db.PutDecision(ctx, spec.Decision{ID: "d-1", Project: "acme", Machine: "box", Agent: "builder-1", Outcome: spec.DecisionAllow, Asked: at, Decided: at}, nil),
 		"a rename":        a.db.MoveBinding(ctx, "acme", "builder-1", "builder-3"),
 		"its configs":     a.db.MoveConfigs(ctx, "acme", "builder-1", "builder-3"),
 	} {

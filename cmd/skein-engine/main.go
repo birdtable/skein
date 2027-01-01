@@ -280,6 +280,7 @@ func runOn(ctx context.Context, args []string, getenv func(string) string, errw 
 		UnsentMoved: unsentMoved(d.State, watching(ctx, say, "an event kept unsent is taken in"), say),
 		TakeIn:      func(put func(spec.SpoolEvent, []byte) error) error { return unsent.TakeIn(d.State, put) },
 		Waiting:     func() (int, time.Time, error) { return unsent.Waiting(d.State) },
+		KeepUnsent:  func(p spec.EventPut) error { return keepUnsent(d.State, p) },
 		Answers:     func(ctx context.Context) bool { return engineclient.AtSocket(d.State).Up(ctx) == nil },
 		RestAfter:   restAfter(d),
 		Rested:      ledger.RestedLine,

@@ -86,7 +86,7 @@ var movedBy = map[string][]string{
 	"DropShown": {spec.MovedAgentShown}, "ShowAgents": {spec.MovedAgentShown},
 	"DropNotes": {spec.MovedInbox}, "HandNotes": {spec.MovedInbox}, "HoldNote": {spec.MovedInbox, spec.MovedLedger}, // one that answers an ask is a line too
 	"PutLaunch":   {spec.MovedLaunches},
-	"PutDecision": {spec.MovedLedger}, "DenyDecision": {spec.MovedLedger},
+	"PutDecision": {spec.MovedLedger, spec.MovedEvents}, "DenyDecision": {spec.MovedLedger}, // a decision comes with its call's events
 	"MoveConfigs": {spec.MovedConfigs}, "PutConfig": {spec.MovedConfigs},
 	"PutHolds": {spec.MovedHolds}, "ReleaseHolds": {spec.MovedHolds},
 	"AddNotice": {noticesHeld}, "PutNotice": {noticesHeld},

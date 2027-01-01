@@ -101,7 +101,7 @@ func TestAWriteThatLeavesARowStandingIsToldIt(t *testing.T) {
 		return spec.Decision{ID: id, Project: "acme", Machine: "box", Outcome: outcome, Asked: at}
 	}
 	for _, d := range []spec.Decision{decision("q1", spec.DecisionAllow), decision("q2", spec.DecisionUnread)} {
-		if err := w.PutDecision(ctx, d); err != nil {
+		if err := w.PutDecision(ctx, d, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
