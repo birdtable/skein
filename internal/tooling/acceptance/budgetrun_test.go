@@ -5,6 +5,7 @@ package acceptance
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -24,6 +25,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/runcost"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/perf"
@@ -216,18 +218,15 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 // budgetJob gives the machine at env the job whose start the run measures.
 func budgetJob(t *testing.T, env map[string]string) {
 	t.Helper()
-	dir := filepath.Join(env[clitest.VarConfig], "skein")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	file := filepath.Join(env[clitest.VarConfig], "skein", "machine.toml")
+	was, err := os.ReadFile(file)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		t.Fatal(err)
 	}
-	f, err := os.OpenFile(filepath.Join(dir, "machine.toml"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
-	if err != nil {
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.WriteString("\n[jobs.budget]\nslots = 1\n"); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.Close(); err != nil {
+	if err := os.WriteFile(file, enginetest.Machine(string(was)+"\n[jobs.budget]\nslots = 1\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }

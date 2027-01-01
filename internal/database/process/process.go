@@ -136,7 +136,7 @@ func (c Config) serve(ctx context.Context, h *held, l *listen.Listener) error {
 	all = newDatabases(opens, c.Databases, idle.Hold, stream.Moved)
 	all.say = c.say
 	all.unclosed = func(name string, err error) {
-		end(fmt.Errorf("skein-database ends, so that another can open %s's database: %w", name, err))
+		end(fmt.Errorf("%s ends, so that another can open %s's database: %w", spec.DatabaseTitle, name, err))
 	}
 	go func() { <-opens.Done(); stream.Stop() }() // a follower's stream ends as it stops, never holding it open
 	if err := h.at(StepServing); err != nil {
