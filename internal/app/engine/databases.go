@@ -16,10 +16,12 @@ const tagsShown = 4
 // databaseLines is the Databases part of the block: a line a database, its
 // memory, temporary files, file and write-ahead log, then its largest
 // memory tags, after the Engine's own Go memory, which DuckDB's is not part
-// of. A value the Engine did not read says unread, never 0 (R5).
+// of: in use, and where the rest of what Go took went. A value the Engine did not read says unread, never 0 (R5).
 func databaseLines(dbs []spec.EngineDatabase, gm spec.EngineGoMemory) []string {
 	ls := []string{"Memory", fmt.Sprintf("  the Engine's Go heap %s in use, %s from the system; each database's is apart",
-		size(&gm.HeapInuse), size(&gm.Sys)), "Databases"}
+		size(&gm.HeapInuse), size(&gm.Sys)),
+		fmt.Sprintf("    idle %s, of it returned to the system %s · collects next at %s · highest since it started %s",
+			size(gm.HeapIdle), size(gm.HeapReturned), size(gm.GCGoal), size(gm.HeapHighest)), "Databases"}
 	if len(dbs) == 0 {
 		return append(ls, "  none read")
 	}
