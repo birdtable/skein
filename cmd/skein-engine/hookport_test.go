@@ -35,6 +35,33 @@ func (allows) Decide(context.Context, spec.HookAsk) (spec.HookAnswer, error) {
 	return spec.HookAnswer{Contract: spec.DoorVersion, Decision: spec.HookAllow}, nil
 }
 
+// loopback is a listener on a free loopback port, and the port. The test holds
+// it until the Engine's port takes it over: a port given back and bound again
+// can be another program's by then.
+func loopback(t *testing.T) (net.Listener, int) {
+	t.Helper()
+	l, err := hookport.Listen(t.Context(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = l.Close() })
+	at, ok := l.Addr().(*net.TCPAddr)
+	if !ok {
+		t.Fatalf("it listens on %s", l.Addr())
+	}
+	return l, at.Port
+}
+
+// handed gives hookPort the listener the test holds, for the port it is on.
+func handed(l net.Listener) func(context.Context, int) (net.Listener, error) {
+	return func(_ context.Context, port int) (net.Listener, error) {
+		if at := l.Addr().String(); at != hookport.Addr(port) {
+			return nil, fmt.Errorf("asked to listen on port %d, the test holds %s", port, at)
+		}
+		return l, nil
+	}
+}
+
 // The http hook is off, no key made and nothing to serve, without a machine
 // file, with one that names no port and with one that can't be read; with a
 // port named it answers each entry of the plugin that asks there, with a
@@ -67,42 +94,31 @@ func TestTheHTTPHookIsServedOnlyWhereAPortIsNamed(t *testing.T) {
 	if err := hooktoken.Serving(d.State, 48417); err != nil { // as an Engine that was killed leaves it
 		t.Fatal(err)
 	}
-	hookPort(d, say)(t.Context())(t.Context(), allows{}) // off: it returns at once
+	hookPort(d, say, hookport.Listen)(t.Context())(t.Context(), allows{}) // off: it returns at once
 	served(0, "with no machine file")
 	for _, body := range []string{"[engine]\n", "[engine]\nhttp_hook = 80\n"} {
 		write(body)
-		hookPort(d, say)(t.Context())(t.Context(), allows{})
+		hookPort(d, say, hookport.Listen)(t.Context())(t.Context(), allows{})
 		served(0, body)
 	}
 	if _, err := hooktoken.ReadKey(d.State); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("off, it made a key: %v", err)
 	}
 
-	taken, err := hookport.Listen(t.Context(), 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	at, ok := taken.Addr().(*net.TCPAddr)
-	if !ok {
-		t.Fatalf("it listens on %s", taken.Addr())
-	}
-	write(fmt.Sprintf("[engine]\nhttp_hook = %d\n", at.Port))
-	hookPort(d, say)(t.Context())(t.Context(), allows{}) // the port is held: it returns, having said so
+	taken, port := loopback(t)
+	write(fmt.Sprintf("[engine]\nhttp_hook = %d\n", port))
+	hookPort(d, say, hookport.Listen)(t.Context())(t.Context(), allows{}) // the port is held: it returns, having said so
 	if got := <-said; !strings.Contains(got, "the http hook is off") {
 		t.Errorf("a held port was said as %q", got)
 	}
-	if err := taken.Close(); err != nil {
-		t.Fatal(err)
-	}
-
 	ctx, stop := context.WithCancel(t.Context())
 	ended := make(chan struct{})
-	serve := hookPort(d, say)(ctx)
+	serve := hookPort(d, say, handed(taken))(ctx)
 	go func() { defer close(ended); serve(ctx, allows{}) }()
-	if got := <-said; !strings.Contains(got, "the http hook is on, at "+hookport.Addr(at.Port)) {
+	if got := <-said; !strings.Contains(got, "the http hook is on, at "+hookport.Addr(port)) {
 		t.Fatalf("it said %q", got)
 	}
-	served(at.Port, "on")
+	served(port, "on")
 	key, err := hooktoken.ReadKey(d.State)
 	if err != nil {
 		t.Fatal(err)
@@ -112,7 +128,7 @@ func TestTheHTTPHookIsServedOnlyWhereAPortIsNamed(t *testing.T) {
 		t.Fatal(err)
 	}
 	// the entries a session's own plugin asks with, each sent as the runtime sends it
-	files, err := claude.Plugin{}.PluginFiles(httphook.Plugin(hook.Plugin(filepath.Join(root, "skein")), at.Port))
+	files, err := claude.Plugin{}.PluginFiles(httphook.Plugin(hook.Plugin(filepath.Join(root, "skein")), port))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,18 +206,8 @@ func askPort(t *testing.T, d door.Decider, entry string) portAnswer {
 	if err := os.MkdirAll(filepath.Join(dirs.State, spec.EngineSocketFolder), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	free, err := hookport.Listen(t.Context(), 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	at, ok := free.Addr().(*net.TCPAddr)
-	if !ok {
-		t.Fatalf("it listens on %s", free.Addr())
-	}
-	if err := free.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, "machine.toml"), fmt.Appendf(nil, "[engine]\nhttp_hook = %d\n", at.Port), 0o600); err != nil {
+	l, port := loopback(t)
+	if err := os.WriteFile(filepath.Join(root, "machine.toml"), fmt.Appendf(nil, "[engine]\nhttp_hook = %d\n", port), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	said := make(chan string, 8)
@@ -209,7 +215,7 @@ func askPort(t *testing.T, d door.Decider, entry string) portAnswer {
 	ended := make(chan struct{})
 	go func() {
 		defer close(ended)
-		hookPort(dirs, func(format string, args ...any) { said <- fmt.Sprintf(format, args...) })(ctx)(ctx, d)
+		hookPort(dirs, func(format string, args ...any) { said <- fmt.Sprintf(format, args...) }, handed(l))(ctx)(ctx, d)
 	}()
 	defer func() { stop(); <-ended }()
 	if got := <-said; !strings.Contains(got, "the http hook is on") {
@@ -223,7 +229,7 @@ func askPort(t *testing.T, d door.Decider, entry string) portAnswer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://"+hookport.Addr(at.Port)+hookport.Path+"/PreToolUse"+entry,
+	r, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://"+hookport.Addr(port)+hookport.Path+"/PreToolUse"+entry,
 		strings.NewReader(`{"tool_name":"Read","tool_input":{}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -281,24 +287,14 @@ func TestACallMadeWhileTheEngineOpensIsAnswered(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(d.State, spec.EngineSocketFolder), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	free, err := hookport.Listen(t.Context(), 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	at, ok := free.Addr().(*net.TCPAddr)
-	if !ok {
-		t.Fatalf("it listens on %s", free.Addr())
-	}
-	if err := free.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, "machine.toml"), fmt.Appendf(nil, "[engine]\nhttp_hook = %d\n", at.Port), 0o600); err != nil {
+	l, port := loopback(t)
+	if err := os.WriteFile(filepath.Join(root, "machine.toml"), fmt.Appendf(nil, "[engine]\nhttp_hook = %d\n", port), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
-	serve := hookPort(d, t.Logf)(ctx)
-	conn, err := (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "tcp4", hookport.Addr(at.Port))
+	serve := hookPort(d, t.Logf, handed(l))(ctx)
+	conn, err := (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "tcp4", hookport.Addr(port))
 	if err != nil {
 		t.Fatalf("before the Engine serves, a session's call is not taken: %v", err)
 	}
@@ -312,7 +308,7 @@ func TestACallMadeWhileTheEngineOpensIsAnswered(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := fmt.Fprintf(conn, "POST %s/PreToolUse HTTP/1.1\r\nHost: %s\r\nAuthorization: Bearer %s\r\nContent-Length: 2\r\n\r\n{}",
-		hookport.Path, hookport.Addr(at.Port), token); err != nil {
+		hookport.Path, hookport.Addr(port), token); err != nil {
 		t.Fatal(err)
 	}
 	ended := make(chan struct{})

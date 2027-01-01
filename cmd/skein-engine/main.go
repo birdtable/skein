@@ -47,6 +47,7 @@ import (
 	"github.com/birdtable/skein/internal/app/prune"
 	dredact "github.com/birdtable/skein/internal/domain/redact"
 	"github.com/birdtable/skein/internal/engine/host/door"
+	"github.com/birdtable/skein/internal/engine/host/hookport"
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
@@ -256,7 +257,7 @@ func runOn(ctx context.Context, args []string, getenv func(string) string, errw 
 		Say:            say,
 		JobHistoryKeep: jobHistoryKeep(d),
 		Decide:         answersIn(own, decide(getenv, skein)),
-		HookPort:       hookPort(d, say),
+		HookPort:       hookPort(d, say, hookport.Listen),
 		Down:           ledger.DownLine,
 		Sweep:          sweepRule(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
 		Schedule:       backupSchedule(d),

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"net"
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
@@ -21,7 +22,7 @@ import (
 // it serves is recorded while it does, for a start to read, and a record an
 // Engine that was killed left is dropped first. What stops it is said, and
 // the Engine goes on.
-func hookPort(d paths.Dirs, say func(string, ...any)) func(context.Context) func(context.Context, door.Decider) {
+func hookPort(d paths.Dirs, say func(string, ...any), listen func(context.Context, int) (net.Listener, error)) func(context.Context) func(context.Context, door.Decider) {
 	return func(opened context.Context) func(context.Context, door.Decider) {
 		off := func(context.Context, door.Decider) {}
 		record := func(port int) {
@@ -39,7 +40,7 @@ func hookPort(d paths.Dirs, say func(string, ...any)) func(context.Context) func
 			say("the http hook is off: %v", err)
 			return off
 		}
-		l, err := hookport.Listen(opened, port)
+		l, err := listen(opened, port)
 		if err != nil {
 			say("the http hook is off: %v", err)
 			return off
