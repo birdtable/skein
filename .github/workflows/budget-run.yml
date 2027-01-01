@@ -1,5 +1,5 @@
-# A throwaway probe on a branch that never lands: the resident pages of a skein-engine built without
-# skein's command tree, and of a skein-database with an empty database.
+# A throwaway probe on a branch that never lands: what Go holds idle, what it returned and what the
+# system counts, each minute, after a heap's peak and after a working fleet comes to rest.
 name: budget-run
 on:
   workflow_dispatch:
@@ -8,10 +8,18 @@ permissions:
 concurrency:
   group: budget-run-${{ github.run_id }}
   cancel-in-progress: false
+env:
+  GOPROXY: https://proxy.golang.org
+  GOFLAGS: -mod=mod
+  NEW: 2623406c3
 jobs:
-  cut:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
+  shape:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -21,7 +29,39 @@ jobs:
         with:
           go-version-file: go.mod
       - run: |
-          lscpu | grep 'Model name'; nproc
-          export GOPROXY=https://proxy.golang.org GOFLAGS=-mod=mod
-          git worktree add -f /tmp/side v0.8.1 >/dev/null 2>&1
-          bash .github/probe/cutrun.sh /tmp/side
+          uname -a; sysctl -n hw.memsize 2>/dev/null || grep MemTotal /proc/meminfo; go version
+          bash .github/probe/lay.sh "$NEW" /tmp/side "$NEW"
+          cd /tmp/side && go build -buildvcs=false -o /tmp/memshape ./cmd/memshape
+          echo "######## quiet"; /tmp/memshape quiet 10
+          if [ "$RUNNER_OS" = macOS ]; then
+            echo "######## press"; /tmp/memshape press 10 5500 & p=$!
+            sleep 85; vm_stat | grep -iE 'compress|swap|free'; sysctl vm.swapusage; wait $p
+          fi
+  engine:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-latest]
+        ref: [v0.8.1, 2623406c3]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      REF: ${{ matrix.ref }}
+      SKEIN_TEST: all
+      SKEIN_BENCH: '1'
+      SKEIN_ACCEPT_TIMEOUT: 80m
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: |
+          bash .github/probe/lay.sh "$REF" /tmp/side "$NEW"
+          cd /tmp/side; red=0
+          go test ./internal/tooling/acceptance -run '^TestProbeMemoryAtRest$' -count=1 -v -timeout 80m >/tmp/log 2>&1 || { red=1; tail -60 /tmp/log; }
+          grep -E 'PROBE|appended|built|^(ok|FAIL|---)' /tmp/log | cut -c1-300
+          for f in /tmp/memprobe/*; do [ "$(wc -l <"$f")" -lt 3 ] || { echo "== $f"; cat "$f"; }; done
+          exit $red

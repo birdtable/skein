@@ -1,0 +1,73 @@
+package main
+
+// A throwaway probe: once a minute this process's Go memory beside the
+// footprint the system counts it, with the minute's highest heap.
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime/metrics"
+	"time"
+
+	"github.com/birdtable/skein/internal/adapters/proc"
+)
+
+const mb = 1 << 20
+
+type memRead struct{ objects, unused, idle, returned, total, goal, live, allocs, cycles uint64 }
+
+func memNow() memRead {
+	s := []metrics.Sample{
+		{Name: "/memory/classes/heap/objects:bytes"}, {Name: "/memory/classes/heap/unused:bytes"},
+		{Name: "/memory/classes/heap/free:bytes"}, {Name: "/memory/classes/heap/released:bytes"},
+		{Name: "/memory/classes/total:bytes"}, {Name: "/gc/heap/goal:bytes"}, {Name: "/gc/heap/live:bytes"},
+		{Name: "/gc/heap/allocs:bytes"}, {Name: "/gc/cycles/total:gc-cycles"},
+	}
+	metrics.Read(s)
+	v := func(i int) uint64 { return s[i].Value.Uint64() }
+	return memRead{v(0), v(1), v(2), v(3), v(4), v(5), v(6), v(7), v(8)}
+}
+
+// say is one line: in MB, not_returned is idle memory Go still holds, held is
+// all Go took less what it returned, which a system that counts as Go does
+// says too, with C's memory and the program's own pages on top.
+func (m memRead) say(what string, top uint64, before memRead) string {
+	foot := "unread"
+	if b, err := proc.Footprint(os.Getpid()); err == nil {
+		foot = fmt.Sprintf("%.0f", float64(b)/mb)
+	}
+	return fmt.Sprintf("%-12s live %4d goal %4d in_use %4d highest %4d | not_returned %4d returned %4d total %4d held %4d | footprint %4s | allocated %5d collections %3d",
+		what, m.live/mb, m.goal/mb, (m.objects+m.unused)/mb, top/mb, m.idle/mb, m.returned/mb, m.total/mb, (m.total-m.returned)/mb, foot, (m.allocs-before.allocs)/mb, m.cycles-before.cycles)
+}
+
+func memWatch(out *os.File) {
+	began, before := time.Now(), memNow()
+	var top uint64
+	for n := 1; ; n++ {
+		m := memNow()
+		top = max(top, m.objects+m.unused)
+		if n%300 == 0 {
+			_, _ = fmt.Fprintln(out, time.Now().UTC().Format("15:04:05"), m.say(fmt.Sprintf("min %.0f", time.Since(began).Minutes()), top, before))
+			top, before = 0, m
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+}
+
+func init() {
+	if len(os.Args) > 1 && os.Args[1] == "--version" {
+		return
+	}
+	go func() {
+		time.Sleep(3 * time.Second)
+		if os.MkdirAll("/tmp/memprobe", 0o755) != nil {
+			return
+		}
+		f, err := os.Create(fmt.Sprintf("/tmp/memprobe/%s-%d.txt", filepath.Base(os.Args[0]), os.Getpid()))
+		if err != nil {
+			return
+		}
+		memWatch(f)
+	}()
+}

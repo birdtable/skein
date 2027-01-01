@@ -1,0 +1,43 @@
+//go:build cgo
+
+package acceptance
+
+import (
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+	"github.com/birdtable/skein/internal/tooling/perf"
+)
+
+// TestProbeMemoryAtRest works a fleet of 40 agents with a busy machine's week
+// of job runs for five minutes, then leaves it at rest for eight.
+func TestProbeMemoryAtRest(t *testing.T) {
+	_, large := perf.BudgetSizes(false, 1)
+	large.JobRuns, large.Recent = 40000, 1140
+	ctx, client, env, roster := budgetFleet(t, isolate.TempDir(t), large)
+	dir := filepath.Dir(roster)
+	t.Logf("PROBE the work begins %s", time.Now().UTC().Format("15:04:05"))
+	runs := 0
+	for began := time.Now(); time.Since(began) < 5*time.Minute; runs++ {
+		for _, args := range [][]string{{"job", "budget", "--", "true"}, {"fleet", "show"}, {"fleet", "start", "--dry-run"}} {
+			if r := clitest.RunIn(t, dir, env, args...); r.Code > 1 {
+				t.Fatalf("%v: exit %d:\n%s", args, r.Code, r.Out())
+			}
+		}
+		time.Sleep(2 * time.Second)
+	}
+	t.Logf("PROBE the work ends %s, %d passes", time.Now().UTC().Format("15:04:05"), runs)
+	time.Sleep(8 * time.Minute)
+	own, err := client.OwnRun(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range own.Databases {
+		if d.MemoryBytes != nil {
+			t.Logf("PROBE DuckDB says %s holds %d MB", d.Name, *d.MemoryBytes>>20)
+		}
+	}
+}
