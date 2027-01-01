@@ -10,6 +10,9 @@ if [ "$PROBE_MODE" = rest ]; then
   cp "$2/busy_test.go.txt" internal/tooling/acceptance/busy_test.go
   perl -0pi -e 's/(\tfleet := quietFleet\(t, installedEngine\(t, nil\)\)\n)/$1\tif probeMemRest(t, fleet.client) {\n\t\treturn\n\t}\n/' internal/tooling/acceptance/silentbudget_test.go
   grep -q probeMemRest internal/tooling/acceptance/silentbudget_test.go
+  # a tree whose quiet fleet does not keep its client is given the field again
+  grep -qE '^\tclient +engineclient\.Client' internal/tooling/acceptance/silentbudget_test.go ||
+    perl -pi -e 's/^(type quietMachine struct \{)$/$1\n\tclient engineclient.Client/; s/return quietMachine\{watched:/return quietMachine{client: client, watched:/' internal/tooling/acceptance/silentbudget_test.go
   export PROBE_MEMREST=1
 else
   bash "$2/apply.sh" "$1" "$2"
