@@ -30,22 +30,29 @@ type Live struct {
 // between. folder are the sessions that run in name's folder dir tied to it
 // by nothing else, a person's or another's, which a stop names and never
 // asks or closes through (the folder fallback once took a
-// person's session).
+// person's session). With dir "" they are not looked for, and of the sessions
+// tied to none no process is asked, which costs a file read each.
 func (r Reader) LiveOf(ctx context.Context, reads []spec.SessionRead, name, dir, recorded string) (l Live, n int, folder []Live) {
 	b, berr := bound.Read(ctx, r.Dirs, r.Project, name)
 	for _, rd := range reads {
 		s := rd.Record
+		if rd.Err != nil || s.SessionID == "" {
+			continue
+		}
+		tied := s.SessionID == recorded || (berr == nil && b.SessionID != "" && s.SessionID == b.SessionID) || (berr == nil && sameProcess(b, s))
+		if !tied && dir == "" {
+			continue
+		}
 		alive := observe.Alive(rd, r.Alive)
-		if rd.Err != nil || alive != spec.Yes || s.SessionID == "" {
+		if alive != spec.Yes {
 			continue
 		}
 		got := Live{Session: s.SessionID, ProcStart: s.ProcStart, PID: s.PID, State: observe.Session(rd, alive).State, Status: s.Status}
-		tied := s.SessionID == recorded || (berr == nil && b.SessionID != "" && s.SessionID == b.SessionID) || (berr == nil && sameProcess(b, s))
 		switch {
 		case tied:
 			n++
 			l = got
-		case dir != "" && s.Cwd != "" && state.Within(s.Cwd, dir, spec.WiredSameFolder()):
+		case s.Cwd != "" && state.Within(s.Cwd, dir, spec.WiredSameFolder()):
 			folder = append(folder, got)
 		}
 	}

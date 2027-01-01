@@ -198,7 +198,7 @@ func (r Reader) agent(ctx context.Context, in Input, f facts, m Member) Agent {
 	if link != "" {
 		s.Note = strings.TrimPrefix(s.Note+"; "+link, "; ")
 	}
-	s.markResumed(r.resumedNote(ctx, in.Gathered.Reads, m.Name, dirOf(in.Gathered.Candidates, m.Name)))
+	s.markResumed(r.resumedNote(ctx, in.Gathered.Reads, m.Name))
 	s.Note = r.withHolders(s.Note, in.Gathered.Reads, s.Session, a.Binding, s.PID)
 	s.Note = lifecycle.WithHeld(lifecycle.WithRunningHeld(r.Dirs, r.withOutside(s.Note, m.Name, in.Gathered.Reads, s.Session, a.Binding), r.Project, m.Name, d.State.Running(), r.Now()), lifecycle.HeldFor(r.Dirs, r.Project, m.Name, r.Now()))
 	s.Note = lifecycle.WithWaiting(s.Note, r.Dirs, r.Project, m.Name)
@@ -304,16 +304,6 @@ func (r Reader) others(folders []string, unmatched []spec.SessionRead) ([]Other,
 	}
 	slices.SortFunc(out, func(a, b Other) int { return cmp.Compare(a.PID, b.PID) })
 	return out, elsewhere
-}
-
-// dirOf is agent's folder among cands, "" when it has none.
-func dirOf(cands []contract.Candidate, agent string) string {
-	for _, c := range cands {
-		if c.Agent == agent {
-			return c.Dir
-		}
-	}
-	return ""
 }
 
 // adoptedOutside is whether one of cands, agent's, has a binding that is
