@@ -1088,10 +1088,10 @@ tasks:
     deps: [nameplate-tools]
     dir: '{{.ROOT}}'
     cmds:
-      - rm -rf .tools/desktop
+      - git clean -ffdxq -- .tools/desktop
       - '{{.NAMEPLATE}} linux {{.PLATE}} --out .tools/desktop'
   release-pack:
-    desc: Each macOS archive in dist (or ARCHIVES) packed as Skein.app, with its names, icon and ad hoc signature, and read back
+    desc: Each macOS archive in dist (or ARCHIVES) packed as Skein.app, with its names, icon and ad hoc code seal, and read back
     deps: [nameplate-tools]
     dir: '{{.ROOT}}'
     cmds:
@@ -1116,7 +1116,7 @@ tasks:
         for a in dist/skein_*_darwin_*.tar.gz; do v=${a##*/skein_} &&
         {{.NAMEPLATE}} check {{.PLATE}} --version "${v%%_*}" --checksums dist/checksums.txt "$a" || exit 1; done
       - cmd: >-
-          for a in dist/*.deb; do rm -rf .tools/unpacked && dpkg-deb -x "$a" .tools/unpacked &&
+          for a in dist/*.deb; do git clean -ffdxq -- .tools/unpacked && dpkg-deb -x "$a" .tools/unpacked &&
           {{.NAMEPLATE}} linux {{.PLATE}} --unpacked .tools/unpacked || exit 1; done
         platforms: [linux]
 
