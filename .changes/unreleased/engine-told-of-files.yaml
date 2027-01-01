@@ -1,2 +1,4 @@
-body: '**A fleet at rest wakes the Engine less often.** The Engine looked at the roster''s files every 2 seconds and for a profile you might have asked for every second. Now the system tells it when one of them changes, and it looks by itself once a minute, or every 5 seconds for a profile. A change to `skein.toml`, `machine.toml` or a kind''s file still takes effect within seconds. Where the system gives no such notice, it looks as often as before.'
+kind: Changed
+body: |-
+  - Changed: a fleet at rest wakes the Engine about half as often. The Engine looked at the roster's files every 2 seconds and for a profile you might have asked for every second. Now the system tells it when one of them changes, and it looks by itself once a minute, or every 5 seconds for a profile. A change to `skein.toml`, `machine.toml` or a kind's file still takes effect within seconds. Where the system gives no such notice, it looks as often as before.
 time: 2027-01-01T10:20:00Z
