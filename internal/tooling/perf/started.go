@@ -49,6 +49,34 @@ func LateFigure(behind []time.Duration) Figure {
 	return Figure{Name: StartedLate, Of: StartedHooks, Value: float64(n), Read: true}
 }
 
+// The time that 95 and 99 in 100 of a busy window's hooks end within, each
+// from its process's start to its end, in milliseconds: a session waits that
+// long at a tool call. The first moves little from run to run, so it holds
+// what most calls cost; the second finds the few that wait behind something.
+const (
+	StartedP95 = "p95_ms"
+	StartedP99 = "p99_ms"
+)
+
+// TookFigures are the 95th and 99th percentile of took, what each hook took;
+// a run in which none ended has them unread.
+func TookFigures(took []time.Duration) []Figure {
+	at := func(name string, q float64) Figure {
+		if len(took) == 0 {
+			return Figure{Name: name, Of: StartedHooks, Unread: "no hook ended"}
+		}
+		return Figure{Name: name, Of: StartedHooks, Value: float64(Percentile(took, q).Microseconds()) / 1000, Read: true}
+	}
+	return []Figure{at(StartedP95, 0.95), at(StartedP99, 0.99)}
+}
+
+// Percentile is the time the share q, 0 to 1, of took ended within; took is
+// at least one.
+func Percentile(took []time.Duration, q float64) time.Duration {
+	sorted := slices.Sorted(slices.Values(took))
+	return sorted[int(q*float64(len(sorted)-1))]
+}
+
 // A HookEntry is one process a session starts for an event, as hooks.json
 // names it: the program, its arguments, and whether the session goes on
 // without waiting for it (asyncRewake).

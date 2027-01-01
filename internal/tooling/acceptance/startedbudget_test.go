@@ -111,7 +111,7 @@ func TestTheStartedBudgetHoldsEveryProcess(t *testing.T) {
 	pause(ctx, t, run.warm)
 
 	busy := s.window(ctx, t, run.busy, func() { s.work(ctx, run) })
-	busy = append(busy, perf.LateFigure(s.behind))
+	busy = append(append(busy, perf.LateFigure(s.behind)), perf.TookFigures(s.hooksTook())...)
 	t.Log("started budget   " + s.said(run.busy))
 
 	s.each(func(a string) { s.tells(a, "Stop", "", `"stop_hook_active": false`) })
@@ -476,6 +476,14 @@ func (s *sessions) writesOn(a string) {
 	}
 }
 
+// hooksTook is what each hook of the busy window took: the waits beside the
+// agents may still end, so it is read under the lock.
+func (s *sessions) hooksTook() []time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.took[perf.StartedHooks]
+}
+
 // said is the hooks of the busy window in one line; one that failed fails the
 // test.
 func (s *sessions) said(window time.Duration) string {
@@ -486,12 +494,12 @@ func (s *sessions) said(window time.Duration) string {
 	}
 	line := ""
 	for _, of := range []string{perf.StartedHooks, perf.StartedJobs, perf.StartedShows} {
-		took := slices.Sorted(slices.Values(s.took[of]))
+		took := s.took[of]
 		if len(took) == 0 {
 			s.t.Errorf("no %s ended in the busy window", of)
 			continue
 		}
-		at := func(q float64) time.Duration { return took[int(q*float64(len(took)-1))].Round(time.Millisecond) }
+		at := func(q float64) time.Duration { return perf.Percentile(took, q).Round(time.Millisecond) }
 		line += fmt.Sprintf("%s: %d in %s, p50 %s p95 %s p99 %s most %s; ", of, len(took), window, at(0.5), at(0.95), at(0.99), at(1))
 	}
 	return line + fmt.Sprintf("%d failed", len(s.failed))

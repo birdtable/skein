@@ -114,6 +114,47 @@ func TestALateCallIsOverTheLimit(t *testing.T) {
 	}
 }
 
+// The hooks' figures are the times 95 and 99 in 100 of them end within,
+// whatever order they ended in: the one slowest of a hundred breaks neither,
+// two break the second, six both; and a window in which none ended has both
+// unread, each over its limit.
+//
+// What it costs when this fails: a tool call in fifty waits seconds for its
+// hook, and the run is green.
+func TestTheSlowestHooksAreOverTheLimit(t *testing.T) {
+	t.Parallel()
+	limits, err := ReadStartedLimits()
+	if err != nil {
+		t.Fatal(err)
+	}
+	both := SilentLimits{StartedP95: limits.Busy[StartedP95], StartedP99: limits.Busy[StartedP99]}
+	hooks := func(slow int) []time.Duration {
+		took := slices.Repeat([]time.Duration{6 * time.Millisecond}, 100)
+		for i := range slow {
+			took[i] = 3 * time.Second
+		}
+		return took
+	}
+	for _, c := range []struct {
+		took     []time.Duration
+		p95, p99 float64
+		broken   int
+	}{{hooks(1), 6, 6, 0}, {hooks(2), 6, 3000, 1}, {hooks(6), 3000, 3000, 2}, {nil, 0, 0, 2}} {
+		figs := TookFigures(c.took)
+		for i, want := range []float64{c.p95, c.p99} {
+			if f := figs[i]; f.Value != want || f.Read != (c.took != nil) {
+				t.Errorf("%d hooks: %+v, want %v ms", len(c.took), f, want)
+			}
+		}
+		if got := CheckSilent(figs, both); len(got) != c.broken {
+			t.Errorf("a p95 of %v ms and a p99 of %v break %q, want %d", c.p95, c.p99, got, c.broken)
+		}
+	}
+	if got := CheckSilent(nil, both); len(got) != 2 {
+		t.Errorf("a run with no such figures breaks %q, want both limits", got)
+	}
+}
+
 // A window's memory is the mean of its reads, and one read that failed
 // leaves the figure unread, whichever read it was.
 //
@@ -192,7 +233,9 @@ func TestTheStartedLimitsHoldEachPart(t *testing.T) {
 	}{{"busy", limits.Busy, slices.Concat(stays, started)}, {"rest", limits.Rest, slices.DeleteFunc(slices.Clone(stays), isWaits)}} {
 		want := map[string][]string{SilentCPU: w.cpu, SilentWakeups: silentPrograms(), SilentMemory: stays}
 		if w.name == "busy" {
-			want[StartedLate] = []string{StartedHooks}
+			for _, figure := range []string{StartedLate, StartedP95, StartedP99} {
+				want[figure] = []string{StartedHooks}
+			}
 		}
 		for figure, parts := range want {
 			for _, of := range parts {
@@ -223,7 +266,9 @@ func TestTheStartedLimitsHoldEachPart(t *testing.T) {
 // budget is there to find: a job's start that read a week of runs, a
 // scheduled check asked about again each round, transcripts kept whole, and
 // hooks and waits that each ran the whole of skein. The readings are
-// v0.8.1's on a hosted runner, beside the release that mended them.
+// v0.8.1's on a hosted runner, beside the release that mended them. The
+// two of the hooks' time are the lowest readings of v0.7.0, and of the runs
+// whose hooks still waited behind the facts of a round's transcripts.
 //
 // What it costs when this fails: a limit was raised past a fault a release
 // shipped with, and the next one like it passes.
@@ -245,6 +290,8 @@ func TestTheStartedLimitsGoRedOnEachFaultOfV081(t *testing.T) {
 		{"transcripts are kept whole", SilentMemory, "engine", busy, 176.4},
 		{"a hook runs the whole of skein", SilentCPU, StartedHooks, busy, 38.44},
 		{"a wait runs the whole of skein", SilentMemory, StartedWaits, rest, 416.1},
+		{"most hooks are slower than v0.7.0's", StartedP95, StartedHooks, busy, 54},
+		{"a hook waits behind the transcripts' facts", StartedP99, StartedHooks, busy, 604},
 	} {
 		l := SilentLimits{c.figure: {c.of: c.limits[c.figure][c.of]}}
 		if broken := CheckSilent([]Figure{{Name: c.figure, Of: c.of, Value: c.value, Read: true}}, l); len(broken) != 1 {

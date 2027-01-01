@@ -21,6 +21,12 @@
     },
     "calls_late": {
       "hooks": {"limit": 0}
+    },
+    "p95_ms": {
+      "hooks": {"limit": 24}
+    },
+    "p99_ms": {
+      "hooks": {"limit": 96}
     }
   },
   "rest": {

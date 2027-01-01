@@ -46,8 +46,11 @@ const (
 
 // unitOf is figure's unit, and whether the run measures it.
 func unitOf(figure string) (string, bool) {
-	if figure == StartedLate { // the started budget's alone
+	switch figure { // the started budget's alone
+	case StartedLate:
 		return "calls", true
+	case StartedP95, StartedP99:
+		return "ms", true
 	}
 	for _, u := range silentUnits {
 		if u.figure == figure {
@@ -193,6 +196,8 @@ func CheckSilent(measured []Figure, limits SilentLimits) []string {
 		missed(u.figure)
 	}
 	missed(StartedLate)
+	missed(StartedP95)
+	missed(StartedP99)
 	return out
 }
 
