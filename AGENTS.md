@@ -521,7 +521,8 @@ funny. The CLI can't.
                            structured logs, redacted; nearest, the one "Did you mean" for a
                            key in a config file; folder, a folder's entries, a missing one told
                            from an unread one, and the databases a state folder holds; reasons, the closed list of reason codes with their words,
-                           and the contract-mismatch sentence; names, every command's name, in one
+                           and the contract-mismatch sentence; programs, skein's own programs: their
+                           typed and shown names, and how one finds another; names, every command's name, in one
                            place: a rename is one line; workspace, the folder a start asks
                            a launcher or git for; access, one reading of an access a
                            roster needs; forgelimit, until when the forge's shared limit is

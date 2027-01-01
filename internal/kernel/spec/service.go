@@ -146,6 +146,7 @@ type ServiceJob struct {
 // dies.
 type ServiceUnit struct {
 	Label string
+	Title string // what the system shows a person for it, where it has a place for one
 	Skein string // the binary, by its full path
 	Dir   string // the folder it runs in
 	Log   string // the unit's stdout and stderr: a crash trace on fd 2

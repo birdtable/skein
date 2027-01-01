@@ -50,7 +50,7 @@ tree is clean and pushed, and says its lines are not recorded.
 
 `skein-engine` is one program per user. `skein fleet start` or `skein agent start` puts the fleet on
 its list, and `skein engine enable` has the login service start it at login: launchd on macOS
-(`dev.skein.engine`), a systemd user unit on Linux (`skein-engine.service`). The Engine runs each listed
+(`dev.skein.engine`), a systemd user unit on Linux (`skein-engine.service`, which systemd shows as "Skein Engine"). The Engine runs each listed
 fleet's rounds inside itself, a loop a fleet, with the PATH, HOME and config home of the
 shell that ran `skein fleet start`. A fault in one fleet's loop ends that loop alone, and a loop that ends runs
 again while its fleet is listed. No fleet has a process of its own: the loops run at the

@@ -108,6 +108,9 @@ func TestANodeLineCountsOnlyWithClaudesEntry(t *testing.T) {
 			t.Errorf("isImage(%q, claude) = %v", name, !want)
 		}
 	}
+	if !isImage("/box/Skein Engine", spec.EngineProgram) || isImage("/box/Skein Database", spec.EngineProgram) {
+		t.Error("the Engine is not told by the name a person is shown")
+	}
 }
 
 // Args reads this machine's own listing through go-proc: this test binary is

@@ -53,6 +53,7 @@ func TestAStartIsNamedByItsProgramAndItsFirstWord(t *testing.T) {
 		{"/box/bin/acme", []string{"print", "gui/501/x"}, "acme print"},
 		{"claude", []string{"--json", "agents"}, "claude agents"},
 		{"/box/bin/nvidia-smi", nil, "nvidia-smi"},
+		{"/box/Skein Engine", []string{"fleets"}, "skein-engine fleets"},
 	} {
 		if got := Name(c.prog, c.args...); got != c.want {
 			t.Errorf("Name(%q, %q) = %q, want %q", c.prog, c.args, got, c.want)

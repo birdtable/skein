@@ -175,9 +175,10 @@ func (h Host) Unit(u spec.ServiceUnit) []byte {
 // go-proc/service adds to it here.
 func description(u spec.ServiceUnit) gp.Description {
 	d := gp.Description{
-		Name: nameOf(u.Label),
-		Argv: append([]string{u.Skein}, u.Args...),
-		Dir:  u.Dir, Log: u.Log,
+		Name:  nameOf(u.Label),
+		Title: u.Title,
+		Argv:  append([]string{u.Skein}, u.Args...),
+		Dir:   u.Dir, Log: u.Log,
 		Restart: gp.RestartOnFailure, RestartDelay: spec.ServicePause,
 		Priority: gp.PriorityInteractive, // an unset ProcessType gets launchd's light resource limits, which put the Engine below the builds
 	}

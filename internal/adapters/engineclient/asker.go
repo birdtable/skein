@@ -7,9 +7,8 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/birdtable/go-proc/proc"
-
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/programs"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -69,7 +68,7 @@ func askerName(args []string) string {
 	if len(args) == 0 {
 		return ""
 	}
-	program := proc.LocalProgramName(args[0])
+	program := programs.Plain(args[0])
 	var words []string
 	for _, a := range args[1:] {
 		if !word(a) {

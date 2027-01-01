@@ -1,0 +1,9 @@
+{
+  "parts": [
+    {"name": "skein", "title": "Skein", "identifier": "dev.skein"},
+    {"name": "skein-engine", "title": "Skein Engine", "identifier": "dev.skein.engine"},
+    {"name": "skein-database", "title": "Skein Database", "identifier": "dev.skein.database"}
+  ],
+  "drawing": "Skein.svg",
+  "linux": {"comment": "Keeps a project's fleet of AI coding agents to the roster it wrote down", "categories": ["Development"]}
+}
