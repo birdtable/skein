@@ -573,25 +573,21 @@ func (p *programs) putApp(t *testing.T, from string) {
 		return
 	}
 	p.was = map[string]string{}
-	contents := filepath.Join("skein-app", "Skein.app", "Contents")
 	for _, part := range skeinprograms.All() {
 		b, err := os.ReadFile(filepath.Join(from, part.Name))
 		if err != nil {
 			t.Fatal(err)
 		}
-		in := filepath.Join(contents, "Helpers", part.Title+".app", "Contents", "MacOS")
-		if part == skeinprograms.Skein() {
-			in = filepath.Join(contents, "MacOS")
-		}
-		if err := os.MkdirAll(filepath.Join(p.dir, in), 0o750); err != nil {
+		in := isolate.InApp(t, part.Name)
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(p.dir, in)), 0o750); err != nil {
 			t.Fatal(err)
 		}
-		isolate.Program(t, filepath.Join(p.dir, in, part.Title), b)
+		isolate.Program(t, filepath.Join(p.dir, in), b)
 		if file := p.at(part.Name); there(t, file) {
 			p.was[part.Name] = p.aside(part.Name)
 			err = os.Rename(file, p.was[part.Name])
 		}
-		if err := errors.Join(err, os.Symlink(filepath.Join(in, part.Title), p.at(part.Name))); err != nil {
+		if err := errors.Join(err, os.Symlink(in, p.at(part.Name))); err != nil {
 			t.Fatal(err)
 		}
 	}

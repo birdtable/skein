@@ -161,7 +161,9 @@ func TestEveryArchiveAndPackageCarriesBothProgramsAndLinuxsAreStatic(t *testing.
 	// each package's desktop entries and icons, and the same without the last
 	var desktop []string
 	for _, p := range programs.All() {
-		desktop = append(desktop, shown(p)...)
+		for _, file := range shown(p) {
+			desktop = append(desktop, "/share/"+file)
+		}
 	}
 	lacking, last := desktop[:len(desktop)-1], desktop[len(desktop)-1]
 	with := func(more []string, paths ...string) []string { return slices.Concat(paths, more) }
@@ -208,8 +210,8 @@ func TestEveryArchiveAndPackageCarriesBothProgramsAndLinuxsAreStatic(t *testing.
 	plants := []plant{
 		{"an archive without skein", map[string][]byte{"skein_1.0.0_darwin_arm64.tar.gz": tarBytes(t, map[string][]byte{"skein-engine": mach, "skein-database": mach})}, "darwin_arm64.tar.gz does not carry skein at its top"},
 		{"an .rpm missing", map[string][]byte{"skein_1.0.0_linux_arm64.rpm": nil}, "holds 3 .deb and .rpm, want 4"},
-		{"a .deb without an icon", map[string][]byte{"skein_1.0.0_linux_arm64.deb": deb(t, with(lacking, hook, engine, database)...)}, "arm64.deb holds no " + last},
-		{"an .rpm without an icon", map[string][]byte{"skein_1.0.0_linux_amd64.rpm": rpm(with(lacking, hook, engine, database)...)}, "amd64.rpm holds no " + last},
+		{"a .deb without an icon", map[string][]byte{"skein_1.0.0_linux_arm64.deb": deb(t, with(lacking, hook, engine, database)...)}, "arm64.deb holds no " + path.Base(last)},
+		{"an .rpm without an icon", map[string][]byte{"skein_1.0.0_linux_amd64.rpm": rpm(with(lacking, hook, engine, database)...)}, "amd64.rpm holds no " + path.Base(last)},
 	}
 	for _, two := range [][2]string{{engine, database}, {database, engine}} {
 		gone, kept := path.Base(two[0]), path.Base(two[1])

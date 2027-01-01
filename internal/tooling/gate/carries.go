@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -92,10 +93,11 @@ func archiveFaults(a string) []string {
 	return faults
 }
 
-// shown is what a package holds of the program p so that a desktop shows its
-// name and its icon, as go-nameplate's linux command writes them.
+// shown is the files a package holds of the program p so that a desktop shows
+// its name and its icon, by their own names: go-nameplate's linux command says
+// the folder of each, and TestDebContents holds the package to those folders.
 func shown(p programs.Part) []string {
-	return []string{"/usr/share/applications/" + p.Identifier + ".desktop", "/usr/share/icons/hicolor/scalable/apps/" + p.Identifier + ".svg"}
+	return []string{p.Identifier + ".desktop", p.Identifier + ".svg"}
 }
 
 // packageFaults is each joined program the package at path p does not put in
@@ -113,7 +115,7 @@ func packageFaults(p string, files []string, err error) []string {
 	}
 	for _, part := range programs.All() {
 		for _, file := range shown(part) {
-			if !slices.Contains(files, file) {
+			if !slices.ContainsFunc(files, func(f string) bool { return path.Base(f) == file }) {
 				faults = append(faults, p+" holds no "+file)
 			}
 		}

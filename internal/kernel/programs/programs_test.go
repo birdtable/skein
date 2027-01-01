@@ -20,12 +20,8 @@ import (
 func app(t *testing.T) string {
 	t.Helper()
 	dir := isolate.TempDir(t)
-	contents := filepath.Join("skein-app", "Skein.app", "Contents")
 	for _, p := range All() {
-		file := filepath.Join(contents, "Helpers", p.Title+".app", "Contents", "MacOS", p.Title)
-		if p == Skein() {
-			file = filepath.Join(contents, "MacOS", p.Title)
-		}
+		file := isolate.InApp(t, p.Name)
 		if err := errors.Join(os.MkdirAll(filepath.Dir(filepath.Join(dir, file)), 0o750),
 			os.WriteFile(filepath.Join(dir, file), []byte(p.Name), 0o600), os.Symlink(file, filepath.Join(dir, p.Name))); err != nil {
 			t.Fatal(err)

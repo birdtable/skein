@@ -63,16 +63,16 @@ func (u *itemUnit) Units() ([]string, error) { return nil, nil }
 func inAnApp(t *testing.T) (link, program string) {
 	t.Helper()
 	bin, p := isolate.TempDir(t), programs.Engine()
-	in := filepath.Join("skein-app", "Skein.app", "Contents", "Helpers", p.Title+".app", "Contents", "MacOS")
-	if err := os.MkdirAll(filepath.Join(bin, in), 0o750); err != nil {
+	in := isolate.InApp(t, p.Name)
+	program = filepath.Join(bin, in)
+	if err := os.MkdirAll(filepath.Dir(program), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	program = filepath.Join(bin, in, p.Title)
 	if err := os.WriteFile(program, nil, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	link = filepath.Join(bin, p.Name)
-	if err := os.Symlink(filepath.Join(in, p.Title), link); err != nil {
+	if err := os.Symlink(in, link); err != nil {
 		t.Fatal(err)
 	}
 	return link, program

@@ -19,12 +19,10 @@ import (
 func installed(t *testing.T) (h Host, u spec.ServiceUnit, other string) {
 	t.Helper()
 	manages(t)
-	launchd, systemd := standin.Place(t, isolate.TempDir(t), launchctl), standin.Place(t, isolate.TempDir(t), "systemctl")
-	isolate.Home(t, isolate.TempDir(t))
+	launchd := standin.Place(t, isolate.TempDir(t), launchctl)
+	fakeSystemctl(t)
 	t.Setenv("SKEIN_LAUNCHCTL", launchd)
-	t.Setenv("SKEIN_SYSTEMCTL", systemd)
 	t.Setenv("SKEIN_FAKE_LAUNCHCTL_DIR", isolate.TempDir(t))
-	t.Setenv("SKEIN_FAKE_SYSTEMCTL_DIR", isolate.TempDir(t))
 	dir := isolate.TempDir(t)
 	var at []string
 	for _, name := range []string{"one", "other"} {
