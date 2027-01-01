@@ -239,6 +239,14 @@ type TranscriptFeed interface {
 	Feed(path string) error
 	// Parsed is how many transcript bytes the feed has parsed.
 	Parsed() int64
+	// Bytes is about how much memory what the feed keeps takes.
+	Bytes() int64
+	// At is where a checkpoint of the transcript at path made now would
+	// have it read on, false where the feed keeps nothing of it.
+	At(path string) (int64, bool)
+	// Drop lets go of what the feed keeps of the transcript at path: given
+	// it again, the feed goes on from where its store holds it.
+	Drop(path string)
 }
 
 // A TranscriptReader is what the view and the report call of the runtime's

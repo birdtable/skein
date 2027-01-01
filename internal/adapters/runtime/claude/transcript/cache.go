@@ -38,6 +38,8 @@ type Cache struct {
 	store Store
 	// shed is that the cache feeds its store alone and is never asked for a File
 	shed bool
+	// bytes is about what the parsers of a cache that sheds hold
+	bytes int64
 	// parsed is how many transcript bytes this cache has fed its parsers.
 	parsed atomic.Int64
 }
@@ -50,6 +52,7 @@ type entry struct {
 	used   uint64
 	noted  time.Time
 	from   int64 // where the facts not yet noted start
+	bytes  int64 // the entry's part of its cache's bytes, under the cache's mu
 }
 
 // MaxFiles is how many transcripts a cache holds: a month of a large
@@ -88,6 +91,38 @@ func (f *Feed) Feed(path string) error {
 // Parsed is how many transcript bytes the feed has parsed.
 func (f *Feed) Parsed() int64 { return f.c.Parsed() }
 
+// Bytes is about how much memory what the feed keeps takes.
+func (f *Feed) Bytes() int64 {
+	f.c.mu.Lock()
+	defer f.c.mu.Unlock()
+	return f.c.bytes
+}
+
+// At is where the feed would read the transcript at path on from, were it read anew from a checkpoint
+// made now, and false where it keeps nothing of it.
+func (f *Feed) At(path string) (int64, bool) {
+	f.c.mu.Lock()
+	e := f.c.files[path]
+	f.c.mu.Unlock()
+	if e == nil {
+		return 0, false
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.parser == nil {
+		return 0, false
+	}
+	return e.parser.resumeAt(), true
+}
+
+// Drop lets go of what the feed keeps of the transcript at path: given it again, it goes on from
+// where its store holds it.
+func (f *Feed) Drop(path string) {
+	f.c.mu.Lock()
+	defer f.c.mu.Unlock()
+	f.c.drop(path)
+}
+
 // Parsed is how many transcript bytes the cache has parsed.
 func (c *Cache) Parsed() int64 { return c.parsed.Load() }
 
@@ -101,7 +136,7 @@ func (c *Cache) Read(path string) (*File, error) {
 	f, st, err := open(path)
 	if err != nil {
 		c.mu.Lock()
-		delete(c.files, path)
+		c.drop(path)
 		c.mu.Unlock()
 		return nil, err
 	}
@@ -125,6 +160,9 @@ func (c *Cache) Read(path string) (*File, error) {
 		e.parser = nil
 	}
 	if e.parser != nil && size == e.offset && (c.shed || e.file != nil) {
+		if c.shed && e.from < e.parser.resumeAt() && time.Since(e.noted) >= NoteEvery {
+			c.note(e, path, f, key, kerr, size) // what it gained within NoteEvery of its last note
+		}
 		return e.file, nil
 	}
 	if e.parser == nil {
@@ -148,6 +186,7 @@ func (c *Cache) Read(path string) (*File, error) {
 	}
 	if c.shed {
 		e.parser.Shed()
+		c.weigh(path, e)
 		return nil, nil //nolint:nilnil // a Feed's: it has no File to give
 	}
 	e.file = e.parser.File()
@@ -230,6 +269,25 @@ func (c *Cache) note(e *entry, path string, r io.ReaderAt, key fileid.ID, kerr e
 	e.from, e.noted = at, time.Now()
 }
 
+// weigh counts what e, the entry of path, holds now among c's bytes. The caller holds e.mu.
+func (c *Cache) weigh(path string, e *entry) {
+	n := e.parser.weight()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.files[path] == e { // else let go of while it was read
+		c.bytes += n - e.bytes
+		e.bytes = n
+	}
+}
+
+// drop lets go of path's entry, if c has one. The caller holds c.mu.
+func (c *Cache) drop(path string) {
+	if e := c.files[path]; e != nil {
+		c.bytes -= e.bytes
+		delete(c.files, path)
+	}
+}
+
 // evict lets go of the least recently read file while the cache holds
 // more than max. The caller holds c.mu.
 func (c *Cache) evict() {
@@ -245,7 +303,7 @@ func (c *Cache) evict() {
 		if first {
 			return
 		}
-		delete(c.files, oldest)
+		c.drop(oldest)
 	}
 }
 
@@ -256,7 +314,7 @@ func (c *Cache) Forget(keep map[string]bool) {
 	defer c.mu.Unlock()
 	for p := range c.files {
 		if !keep[p] {
-			delete(c.files, p)
+			c.drop(p)
 		}
 	}
 }

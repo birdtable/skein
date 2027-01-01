@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -105,6 +106,40 @@ func TestACallsScriptIsNotKeptWithItsTarget(t *testing.T) { //nolint:paralleltes
 	}
 	runtime.KeepAlive(cache)
 	runtime.KeepAlive(feed)
+}
+
+// What a transcript gained within NoteEvery of its last note is noted when it is given again after
+// that, though it gained nothing more, and once.
+//
+// What it costs when this fails: the last minute of a session that ended is not in the record until the
+// worker restarts.
+func TestAFeedNotesWhatAQuietTranscriptGainedLast(t *testing.T) {
+	t.Parallel()
+	line := []byte(`{"type":"user","timestamp":"2026-10-21T12:00:00Z","message":{"role":"user","content":"x"}}` + "\n")
+	path, s, n := written(t, line), &store{}, int64(len(line))
+	f := NewFeed(s)
+	feed := func() {
+		t.Helper()
+		if err := f.Feed(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	feed()
+	if err := os.WriteFile(path, append(line, line...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	feed()
+	feed()
+	if len(s.notes) != 1 {
+		t.Fatalf("noted %v within a minute, want the first read alone", s.notes)
+	}
+	f.c.files[path].noted = time.Now().Add(-NoteEvery)
+	feed()
+	f.c.files[path].noted = time.Now().Add(-NoteEvery)
+	feed()
+	if want := [][2]int64{{0, n}, {n, 2 * n}}; !reflect.DeepEqual(s.notes, want) {
+		t.Errorf("noted %v, want %v", s.notes, want)
+	}
 }
 
 // held is the bytes the heap holds once what nothing holds is gone.
