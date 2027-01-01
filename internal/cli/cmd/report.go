@@ -149,6 +149,8 @@ type roundStatus struct {
 	// from is when the fleet's loop began, zero for a round of no loop: a
 	// run that ended before it is told to nobody.
 	from time.Time
+	// judged is the loop's judged checks, nil for a round of no loop.
+	judged judgedChecks
 }
 
 // watchRound is WatchRound on the status rs: the watch hands it the status
@@ -157,7 +159,8 @@ type roundStatus struct {
 func watchRound(ctx context.Context, f *roster.Formation, rs roundStatus, n spec.Notifier, now time.Time, extra []watch.Finding) ([]watch.Sent, fleet, error) {
 	st := rs.report
 	g := watchGather(ctx, f, st, rs.ok, rs.from, now)
-	sendChecks(ctx, f, st.dirs, g.checks, now)
+	rs.judged.forget(now.Add(-24 * time.Hour))
+	sendChecks(ctx, f, st.dirs, g.checks, rs.judged, now)
 	sent, err := loop.Watch(ctx, st.dirs, f.Project, append(append(g.findings, extra...), budgetFindings(ctx, st)...), loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: engineNotices(st.dirs.State), Notify: f.Notify, Unattended: lifecycle.Unattended(f, st.dirs, now, phaseSource), ContextUnread: g.contextUnread, QuietUnread: g.quietUnread}, now)
 	return sent, g, err
 }
@@ -170,7 +173,11 @@ func watchRound(ctx context.Context, f *roster.Formation, rs roundStatus, n spec
 // that grew with the fleet's history.
 func watchGather(ctx context.Context, f *roster.Formation, st StatusReport, ok bool, from, now time.Time) fleet {
 	split, err := statusread.WiredSplit(st.dirs, f.Project, now.Add(-24*time.Hour), now, watch.Pare) //nolint:contextcheck // the EventSource port takes no context; each read bounds its own wait
-	return gatherFleet(ctx, f, st, ok, window{read: event.Read{Unread: split.Unread, Behind: split.Behind}, byAgent: split.ByAgent, err: err, from: from}, now)
+	g := gatherFleet(ctx, f, st, ok, window{read: event.Read{Unread: split.Unread, Behind: split.Behind}, byAgent: split.ByAgent, err: err, from: from}, now)
+	for i := range g.checks {
+		g.checks[i].behind = len(split.Behind) > 0
+	}
+	return g
 }
 
 // reportGather is what the morning report reads of f: gatherFleet's, on
