@@ -167,7 +167,11 @@ In the busy window each agent makes a tool call, or ends a turn, every ten secon
 writes on in its transcript, and eleven jobs start a minute. A hook that refuses or fails, or an event
 with no row in the fleet's database afterwards, fails the run. `calls_late` counts the calls begun over
 a second late; its limit is 0, held at the full size alone, since a runner that falls behind costs less
-than a fleet does.
+than a fleet does. `p95_ms` and `p99_ms` are the times 95 and 99 in 100 of the hooks end
+within, from the process's start to its end, since a session waits that long at a tool call. The first
+is steady from run to run (12 to 19 ms), and its limit is under the 54 ms v0.7.0 took. The second is
+not: of thirteen runs twelve read 16 to 30 ms and one 77, so its limit is over that one, and finds
+hooks that wait behind another write, which took 604 ms and more.
 
 After the work the agents stay idle for six and a half minutes before the rest is read. In that time two
 of the Engine's full passes let go of the transcripts gone quiet, which costs once. The run prints what
