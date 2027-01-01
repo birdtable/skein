@@ -179,9 +179,8 @@ func TestThePortListensOnThisMachineUntilItsEngineStops(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Errorf("the port's stop: %v", err)
 	}
-	again, err := Listen(t.Context(), at.Port)
-	if err != nil {
-		t.Fatalf("the port is still held after its Engine stopped: %v", err)
+	// asked of the listener: binding the port again could meet another program's
+	if conn, err := l.Accept(); !errors.Is(err, net.ErrClosed) {
+		t.Fatalf("the port is still held after its Engine stopped: %v, %v", conn, err)
 	}
-	_ = again.Close()
 }
