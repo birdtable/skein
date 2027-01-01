@@ -29,3 +29,17 @@ func ledgerTrigger(ctx context.Context, fl *crew, book plan.Ledger, waiting func
 	}
 	return plan.Pushed(ctx, EngineStream(fl.Dirs.State).Follow, fl.Roster.Project, streamRetry, waiting, heard)
 }
+
+// FileMoves is the system's notice that one of a loop's files moved, until
+// ctx ends, set by skein-engine; nil gives none, as in a run that hosts no
+// loop.
+var FileMoves func(ctx context.Context) func(paths []string) <-chan struct{} //nolint:gochecknoglobals // the binary's wiring, as EngineStream
+
+// treeTold is the watch's notice of the roster's files, nil where there is
+// none: the watch then looks each poll.
+func treeTold(ctx context.Context) plan.Told {
+	if FileMoves == nil {
+		return nil
+	}
+	return FileMoves(ctx)
+}

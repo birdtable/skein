@@ -198,7 +198,7 @@ func runOn(ctx context.Context, args []string, getenv func(string) string, errw 
 		}
 	}
 	go whenReplaced(ctx, watching(ctx, say, "an upgrade is noticed"), runs, end)
-	go selfprofile.Serve(ctx, d.State, selfprofile.Every, say)
+	go selfprofile.Serve(ctx, d.State, selfprofile.Every, folderMoves(ctx), say)
 	machine := event.LocalMachine()
 	rows, own := &ownRows{}, withoutUnit(os.Environ())
 	useInbox(rows, d.State, machine)

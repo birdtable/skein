@@ -143,3 +143,43 @@ func TestAnEventKeptUnsentIsToldAtOnce(t *testing.T) {
 type refusing struct{ noNotices }
 
 func (refusing) Watch(string) error { return errors.New("no watches left") }
+
+// A file of a fleet's roster that is written is told, and so is one put where
+// the roster looked and found none. A path whose folder is not there either
+// gives no notice, so the loop looks each poll.
+//
+// What it costs when this fails: a cap raised in skein.toml, or a kind's file
+// added beside it, starts what it queued only at the safety round.
+func TestARostersFileThatMovesIsToldAtOnce(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	roster, added := filepath.Join(dir, "skein.toml"), filepath.Join(dir, "machine.md")
+	if err := os.WriteFile(roster, []byte("a"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	watch := fileMoves(t.Context())
+	for _, p := range []string{roster, added} {
+		moved := watch([]string{roster, added})
+		if moved == nil {
+			t.Fatal("a file that is there gives no notice")
+		}
+		if err := os.WriteFile(p, []byte("more"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-moved:
+		case <-time.After(noticed):
+			t.Fatalf("%s was not told in %s", filepath.Base(p), noticed)
+		}
+		for quiet := false; !quiet; { // what the same write still tells
+			select {
+			case <-moved:
+			case <-time.After(200 * time.Millisecond):
+				quiet = true
+			}
+		}
+	}
+	if watch([]string{filepath.Join(dir, "gone", "kinds", "builder.toml")}) != nil {
+		t.Error("a path with no folder is said to be watched")
+	}
+}

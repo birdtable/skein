@@ -203,7 +203,8 @@ A program a test runs (skein, skein-engine, a stand-in) is built once a process 
 first use, so build it in `TestMain` before `m.Run` starts the time limit (`clitest.Warm`,
 `standin.Warm`, `enginetest.Warm`): the first test then does not pay seconds of build on its own
 clock. A case that waits on a fleet's rounds through the binary sets `SKEIN_WATCH_POLL` (a duration,
-10 ms at least) in its env, so its loop reads for a change that often and not every 2 s.
+10 ms at least) in its env, so its loop reads for a change that often, and not only when it is told
+of one or a minute has passed.
 
 No test's Engine outlives its run. `enginetest.Start` stops it as the case ends, which a panic off the
 test's goroutine and go test's time limit never reach. So before `enginetest` puts skein-engine beside
