@@ -61,6 +61,11 @@ func (w *Writer) PutAgentRound(ctx context.Context, r spec.AgentRound) error {
 	return errors.Join(append(refused, err)...)
 }
 
+// statePut puts the state of one agent, at each of its moves.
+//
+//nolint:gochecknoglobals // a statement's text, hot (hot.go)
+var statePut = newUpsert(`UPDATE agent_state SET`, `INSERT INTO agent_state`, `project, agent`, stateColumns)
+
 // putStateRow writes a as its project and agent's agent_state row in tx,
 // replacing the one held.
 func putStateRow(ctx context.Context, tx *sql.Tx, a spec.AgentState) error {

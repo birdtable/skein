@@ -33,7 +33,7 @@ var shownRead = hot(`SELECT ` + shownColumns + ` FROM agent_shown WHERE project 
 // shownPut puts one agent's row.
 //
 //nolint:gochecknoglobals // a statement's text, hot (hot.go)
-var shownPut = newUpsert(agentShownTable, `project, agent`, shownRest)
+var shownPut = newUpsert(`UPDATE agent_shown SET`, `INSERT INTO agent_shown`, `project, agent`, shownRest)
 
 // ShowAgents is spec.ShownAgents's, one transaction for all of shown. Each
 // agent whose row it wrote is announced by name, and no other.
