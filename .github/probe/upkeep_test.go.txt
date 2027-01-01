@@ -46,6 +46,12 @@ func TestProbeUpkeep(t *testing.T) {
 	if _, err := fmt.Sscan(string(b), &op, &mib); err != nil {
 		t.Fatal(err)
 	}
+	// the copy's own bound and threads, where the file says them: "<op> <MiB> <copy's MiB> <threads>"
+	if f := strings.Fields(string(b)); len(f) == 4 {
+		copyMiB, _ := strconv.ParseInt(f[2], 10, 64)
+		probeShare.Memory = copyMiB << 20
+		probeShare.Threads, _ = strconv.Atoi(f[3])
+	}
 	d := paths.Dirs{State: t.TempDir()}
 	path, err := d.FleetDatabase("tidy")
 	if err != nil {
@@ -100,7 +106,7 @@ func TestProbeUpkeep(t *testing.T) {
 	}
 	close(stop)
 	<-watched
-	t.Logf("UPKEEP %-10s limit %4d MiB: %6.2f s, cpu %6.2f s, rss %4.0f to %4.0f MB, peak %5.0f MB; open %.2f s, cpu %.2f s, peak %.0f MB; %s err=%v", op, share.Memory>>20,
+	t.Logf("UPKEEP %-10s copy %4d MiB on %d, limit %4d MiB: %6.2f s, cpu %6.2f s, rss %4.0f to %4.0f MB, peak %5.0f MB; open %.2f s, cpu %.2f s, peak %.0f MB; %s err=%v", op, probeShare.Memory>>20, probeShare.Threads, share.Memory>>20,
 		time.Since(began).Seconds(), probeCPU()-cpu, before, probeStatus("VmRSS"), probeStatus("VmHWM"), opened.Seconds(), openCPU, openPeak, what, err)
 	t.Logf("UPKEEP %s %d highest at%s", op, mib, at)
 	_ = w.Close()
@@ -169,6 +175,18 @@ func probeOp(ctx context.Context, w *Writer, d paths.Dirs, op string) (string, e
 	case "usage":
 		got, err := w.Usage(ctx, spec.UsageAsk{Project: "tidy", Day: now.Add(-24 * time.Hour), Week: now.Add(-7 * 24 * time.Hour), To: now})
 		return fmt.Sprint(len(got.Agents), " agents"), err
+	case "export": // the first half of a copy alone
+		c, err := w.s.db.Conn(ctx)
+		if err != nil {
+			return "", err
+		}
+		defer c.Close()
+		tx, err := c.BeginTx(ctx, nil)
+		if err != nil {
+			return "", err
+		}
+		defer func() { _ = tx.Rollback() }()
+		return "", exportDatabase(ctx, tx, filepath.Join(filepath.Dir(w.s.hot.path), "probe.export"))
 	case "backup":
 		return "", w.Backup(ctx, filepath.Join(d.State, "backup.duckdb"))
 	case "sweep": // the oldest day of the history, each session's total written
