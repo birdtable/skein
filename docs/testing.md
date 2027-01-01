@@ -46,8 +46,8 @@ two hours, the wait included.
 
 The linter and the binary's build have jobs of their own, so they are not in the tests' queue: where
 machine.toml declares a job named `lint`, each golangci-lint run of a full push's `lint` member (linux and
-darwin, side by side) takes one of its slots (a branch push's lint is a few packages and takes none), and where it declares `build`, `task build`'s
-`go build` takes one. A job's `cores` is what a run of it gets as `SKEIN_CORES`, and its `env` table
+darwin, side by side) takes one of its slots (a branch push's lint is a few packages and takes none), and where it declares `build`, each of `task build`'s
+two `go build` runs takes one. A job's `cores` is what a run of it gets as `SKEIN_CORES`, and its `env` table
 hands that to the tools (`${SKEIN_CORES}`; docs/configuration.md), so several slots at a low core
 count lint and build in parallel without taking the machine. A script
 that starts such a run takes the slot itself, since a PreToolUse hook sees only the line a person

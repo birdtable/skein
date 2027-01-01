@@ -134,11 +134,13 @@ vars:
   # A child go-task of this Taskfile, and this run's paths for it (held, run). Every tier runs in
   # one, at most WIDTH tasks at once (go-task's --concurrency): main's fixed width of 6,
   # or SKEIN_GATES. A tier of a dozen members at once timed its tests out on a loaded box.
+  # JUDGED says the run that started the child judges its members: build, which a person types too,
+  # skips and ends 0 as a member there, and by hand always builds and fails on a red.
   WIDTH: '{{default "6" .SKEIN_GATES}}'
   CHILD: '{{shellQuote .TASK_EXE}} --concurrency {{.WIDTH}} -t {{shellQuote .TASKFILE}}'
   PASS: >-
     ROOT={{shellQuote .ROOT}} OUT={{shellQuote .OUT}} MEMBERS={{shellQuote .MEMBERS}} BUDGETS={{shellQuote .BUDGETS}}
-    GATE={{shellQuote .GATE}} BASE={{shellQuote .BASE}} LOAD={{.LOAD}} BUSY={{shellQuote .BUSY}}{{if .PREBUILT}} PREBUILT=1{{end}}
+    GATE={{shellQuote .GATE}} BASE={{shellQuote .BASE}} LOAD={{.LOAD}} BUSY={{shellQuote .BUSY}} JUDGED=1{{if .PREBUILT}} PREBUILT=1{{end}}
   # go-nameplate's command, and what each call of it reads: skein's names, its drawing and resvg, which draws it.
   NAMEPLATE: go tool -modfile=tools/nameplate.mod nameplate
   PLATE: '--data packaging/nameplate.json --resvg .tools/bin/resvg{{exeExt}}'
@@ -711,15 +713,21 @@ tasks:
   # The binary, once a run, though members of a fan-out need it (25q: four builds at once into one
   # ./skein all went red).
   build:
-    desc: Build ./skein, stamped with its version
+    desc: Build skein, skein-hook, skein-engine and skein-database (that one with cgo) into the clone, each stamped with its version
     run: once
     vars: *build
     cmds:
       - task: member
         vars:
           ID: build
+          FULL: '{{if .JUDGED}}{{.FULL}}{{else}}1{{end}}'
+          # into a folder, where go gives each program its name
           CMD: >-
-            CGO_ENABLED=0 {{.BUILDJOB}}go build -ldflags="-s -w -X main.version={{.VERSION}} -X main.commit={{.COMMIT}}" -o skein{{exeExt}} ./cmd/skein
+            CGO_ENABLED=0 {{.BUILDJOB}}go build -trimpath -ldflags "-s -w -X main.version={{.VERSION}} -X main.commit={{.COMMIT}}"
+            -o ./ ./cmd/skein ./cmd/skein-hook ./cmd/skein-engine &&
+            CGO_ENABLED=1 {{.BUILDJOB}}go build -trimpath -ldflags "-s -w -X main.version={{.VERSION}} -X main.commit={{.COMMIT}}"
+            -o ./ ./cmd/skein-database
+      - '{{if not .JUDGED}}{{.G}} judge build{{end}}'
 
   # verify
   # The Linux proof's go tier: the tree's results kept in the box's results folder, main's
@@ -1291,9 +1299,15 @@ tasks:
     vars: *tools
     cmds: ['{{.HATCH}} hook arm']
   install:
-    desc: Put ./skein on PATH ($GOBIN, or ~/go/bin), replaced by rename, a running one moved aside where needed
+    desc: Build the four programs and put them on PATH ($GOBIN, or ~/go/bin), each replaced by rename, a running one moved aside where needed
     deps: [build]
-    cmds: ['{{.GATE}} install skein{{exeExt}} {{shellQuote (default (print .HOME "/go/bin") .GOBIN)}}']
+    cmds:
+      # skein last: the three it runs or hands on to are there when it is.
+      - for: [skein-database, skein-engine, skein-hook, skein]
+        cmd: '{{.GATE}} install {{.ITEM}}{{exeExt}} {{shellQuote (default (print .HOME "/go/bin") .GOBIN)}}'
+  clean:
+    desc: Remove the four programs task build made in the clone, and nothing else
+    cmds: ['rm -f skein{{exeExt}} skein-hook{{exeExt}} skein-engine{{exeExt}} skein-database{{exeExt}}']
   goldens:
     desc: Write the golden files again, the query contract's and the commands' (goldens-check compares them)
     cmds: ['SKEIN_GOLDEN=write go test -count=1 -run Golden ./internal/app/query/shape/ ./internal/cli/cmd/', {task: schema-ddl}]
