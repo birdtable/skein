@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -130,6 +131,8 @@ func memMaps(smaps string) map[string]float64 {
 }
 
 func memRead(label string) {
+	var who bytes.Buffer
+	_ = pprof.Lookup("goroutine").WriteTo(&who, 2)
 	smaps, err := os.ReadFile("/proc/self/smaps") // first: what follows allocates
 	if err != nil {
 		return
@@ -155,6 +158,7 @@ func memRead(label string) {
 	}
 	base := filepath.Join(memOut, "mem-"+memName+"-"+label)
 	_ = os.WriteFile(base+".smaps", smaps, 0o644)
+	_ = os.WriteFile(base+".who", who.Bytes(), 0o644)
 	if f, err := os.Create(base + ".heap"); err == nil {
 		_ = pprof.Lookup("heap").WriteTo(f, 0)
 		_ = f.Close()

@@ -14,6 +14,7 @@ if [ "$PROBE_MODE" = rest ]; then
 else
   bash "$2/apply.sh" "$1" "$2"
 fi
+mkdir -p /tmp/skein-probe && echo "$(git rev-parse --short HEAD)-${PROBE_DAYS:-3}-${PROBE_AGENTS:-44}" >/tmp/skein-probe/fillkey
 cp "$2/mem_test.go.txt" internal/tooling/acceptance/mem_test.go
 export PROBE_MEM=1
 for v in WINDOW MEM MEMREST; do n=PROBE_$v; [ -z "${!n}" ] || perl -pi -e "s/(\"$n\", )[0-9]+/\${1}${!n}/" internal/tooling/acceptance/{busy,mem}_test.go; done

@@ -7,6 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/database/store"
@@ -15,7 +18,19 @@ import (
 
 // ProbeFill fills a real fleet's database with s's history: its events, and
 // its ledger lines after the ones machine's chain holds.
+//
+// The history once filled is kept for the next side of the same tree and size,
+// and each side appends the recent events itself, so none reads staler ones.
 func ProbeFill(ctx context.Context, path string, s FleetDB, machine string) error {
+	key, _ := os.ReadFile("/tmp/skein-probe/fillkey")
+	kept := "/tmp/skein-probe/fill/" + strings.TrimSpace(string(key))
+	if b, err := os.ReadFile(kept); err == nil && len(key) > 0 {
+		if err := errors.Join(os.RemoveAll(path+".wal"), os.WriteFile(path, b, 0o600)); err != nil {
+			return err
+		}
+		_, err = AppendRecentEvents(ctx, path, s, time.Now())
+		return err
+	}
 	w, err := store.OpenWriter(ctx, path)
 	if err != nil {
 		return err
@@ -45,6 +60,11 @@ func ProbeFill(ctx context.Context, path string, s FleetDB, machine string) erro
 	}
 	if err := w.Close(); err != nil {
 		return err
+	}
+	if b, err := os.ReadFile(path); err == nil && len(key) > 0 {
+		if err := errors.Join(os.MkdirAll(filepath.Dir(kept), 0o755), os.WriteFile(kept, b, 0o600)); err != nil {
+			return err
+		}
 	}
 	_, err = AppendRecentEvents(ctx, path, s, time.Now())
 	return err
