@@ -32,7 +32,9 @@ const partSuffix = ".backup-part"
 // before it began and no part of any other. A stop at any moment leaves
 // dest whole or not there. It waits for any other backup or compaction to
 // end, and Close waits for a backup under way, not for one that waits.
-func (w *Writer) Backup(ctx context.Context, dest string) error {
+func (w *Writer) Backup(ctx context.Context, dest string) (err error) {
+	// last of all: it waits for the writer, which Close may hold by then
+	defer func() { err = errors.Join(err, w.letGo(ctx)) }()
 	done, err := copyTurn(ctx)
 	if err != nil {
 		return err
@@ -43,6 +45,7 @@ func (w *Writer) Backup(ctx context.Context, dest string) error {
 	if w.closed {
 		return ErrClosed
 	}
+	defer w.s.hot.whole()()
 	return backup(ctx, w.s.db, dest, w.reading)
 }
 

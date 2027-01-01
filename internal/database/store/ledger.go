@@ -356,6 +356,7 @@ func (s *Store) joinedAfter(ctx context.Context, machine string, after uint64, w
 
 // joined is joinedAfter of the rows f keeps.
 func (s *Store) joined(ctx context.Context, machine string, after uint64, f rowFilter, w io.Writer) error {
+	defer s.hot.whole()()
 	ends, err := s.ledgerEnds(ctx, machine, after)
 	if err != nil {
 		return err

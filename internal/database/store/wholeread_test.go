@@ -1,0 +1,188 @@
+//go:build cgo
+
+package store
+
+import (
+	"context"
+	"errors"
+	"io"
+	"path/filepath"
+	"strconv"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+)
+
+// wholeLedger is a fleet's database whose ledger holds 18,000 lines and
+// about 45 MB of payloads, and what reads every one of its blocks.
+func wholeLedger(t *testing.T) (w *Writer, fill func() (blocks int64)) {
+	t.Helper()
+	ctx := t.Context()
+	w, err := OpenFleetWriterOn(ctx, paths.Dirs{State: isolate.TempDir(t)}, "acme", spec.DatabaseShare{Threads: 1, Memory: 256 << 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	for _, q := range []string{
+		`CREATE TEMP TABLE kept AS SELECT i, encode('{"reason":"' || string_agg(sha256(i || '-' || k), '') || '"}') AS bytes FROM range(1, 18001) t(i), range(64) u(k) GROUP BY i`,
+		`INSERT INTO content (digest, bytes) SELECT sha256(bytes), bytes FROM kept`,
+		`INSERT INTO ledger (machine, seq, "at", action, class, payload_digest, prev_hash, hash)` +
+			` SELECT 'box', i, now(), 'started', 'full', unhex(sha256(bytes)), unhex(sha256('prev')), unhex(sha256(i::VARCHAR)) FROM kept`,
+		`DROP TABLE kept`,
+		`CHECKPOINT`,
+	} {
+		if _, err := w.s.db.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return w, func() int64 {
+		t.Helper()
+		var n int64
+		if err := w.s.db.QueryRowContext(ctx, `SELECT count(DISTINCT md5(bytes)) FROM content`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		n = blocksOf(ctx, t, w)
+		if n <= blocksKept {
+			t.Fatalf("a read of every payload holds %d bytes of blocks, want over %d for the test to say anything", n, blocksKept)
+		}
+		return n
+	}
+}
+
+// blocksOf is the memory w's database holds blocks of its file in.
+func blocksOf(ctx context.Context, t *testing.T, w *Writer) (n int64) {
+	t.Helper()
+	if err := w.s.db.QueryRowContext(ctx, `SELECT memory_usage_bytes FROM duckdb_memory() WHERE tag = 'BASE_TABLE'`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// A read of a fleet's whole database gives back the blocks it read as it
+// ends, the last of them where several run; one that ends while a statement
+// still runs leaves them to the next read of the ledger.
+//
+// What it costs when this fails: a fleet's first round reads its whole
+// ledger, and the blocks stay in memory for as long as the fleet runs, 348 MB
+// of a 640 MB file.
+func TestAWholeReadGivesItsBlocksBack(t *testing.T) {
+	t.Parallel()
+	w, fill := wholeLedger(t)
+	backups := isolate.TempDir(t)
+	for name, read := range map[string]func(context.Context) error{
+		"the ledger from its start": func(ctx context.Context) error { return w.LedgerAfter(ctx, "box", 0, io.Discard) },
+		"a backup": func(ctx context.Context) error {
+			return w.Backup(ctx, filepath.Join(backups, strconv.FormatInt(time.Now().UnixNano(), 10)))
+		},
+		"a sweep": func(ctx context.Context) error { _, err := w.Sweep(ctx, time.Now().AddDate(-1, 0, 0)); return err },
+	} {
+		end := w.s.hot.whole()
+		fill()
+		if err := read(t.Context()); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if n := blocksOf(t.Context(), t, w); n <= blocksKept {
+			t.Errorf("%s gave blocks back, %d bytes left, while another whole read ran", name, n)
+		}
+		end()
+		rows, err := w.s.db.QueryContext(t.Context(), `SELECT seq FROM ledger`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := read(t.Context()); err != nil {
+			t.Fatalf("%s beside a read: %v", name, err)
+		}
+		if n := blocksOf(t.Context(), t, w); n <= blocksKept {
+			t.Errorf("%s gave blocks back, %d bytes left, under a read that still ran", name, n)
+		}
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+			t.Fatal(err)
+		}
+		// a round's usual ask, past the newest line
+		if err := w.LedgerAfter(t.Context(), "box", 18000, io.Discard); err != nil {
+			t.Fatal(err)
+		}
+		if n := blocksOf(t.Context(), t, w); n > blocksKept {
+			t.Errorf("%s left %d bytes of blocks past the next read of the ledger, want %d at most", name, n, blocksKept)
+		}
+	}
+}
+
+// Statements that run beside give-backs made again and again are all
+// answered, a write, a write rolled back, a read of the ledger and a read of
+// every payload, and every write is there after them.
+//
+// What it costs when this fails: a hook's write or a screen's read is
+// refused, or a rollback refused its memory has DuckDB end the whole
+// database, and the fleet stops until skein-database starts again.
+func TestNothingIsRefusedWhileBlocksAreGivenBack(t *testing.T) {
+	t.Parallel()
+	w, fill := wholeLedger(t)
+	fill()
+	ctx := t.Context()
+	over := make(chan struct{})
+	defer time.AfterFunc(3*time.Second, func() { close(over) }).Stop()
+	var wg sync.WaitGroup
+	var wrote atomic.Int64
+	again := func(what string, every time.Duration, do func(ctx context.Context, i int) error) {
+		wg.Go(func() {
+			tick := time.NewTicker(every)
+			defer tick.Stop()
+			for i := 0; ; i++ {
+				select {
+				case <-over:
+					return
+				case <-tick.C:
+				}
+				if err := do(ctx, i); err != nil {
+					t.Errorf("%s, try %d: %v", what, i, err)
+					return
+				}
+			}
+		})
+	}
+	if _, err := w.s.db.ExecContext(ctx, `CREATE TABLE beside (i INTEGER)`); err != nil {
+		t.Fatal(err)
+	}
+	again("a write", 3*time.Millisecond, func(ctx context.Context, i int) error {
+		_, err := w.s.db.ExecContext(ctx, `INSERT INTO beside VALUES (?)`, i)
+		if err == nil {
+			wrote.Add(1)
+		}
+		return err
+	})
+	again("a write rolled back", 20*time.Millisecond, func(ctx context.Context, i int) error {
+		tx, err := w.s.db.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `CREATE TEMP TABLE undone AS SELECT bytes FROM content LIMIT 500`)
+		return errors.Join(err, tx.Rollback())
+	})
+	again("a read of the ledger", 50*time.Millisecond, func(ctx context.Context, _ int) error {
+		return w.LedgerAfter(ctx, "box", 17900, io.Discard)
+	})
+	again("a read of every payload", 150*time.Millisecond, func(ctx context.Context, _ int) error {
+		var n int64
+		defer w.s.hot.filled.Store(true)
+		return w.s.db.QueryRowContext(ctx, `SELECT count(DISTINCT md5(bytes)) FROM content`).Scan(&n)
+	})
+	again("a give-back", time.Millisecond, func(ctx context.Context, _ int) error {
+		w.s.hot.filled.Store(true)
+		return w.letGo(ctx)
+	})
+	wg.Wait()
+	if n := w.s.hot.letGone.Load(); n < 3 {
+		t.Errorf("the blocks were given back %d times, want 3 at least for the test to say anything", n)
+	}
+	var n int64
+	if err := w.s.db.QueryRowContext(ctx, `SELECT count(*) FROM beside`).Scan(&n); err != nil || n != wrote.Load() {
+		t.Errorf("%d writes are there, %v, want %d", n, err, wrote.Load())
+	}
+	t.Logf("%d writes, %d give-backs", n, w.s.hot.letGone.Load())
+}

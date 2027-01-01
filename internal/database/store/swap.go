@@ -3,7 +3,8 @@
 package store
 
 // The swap: a compaction's copy put in the database file's place under the
-// same *sql.DB, so nothing that holds the database is handed another. The
+// same *sql.DB, so nothing that holds the database is handed another, or the
+// same file closed and opened again (letGo, which puts nothing). The
 // connector stops handing out connections, waits a bounded time for the
 // ones in use to close, closes the file, puts the copy in its place and
 // opens the file again; a connection of the file put away is never handed
@@ -21,7 +22,7 @@ import (
 
 // errReopen is a connection asked for after a swap that could not open the
 // file again.
-var errReopen = errors.New("the database did not open again after its file was compacted")
+var errReopen = errors.New("the database did not open again after its file was closed")
 
 // idleConns is database/sql's own number of idle connections a pool keeps,
 // which a swap sets again after it closes them.
