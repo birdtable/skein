@@ -141,7 +141,8 @@ type DatabaseStanding struct {
 }
 
 // BrokenDatabase is a database that did not open, the last time it was asked
-// for, and why. The others are served all the same.
+// for, or whose file did not open again after it was closed, and why. The
+// others are served all the same.
 type BrokenDatabase struct {
 	Name   string `json:"name"`
 	Reason string `json:"reason"`

@@ -1,6 +1,7 @@
 package process
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io"
@@ -41,6 +42,12 @@ type databases struct {
 	// anyone is handed the new one.
 	replaced func(name string)
 
+	// unclosed is told a database whose close never returned: no process but
+	// another may open its file.
+	unclosed func(name string, err error)
+	// say takes a line for the program's log.
+	say func(format string, a ...any)
+
 	mu     sync.Mutex
 	ending bool
 	all    map[string]*database
@@ -54,18 +61,43 @@ type database struct {
 	busy   bool
 	db     io.Closer
 	err    error // why the last open failed, kept while the next one runs
+	shut   error // why its file is not open though it is, which its next use tries to mend
 	used   time.Time
 	idle   bool // closed as unused: it was open, so a reader reads it again
 }
 
 func newDatabases(ctx context.Context, o Opener, hold func() func(), moved func(string, []spec.Moved)) *databases {
-	return &databases{ctx: ctx, opener: o, hold: hold, moved: moved, replaced: func(string) {}, all: map[string]*database{}, gates: map[string]gate{}}
+	return &databases{ctx: ctx, opener: o, hold: hold, moved: moved, replaced: func(string) {}, unclosed: func(string, error) {}, say: func(string, ...any) {}, all: map[string]*database{}, gates: map[string]gate{}}
 }
 
 // An announcer is a database whose writer tells which tables each commit
 // moved: the store's Writer.
 type announcer interface {
 	Announce(tell func(moved []spec.Moved))
+}
+
+// A fileTeller is a database that tells when its file is not open though it
+// is, and when it is open again: the store's Writer.
+type fileTeller interface {
+	TellFile(tell func(err error))
+}
+
+// file is what next, name's database, tells of its file. It waits for
+// nothing: a request is held until it is back.
+func (d *databases) file(name string, next *database) func(err error) {
+	return func(err error) {
+		d.mu.Lock()
+		next.shut = err
+		d.mu.Unlock()
+		switch {
+		case err == nil:
+			d.say("%s's database is open again", name)
+		case errors.Is(err, spec.ErrNotClosed):
+			d.unclosed(name, err)
+		default:
+			d.say("%s: %v; its next request tries again", name, err)
+		}
+	}
 }
 
 // projectOf is the fleet the database name is, "" for the machine's.
@@ -181,6 +213,9 @@ func (d *databases) opening(name string, how func(context.Context, string) (io.C
 		if a, ok := db.(announcer); ok && err == nil { // before any write is handed to it
 			a.Announce(func(moved []spec.Moved) { d.moved(projectOf(name), moved) })
 		}
+		if f, ok := db.(fileTeller); ok && err == nil {
+			f.TellFile(d.file(name, next))
+		}
 		d.mu.Lock()
 		defer d.mu.Unlock()
 		next.busy, next.db, next.err, next.used = false, db, err, time.Now()
@@ -195,14 +230,15 @@ func (d *databases) opening(name string, how func(context.Context, string) (io.C
 	return next, nil
 }
 
-// broken are those whose last open failed, by name.
+// broken are those whose last open failed, or whose file did not open again
+// since, by name.
 func (d *databases) broken() []spec.BrokenDatabase {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	var out []spec.BrokenDatabase
 	for name, one := range d.all {
-		if one.err != nil {
-			out = append(out, spec.BrokenDatabase{Name: name, Reason: one.err.Error()})
+		if err := cmp.Or(one.err, one.shut); err != nil {
+			out = append(out, spec.BrokenDatabase{Name: name, Reason: err.Error()})
 		}
 	}
 	slices.SortFunc(out, func(a, b spec.BrokenDatabase) int { return strings.Compare(a.Name, b.Name) })

@@ -11,6 +11,7 @@ package store
 // out again (hotConn's ResetSession and IsValid).
 
 import (
+	"cmp"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -19,10 +20,6 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
-
-// errReopen is a connection asked for after a swap that could not open the
-// file again.
-var errReopen = errors.New("the database did not open again after its file was closed")
 
 // idleConns is database/sql's own number of idle connections a pool keeps,
 // which a swap sets again after it closes them.
@@ -40,10 +37,10 @@ const swapPoll = time.Millisecond
 // A read still running at by ends the swap with nothing closed and nothing
 // put: swapped is false and the file is as it was. Once the connector is
 // closed, put's error is the swap's, the file at the path opened again
-// either way; an open that fails leaves every connection asked for after it
-// failing with errReopen, said. A close that has not returned (ErrNotClosed)
-// puts nothing and opens nothing: the file may still be held, so every
-// connection asked for after it fails too.
+// either way; an open that fails is spec.ErrNotReopened, and the next
+// connection asked for tries it again (reopen.go). A close that has not
+// returned (ErrNotClosed) puts nothing and opens nothing: the file may still
+// be held, so every connection asked for after it fails too.
 func (c *preparing) swap(db *sql.DB, by time.Time, put func() error) (swapped bool, err error) {
 	if c.path == "" {
 		return false, errors.New("a database in memory is not swapped: closing it loses it")
@@ -53,9 +50,14 @@ func (c *preparing) swap(db *sql.DB, by time.Time, put func() error) (swapped bo
 		c.mu.Unlock()
 		return false, errors.New("a swap of this database is already running")
 	}
+	inner := c.inner
+	if inner == nil { // put nothing over a file that may still be held
+		err := cmp.Or(c.notOpen(), c.why)
+		c.mu.Unlock()
+		return false, err
+	}
 	done := make(chan struct{})
 	c.swapping = done
-	inner := c.inner
 	c.gen++
 	c.mu.Unlock()
 	defer func() {
@@ -95,19 +97,14 @@ func (c *preparing) swap(db *sql.DB, by time.Time, put func() error) (swapped bo
 		c.mu.Lock()
 		c.inner, c.hung = nil, returned
 		c.mu.Unlock()
+		c.tellFile(closeErr)
 		return false, fmt.Errorf("close the database for its swap: %w", closeErr)
 	}
 	var putErr error
 	if closeErr == nil {
 		putErr = put()
 	}
-	next, openErr := c.remake()
-	c.mu.Lock()
-	c.inner = next
-	c.mu.Unlock()
-	if openErr != nil {
-		openErr = fmt.Errorf("%w: %w", errReopen, openErr)
-	}
+	openErr := c.openAgain()
 	if closeErr != nil {
 		return false, errors.Join(fmt.Errorf("close the database for its swap: %w", closeErr), openErr)
 	}

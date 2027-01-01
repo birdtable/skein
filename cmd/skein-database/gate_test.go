@@ -67,25 +67,69 @@ func writeSteps() []string {
 // which may keep it there.
 type stepping struct {
 	*store.Writer
-	at func(step string)
+	at       func(step string)
+	unclosed *unclosed
+}
+
+// unclosed is a database a case orders to lose its file to a close that
+// never returned: met, where not nil, is that the order was met.
+type unclosed struct {
+	met  *atomic.Bool
+	tell atomic.Pointer[func(error)]
+	lost atomic.Bool
+}
+
+// TellFile is the store's, kept for the order.
+func (s stepping) TellFile(tell func(error)) {
+	s.unclosed.tell.Store(&tell)
+	s.Writer.TellFile(tell)
+}
+
+// receives says that the write name has come, and is why it is not stored
+// where the database's file is lost.
+func (s stepping) receives(name string) error {
+	s.at(received + name)
+	u := s.unclosed
+	if u.met != nil && u.met.CompareAndSwap(true, false) {
+		u.lost.Store(true)
+		(*u.tell.Load())(spec.ErrNotClosed)
+	}
+	if u.lost.Load() {
+		return spec.ErrNotClosed
+	}
+	return nil
+}
+
+// Close never closes a file that is lost: it stays this process's.
+func (s stepping) Close() error {
+	if s.unclosed.lost.Load() {
+		return spec.ErrNotClosed
+	}
+	return s.Writer.Close()
 }
 
 func (s stepping) PutDecision(ctx context.Context, d spec.Decision) error {
-	s.at(received + "PutDecision")
+	if err := s.receives("PutDecision"); err != nil {
+		return err
+	}
 	err := s.Writer.PutDecision(ctx, d)
 	s.at(stored + "PutDecision")
 	return err
 }
 
 func (s stepping) DenyDecision(ctx context.Context, d spec.Decision) error {
-	s.at(received + "DenyDecision")
+	if err := s.receives("DenyDecision"); err != nil {
+		return err
+	}
 	err := s.Writer.DenyDecision(ctx, d)
 	s.at(stored + "DenyDecision")
 	return err
 }
 
 func (s stepping) CountSend(ctx context.Context, c spec.SendCount) (int, error) {
-	s.at(received + "CountSend")
+	if err := s.receives("CountSend"); err != nil {
+		return 0, err
+	}
 	n, err := s.Writer.CountSend(ctx, c)
 	s.at(stored + "CountSend")
 	return n, err
@@ -101,7 +145,9 @@ func (s stepping) RecordLine(ctx context.Context, project string, line []byte) e
 }
 
 func (s stepping) SealLine(ctx context.Context, project string, line []byte) ([]byte, error) {
-	s.at(received + "SealLine")
+	if err := s.receives("SealLine"); err != nil {
+		return nil, err
+	}
 	as, err := s.Writer.SealLine(ctx, project, line)
 	s.at(stored + "SealLine")
 	return as, err
@@ -110,7 +156,8 @@ func (s stepping) SealLine(ctx context.Context, project string, line []byte) ([]
 // steppingOpener opens the databases as stepping ones.
 type steppingOpener struct {
 	databases
-	at func(step string)
+	at       func(step string)
+	unclosed *atomic.Bool // the order of that was met; nil, there is none
 }
 
 func (o steppingOpener) Open(ctx context.Context, name string) (io.Closer, error) {
@@ -127,7 +174,7 @@ func (o steppingOpener) stepped(db io.Closer, err error) (io.Closer, error) {
 		return db, err
 	}
 	o.at(stepOpened)
-	return stepping{Writer: w, at: o.at}, nil
+	return stepping{Writer: w, at: o.at, unclosed: &unclosed{met: o.unclosed}}, nil
 }
 
 // standingAt is skein-database in the environment's home, which takes

@@ -195,3 +195,30 @@ func TestDoctorNamesADatabaseOfAnotherBuild(t *testing.T) { //nolint:paralleltes
 		t.Errorf("a skein that knows no build of its own: %q", got)
 	}
 }
+
+// Doctor names each database that skein-database can't open, with why, and a
+// skein that knows no build of its own says it too.
+//
+// What it costs when this fails: a fleet whose database answers nothing looks
+// well, and a person looks for the fault elsewhere.
+func TestDoctorNamesADatabaseThatIsNotOpen(t *testing.T) { //nolint:paralleltest // serial: it swaps Database, EngineDoor and thisBuild
+	state := isolate.TempDir(t)
+	swap(t, &EngineDoor, nil)
+	swap(t, &thisBuild, buildname.Build{})
+	databaseHere(t, &fakeDoor{}, "", nil)
+	if got := brokenDatabases(t.Context(), state); len(got) != 0 {
+		t.Errorf("with each one open: %q", got)
+	}
+	Database.Health = func(context.Context, string) (spec.DatabaseHealth, error) {
+		return spec.DatabaseHealth{Broken: []spec.BrokenDatabase{{Name: "fleet-acme", Reason: "the disk does not answer"}}}, nil
+	}
+	got := brokenDatabases(t.Context(), state)
+	if len(got) != 1 {
+		t.Fatalf("with one not open: %q", got)
+	}
+	says(t, "doctor", got[0], "fleet-acme", "the disk does not answer", "tries again", "skein data restore")
+	Database.Held = func(string) (int, bool, error) { return 0, false, nil }
+	if got := brokenDatabases(t.Context(), state); len(got) != 0 {
+		t.Errorf("none running: %q", got)
+	}
+}
