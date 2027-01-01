@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -108,7 +109,28 @@ func TestInstallBuildsTheFourProgramsWithOneStamp(t *testing.T) {
 	if out, code := p.run(t, nil, "clean"); code != 0 || len(says(t, p.dir)) != 0 {
 		t.Errorf("task clean: exit %d, left %v\n%s", code, says(t, p.dir), out)
 	}
+	if out, code := p.run(t, nil, "clean"); code != 0 {
+		t.Errorf("task clean with nothing to remove: exit %d\n%s", code, out)
+	}
 	if textOf(t, filepath.Join(p.dir, "go.mod")) == "" {
 		t.Error("task clean removed a file that is no program of task build's")
+	}
+}
+
+// Test: gate remove goes past a path it cannot remove, says which, and exits 1.
+//
+// What it costs when this fails: task clean says it is done with a program still there.
+func TestRemoveSaysWhatItCouldNot(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	write(t, filepath.Join(dir, "full"), "kept", "kept\n")
+	write(t, dir, "skein", "a program\n")
+	var e bytes.Buffer
+	code := remove([]string{filepath.Join(dir, "full"), filepath.Join(dir, "gone"), filepath.Join(dir, "skein")}, &lines{w: &e})
+	if code != 1 || strings.Count(e.String(), "\n") != 1 || !strings.Contains(e.String(), "full") {
+		t.Errorf("remove of a folder with a file in it, a path not there and a file: exit %d, said %q, want 1 and the folder alone", code, e.String())
+	}
+	if _, err := os.Stat(filepath.Join(dir, "skein")); !os.IsNotExist(err) {
+		t.Errorf("the file after the folder: %v, want it removed", err)
 	}
 }

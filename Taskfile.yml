@@ -1307,7 +1307,8 @@ tasks:
         cmd: '{{.GATE}} install {{.ITEM}}{{exeExt}} {{shellQuote (default (print .HOME "/go/bin") .GOBIN)}}'
   clean:
     desc: Remove the four programs task build made in the clone, and nothing else
-    cmds: ['rm -f skein{{exeExt}} skein-hook{{exeExt}} skein-engine{{exeExt}} skein-database{{exeExt}}']
+    deps: [gate-bin]
+    cmds: ['{{.GATE}} remove skein{{exeExt}} skein-hook{{exeExt}} skein-engine{{exeExt}} skein-database{{exeExt}}']
   goldens:
     desc: Write the golden files again, the query contract's and the commands' (goldens-check compares them)
     cmds: ['SKEIN_GOLDEN=write go test -count=1 -run Golden ./internal/app/query/shape/ ./internal/cli/cmd/', {task: schema-ddl}]
