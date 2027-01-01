@@ -160,11 +160,11 @@ type gen struct {
 // events is agent a's hook events of day, each stamped with its run as the
 // Engine stamps a hook's from its binding, every PayloadEvery-th one a
 // PostToolUse whose payload goes to content.
-func (g *gen) events(day, a int) []store.EventPut {
+func (g *gen) events(day, a int) []spec.EventPut {
 	start := Epoch().AddDate(0, 0, day)
 	session := fmt.Sprintf("00000000-0000-4000-8000-%06d%06d", day, a)
 	run := fmt.Sprintf("run-%03d-%03d", day, a)
-	puts := make([]store.EventPut, 0, g.s.Events)
+	puts := make([]spec.EventPut, 0, g.s.Events)
 	for i := range g.s.Events {
 		e := spec.SpoolEvent{V: 1, ID: fmt.Sprintf("ev-%03d-%03d-%05d", day, a, i), Project: Project, Machine: Machine,
 			Agent: agentName(a), Session: session, RunID: run, Kind: pick(g.r, events()), Src: "hook",
@@ -177,7 +177,7 @@ func (g *gen) events(day, a int) []store.EventPut {
 			e.Kind, e.Data, e.DataBlob, e.DataBytes = "PostToolUse", nil, hex.EncodeToString(sum[:]), len(payload)
 			g.c.Payloads++
 		}
-		puts = append(puts, store.EventPut{Event: e, Payload: payload})
+		puts = append(puts, spec.EventPut{Event: e, Payload: payload})
 		g.c.Events++
 	}
 	return puts

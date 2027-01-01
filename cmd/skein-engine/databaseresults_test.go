@@ -57,6 +57,8 @@ type countingAsks interface {
 type recordingAsks interface {
 	PutEvent(context.Context, spec.SpoolEvent, []byte) error
 	PutEventLater(context.Context, spec.SpoolEvent, []byte) error
+	PutEvents(context.Context, []spec.EventPut) error
+	PutEventsLater(context.Context, []spec.EventPut) error
 	PutDecision(context.Context, spec.Decision) error
 	DenyDecision(context.Context, spec.Decision) error
 	RecordLine(context.Context, string, []byte) error
@@ -280,6 +282,10 @@ func recordedRows(ctx context.Context, db recordingAsks, at time.Time, say func(
 	say(db.PutEvent(ctx, event, nil))
 	event.ID = "e-2"
 	say(db.PutEventLater(ctx, event, nil))
+	other, bad := event, event
+	other.ID, bad.ID, bad.Kind = "e-3", "e-4", ""
+	say(db.PutEvents(ctx, []spec.EventPut{{Event: event}, {Event: other}}))
+	say(db.PutEventsLater(ctx, []spec.EventPut{{Event: other}, {Event: bad}}))
 	decision := spec.Decision{ID: "q-1", Project: "acme", Machine: "box", Outcome: spec.DecisionAllow, Asked: at}
 	say(db.PutDecision(ctx, decision))
 	say(db.DenyDecision(ctx, decision))

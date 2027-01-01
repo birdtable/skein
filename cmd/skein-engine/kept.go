@@ -79,6 +79,7 @@ var movedBy = map[string][]string{
 	"DropHostTimer": {}, "PutFacts": {}, "PutHostTimer": {}, "PutTimer": {},
 	"EndSession": {spec.MovedAgentStates}, "PutAgentRound": {spec.MovedAgentStates}, "PutAgentState": {spec.MovedAgentStates},
 	"PutEvent": {spec.MovedAgentStates, spec.MovedEvents}, "PutEventLater": {spec.MovedAgentStates, spec.MovedEvents},
+	"PutEvents": {spec.MovedAgentStates, spec.MovedEvents}, "PutEventsLater": {spec.MovedAgentStates, spec.MovedEvents},
 	sealLine:    {spec.MovedAgentStates, spec.MovedLedger},
 	"SeeAgent":  {spec.MovedAgentStates},
 	"DropShown": {spec.MovedAgentShown}, "ShowAgents": {spec.MovedAgentShown},

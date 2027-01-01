@@ -59,9 +59,8 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 		return none, fmt.Errorf("%w: a question has an id", door.ErrInvalid)
 	}
 	if ask.AloneAfter > 0 {
-		a, err := f.decide(ctx, ask, f.fleet(ask.Caller.Project), nil, nil)
-		f.takeSoon(ctx, ask.Caller.Project)
-		return a, err
+		defer f.answering(ctx, ask.Caller.Project)()
+		return f.decide(ctx, ask, f.fleet(ask.Caller.Project), nil, nil)
 	}
 	rows, err := f.hookRows(ctx, ask.Caller.Project)
 	if err != nil {
@@ -77,12 +76,12 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 	}
 	until, cancel := answerBy(ctx, ask)
 	defer cancel()
-	a, err := f.decide(until, ask, f.fleet(ask.Caller.Project), record.PutEvent, f.bindingsFor(ask.Caller.Project, rows))
 	if ask.Guard == "" {
-		// Its events were kept unsent, not written: they go in below every
-		// request now, and no answer waits on them.
-		f.takeSoon(ctx, ask.Caller.Project)
+		// Its events are kept unsent, not written: they go in below every
+		// request once it ends, and no answer waits on them.
+		defer f.answering(ctx, ask.Caller.Project)()
 	}
+	a, err := f.decide(until, ask, f.fleet(ask.Caller.Project), record.PutEvent, f.bindingsFor(ask.Caller.Project, rows))
 	if err != nil && errors.Is(until.Err(), context.DeadlineExceeded) {
 		return a, fmt.Errorf("%w: %w", spec.ErrEngineSlow, err)
 	}

@@ -11,23 +11,26 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// An EventPut is one event of PutEvents and the payload it brings, as
-// PutEvent takes them.
-type EventPut struct {
-	Event   spec.SpoolEvent
-	Payload []byte
-}
-
 // PutEvents writes puts as PutEvent writes each, in their order and in one
-// transaction, so all of them are written or none: a history written
-// whole, such as a made-up fleet's, takes one transaction where PutEvent
-// takes one an event. Each row goes in by its own statement, as PutEvent's
+// transaction, so all of them are written or none: one transaction where
+// PutEvent takes one an event. Each row goes in by its own statement, as PutEvent's
 // does: DuckDB lays out one statement of many rows differently from one
 // run to the next, and a made-up fleet is the same file for the same seed.
 // One PutEvent would refuse refuses them all before the transaction, as
 // spec.ErrRefusedRow. A session's start among them binds no agent: its
 // binding is a message of its own (BindSession).
-func (w *Writer) PutEvents(ctx context.Context, puts []EventPut) error {
+func (w *Writer) PutEvents(ctx context.Context, puts []spec.EventPut) error {
+	return w.putEvents(ctx, w.in, w.requests, puts)
+}
+
+// PutEventsLater is PutEvents below every request, as PutEventLater is
+// PutEvent: puts of which one moves its agent's state go in as a request.
+func (w *Writer) PutEventsLater(ctx context.Context, puts []spec.EventPut) error {
+	return w.putEvents(ctx, w.low, w.below, puts)
+}
+
+// putEvents is PutEvents, queued on q where puts move no agent's state.
+func (w *Writer) putEvents(ctx context.Context, q chan job, l *lane, puts []spec.EventPut) error {
 	writes := make([]write, 0, len(puts))
 	var moves []agentMove
 	for _, p := range puts {
@@ -39,6 +42,9 @@ func (w *Writer) PutEvents(ctx context.Context, puts []EventPut) error {
 		if m, ok := agentmarks.OfEvent(p.Event); ok {
 			moves = append(moves, agentMove{project: p.Event.Project, agent: p.Event.Agent, mark: m})
 		}
+	}
+	if len(moves) == 0 {
+		return w.queueOn(ctx, q, l, eventsTable, inOrder(writes))
 	}
 	return w.changing(ctx, moves, func(states []spec.AgentStateChange, told func(error)) error {
 		return w.queueTold(ctx, eventsTable, changingStates(states, inOrder(writes)), told)

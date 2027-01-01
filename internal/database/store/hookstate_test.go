@@ -194,9 +194,9 @@ func putAll(t *testing.T, w *Writer, events []spec.SpoolEvent) {
 		if n == 1 {
 			put(t, w, events[0])
 		} else {
-			puts := make([]EventPut, 0, n)
+			puts := make([]spec.EventPut, 0, n)
 			for _, e := range events[:n] {
-				puts = append(puts, EventPut{Event: e})
+				puts = append(puts, spec.EventPut{Event: e})
 			}
 			if err := w.PutEvents(t.Context(), puts); err != nil {
 				t.Fatal(err)
@@ -261,9 +261,9 @@ func BenchmarkLastHooks(b *testing.B) {
 	}
 	b.Cleanup(func() { _ = w.Close() })
 	kinds := append(append([]string{}, statusKinds...), statusAfter...)
-	puts := make([]EventPut, 0, 20000)
+	puts := make([]spec.EventPut, 0, 20000)
 	for i := range 20000 {
-		puts = append(puts, EventPut{Event: spec.SpoolEvent{ID: fmt.Sprintf("e%05d", i), Project: "acme", Src: "hook",
+		puts = append(puts, spec.EventPut{Event: spec.SpoolEvent{ID: fmt.Sprintf("e%05d", i), Project: "acme", Src: "hook",
 			Kind: kinds[i%len(kinds)], Session: fmt.Sprintf("s%d", i%40), Agent: fmt.Sprintf("builder-%d", i%40),
 			TS: now.Add(-time.Duration(20000-i) * time.Second)}})
 	}

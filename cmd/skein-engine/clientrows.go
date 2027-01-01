@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"slices"
 
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/hooks"
@@ -84,4 +85,17 @@ func (f *fleetDatabase) PutEventLater(ctx context.Context, e spec.SpoolEvent, pa
 		return hooks.PutStart(ctx, f.Client, e, payload, proc.Alive)
 	}
 	return f.Client.PutEventLater(ctx, e, payload)
+}
+
+// Together is how many of puts, from the first, go in as one write: those
+// before the next start, which is a write of its own with its binding.
+func (f *fleetDatabase) Together(puts []spec.EventPut) int {
+	starts := slices.IndexFunc(puts, func(p spec.EventPut) bool { return hooks.Binds(p.Event) })
+	switch starts {
+	case -1:
+		return len(puts)
+	case 0:
+		return 1
+	}
+	return starts
 }

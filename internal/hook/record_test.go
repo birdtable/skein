@@ -12,7 +12,6 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/contract"
@@ -67,11 +66,7 @@ func TestTheMachinesDepsKeepTheEvent(t *testing.T) { //nolint:paralleltest // se
 	if Run("claude", "PreToolUse", "", d) != 0 {
 		t.Fatal("exit")
 	}
-	var kept []spec.SpoolEvent
-	if err := unsent.TakeIn(d.Dirs.State, func(e spec.SpoolEvent, _ []byte) error { kept = append(kept, e); return nil }); err != nil {
-		t.Fatal(err)
-	}
-	if len(kept) != 1 || kept[0].Data["target"] != "/w/a.go" {
+	if kept := takenIn(t, d.Dirs.State); len(kept) != 1 || kept[0].Event.Data["target"] != "/w/a.go" {
 		t.Errorf("%+v", kept)
 	}
 	if b := d.Branch(context.Background(), t.TempDir()); b != "" {

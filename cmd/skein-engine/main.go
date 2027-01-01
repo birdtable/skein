@@ -276,7 +276,7 @@ func runOn(ctx context.Context, args []string, getenv func(string) string, errw 
 		State:       d.State,
 		Inbox:       hostInbox(machine),
 		UnsentMoved: unsentMoved(d.State, watching(ctx, say, "an event kept unsent is taken in"), say),
-		TakeIn:      func(put func(spec.SpoolEvent, []byte) error) error { return unsent.TakeIn(d.State, put) },
+		Unsent:      func() ([]string, error) { return unsent.Projects(d.State) },
 		Waiting:     func() (int, time.Time, error) { return unsent.Waiting(d.State) },
 		Answers:     func(ctx context.Context) bool { return engineclient.AtSocket(d.State).Up(ctx) == nil },
 		RestAfter:   restAfter(d),
@@ -290,8 +290,8 @@ func runOn(ctx context.Context, args []string, getenv func(string) string, errw 
 		Stopped:     func(s spec.EngineStop) error { return door.RecordStop(d.State, s) },
 		LastStop:    engineclient.TracesAt(d.State).LastStop,
 		Build:       versionLine(version, commit),
-		TakeInFleet: func(fleet string, put func(spec.SpoolEvent, []byte) error) error {
-			return unsent.TakeInProject(d.State, fleet, put)
+		TakeInFleet: func(fleet string, put func([]spec.EventPut) (int, error)) error {
+			return unsent.TakeIn(d.State, fleet, put)
 		},
 	}
 	c.Stopped = marksRestart(c.StartedBy, d.State, c.Stopped)

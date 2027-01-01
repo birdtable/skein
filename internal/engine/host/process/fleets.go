@@ -15,8 +15,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"golang.org/x/sync/singleflight"
-
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -70,14 +68,17 @@ type Fleets struct {
 	host   string
 	say    func(format string, a ...any) // Config's Say, set as decide is
 	// takeFleet is Config's TakeInFleet, set as decide is.
-	takeFleet func(fleet string, put func(spec.SpoolEvent, []byte) error) error
+	takeFleet func(fleet string, put func([]spec.EventPut) (int, error)) error
 	// soon is each fleet with a background take-in running (takeSoon), true
 	// where one more pass is wanted.
 	soonMu sync.Mutex
 	soon   map[string]bool
-	// puts are the unsent events being written, each once however many
-	// take-ins read its file (putUnsent).
-	puts singleflight.Group
+	// turns are the fleets' turns, each held by the one take-in of its
+	// fleet that no caller waits on (takeLater).
+	turns map[string]chan struct{}
+	// plain is each fleet with a call under way that keeps its events
+	// unsent and has them taken in as it ends (answering).
+	plain map[string]plainCalls
 	// registered is Config's Registered, and jobKeep its JobHistoryKeep,
 	// set as decide is.
 	registered func(fleet string) (bool, error)

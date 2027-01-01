@@ -43,11 +43,9 @@ func TestATurnThatEndsWithNoEngineReadsIdleOnceTakenIn(t *testing.T) { //nolint:
 		// the Engine starts: it takes in what was kept, over the turn's start
 		// it already held
 		last := &state.HookReading{Session: "s1", Kind: state.HookTurnStart}
-		if err := unsent.TakeInProject(x.d.Dirs.State, "acme", func(e spec.SpoolEvent, _ []byte) error {
+		for _, p := range takenIn(t, x.d.Dirs.State) {
+			e := p.Event
 			last.Kind, last.Turn, last.TurnAt, last.At = e.Kind, e.Kind, e.TS, e.TS
-			return nil
-		}); err != nil {
-			t.Fatalf("%s: %v", name, err)
 		}
 		if d, ok := state.HookSays(last); !ok || d.State != state.Idle {
 			t.Errorf("%s: the session reads %q from its %s, want idle", name, d.State, last.Kind)

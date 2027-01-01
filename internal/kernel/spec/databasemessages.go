@@ -8,7 +8,7 @@ import (
 // DatabaseMessagesVersion is the version of the messages between the Engine
 // and skein-database. It is their own, not the release's or the door's: it
 // rises when a message's meaning or shape changes.
-const DatabaseMessagesVersion = 2
+const DatabaseMessagesVersion = 3
 
 // DatabaseReads are the reads the Engine asks of its database, each by the
 // name its message goes by, which is its port's method. None of them writes,
@@ -41,7 +41,7 @@ func DatabaseWrites() []string {
 		"AddNotice", "BindSession", "DenyDecision", "DoneQueued", "DropHostTimer", "DropNotes", "DropShown",
 		"DropStart", "EndSession", "HandNotes", "HoldMessage", "HoldNote", "HoldQueued", "HoldStart", "MoveBinding",
 		"MoveConfigs", "PutAgentRound", "PutAgentState", "PutAnchor", "PutAppLook", "PutBinding", "PutConfig", "PutDecision",
-		"PutEvent", "PutEventLater", "PutFacts", "PutGiven", "PutHolds", "PutHostTimer", "PutInstance",
+		"PutEvent", "PutEventLater", "PutEvents", "PutEventsLater", "PutFacts", "PutGiven", "PutHolds", "PutHostTimer", "PutInstance",
 		"PutLaunch", "PutMessage", "PutNotice", "PutOrchestrator", "PutProbe", "PutQueued", "PutTimer", "PutWait",
 		"ReleaseHolds", "RemoveWait", "SealLine", "SeeAgent", "ShowAgents",
 		// the machine's

@@ -78,9 +78,9 @@ func AppendRecentEvents(ctx context.Context, path string, s FleetDB, now time.Ti
 	n := 0
 	for a := range s.Agents {
 		day := recentDay(r, s, a, now)
-		puts := make([]store.EventPut, 0, len(day))
+		puts := make([]spec.EventPut, 0, len(day))
 		for _, e := range day {
-			puts = append(puts, store.EventPut{Event: e})
+			puts = append(puts, spec.EventPut{Event: e})
 		}
 		if err := w.PutEvents(ctx, puts); err != nil {
 			return n, errors.Join(fmt.Errorf("perf: %s's recent events: %w", agentName(a), err), w.Close())

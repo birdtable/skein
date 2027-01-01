@@ -14,6 +14,13 @@ type EngineEvent struct {
 	Payload  []byte     `json:"payload,omitempty"`
 }
 
+// An EventPut is one event of several written together, and the payload it
+// brings, as PutEvent takes them.
+type EventPut struct {
+	Event   SpoolEvent
+	Payload []byte
+}
+
 // EngineEvents is the write of a fleet's events to skein-engine's socket.
 // PutEvent returns once the engine's one writer has committed e, which it
 // finds by its id, so an event sent again changes nothing. A socket that
