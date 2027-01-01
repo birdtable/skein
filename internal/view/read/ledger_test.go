@@ -3,6 +3,7 @@ package read_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/readtest"
@@ -188,5 +190,44 @@ func TestAParkedOrAsleepAgentIsNotHeldByYou(t *testing.T) {
 		if a.State == string(contract.Held) {
 			t.Errorf("%s reads held by you: %s", n, a.Why)
 		}
+	}
+}
+
+// wholeReads is the ledger's port that counts who asks it for every line.
+type wholeReads struct {
+	ledger.Port
+	whole *int
+}
+
+func (w wholeReads) LedgerLines(project string) ([]spec.LedgerLine, int, error) {
+	*w.whole++
+	return w.Port.LedgerLines(project)
+}
+
+// An agent's page, its fleet's and the home ask the ledger for the lines
+// they read, never for all of it: skein agent show, skein fleet list and the
+// app are filled from here, and each asked skein-engine for the whole.
+//
+// What it costs when this fails: each look at an agent has skein-engine hold
+// three copies of the fleet's whole history, about 94 MB of a month's, and
+// its memory stays that high.
+func TestAPageNeverAsksForTheWholeLedger(t *testing.T) { //nolint:paralleltest // serial: it wires the binary's ledger port
+	cfg := readtest.Config(t)
+	if err := ledger.Append(cfg.Dirs, ledger.Line{Project: "acme", Agent: "hub", Action: ledger.Started, At: readtest.Now.Add(-time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	whole := 0
+	t.Cleanup(spec.RegisterLedger(func(state string) spec.LedgerAppender {
+		return wholeReads{ledger.Port{Dirs: paths.Dirs{State: state}}, &whole}
+	}))
+	r := read.New(cfg)
+	_, snapErr := r.Snapshot(t.Context(), "acme", time.Time{})
+	_, agentErr := r.Agent(t.Context(), "acme", "hub", read.Window{})
+	_, homeErr := r.Home(t.Context())
+	if err := errors.Join(snapErr, agentErr, homeErr); err != nil {
+		t.Fatal(err)
+	}
+	if whole != 0 {
+		t.Errorf("the pages asked for the whole ledger %d times, want none", whole)
 	}
 }

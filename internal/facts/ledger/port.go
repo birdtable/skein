@@ -34,7 +34,16 @@ func (p Port) WriteLine(ctx context.Context, l spec.LedgerLine) error {
 
 // LedgerLines is Read of project, each line as a spec.LedgerLine.
 func (p Port) LedgerLines(project string) ([]spec.LedgerLine, int, error) {
-	lines, bad, err := Read(p.Dirs, project)
+	return specLines(Read(p.Dirs, project))
+}
+
+// LedgerLinesPicked is ReadPick of project, each line as a spec.LedgerLine.
+func (p Port) LedgerLinesPicked(project string, pick spec.LedgerPick) ([]spec.LedgerLine, int, error) {
+	return specLines(ReadPick(p.Dirs, project, pick))
+}
+
+// specLines is a read's lines, each as a spec.LedgerLine.
+func specLines(lines []Line, bad int, err error) ([]spec.LedgerLine, int, error) {
 	if err != nil {
 		return nil, bad, err
 	}

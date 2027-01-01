@@ -509,12 +509,14 @@ func refBase(name string) (string, bool) {
 	return base, true
 }
 
-// readLedger is every line of project's ledger under d, as the build wired
-// it (spec.WiredLedgerBook).
+// readLedger is the lines of project's ledger under d that say how each
+// agent's sessions began, were held and ended (spec.LedgerLife), as the build
+// wired it (spec.WiredLedgerBook): all a page reads of it. Asked for whole, a
+// long history was the largest thing skein-engine held at once.
 func readLedger(d paths.Dirs, project string) ([]spec.LedgerLine, int, error) {
 	b, err := spec.WiredLedgerBook(d.State)
 	if err != nil {
 		return nil, 0, err
 	}
-	return b.LedgerLines(project)
+	return b.LedgerLinesPicked(project, spec.LedgerPick{Actions: spec.LedgerLife()})
 }

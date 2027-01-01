@@ -2,6 +2,8 @@ package ledger
 
 import (
 	"bytes"
+	"maps"
+	"slices"
 	"testing"
 	"time"
 
@@ -77,6 +79,67 @@ func TestThePortsBookKeepsAWholeLine(t *testing.T) {
 		got[i].At = want[i].At
 		if got[i] != want[i] {
 			t.Errorf("line %d reads %+v, want %+v", i, got[i], want[i])
+		}
+	}
+}
+
+// What a page reads of an agent, the hold on its start, since when, its last
+// start and how its last session ended, reads the same from the picked lines
+// (spec.LedgerLife) as from the whole ledger, and the pick leaves the rest
+// out.
+//
+// What it costs when this fails: an agent's page says not started or ended
+// where skein agent says queued or running, or the page is sent the whole
+// history again.
+func TestAPagesPickAnswersAsTheWholeLedger(t *testing.T) {
+	t.Parallel()
+	p := Port{Dirs: paths.Dirs{State: isolate.TempDir(t)}}
+	at := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
+	life := map[string][]string{
+		"hub":       {spec.LedgerStarted, spec.LedgerClosed, spec.LedgerResumed, spec.LedgerParked},
+		"builder-2": {spec.LedgerStarted, spec.LedgerQueued, spec.LedgerQueued},
+		"builder-3": {spec.LedgerQueued, spec.LedgerExpired},
+		"shop-lead": {spec.LedgerQueued, spec.LedgerAdopted},
+		"reviewer":  {},
+	}
+	for _, agent := range slices.Sorted(maps.Keys(life)) {
+		for _, action := range append([]string{spec.LedgerSent}, life[agent]...) {
+			for _, a := range []string{action, spec.LedgerSent, spec.LedgerWatch, spec.LedgerRefused, spec.LedgerFailed} {
+				at = at.Add(time.Minute)
+				if err := p.WriteLine(t.Context(), spec.LedgerLine{At: at, Project: "acme", Agent: agent, Action: a, Reason: "a reason"}); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+	}
+	whole, _, err := p.LedgerLines("acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	picked, bad, err := p.LedgerLinesPicked("acme", spec.LedgerPick{Actions: spec.LedgerLife()})
+	if err != nil || bad != 0 || len(picked) != 11 {
+		t.Fatalf("the pick reads %d lines of %d, %d bad (%v), want the 11 of a life", len(picked), len(whole), bad, err)
+	}
+	type said struct {
+		held       bool
+		heldAt     time.Time
+		since      time.Time
+		start      time.Time
+		ran, clean spec.Tri
+	}
+	says := func(lines []spec.LedgerLine, agent string) (s said) {
+		var i int
+		if i, s.held = spec.LedgerHoldingAt(lines, agent); s.held {
+			s.heldAt = lines[i].At
+		}
+		s.since, _ = spec.LedgerHeldSince(lines, agent)
+		s.start = spec.LedgerLastStart(lines, agent)
+		s.ran, s.clean = spec.LedgerEnded(lines, agent)
+		return s
+	}
+	for agent := range life {
+		if got, want := says(picked, agent), says(whole, agent); got != want {
+			t.Errorf("%s reads %+v from the pick, want %+v as the whole ledger says", agent, got, want)
 		}
 	}
 }
