@@ -169,6 +169,12 @@ type preparing struct {
 	// bound is the memory the database is held to (its share), which a
 	// statement DuckDB refuses for want of memory is said with (atBound).
 	bound int64
+	// wholes counts the whole reads under way, filled is that one ended and
+	// its blocks were not given back yet, and letGone counts the times they
+	// were (wholeread.go).
+	wholes  atomic.Int64
+	filled  atomic.Bool
+	letGone atomic.Int64
 	// prepared and reused count, over every connection, the hot statements
 	// prepared and the runs that reused one, and ran every statement run
 	// without rows: the tests read them.
