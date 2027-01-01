@@ -1,7 +1,7 @@
 package repo
 
-// The WSL note: docs/wsl.md exists, the README's install section
-// links it, and every skein command it shows is in the command tree.
+// The WSL note: docs/wsl.md exists, the install page links it, the README
+// links the install page, and every skein command it shows is in the command tree.
 
 import (
 	"os"
@@ -54,13 +54,14 @@ func TestTheWSLNoteIsLinkedAndNamesRealCommands(t *testing.T) {
 	if bad := wslCommandsMissing(doc); len(bad) > 0 {
 		t.Errorf("docs/wsl.md shows commands skein does not have: %q", bad)
 	}
-	r, err := os.ReadFile(filepath.Join(root, "README.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	install, _, _ := strings.Cut(strings.SplitN(string(r), "## Installation", 2)[1], "\n## ")
-	if !strings.Contains(install, "(docs/wsl.md)") {
-		t.Error("the README's Installation section does not link docs/wsl.md")
+	for page, link := range map[string]string{"README.md": "(docs/install.md)", "docs/install.md": "(wsl.md)"} {
+		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(page)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), link) {
+			t.Errorf("%s does not link %s", page, link)
+		}
 	}
 }
 

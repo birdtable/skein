@@ -268,4 +268,4 @@ Compare the archive's sha256 against `checksums.txt` from the same release:
 shasum -a 256 -c --ignore-missing checksums.txt   # sha256sum on Linux; must say OK
 ```
 
-The README's install section shows the whole download, check and install.
+[The install page](install.md#the-archive) shows the whole download, check and install.
