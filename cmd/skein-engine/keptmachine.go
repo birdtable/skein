@@ -61,17 +61,17 @@ func holdsProjects(state string, db *database) *machineDatabase {
 
 // Projects is the registry, by name, as held.
 func (m *machineDatabase) Projects(ctx context.Context) ([]spec.ProjectEntry, error) {
-	return cloned(m.projects.read("", func() ([]spec.ProjectEntry, error) { return m.Client.Projects(ctx) }))
+	return cloned(m.projects.read(ctx, "", func() ([]spec.ProjectEntry, error) { return m.Client.Projects(ctx) }))
 }
 
 // RoomHeld is the client's, as held.
 func (m *machineDatabase) RoomHeld(ctx context.Context, machine string) ([]spec.RoomHolding, error) {
-	return cloned(m.room.read(machine, func() ([]spec.RoomHolding, error) { return m.Client.RoomHeld(ctx, machine) }))
+	return cloned(m.room.read(ctx, machine, func() ([]spec.RoomHolding, error) { return m.Client.RoomHeld(ctx, machine) }))
 }
 
 // UpkeepSettings is the client's, as held.
 func (m *machineDatabase) UpkeepSettings(ctx context.Context) ([]spec.UpkeepSettings, error) {
-	return cloned(m.settings.read("", func() ([]spec.UpkeepSettings, error) { return m.Client.UpkeepSettings(ctx) }))
+	return cloned(m.settings.read(ctx, "", func() ([]spec.UpkeepSettings, error) { return m.Client.UpkeepSettings(ctx) }))
 }
 
 // FleetList is the list of the fleets the Engine owns.
@@ -81,7 +81,7 @@ type fleetList struct{ m *machineDatabase }
 
 // Read is the list as held, each fleet's environment its reader's own.
 func (l fleetList) Read(ctx context.Context) ([]spec.Fleet, error) {
-	all, err := cloned(l.m.fleets.read("", func() ([]spec.Fleet, error) { return l.m.Client.FleetList(ctx) }))
+	all, err := cloned(l.m.fleets.read(ctx, "", func() ([]spec.Fleet, error) { return l.m.Client.FleetList(ctx) }))
 	for i := range all {
 		all[i].Env = maps.Clone(all[i].Env)
 	}

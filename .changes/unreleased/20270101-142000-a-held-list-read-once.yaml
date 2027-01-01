@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: where two parts of Skein Engine ask for the same list at the same moment, such as the machine's fleets, the database is read once for both. Before, each of them read it.
+time: 2027-01-01T14:20:00Z
