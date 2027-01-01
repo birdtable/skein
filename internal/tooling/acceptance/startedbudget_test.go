@@ -55,8 +55,9 @@ func startedRunOf(scale bool) startedRun {
 // 40,000 job runs and four transcripts of about 7 MB an agent. In the busy window each agent has a
 // tool call every ten seconds, and every sixth time ends its turn and begins
 // another, and eleven job runs start a minute. Then every agent stops, and the rest
-// is read with each one's wait beside it. Each hook is the program hooks.json
-// names with the arguments it names, and its CPU is what the system counted
+// is read with each one's wait beside it, and at last each is sent a note, which
+// its wait wakes it for. Each hook is the program the hooks.json of the
+// sessions' own plugin names, as the release's skein wrote it, with the arguments it names, and its CPU is what the system counted
 // for that process when it ended. The stand-ins the Engine starts are in no
 // figure, nor is the memory of a hook that ends at once.
 //
@@ -100,6 +101,7 @@ func TestTheStartedBudgetHoldsEveryProcess(t *testing.T) {
 	size := talked(t, m.env, run)
 	t.Logf("started budget   %d transcripts of %d MB in all written in %s", run.agents*run.talks, size>>20, time.Since(began).Round(time.Second))
 	s := newSessions(t, m, run)
+	t.Log("started budget   hooks.json runs: " + s.runs())
 	s.each(func(a string) { s.tells(a, "SessionStart", "", `"source": "startup"`) })
 	s.each(func(a string) { s.tells(a, "UserPromptSubmit", "", `"prompt": "go"`) })
 	pause(ctx, t, run.warm)
@@ -113,6 +115,7 @@ func TestTheStartedBudgetHoldsEveryProcess(t *testing.T) {
 		t.Errorf("%d waits run beside %d agents at their prompt", n, run.agents)
 	}
 	rest := s.window(ctx, t, run.rest, nil)
+	t.Log("started budget   " + s.woken(ctx))
 	s.close()
 	s.lost(ctx, t)
 
@@ -197,10 +200,10 @@ type sessions struct {
 	id     map[string]string
 	env    map[string]map[string]string
 	talk   map[string]*perf.Talk // what each session writes on in its transcript
-	skein  string                // the program hooks.json names
+	skein  string                // the release's, whose hooks.json it is
 
 	mu     sync.Mutex
-	waits  map[*clitest.HookRun]bool  // the ones that run
+	waits  map[*clitest.HookRun]*wait // the ones that run
 	over   sync.WaitGroup             // the ones that ran
 	cpu    map[string]time.Duration   // what the ended ones took, by whose they are
 	took   map[string][]time.Duration // how long each took, by whose
@@ -209,10 +212,19 @@ type sessions struct {
 	late   int                        // the calls begun over a second behind their time
 }
 
+// A wait is one process beside an agent at its prompt; code and cpu, all it
+// took with the children it waited for, are there once done is closed.
+type wait struct {
+	agent string
+	done  chan struct{}
+	code  int
+	cpu   time.Duration
+}
+
 func newSessions(t *testing.T, m quietMachine, run startedRun) *sessions {
 	t.Helper()
 	s := &sessions{t: t, m: m, agents: builders(run.agents), folder: map[string]string{}, id: map[string]string{}, env: map[string]map[string]string{}, talk: map[string]*perf.Talk{},
-		waits: map[*clitest.HookRun]bool{}, cpu: map[string]time.Duration{}, took: map[string][]time.Duration{}}
+		waits: map[*clitest.HookRun]*wait{}, cpu: map[string]time.Duration{}, took: map[string][]time.Duration{}}
 	for i, a := range s.agents {
 		// the session's own process is this test's: a wait watches its parent where no pid is named
 		env := map[string]string{"CLAUDE_PID": ""}
@@ -226,11 +238,7 @@ func newSessions(t *testing.T, m quietMachine, run startedRun) *sessions {
 		s.folder[a] = filepath.Join(m.env[clitest.VarData], "skein", "tidy", "agents", a)
 		s.talk[a] = liveTalk(s.id[a], s.folder[a], i)
 	}
-	entries, err := perf.EntriesFor(m.hooks, "Stop", "")
-	if err != nil || len(entries) == 0 {
-		t.Fatalf("hooks.json starts nothing at a stop: %+v, %v", entries, err)
-	}
-	s.skein = entries[0].Program
+	s.skein = m.skein
 	return s
 }
 
@@ -256,7 +264,7 @@ func (s *sessions) tells(a, kind, tool, fields string) {
 		switch {
 		case h == nil:
 		case e.Async:
-			s.beside(h)
+			s.beside(a, h)
 		default:
 			held.Go(func() {
 				r := s.ended(h, perf.StartedHooks)
@@ -279,16 +287,20 @@ func (s *sessions) ended(h *clitest.HookRun, of string) clitest.Result {
 	r, took, cpu := h.Wait()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if w := s.waits[h]; w != nil {
+		w.code, w.cpu = r.Code, cpu
+		close(w.done)
+	}
 	delete(s.waits, h)
 	s.cpu[of] += cpu
 	s.took[of] = append(s.took[of], took)
 	return r
 }
 
-// beside leaves h running beside its session, as one of the waits.
-func (s *sessions) beside(h *clitest.HookRun) {
+// beside leaves h running beside a's session, as one of the waits.
+func (s *sessions) beside(a string, h *clitest.HookRun) {
 	s.mu.Lock()
-	s.waits[h] = true
+	s.waits[h] = &wait{agent: a, done: make(chan struct{})}
 	s.mu.Unlock()
 	s.over.Go(func() { s.ended(h, perf.StartedWaits) })
 }
@@ -303,7 +315,7 @@ func (s *sessions) living() []*clitest.HookRun {
 func (s *sessions) lives(h *clitest.HookRun) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.waits[h]
+	return s.waits[h] != nil
 }
 
 // close ends every wait, as its session's end does, and waits for the last.
@@ -312,6 +324,72 @@ func (s *sessions) close() {
 		h.End()
 	}
 	s.over.Wait()
+}
+
+// woken sends each agent at its prompt a note, one after another, and is
+// what a wake-up costs in one line: the CPU its wait took from the last read
+// before the note to its end, the skein it starts to look among it, and how
+// long from the send to that end, when the session wakes. The CPU of the send
+// itself and of the Engine is not in it.
+func (s *sessions) woken(ctx context.Context) string {
+	var cpu, took []time.Duration
+	for _, h := range s.living() {
+		s.mu.Lock()
+		w := s.waits[h]
+		s.mu.Unlock()
+		before, err := perf.ReadProcess(h.Pid())
+		if w == nil || err != nil || !before.CPURead {
+			s.t.Errorf("a wait before its note, process %d: %v %s", h.Pid(), err, before.CPUUnread)
+			continue
+		}
+		began := time.Now()
+		r := clitest.RunAt(s.t, s.skein, s.m.dir, s.m.env, "agent", "send", w.agent, "the review is yours") //nolint:contextcheck // clitest runs the binary under its own timeout
+		if r.Code != 0 || !strings.Contains(r.Out(), notePosted) {
+			s.t.Errorf("the note to %s: exit %d:\n%s", w.agent, r.Code, r.Out())
+			continue
+		}
+		select {
+		case <-ctx.Done():
+			s.t.Fatalf("the wake-ups: %v", ctx.Err())
+		case <-time.After(40 * time.Second): // past a wait's own look at its files, each 30 s
+			s.t.Errorf("40s after its note %s still waits", w.agent)
+			continue
+		case <-w.done:
+		}
+		if w.code != 2 {
+			s.t.Errorf("%s's wait ended with exit %d at its note, want 2, which wakes the session", w.agent, w.code)
+		}
+		cpu, took = append(cpu, w.cpu-before.CPU), append(took, time.Since(began))
+	}
+	if len(cpu) == 0 {
+		return "wake-ups: none"
+	}
+	slices.Sort(cpu)
+	slices.Sort(took)
+	at := func(of []time.Duration, q float64) time.Duration {
+		return of[int(q*float64(len(of)-1))].Round(time.Millisecond)
+	}
+	return fmt.Sprintf("wake-ups: %d, CPU of each p50 %s most %s; from the send to the wake p50 %s p95 %s most %s",
+		len(cpu), at(cpu, 0.5), at(cpu, 1), at(took, 0.5), at(took, 0.95), at(took, 1))
+}
+
+// runs is the program each event of the run starts, in one line, and fails
+// where hooks.json names one outside the release's own folder.
+func (s *sessions) runs() string {
+	var out []string
+	for _, kind := range []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop"} {
+		entries, err := perf.EntriesFor(s.m.hooks, kind, "")
+		if err != nil {
+			s.t.Error(err)
+		}
+		for _, e := range entries {
+			if filepath.Dir(e.Program) != filepath.Dir(s.skein) {
+				s.t.Errorf("%s runs %s, which is not beside %s", kind, e.Program, s.skein)
+			}
+			out = append(out, kind+" "+filepath.Base(e.Program)+map[bool]string{true: " (wait)"}[e.Async])
+		}
+	}
+	return strings.Join(slices.Compact(out), ", ")
 }
 
 // work is the busy window: each agent's calls, each at its own time, and a
