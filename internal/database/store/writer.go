@@ -427,7 +427,7 @@ func (w *Writer) Append(ctx context.Context, line []byte) (spec.Head, error) {
 
 // LedgerAfter reads the database directly, as Store's does.
 func (w *Writer) LedgerAfter(ctx context.Context, machine string, after uint64, out io.Writer) error {
-	return w.s.LedgerAfter(ctx, machine, after, out)
+	return errors.Join(w.s.LedgerAfter(ctx, machine, after, out), w.letGo(ctx))
 }
 
 // LedgerPicked reads the database directly, as Store's does.
