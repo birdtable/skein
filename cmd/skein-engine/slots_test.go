@@ -103,6 +103,46 @@ func TestAJobSlotIsReadAsItMoves(t *testing.T) {
 	until("let go", free)
 }
 
+// A slot file an older program wrote holds its command raw: no look shows it,
+// the first or one after it.
+//
+// What it costs when this fails: a secret on a command line is kept in the
+// database.
+func TestARawCommandInASlotIsNeverShown(t *testing.T) {
+	t.Parallel()
+	root := isolate.TempDir(t)
+	d := paths.Dirs{Home: root, Config: filepath.Join(root, "config"), State: filepath.Join(root, "state")}
+	path, err := d.MachineFile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("[jobs.check]\nslots = 1\nmatch = [\"task check\"]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dir, err := jobs.Dir(d, "check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	held, err := jobs.Acquire(t.Context(), jobs.Spec{Dir: dir, Slots: 1, Holder: jobs.Holder{PID: os.Getpid(), Command: "deploy --token=" + "hunter2hunter2"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = held.Release() }()
+	js := jobSlots(d, watching(t.Context(), t.Logf, "a slot is read"))
+	for look := 1; look <= 2; look++ {
+		qs, err := js.Read()
+		if err != nil || len(qs) != 1 || len(qs[0].Status.Holders) != 1 {
+			t.Fatalf("look %d: read %+v, %v", look, qs, err)
+		}
+		if got := qs[0].Status.Holders[0].Command; strings.Contains(got, "hunter2") || !strings.HasPrefix(got, "deploy --token=") {
+			t.Errorf("look %d shows %q, want its token masked", look, got)
+		}
+	}
+}
+
 // noticesOver is how many notices js gives over d as the engine looks at
 // each: a watch, then a look.
 func noticesOver(t *testing.T, js process.JobSlots, d time.Duration) int {
