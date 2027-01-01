@@ -46,8 +46,9 @@ func WriterOf(r *http.Request) (int, error) {
 // no run and number is refused: sent twice, it would be stored twice. So is
 // one that does not name the copy of the database that is open: it may have
 // been stored in the one a restore replaced. No restore begins until the
-// message is answered. One not over in its time is not refused: it is to be
-// sent again, which stores it once.
+// message is answered. One not over in its time is not refused, nor is one
+// that met a database whose file is not open: it is to be sent again, which
+// stores it once.
 func Writes(open Open, grant Grant) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var m spec.DatabaseMessage
@@ -78,9 +79,21 @@ func Writes(open Open, grant Grant) http.Handler {
 					Error: fmt.Sprintf("%s was not over in time and may be stored yet, so send it again: %v", m.Name, ctx.Err())})
 				return
 			}
+			if fileNotOpen(a.Refused) {
+				say(w, http.StatusServiceUnavailable, spec.DatabaseProgramRefusal{
+					Kind: a.Refused.Kind, Error: fmt.Sprintf("%s is not stored yet, so send it again: %s", m.Name, a.Refused.Text)})
+				return
+			}
 			say(w, http.StatusOK, a)
 		}
 	})
+}
+
+// fileNotOpen is whether r refuses a message for its database's file alone,
+// which a later message finds open again: here, or in the next
+// skein-database where this one's close never returned.
+func fileNotOpen(r *spec.DatabaseRefusal) bool {
+	return r != nil && (errors.Is(r, spec.ErrNotReopened) || errors.Is(r, spec.ErrNotClosed))
 }
 
 // Settled hands a DatabaseSettled to tell, from a process grant lets write to

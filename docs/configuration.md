@@ -683,7 +683,11 @@ back under it, so the bound is what an open database may hold, not what it takes
 (the history at a fleet's first round, a sweep, a backup, a compaction) `skein-database` closes the
 file and opens it again where that read left over 32M of blocks, which takes some tens of
 milliseconds and gives them all back. It does so only at a moment when no statement runs, and where
-there is none it tries again at the next round. The Engine reads
+there is none it tries again at the next round. Where the file does not open again, after this or
+after a compaction, the next request for it tries once more, at most once a second, and until one
+works each request is refused with the reason, which `skein doctor` and `skein-database`'s log name
+too. The Engine keeps a write that met it and sends it again. Where DuckDB never finished closing
+the file, `skein-database` ends, with the reason in its log, and the Engine starts it again. The Engine reads
 these as it starts `skein-database`, the program that opens them, so a change takes effect at the next `skein engine restart`, which ends both programs and starts them again. `skein fleet check` refuses a bound under 64M, which a fleet's whole history
 did not fit in, and a thread count outside 1 to 64, naming the key.
 

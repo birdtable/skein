@@ -93,7 +93,7 @@ func (d *databases) replace(ctx context.Context, name string, do func(context.Co
 		return err
 	}
 	if db != nil {
-		err = db.Close()
+		err = d.closed(name, db)
 	}
 	replaced := false
 	if err != nil {
@@ -128,7 +128,7 @@ func (d *databases) takeOut(ctx context.Context, name string) (io.Closer, error)
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	db := one.db
-	one.db = nil
+	one.db, one.shut = nil, nil
 	return db, nil
 }
 

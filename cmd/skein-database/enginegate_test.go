@@ -19,12 +19,14 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	gp "github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/adapters/databaseclient"
 	"github.com/birdtable/skein/internal/adapters/daylog"
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
@@ -33,6 +35,7 @@ import (
 	"github.com/birdtable/skein/internal/database/process"
 	"github.com/birdtable/skein/internal/database/upkeep"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/facts/refused"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
@@ -54,6 +57,8 @@ const (
 	byKill = "killed"
 	byHang = "hung"   // it stands still, its health too, until it is ended
 	byWait = "waited" // the one write waits until the go-on file is there
+	// its database's close never returned: nothing of it is stored from then on
+	byUnclosed = "unclosed"
 
 	callWait = 12 * time.Second // a tool call's budget (hookask.TimeoutTool)
 	soon     = 50 * time.Millisecond
@@ -92,7 +97,7 @@ func ordered(ctx context.Context) int {
 		return 1
 	}
 	err = process.Run(ctx, process.Config{State: d.State, Sockets: sockets, Start: ownStart(say), Build: "a build", Program: self,
-		Databases: steppingOpener{databases: all, at: o.at}, Machine: "box",
+		Databases: steppingOpener{databases: all, at: o.at, unclosed: &o.unclosed}, Machine: "box",
 		Upkeep: keeper.Order, Keep: keeper.Keep, Footprints: keeper.Footprints,
 		Installed: installedEngine(self),
 		Waiting:   func() (int, error) { o.at(""); return 0, nil }, // every answer passes here
@@ -109,10 +114,17 @@ type orders struct {
 	state string
 	say   func(format string, a ...any)
 	mu    sync.Mutex // held for good by one that hangs
+	// unclosed is set as an order of that is met, for the write that met it.
+	unclosed atomic.Bool
 }
 
 func (o *orders) at(step string) {
-	if o.next(step) != byWait {
+	switch o.next(step) {
+	case byWait:
+	case byUnclosed:
+		o.unclosed.Store(true)
+		return
+	default:
 		return
 	}
 	tick := time.NewTicker(soon)
@@ -445,6 +457,39 @@ func TestTheEngineLosesNoWriteOfADatabaseEndedAtAnyStep(t *testing.T) {
 			g.send(t)
 			g.met(t, len(all))
 			g.holds(t)
+		})
+	}
+}
+
+// A skein-database one of whose databases was never closed ends, and the
+// Engine has another running, which has every row once: a write that met the
+// lost file is sent again and stored by the next one.
+//
+// What it costs when this fails: a fleet's database, or the machine's,
+// answers nothing until a person restarts skein, or what was written
+// meanwhile is lost.
+func TestTheEngineRunsAnotherWhereACloseNeverReturned(t *testing.T) {
+	t.Parallel()
+	engine := besideEachOther(t)
+	for _, name := range []string{"PutDecision", "CountSend", "SealLine"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			g := gate(t, engine, order{byUnclosed, received + name})
+			before, held, err := databaseclient.Held(g.dirs.State)
+			if err != nil || !held {
+				t.Fatalf("no skein-database runs: %v", err)
+			}
+			g.call(t)
+			g.line(t)
+			g.send(t)
+			g.met(t, 1)
+			g.holds(t)
+			if said, err := refused.Said(g.dirs.State, time.Now(), "machine", "fleet-acme"); err != nil || said != "" {
+				t.Errorf("writes were refused, which are not sent again: %s, %v", said, err)
+			}
+			if after, held, err := databaseclient.Held(g.dirs.State); err != nil || !held || after == before {
+				t.Errorf("process %d has the databases after process %d, held %t, %v, want another", after, before, held, err)
+			}
 		})
 	}
 }
