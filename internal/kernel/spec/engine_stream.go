@@ -33,7 +33,9 @@ type StreamCursor struct {
 // well behind, and Source a session's start's, as the runtime says it
 // (SourceCompact); both are absent from any other move. Machine and Line are
 // a ledger line's: whose chain it is on and its seq there, the last where
-// several lines are told as one.
+// several lines are told as one. By is the message whose write moved the
+// bindings, as skein-database tells it to the Engine: none for a move of any
+// other table, for one no message made, and in the Engine's own stream.
 type Moved struct {
 	Project string       `json:"project"`
 	Table   string       `json:"table"`
@@ -43,6 +45,7 @@ type Moved struct {
 	Source  string       `json:"source,omitempty"`
 	Machine string       `json:"machine,omitempty"`
 	Line    uint64       `json:"line,omitempty"`
+	By      SentWrite    `json:"by,omitzero"`
 	Cursor  StreamCursor `json:"cursor"`
 }
 

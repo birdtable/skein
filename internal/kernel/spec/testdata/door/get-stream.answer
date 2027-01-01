@@ -12,6 +12,9 @@ at time.Time omitzero
 source string omitempty
 machine string omitempty
 line uint64 omitempty
+by spec.SentWrite omitzero
+by.run string omitempty
+by.number uint64 omitempty
 cursor spec.StreamCursor
 cursor.run string omitempty
 cursor.seq int64 omitempty

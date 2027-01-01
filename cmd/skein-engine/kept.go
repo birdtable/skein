@@ -23,7 +23,7 @@ import (
 
 // kept is what is held of one fleet's database.
 type kept struct {
-	bindings heldRows[spec.Binding]
+	bindings heldBindings
 	agents   heldRows[spec.AgentState]
 	shown    heldRows[spec.AgentShown]
 	notes    heldRows[spec.HeldNote]
@@ -77,7 +77,9 @@ const sealLine = "SealLine"
 //nolint:gochecknoglobals // a table, read only
 var movedBy = map[string][]string{
 	"DropHostTimer": {}, "PutFacts": {}, "PutHostTimer": {}, "PutTimer": {},
-	"EndSession": {spec.MovedAgentStates}, "PutAgentRound": {spec.MovedAgentStates}, "PutAgentState": {spec.MovedAgentStates},
+	putBinding: {spec.MovedBindings}, "MoveBinding": {spec.MovedBindings}, // each turn's start and end is a PutBinding
+	"BindSession": {spec.MovedBindings, spec.MovedAgentStates, spec.MovedEvents},
+	"EndSession":  {spec.MovedAgentStates}, "PutAgentRound": {spec.MovedAgentStates}, "PutAgentState": {spec.MovedAgentStates},
 	"PutEvent": {spec.MovedAgentStates, spec.MovedEvents}, "PutEventLater": {spec.MovedAgentStates, spec.MovedEvents},
 	sealLine:    {spec.MovedAgentStates, spec.MovedLedger},
 	"SeeAgent":  {spec.MovedAgentStates},
@@ -124,8 +126,12 @@ func (h heldTables) dropAll() {
 func (f *fleetDatabase) Moved(moved []spec.Moved) {
 	tables := f.kept.tables()
 	for _, m := range moved {
-		if m.Table == spec.MovedLedger {
+		switch m.Table {
+		case spec.MovedLedger:
 			f.kept.ledger.moved(m)
+			continue
+		case spec.MovedBindings:
+			f.kept.bindings.moved(m)
 			continue
 		}
 		if h, ok := tables[m.Table]; ok {
@@ -307,6 +313,10 @@ func (h *heldRows[T]) hold(key string, rows []T, drops uint64) {
 func (h *heldRows[T]) drop() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.dropLocked()
+}
+
+func (h *heldRows[T]) dropLocked() {
 	h.drops++
 	h.rows = nil
 }
