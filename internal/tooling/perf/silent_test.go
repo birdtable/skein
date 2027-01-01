@@ -69,7 +69,7 @@ func TestTheSilentJudgeHoldsEachFigureToItsLimit(t *testing.T) {
 		t.Errorf("a limit nothing measured: %q", got)
 	}
 
-	table := SilentTable("9 agents at their prompt, 1m0s", planted, limits)
+	table := SilentTable("silent budget: 9 agents at their prompt, 1m0s", planted, limits)
 	for _, want := range []string{"silent budget: 9 agents at their prompt", "cpu_core_pct", "0.52", "0.4", "0.1", "% of a core",
 		"unread", "(the system refused them)", "9000", "no limit"} {
 		if !strings.Contains(table, want) {

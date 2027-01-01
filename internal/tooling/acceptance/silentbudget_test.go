@@ -98,7 +98,7 @@ func TestTheSilentBudgetHoldsAQuietFleet(t *testing.T) {
 		figs = append(figs, unreadIdle(fleet.watched, "read only with SKEIN_BUDGET_SCALE=1")...)
 	}
 	limits = limits.On(runnerCPU(t))
-	t.Log("\n" + perf.SilentTable(fmt.Sprintf("%d agents at their prompt, a window of %s", silentAgents, window), figs, limits))
+	t.Log("\n" + perf.SilentTable(fmt.Sprintf("silent budget: %d agents at their prompt, a window of %s", silentAgents, window), figs, limits))
 	t.Log("silent budget   calls: the live part counts the entries the plugin runs and each real answer, not a child inside the hook process; those are held by the planted controls")
 	if !scale {
 		t.Log("silent budget   limits not held: a minute's window prints them, and SKEIN_BUDGET_SCALE=1 holds them over ten")
@@ -179,7 +179,7 @@ func TestTheSilentBudgetRedsAPlantedRegression(t *testing.T) {
 	figs := fleet.atRest(ctx, t, plantedWindow)
 	figs = append(figs, fleet.rowsGained(ctx, t)...)
 	limits = limits.On(runnerCPU(t))
-	t.Log("\n" + perf.SilentTable(fmt.Sprintf("a planted regression, %d agents at their prompt, a window of %s", silentAgents, plantedWindow), figs, limits))
+	t.Log("\n" + perf.SilentTable(fmt.Sprintf("silent budget: a planted regression, %d agents at their prompt, a window of %s", silentAgents, plantedWindow), figs, limits))
 	for _, through := range perf.CheckPlanted(figs, limits, silentPlants()) {
 		t.Error(through)
 	}

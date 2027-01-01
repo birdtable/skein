@@ -128,7 +128,7 @@ func TestTheStartedBudgetHoldsEveryProcess(t *testing.T) {
 		{fmt.Sprintf("everything skein runs, %d busy agents, a window of %s", run.agents, run.busy), busy, limits.Busy.On(cpu)},
 		{fmt.Sprintf("everything skein runs, %d agents at their prompt, a window of %s", run.agents, run.rest), rest, limits.Rest.On(cpu)},
 	} {
-		t.Log("\n" + perf.SilentTable(w.what, w.figs, w.limits))
+		t.Log("\n" + perf.SilentTable("started budget: "+w.what, w.figs, w.limits))
 		if scale {
 			for _, broken := range perf.CheckSilent(w.figs, w.limits) {
 				t.Error(broken)
