@@ -34,10 +34,6 @@ type question struct {
 	// most are the rows a question let through may read of the long history,
 	// past which it is red again; 0 where it reads all there is.
 	most int64
-	// slack are the rows one statement may read over the long history past what
-	// every statement may: what a join's filter, which guesses, lets through of
-	// a table as long as the history.
-	slack int64
 	// unseen is why no table's row is read for the answer, "" where one is.
 	unseen string
 	ask    func(ctx context.Context, g grown) (any, error)
@@ -75,7 +71,7 @@ func TestNoQuestionReadsMoreAsTheHistoryGrows(t *testing.T) {
 		t.Logf("%8d %8d  %s", sum(few), sum(many), name)
 		grown := ""
 		for _, stmt := range slices.Sorted(maps.Keys(many)) {
-			if m, f := many[stmt], few[stmt]; m > f+f/4+20+q.slack {
+			if m, f := many[stmt], few[stmt]; m > f+f/4+20 {
 				grown += fmt.Sprintf("\n%d rows of the short history and %d of the long one, by %.300s", f, m, stmt)
 			}
 		}
@@ -288,12 +284,12 @@ func questions() []question {
 			return got, err
 		}},
 		{read: "Launches", by: "status", ask: func(ctx context.Context, g grown) (any, error) { return g.fleet.Launches(ctx, "acme") }},
-		{read: "LedgerAfter", by: "the Engine, of the lines after the last it holds", slack: 400, ask: func(ctx context.Context, g grown) (any, error) {
+		{read: "LedgerAfter", by: "a round, of the lines after the last it holds", ask: func(ctx context.Context, g grown) (any, error) {
 			head, err := g.fleet.Head(ctx, "box")
 			if err != nil {
 				return nil, err
 			}
-			return lines(func(b *bytes.Buffer) error { return g.fleet.LedgerAfter(ctx, "box", head.Seq-100, b) })
+			return lines(func(b *bytes.Buffer) error { return g.fleet.LedgerAfter(ctx, "box", head.Seq-20, b) })
 		}},
 		{read: "LedgerLines", by: "the audit of the chain and an export", whole: "a chain is read from its first line", ask: func(ctx context.Context, g grown) (any, error) {
 			return lines(func(b *bytes.Buffer) error { return g.fleet.LedgerLines(ctx, "box", b) })
