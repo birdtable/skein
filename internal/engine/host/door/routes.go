@@ -265,7 +265,7 @@ func answer(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	if b, ok := v.(written); ok {
-		_, _ = w.Write(b) //nolint:errcheck // as below
+		_, _ = w.Write(b) //nolint:errcheck,gosec // errcheck as below; G705: the body is JSON, said so above, with <, > and & escaped by json.Marshal
 		return
 	}
 	_ = json.NewEncoder(w).Encode(v) //nolint:errcheck // the status is sent; a write that fails has no one left to tell
