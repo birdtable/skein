@@ -14,7 +14,6 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/surfaces/tui/keys"
-	"github.com/birdtable/skein/internal/surfaces/tui/markdown"
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
 
@@ -92,7 +91,7 @@ func (m *Model) linesToRead() []widgets.PanelRow {
 		rows = append(m.wrap("Part of it is unread: "+m.runLog.why, true), widgets.PanelRow{})
 	}
 	for _, l := range m.runLog.lines {
-		rows = append(rows, m.wrap(markdown.Clean(l), false)...)
+		rows = append(rows, m.wrap(clean(l), false)...)
 	}
 	return append(rows, m.eachRows()...)
 }

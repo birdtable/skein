@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: every `skein` command starts sooner, and the Engine holds less memory while nothing happens. Both loaded a Markdown renderer as they started, which nothing in skein used. Measured on Linux without it, a command as small as `skein --version` takes 12 ms instead of 23, and the Engine at rest holds 5.7 MB less.
+time: 2027-01-01T12:05:00Z
