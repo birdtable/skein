@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: the Engine takes less memory in a busy fleet. The day of events it keeps for its rounds held room for about a third more events than it had; it now keeps an eighth at most.
+time: 2027-01-01T00:20:00Z
