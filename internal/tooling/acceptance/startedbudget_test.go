@@ -96,7 +96,7 @@ func TestTheStartedBudgetHoldsEveryProcess(t *testing.T) {
 		t.Logf("started budget   %d job runs written in %s", run.jobs, time.Since(began).Round(time.Second))
 		declareJob(t, env)
 	})
-	ctx, cancel := context.WithTimeout(t.Context(), run.warm+run.busy+run.settle+run.rest+10*time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), run.warm+run.busy+run.settle+2*run.rest+10*time.Minute)
 	defer cancel()
 	began := time.Now()
 	size := talked(t, m.env, run)
@@ -117,6 +117,8 @@ func TestTheStartedBudgetHoldsEveryProcess(t *testing.T) {
 		t.Errorf("%d waits run beside %d agents at their prompt", n, run.agents)
 	}
 	rest := s.window(ctx, t, run.rest, nil)
+	later := s.window(ctx, t, run.rest, nil)
+	t.Log("\n" + perf.SilentTable("PROBE later rest", later, perf.SilentLimits{}))
 	t.Log("started budget   " + s.woken(ctx))
 	s.close()
 	s.lost(ctx, t)
@@ -509,6 +511,12 @@ func (s *sessions) window(ctx context.Context, t *testing.T, d time.Duration, du
 				return
 			}
 			reads = append(reads, s.memory())
+			line := "PROBE read"
+			for _, w := range s.m.watched {
+				one, err := perf.ReadProcess(w.PID)
+				line += fmt.Sprintf(" %s %d %.2f %v", w.Of, one.Switches, one.CPU.Seconds(), err)
+			}
+			t.Log(line)
 			time.Sleep(d / 20) //nolint:forbidigo // a read each twentieth of the window
 		}
 	})
