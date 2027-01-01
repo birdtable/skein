@@ -248,8 +248,8 @@ and refuses a tag whose tree has no green drain proof (`test.yml`'s `proved-tree
 builds `skein-database`, with cgo, on each system's own hosted runner (`task release-engine`: Linux on ubuntu
 for each arch, fully static; both darwin targets on macOS 15), twice, a pass for build and one for
 rebuild. Then build has
-GoReleaser, at the pinned version, build skein and `skein-engine`, join each target's `skein-database`, and make the four archives, the four Linux packages and
-`checksums.txt` and publish nothing (`task release-pack` then makes each macOS archive an app with skein's names, icon and ad hoc code seal, and `task release-carries` holds each to carrying both and the names): its before hook, `task run IDS=licences`, stops on a module whose licence is off the
+GoReleaser, at the pinned version, build skein, `skein-engine` and `skein-hook`, join each target's `skein-database`, and make the four archives, the four Linux packages and
+`checksums.txt` and publish nothing (`task release-pack` then makes each macOS archive an app with skein's names, icon and ad hoc code seal, and `task release-carries` holds each to carrying all four, the `.rpm` all but `skein-hook`, and the names): its before hook, `task run IDS=licences`, stops on a module whose licence is off the
 list and writes `THIRD_PARTY_NOTICES`, which every archive carries beside LICENSE and NOTICE, and
 `hatch release check` holds each archive and package to `checksums.txt` and runs the Linux archive's `skein
 version`. rebuild builds the tag again (`-trimpath` and the commit's time

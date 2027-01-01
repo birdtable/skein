@@ -81,13 +81,14 @@ func Skills() map[string]string {
 		"focus": FocusSkill, "unfocus": UnfocusSkill}
 }
 
-// Plugin is the spec of the plugin whose entries run the hook program at
-// program, which must be absolute: the events, each entry's budget from the
+// Plugin is the spec of the plugin whose entries run skein at program, which
+// must be absolute, and, where the caller sets Small, the small hook program on
+// each entry it asks the Engine for: the events, each entry's budget from the
 // one table Run's deadline reads (budgetOf), the SessionStart and Stop
 // entries that wake an idle session by their second entry and FileChanged
 // by its own, the closed guards and the skills, for this build's contract.
 func Plugin(program string) spec.PluginSpec {
-	return spec.PluginSpec{Program: program, Events: Events, Budget: budgetOf,
+	return spec.PluginSpec{Program: program, Own: hookask.Own, Events: Events, Budget: budgetOf,
 		Rewake: map[string]string{EvSessionStart: WakeAtBind, EvStop: WaitAtStop, EvFileChanged: ""},
 		Closed: Closed, Skills: Skills(), Contract: spec.ContractVersion}
 }

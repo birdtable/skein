@@ -128,6 +128,54 @@ func TestThePluginsHooksFile(t *testing.T) {
 	}
 }
 
+// Where a release has the small hook program, every entry the Engine is asked
+// for runs it, and the entries only skein answers (a session's start, a
+// watched file, the wait at a stop) run skein, which is the program BinaryIn
+// reads back.
+//
+// What it costs when this fails: each tool call starts the whole of skein, an
+// idle agent waits in two processes, or skein takes the small program for the
+// installed skein and writes the machine's plugin again at every start.
+func TestTheSmallProgramRunsWhatTheEngineIsAskedFor(t *testing.T) {
+	t.Parallel()
+	s := hook.Plugin(abs("/box/skein"))
+	s.Small = abs("/box/skein-hook")
+	b, err := HooksJSON(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var h hooksFile
+	if err := json.Unmarshal(b, &h); err != nil {
+		t.Fatal(err)
+	}
+	ran := map[string]int{}
+	for ev, groups := range h.Hooks {
+		for _, g := range groups {
+			for _, c := range g.Hooks {
+				word := strings.Join(c.Args[3:], " ")
+				want := s.Small
+				if s.Own(ev, word) {
+					want = s.Program
+				}
+				if c.Command != want {
+					t.Errorf("%s %s runs %s, want %s", ev, word, c.Command, want)
+				}
+				ran[c.Command]++
+			}
+		}
+	}
+	if ran[s.Small] == 0 || ran[s.Program] == 0 {
+		t.Errorf("entries by program: %v", ran)
+	}
+	if got, err := (Plugin{}).BinaryIn(b); got != s.Program || err != nil {
+		t.Errorf("BinaryIn: %q, %v, want skein", got, err)
+	}
+	s.Small = "skein-hook"
+	if _, err := HooksJSON(s); err == nil {
+		t.Error("a relative hook program was written into the plugin")
+	}
+}
+
 // A relative program is refused, by the hooks and the write alike; the
 // files are written 0600, with each skill as its SKILL.md and the manifest
 // naming the contract.

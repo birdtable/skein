@@ -45,7 +45,8 @@ var summary = os.Getenv("GITHUB_STEP_SUMMARY") //nolint:gochecknoglobals // read
 // more to the release after it while skein-database runs, that one in an app
 // with links in the programs' places, as a Mac's archive is, back as our notes
 // say, and the update again. Each tool call is the command the session was
-// launched with, never one of a later release. What the fleet holds is read
+// launched with, never one of a later release. Last, an agent started after the
+// update, whose hooks run skein-hook, lives through the way back too. What the fleet holds is read
 // through the installed programs or off the files, never through this tree's
 // client: the Engine of the release before speaks another door.
 //
@@ -151,22 +152,23 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 		}
 		return states
 	}
-	call := func() clitest.Result {
+	as := func(agent, session string, gate hookCommand) clitest.Result {
 		t.Helper()
 		// as a session of 0.6 has them: the fleet by its name of today and the one before
-		agent := map[string]string{"SKEIN_FLEET": "tidy", "SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder-1", "CLAUDE_PID": ""}
-		maps.Copy(agent, env)
+		vars := map[string]string{"SKEIN_FLEET": "tidy", "SKEIN_PROJECT": "tidy", "SKEIN_AGENT": agent, "CLAUDE_PID": ""}
+		maps.Copy(vars, env)
 		tool := `{"session_id":"` + session + `","tool_name":"Bash","tool_input":{"command":"ls"}}`
-		return clitest.RunAtStdin(t, gate.Command, folder("builder-1"), agent, tool, gate.Args...)
+		return clitest.RunAtStdin(t, gate.Command, folder(agent), vars, tool, gate.Args...)
 	}
-	hook := func(when string) {
+	call := func() clitest.Result { t.Helper(); return as("builder-1", session, gate) }
+	through := func(when string, r clitest.Result) {
 		t.Helper()
-		r := call()
 		if r.Code != 0 || strings.Contains(r.Out(), `"deny"`) {
 			t.Errorf("%s, a tool call of the running session: exit %d, want it through:\n%s\nthe Engine said:\n%s", when, r.Code, r.Out(), enginetest.Output(env))
 		}
 		t.Logf("%s, the hook: exit %d\n%s", when, r.Code, r.Out())
 	}
+	hook := func(when string) { t.Helper(); through(when, call()) }
 	before, was := starts(), shown()
 	hook("under " + release)
 
@@ -251,6 +253,41 @@ func TestAnUpdateFromTheReleaseBeforeKeepsTheFleet(t *testing.T) {
 	replaced(ctx, t, env, func() { installed.put(t, next.dir) })
 	between("this tree's programs again, the Engine not yet restarted")
 	check("after the update again", "restart")
+
+	// a session started after the update, which runs skein-hook
+	must("agent", "start", "builder-5")
+	for starts()["builder-5"] == before["builder-5"] {
+		wait(ctx, t, "a start of builder-5 after the update")
+	}
+	newer, small := hosted(t, env, "tidy", "builder-5"), bashHook(t, env, "tidy", "builder-5")
+	// a start writes the program's path with its links followed, as /tmp is one on a Mac
+	if want, err := filepath.EvalSymlinks(installed.at("skein-hook")); err != nil || small.Command != want {
+		t.Errorf("a session started after the update runs %s before a Bash call, want %s (%v)", small.Command, want, err)
+	}
+	through("a session started after the update", as("builder-5", newer, small))
+	must("engine", "stop", "--back-to", release)
+	installed.put(t, leavesHook(t, old.dir, next.dir))
+	refusedDown(t, release+" put back under a session started after the update", as("builder-5", newer, small))
+	must("engine", "restart")
+	through(release+" run under a session started after the update", as("builder-5", newer, small))
+	hook(release + " run again")
+}
+
+// leavesHook is a copy of from's programs with newer's skein-hook among them:
+// the archives before v0.8.2 hold none, so unpacking one leaves the newer there.
+func leavesHook(t *testing.T, from, newer string) string {
+	t.Helper()
+	dir := isolate.TempDir(t)
+	if err := os.CopyFS(dir, os.DirFS(from)); err != nil {
+		t.Fatal(err)
+	}
+	name := gp.LocalFileName("skein-hook")
+	b, err := os.ReadFile(filepath.Join(newer, name))
+	if err := errors.Join(err, os.Remove(filepath.Join(dir, name))); err != nil { // the module proxy's build has one
+		t.Fatal(err)
+	}
+	isolate.Program(t, filepath.Join(dir, name), b)
+	return dir
 }
 
 // replacedAlone is the update with no command of skein's: the programs are
@@ -342,8 +379,9 @@ func fleetOf(t *testing.T, dir string, agents []string) {
 	}
 }
 
-// sessionGiven is the session id on a claude command line.
-var sessionGiven = regexp.MustCompile(`--session-id[\s=]+([0-9a-f-]{36})`)
+// sessionGiven is the session id on a claude command line, a new session's or
+// the one it resumes.
+var sessionGiven = regexp.MustCompile(`--(?:session-id|resume)[\s=]+([0-9a-f-]{36})`)
 
 // hosted is the session id agent's start launched, off the command line the
 // fake tmux keeps for the session it hosts.
@@ -484,7 +522,7 @@ func releases(ctx context.Context, t *testing.T) (release string, old, next, lat
 		b := built{version: stem + "." + strconv.Itoa(patch), dir: isolate.TempDir(t)}
 		skeinProgram.X("main.version", b.version).Install(t, b.dir, "skein")
 		enginetest.Program.X("main.version", b.version).Install(t, b.dir, "skein-engine")
-		testkit.Build("cmd/skein-hook").Install(t, b.dir, "skein-hook")
+		testkit.Build("cmd/skein-hook").X("main.version", b.version).Install(t, b.dir, "skein-hook")
 		enginetest.Database.X("main.version", b.version).Install(t, b.dir, "skein-database")
 		return b
 	}

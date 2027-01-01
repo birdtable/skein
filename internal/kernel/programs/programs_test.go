@@ -136,6 +136,42 @@ func TestACandidateIsNotTypedAsTheInstalledSkein(t *testing.T) {
 	}
 }
 
+// The small hook program is used only where it runs and would hand what it
+// can't answer to the very skein that names it.
+//
+// What it costs when this fails: a candidate's agents run the installed
+// release's hooks, or an install of skein alone names a program that is not
+// there, and every plain hook of its agents is lost.
+func TestTheHookProgramIsTheOneOfTheSameSkein(t *testing.T) {
+	t.Parallel()
+	dir := release(t)
+	skein, hook := filepath.Join(dir, proc.LocalFileName(Skein().Name)), filepath.Join(dir, proc.LocalFileName(Hook().Name))
+	runs := func(path string) bool { _, err := os.Stat(path); return err == nil }
+	if got := HookOf(skein, runs); got != hook {
+		t.Errorf("a release's: %q, want %q", got, hook)
+	}
+	candidate := filepath.Join(dir, "skein-v1.2")
+	if err := os.WriteFile(candidate, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := HookOf(candidate, runs); got != "" {
+		t.Errorf("a candidate's: %q, want none", got)
+	}
+	if got := HookOf(skein, nil); got != "" {
+		t.Errorf("with nothing to say it runs: %q, want none", got)
+	}
+	if err := os.Remove(hook); err != nil {
+		t.Fatal(err)
+	}
+	if got := HookOf(skein, runs); got != "" {
+		t.Errorf("a skein alone: %q, want none", got)
+	}
+	inApp := app(t)
+	if got, want := HookOf(filepath.Join(inApp, Skein().Name), runs), filepath.Join(inApp, Hook().Name); got != want {
+		t.Errorf("an app's: %q, want its link %q", got, want)
+	}
+}
+
 // What it costs when this fails: an Engine that runs under the name a person
 // is shown is not known for the Engine, and the database takes no write
 // from it.

@@ -6,6 +6,7 @@
 // it hands to skein beside it, on the same hook line, which decides it
 // (hookask.Serve). It links no command tree, no config and no store, so
 // its start and its memory are a fraction of skein's (task hook-gate).
+// `skein-hook --version` says its build, as each program of a release does.
 package main
 
 import (
@@ -18,17 +19,37 @@ import (
 	"time"
 
 	goproc "github.com/birdtable/go-proc/proc"
+	goversion "github.com/birdtable/go-run/version"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/app/hookask"
+	"github.com/birdtable/skein/internal/kernel/buildname"
 	"github.com/birdtable/skein/internal/kernel/programs"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
+// version and commit are the build's stamp, set with -ldflags -X main.version
+// and main.commit; empty in a build that stamps neither.
+var (
+	version = ""
+	commit  = "" //nolint:gochecknoglobals // set by the linker, beside version
+)
+
+// versionLine is what --version says: the program and its build, the stamp
+// first, else what Go recorded of the module.
+func versionLine(stamped, commit string) string {
+	r := goversion.Read()
+	return spec.HookProgram + " " + buildname.From(buildname.Recorded{Version: r.Version, Commit: r.Commit, Modified: r.Modified}, stamped, commit).String()
+}
+
 func main() {
 	goproc.NarrowUmask() // first: what a hook writes is its account's alone to write
 	args := os.Args[1:]
+	if len(args) == 1 && args[0] == "--version" {
+		_, _ = fmt.Fprintln(os.Stdout, versionLine(version, commit)) //nolint:errcheck // a closed stdout has no one left to tell
+		return
+	}
 	code := hookask.Serve(context.Background(), args, hookask.Ports{
 		Getenv: os.Getenv, In: os.Stdin, Out: os.Stdout, Err: os.Stderr,
 		Elevated: goproc.Elevated(),
