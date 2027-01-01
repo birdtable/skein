@@ -39,7 +39,7 @@ type startedRun struct {
 // The run that holds the limits, and the short one that only prints.
 func startedRunOf(scale bool) startedRun {
 	if scale {
-		return startedRun{agents: 44, days: 3, lines: 100_000, jobs: 40_000, talks: 4, calls: 180, warm: time.Minute, busy: 10 * time.Minute, settle: 90 * time.Second, rest: 5 * time.Minute, every: 10 * time.Second, job: time.Minute / 11}
+		return startedRun{agents: 44, days: 3, lines: 100_000, jobs: 40_000, talks: 4, calls: 180, warm: time.Minute, busy: 20 * time.Minute, settle: 30 * time.Second, rest: time.Minute, every: 10 * time.Second, job: time.Minute / 11}
 	}
 	return startedRun{agents: 4, days: 1, lines: 4_000, jobs: 4_000, talks: 2, calls: 20, warm: 10 * time.Second, busy: 30 * time.Second, settle: 35 * time.Second, rest: 15 * time.Second, every: 4 * time.Second, job: time.Minute / 11}
 }
@@ -260,6 +260,7 @@ func (s *sessions) tells(a, kind, tool, fields string) {
 	in := fmt.Sprintf(`{"session_id": %q, "cwd": %q, "hook_event_name": %q, %s}`, s.id[a], s.folder[a], kind, fields)
 	var held sync.WaitGroup
 	for _, e := range entries {
+		began := time.Now()
 		h := clitest.StartHook(s.t, e.Program, s.folder[a], s.env[a], in, e.Args...)
 		switch {
 		case h == nil:
@@ -268,6 +269,7 @@ func (s *sessions) tells(a, kind, tool, fields string) {
 		default:
 			held.Go(func() {
 				r := s.ended(h, perf.StartedHooks)
+				s.apart(kind+" "+tool, time.Since(began))
 				if r.Code != 0 || strings.Contains(r.Stdout, `"deny"`) {
 					s.mu.Lock()
 					defer s.mu.Unlock()
@@ -295,6 +297,13 @@ func (s *sessions) ended(h *clitest.HookRun, of string) clitest.Result {
 	s.cpu[of] += cpu
 	s.took[of] = append(s.took[of], took)
 	return r
+}
+
+// apart keeps what one kind of hook took, by kind and tool.
+func (s *sessions) apart(what string, took time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.took["of "+what] = append(s.took["of "+what], took)
 }
 
 // beside leaves h running beside a's session, as one of the waits.
@@ -489,6 +498,16 @@ func (s *sessions) said(window time.Duration) string {
 		}
 		at := func(q float64) time.Duration { return took[int(q*float64(len(took)-1))].Round(time.Millisecond) }
 		line += fmt.Sprintf("%s: %d in %s, p50 %s p95 %s p99 %s most %s; ", of, len(took), window, at(0.5), at(0.95), at(0.99), at(1))
+	}
+	for of, all := range s.took {
+		if strings.HasPrefix(of, "of ") && len(all) > 0 {
+			took, sum := slices.Sorted(slices.Values(all)), time.Duration(0)
+			for _, d := range took {
+				sum += d
+			}
+			at := func(q float64) float64 { return float64(took[int(q*float64(len(took)-1))].Microseconds()) / 1000 }
+			s.t.Logf("apart: %s: %d, mean %.2f p50 %.2f p90 %.2f p95 %.2f p99 %.2f most %.2f ms", of, len(took), float64(sum.Microseconds())/1000/float64(len(took)), at(.5), at(.9), at(.95), at(.99), at(1))
+		}
 	}
 	return line + fmt.Sprintf("%d late, %d failed", s.late, len(s.failed))
 }
