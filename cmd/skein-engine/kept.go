@@ -77,7 +77,9 @@ const sealLine = "SealLine"
 //nolint:gochecknoglobals // a table, read only
 var movedBy = map[string][]string{
 	"DropHostTimer": {}, "PutFacts": {}, "PutHostTimer": {}, "PutTimer": {},
-	"EndSession": {spec.MovedAgentStates}, "PutAgentRound": {spec.MovedAgentStates}, "PutAgentState": {spec.MovedAgentStates},
+	"PutBinding": {spec.MovedBindings}, "MoveBinding": {spec.MovedBindings}, // each turn's start and end is a PutBinding
+	"BindSession": {spec.MovedBindings, spec.MovedAgentStates, spec.MovedEvents},
+	"EndSession":  {spec.MovedAgentStates}, "PutAgentRound": {spec.MovedAgentStates}, "PutAgentState": {spec.MovedAgentStates},
 	"PutEvent": {spec.MovedAgentStates, spec.MovedEvents}, "PutEventLater": {spec.MovedAgentStates, spec.MovedEvents},
 	sealLine:    {spec.MovedAgentStates, spec.MovedLedger},
 	"SeeAgent":  {spec.MovedAgentStates},
