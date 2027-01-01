@@ -35,7 +35,7 @@ func WiredEvents(state string) (EventSource, error) {
 	eventsMu.Lock()
 	defer eventsMu.Unlock()
 	if events == nil {
-		return nil, fmt.Errorf("skein-engine's events: %w", ErrNotRegistered)
+		return nil, fmt.Errorf("%s's events: %w", EngineTitle, ErrNotRegistered)
 	}
 	return events(state), nil
 }

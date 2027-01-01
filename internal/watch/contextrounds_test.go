@@ -94,7 +94,7 @@ type losesSent struct {
 func (l *losesSent) PutNotice(ctx context.Context, n spec.Notice) error {
 	if !l.lost && n.State == spec.NoticeSent {
 		l.lost = true
-		return errors.New("skein-engine did not answer")
+		return errors.New("Skein Engine did not answer")
 	}
 	return l.Notices.PutNotice(ctx, n)
 }

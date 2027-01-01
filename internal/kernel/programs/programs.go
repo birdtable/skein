@@ -19,12 +19,12 @@ func Skein() Part { return Part{Name: names.Tool, Title: "Skein", Identifier: "d
 
 // Engine is the Engine's program.
 func Engine() Part {
-	return Part{Name: spec.EngineProgram, Title: "Skein Engine", Identifier: "dev.skein.engine"}
+	return Part{Name: spec.EngineProgram, Title: spec.EngineTitle, Identifier: "dev.skein.engine"}
 }
 
 // Database is the program that holds the databases.
 func Database() Part {
-	return Part{Name: spec.DatabaseProgram, Title: "Skein Database", Identifier: "dev.skein.database"}
+	return Part{Name: spec.DatabaseProgram, Title: spec.DatabaseTitle, Identifier: "dev.skein.database"}
 }
 
 // All is every program a release shows a person, the main one first.

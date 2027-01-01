@@ -165,7 +165,7 @@ func TestUnreadEventsHoldTheAgent(t *testing.T) { //nolint:paralleltest // it wi
 	if !s.With || !strings.Contains(s.Unread, spec.ErrNotRegistered.Error()) || !strings.Contains(s.Reason(), "its turns are unread") {
 		t.Errorf("no events wired: %+v %q", s, s.Reason())
 	}
-	src := &kept{unread: []string{"the hook events of 2026-10-28: skein-engine did not answer"}}
+	src := &kept{unread: []string{"the hook events of 2026-10-28: Skein Engine did not answer"}}
 	t.Cleanup(spec.RegisterEvents(func(string) spec.EventSource { return src }))
 	if s := Read(d, "acme", "designer", at, 30*time.Minute); !s.With || s.Unread == "" || !strings.Contains(s.Reason(), "its turns are unread") {
 		t.Errorf("unread events: %+v %q", s, s.Reason())

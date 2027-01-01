@@ -103,7 +103,7 @@ func TestAFirstStartStartsTheEngineThenTheAgent(t *testing.T) {
 	if c := calls(t, env); !strings.Contains(c, "new-session -d -s tidy_builder-1") {
 		t.Errorf("no session was started:\n%s", c)
 	}
-	if d := run("doctor"); !strings.Contains(d.Out(), "skein-engine runs, started by a command, and start at login is off") {
+	if d := run("doctor"); !strings.Contains(d.Out(), "Skein Engine runs, started by a command, and start at login is off") {
 		t.Errorf("doctor with the Engine a command started: exit %d:\n%s", d.Code, d.Out())
 	}
 	defer clitest.ClaudeHooks(t, env, "tidy")()

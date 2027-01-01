@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // An Outcome is what a guard's decision came to, as the decisions table
@@ -142,7 +143,7 @@ func RestartEngine() string {
 // speaks door engine and the skein beside it door skein: either side says
 // it, and the line to type restarts the Engine as the installed release.
 func DoorMismatch(engine, skein string) string {
-	return fmt.Sprintf("door mismatch: skein-engine speaks door %s and this skein door %s; restart the Engine so both are one release: %s", engine, skein, RestartEngine())
+	return fmt.Sprintf("door mismatch: %s speaks door %s and this skein door %s; restart the Engine so both are one release: %s", spec.EngineTitle, engine, skein, RestartEngine())
 }
 
 // StartEngine is the command a person types to start a stopped Engine: at a

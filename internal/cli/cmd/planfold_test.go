@@ -13,7 +13,7 @@ import (
 // What it costs when this fails: the line that needs a person is under a
 // screen of one warning said once an agent.
 func TestAPlanSaysARepeatedWarningOnce(t *testing.T) { //nolint:paralleltest // capture swaps the process's streams
-	const down = "skein-engine does not answer on its socket"
+	const down = "Skein Engine does not answer on its socket"
 	p := plan.Plan{Project: "acme"}
 	for _, a := range []string{"hub", "builder-1", "builder-2"} {
 		p.Actions = append(p.Actions, plan.Action{Agent: a, Do: plan.Blocked, Reason: down})

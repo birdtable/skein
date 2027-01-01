@@ -2,7 +2,6 @@ package statusread
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -83,7 +82,7 @@ func (n Notices) Failing(list func(state string) spec.FleetList) func(ctx contex
 		case !handed:
 			return nil, nil
 		case n.Reads == nil:
-			return nil, errors.New(engineSilent + ": this skein has no reader of its socket")
+			return nil, fmt.Errorf("%s: this skein has no reader of its socket", engineSilent)
 		}
 		f, fails, err := n.failing(ctx, project)
 		if err != nil || !fails {

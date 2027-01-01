@@ -178,7 +178,7 @@ hub = { kind = "lead", repo = "me/acme" }
 	}
 	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{err: spec.ErrEngineDown} })
 	r, _ := ReadStatus(t.Context(), envDirs(t), p.file)
-	if len(r.Agents) != 1 || r.Agents[0].Context != nil || !strings.Contains(strings.Join(r.Unread, "\n"), "the agents' contexts: skein-engine's read of their transcripts: "+spec.ErrEngineDown.Error()) {
+	if len(r.Agents) != 1 || r.Agents[0].Context != nil || !strings.Contains(strings.Join(r.Unread, "\n"), "the agents' contexts: Skein Engine's read of their transcripts: "+spec.ErrEngineDown.Error()) {
 		t.Errorf("with the Engine down: %+v, unread %q", r.Agents, r.Unread)
 	}
 	if js, _ := capture(t, func() int { return Status(envDirs(t), StatusOptions{File: p.file, JSON: true}) }); !strings.Contains(js, `"context": null`) {

@@ -7,12 +7,14 @@ package cmd
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/kernel/buildname"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/programs"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -160,13 +162,13 @@ func oldPrograms(ctx context.Context, state string) []string {
 		return nil
 	}
 	var out []string
-	other := func(program, runs, mend string) {
-		if want := program + " " + thisBuild.String(); runs != "" && runs != want {
-			out = append(out, fmt.Sprintf("%s runs, and this skein is %s: %s", runs, thisBuild, mend))
+	other := func(p programs.Part, runs, mend string) {
+		if want := p.Name + " " + thisBuild.String(); runs != "" && runs != want {
+			out = append(out, fmt.Sprintf("%s runs, and this skein is %s: %s", strings.Replace(runs, p.Name+" ", p.Title+" ", 1), thisBuild, mend))
 		}
 	}
 	if EngineDoor != nil && EngineDoor(state).Up(ctx) == nil {
-		other(engine.Program, lastBuild(state), names.Tool+" "+names.EngineRestart+" starts this release's")
+		other(programs.Engine(), lastBuild(state), names.Tool+" "+names.EngineRestart+" starts this release's")
 	}
 	if Database.Held == nil || Database.Health == nil {
 		return out
@@ -175,13 +177,13 @@ func oldPrograms(ctx context.Context, state string) []string {
 	if err == nil && held {
 		var h spec.DatabaseHealth
 		h, err = Database.Health(ctx, state)
-		other(spec.DatabaseProgram, h.Build, names.Tool+" "+names.EngineStop+" ends it")
+		other(programs.Database(), h.Build, names.Tool+" "+names.EngineStop+" ends it")
 	}
 	switch {
 	case err != nil && held:
-		out = append(out, fmt.Sprintf("%s, process %d, holds its lock and its build is not read: %v", spec.DatabaseProgram, pid, err))
+		out = append(out, fmt.Sprintf("%s, process %d, holds its lock and its build is not read: %v", spec.DatabaseTitle, pid, err))
 	case err != nil:
-		out = append(out, fmt.Sprintf("whether %s runs is not read: %v", spec.DatabaseProgram, err))
+		out = append(out, fmt.Sprintf("whether %s runs is not read: %v", spec.DatabaseTitle, err))
 	}
 	return out
 }

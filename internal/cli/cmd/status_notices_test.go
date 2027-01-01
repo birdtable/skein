@@ -53,7 +53,7 @@ func TestStatusAndDoctorSayTheNoticesToYouNotDelivered(t *testing.T) { //nolint:
 	}
 
 	reads.err = spec.ErrEngineDown
-	if status, doctor := says("an Engine that does not answer"); !strings.HasPrefix(status, "whether notices reach you is unread: skein-engine did not answer") ||
+	if status, doctor := says("an Engine that does not answer"); !strings.HasPrefix(status, "whether notices reach you is unread: Skein Engine did not answer") ||
 		!strings.Contains(doctor, "whether notices reach you is unread") {
 		t.Errorf("an Engine down: status %q, doctor %q", status, doctor)
 	}

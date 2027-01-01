@@ -163,7 +163,7 @@ func (k *KeptEvents) first(project string, from, to time.Time) (kept, spec.Spool
 		err = fmt.Errorf("no answer within %s", wait)
 	}
 	if err != nil {
-		return w, spec.SpoolRead{Unread: []string{"skein-engine's event rows: " + err.Error()}}, nil
+		return w, spec.SpoolRead{Unread: []string{spec.EngineTitle + "'s event rows: " + err.Error()}}, nil
 	}
 	w.by, w.last = by, last
 	return w, spec.SpoolRead{}, nil
@@ -201,7 +201,7 @@ func (k *KeptEvents) after(project string, prev kept, from, to time.Time) (Split
 		err = fmt.Errorf("no answer within %s", wait)
 	}
 	if err != nil {
-		return Split{Unread: []string{"skein-engine's event rows: " + err.Error()}}, true
+		return Split{Unread: []string{spec.EngineTitle + "'s event rows: " + err.Error()}}, true
 	}
 	if !got.counted || got.n != held+prev.gone {
 		return Split{}, false

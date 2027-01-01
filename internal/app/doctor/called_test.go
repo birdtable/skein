@@ -54,7 +54,7 @@ func TestTheCallsAreTheEnginesSums(t *testing.T) {
 	}
 
 	got, unread = CalledFrom(context.Background(), engineSums{err: spec.ErrEngineDown, asked: &asked}, since, now)
-	if count(got) != 0 || len(unread) != 1 || !strings.Contains(unread[0], "skein-engine") || !strings.Contains(unread[0], spec.ErrEngineDown.Error()) {
+	if count(got) != 0 || len(unread) != 1 || !strings.Contains(unread[0], spec.EngineTitle) || !strings.Contains(unread[0], spec.ErrEngineDown.Error()) {
 		t.Errorf("an Engine down: %d calls, unread %v; want none, and the Engine said unread", count(got), unread)
 	}
 	if got, unread = CalledFrom(context.Background(), nil, since, now); count(got) != 0 || len(unread) != 1 || !strings.Contains(unread[0], "no read of it is wired") {

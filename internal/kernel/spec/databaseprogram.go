@@ -7,7 +7,7 @@ import (
 
 // ErrDatabaseDown is a skein-database that did not answer: none runs, or it
 // is starting, ending or hung.
-var ErrDatabaseDown = errors.New("skein-database gave no answer")
+var ErrDatabaseDown = errors.New(DatabaseTitle + " gave no answer") //nolint:staticcheck // ST1005: it opens with a name
 
 // ErrNotWriter is a write refused for who sent it: skein-database takes
 // writes from the installed skein-engine that holds the Engine's lock alone,
@@ -21,7 +21,7 @@ var ErrDatabaseReplaced = errors.New("the database was replaced by a restore, an
 
 // ErrQueueFull is a write not taken, so it is never stored: as many wait for
 // skein-database as the asker's queue holds.
-var ErrQueueFull = errors.New("too many writes wait for skein-database")
+var ErrQueueFull = errors.New("too many writes wait for " + DatabaseTitle)
 
 // DatabaseProgram is the program that holds skein's databases: one a user on
 // a machine, started by a person's command or by the Engine, and never by an

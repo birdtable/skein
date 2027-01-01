@@ -95,7 +95,7 @@ func TestStatusShowsTheRowTheRunningEngineHolds(t *testing.T) {
 			t.Errorf("builder-1's Engine row in status: %+v, want running on %s, seen, from the Engine", e, machine)
 		}
 	}
-	if u := strings.Join(up.Unread, "\n"); strings.Contains(u, "skein-engine") || strings.Contains(u, "Engine") {
+	if u := strings.Join(up.Unread, "\n"); strings.Contains(u, "Engine") {
 		t.Errorf("status with the Engine running says it is unread: %s", u)
 	}
 
@@ -106,7 +106,7 @@ func TestStatusShowsTheRowTheRunningEngineHolds(t *testing.T) {
 			t.Errorf("builder-1's Engine row with the Engine stopped: %+v, want none", a.Engine)
 		}
 	}
-	if u := strings.Join(down.Unread, "\n"); !strings.Contains(u, "Engine") && !strings.Contains(u, "skein-engine") {
+	if u := strings.Join(down.Unread, "\n"); !strings.Contains(u, "Engine") {
 		t.Errorf("status with the Engine stopped names nothing unread of it: %q", down.Unread)
 	}
 }

@@ -87,7 +87,7 @@ func TestAReadOfAFleetReadsItsInboxesInOneList(t *testing.T) { //nolint:parallel
 		t.Errorf("after the read: %d agents' reads, want each agent's read alone, %d", one, 2*len(agents))
 	}
 
-	c.fail = errors.New("skein-engine did not answer")
+	c.fail = errors.New("Skein Engine did not answer")
 	end = ReadOnce(d, "acme")
 	for _, a := range agents {
 		if notes, _, err := Held(d, "acme", a); err == nil {
