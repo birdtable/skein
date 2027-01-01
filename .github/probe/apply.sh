@@ -16,4 +16,12 @@ for v in DAYS WINDOW AFTER PERIOD REST; do n=PROBE_$v; [ -z "${!n}" ] || perl -p
 grep -n '"PROBE_' internal/tooling/acceptance/busy_test.go
 if [ -n "$PROBE_PROFILE" ]; then
   for p in skein-engine skein-database; do [ ! -d cmd/$p ] || sed "s/PROBE_SPAN/$((PROBE_WINDOW - 5))/" "$2/pprof_main.go.txt" >cmd/$p/zz_probe.go; done
+  # counts skein-database's statements and commits over the same window
+  d=internal/database/store
+  if [ -f $d/hot.go ]; then
+    sed "s/PROBE_SPAN/$((PROBE_WINDOW - 5))/g" "$2/tally.go.txt" >$d/zz_tally.go
+    perl -pi -e 's/^(\trecordStmt\(ctx, q, args, \w+\))$/$1\n\tprobeStmt(q)/' $d/hot.go
+    perl -pi -e 's/^(\tw\.commits\.Add\(1\))$/$1\n\tdefer probeCommit(w, batch)()/' $d/writer.go
+    test "$(cat $d/hot.go $d/writer.go | grep -c 'probeStmt(q)\|probeCommit(w, batch)')" = 3
+  fi
 fi

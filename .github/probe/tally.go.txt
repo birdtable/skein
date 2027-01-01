@@ -1,0 +1,120 @@
+//go:build cgo
+
+package store
+
+import (
+	"fmt"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+)
+
+// The probe's: from SIGUSR2 on, for PROBE_SPAN seconds, counts the
+// statements run and the commits: what each carries, and how long after the
+// one before it began.
+var tally struct {
+	sync.Mutex
+	on    bool
+	stmts map[string]int
+	sizes map[string]int
+	whats map[string]int
+	gaps  map[string]int
+	sets  map[string]int
+	took  map[string]time.Duration
+	last  map[*Writer]time.Time
+}
+
+func init() {
+	c := make(chan os.Signal, 1)
+	signal.Notify(c, syscall.SIGUSR2)
+	go func() {
+		<-c
+		tally.Lock()
+		tally.stmts, tally.sizes, tally.whats = map[string]int{}, map[string]int{}, map[string]int{}
+		tally.gaps, tally.sets, tally.took = map[string]int{}, map[string]int{}, map[string]time.Duration{}
+		tally.last, tally.on = map[*Writer]time.Time{}, true
+		tally.Unlock()
+		time.Sleep(PROBE_SPAN * time.Second)
+		tally.Lock()
+		defer tally.Unlock()
+		tally.on = false
+		var b strings.Builder
+		for _, p := range []struct {
+			name string
+			m    map[string]int
+		}{{"writes a commit", tally.sizes}, {"commit began after the one before", tally.gaps}, {"writes by caller", tally.whats}, {"commits by what they carry", tally.sets}, {"statements", tally.stmts}} {
+			keys, sum := make([]string, 0, len(p.m)), 0
+			for k, n := range p.m {
+				keys = append(keys, k)
+				sum += n
+			}
+			sort.Slice(keys, func(i, j int) bool { return p.m[keys[i]] > p.m[keys[j]] })
+			fmt.Fprintf(&b, "== %s: %d in PROBE_SPAN s\n", p.name, sum)
+			for i, k := range keys {
+				if i == 60 {
+					break
+				}
+				fmt.Fprintf(&b, "%7d %s", p.m[k], k)
+				if d, ok := tally.took[k]; ok && p.name == "commits by what they carry" {
+					fmt.Fprintf(&b, "  (%v each)", (d / time.Duration(p.m[k])).Round(time.Microsecond))
+				}
+				b.WriteByte('\n')
+			}
+		}
+		_ = os.WriteFile("/tmp/skein-probe/out/"+filepath.Base(os.Args[0])+".tally", []byte(b.String()), 0o600)
+	}()
+}
+
+func probeStmt(q string) {
+	tally.Lock()
+	defer tally.Unlock()
+	if tally.on {
+		q = strings.Join(strings.Fields(q), " ")
+		tally.stmts[q[:min(len(q), 170)]]++
+	}
+}
+
+// probeCommit counts batch as w's transaction of it begins, and is called
+// again by what it returns as that ends.
+func probeCommit(w *Writer, batch []job) func() {
+	began := time.Now()
+	tally.Lock()
+	defer tally.Unlock()
+	if !tally.on {
+		return func() {}
+	}
+	db := filepath.Base(w.s.hot.path)
+	tally.sizes[fmt.Sprintf("%s: %d", db, len(batch))]++
+	gap := "first"
+	if at, ok := tally.last[w]; ok {
+		gap = ">1s"
+		for _, d := range []time.Duration{2, 5, 10, 20, 50, 100, 250, 1000} {
+			if began.Sub(at) <= d*time.Millisecond {
+				gap = fmt.Sprintf("<=%4dms", d)
+				break
+			}
+		}
+	}
+	tally.gaps[db+": "+gap]++
+	tally.last[w] = began
+	var set []string
+	for _, j := range batch {
+		tally.whats[db+": "+j.what]++
+		set = append(set, j.what)
+	}
+	sort.Strings(set)
+	k := db + ": " + strings.ReplaceAll(strings.Join(set, " + "), "store.(*Writer).", "")
+	tally.sets[k]++
+	return func() {
+		tally.Lock()
+		defer tally.Unlock()
+		if tally.on {
+			tally.took[k] += time.Since(began)
+		}
+	}
+}
