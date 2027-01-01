@@ -1,0 +1,94 @@
+//go:build cgo
+
+package acceptance
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+	"github.com/birdtable/skein/internal/tooling/perf"
+)
+
+// probed is a process's CPU in ms and the bytes it read and wrote so far.
+type probed struct{ cpu, read, wrote float64 }
+
+func probeOf(t *testing.T, name string) probed {
+	t.Helper()
+	out, err := exec.Command("/usr/bin/pgrep", "-x", name[:min(len(name), 15)]).Output()
+	pids := strings.Fields(string(out))
+	if err != nil || len(pids) != 1 {
+		t.Fatalf("%s: %q %v, want one process", name, out, err)
+	}
+	stat, err := os.ReadFile("/proc/" + pids[0] + "/stat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := strings.Fields(string(stat[strings.LastIndexByte(string(stat), ')')+1:]))
+	u, _ := strconv.ParseFloat(f[11], 64)
+	s, _ := strconv.ParseFloat(f[12], 64)
+	p := probed{cpu: (u + s) * 10}
+	io, err := os.ReadFile("/proc/" + pids[0] + "/io")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for line := range strings.Lines(string(io)) {
+		k, v, _ := strings.Cut(strings.TrimSpace(line), ": ")
+		n, _ := strconv.ParseFloat(v, 64)
+		switch k {
+		case "rchar":
+			p.read = n
+		case "wchar":
+			p.wrote = n
+		}
+	}
+	return p
+}
+
+// TestProbeAJobsStart reads what 40 job starts cost both programs, with the
+// same span at rest before them taken off.
+func TestProbeAJobsStart(t *testing.T) {
+	_, large := perf.BudgetSizes(false, 1)
+	large.JobRuns = 40000
+	ctx, client, env, roster := budgetFleet(t, isolate.TempDir(t), large)
+	run := func() {
+		if r := runJob(t, filepath.Dir(roster), env); r.Code != 0 {
+			t.Fatalf("job: exit %d:\n%s", r.Code, r.Out())
+		}
+	}
+	for range 3 {
+		run()
+	}
+	time.Sleep(20 * time.Second)
+	programs := []string{"skein-engine", "skein-database"}
+	const starts = 40
+	a0, d0 := probeOf(t, programs[0]), probeOf(t, programs[1])
+	c0, began := engineCost(ctx, t, client), time.Now()
+	for range starts {
+		run()
+	}
+	took := time.Since(began)
+	c1 := engineCost(ctx, t, client)
+	a1, d1 := probeOf(t, programs[0]), probeOf(t, programs[1])
+	time.Sleep(took)
+	a2, d2 := probeOf(t, programs[0]), probeOf(t, programs[1])
+	c2 := engineCost(ctx, t, client)
+	for i, p := range [][3]probed{{a0, a1, a2}, {d0, d1, d2}} {
+		t.Logf("PROBE %-14s per start: CPU %.1f ms (at rest over the same span %.1f), read %.1f kB (at rest %.1f), wrote %.1f kB (at rest %.1f)", programs[i],
+			(p[1].cpu-p[0].cpu)/starts, (p[2].cpu-p[1].cpu)/starts, (p[1].read-p[0].read)/starts/1000, (p[2].read-p[1].read)/starts/1000,
+			(p[1].wrote-p[0].wrote)/starts/1000, (p[2].wrote-p[1].wrote)/starts/1000)
+	}
+	t.Logf("PROBE a start took %.0f ms; the Engine allocated %.0f kB for one (at rest over the same span %.0f)", float64(took.Milliseconds())/starts,
+		float64(c1.AllocBytes-c0.AllocBytes)/starts/1000, float64(c2.AllocBytes-c1.AllocBytes)/starts/1000)
+}
+
+func runJob(t *testing.T, dir string, env map[string]string) clitest.Result {
+	t.Helper()
+	return clitest.RunIn(t, dir, env, "job", "budget", "--", "true")
+}
