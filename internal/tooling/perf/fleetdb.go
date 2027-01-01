@@ -43,7 +43,11 @@ type FleetDB struct {
 	// run's own time, so no cached database holds them, and Key leaves
 	// them out.
 	Recent int
-	Seed   uint64 // one seed, one database
+	// JobRuns is the machine's runs of skein job over the week before the
+	// run (AppendJobRuns), in the machine's database and dated as Recent
+	// is, so Key leaves them out too.
+	JobRuns int
+	Seed    uint64 // one seed, one database
 }
 
 // ScaleFleetDB is the epic's fleet: 40 agents over three weeks, with

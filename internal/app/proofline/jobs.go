@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/clock"
@@ -19,37 +18,14 @@ import (
 // run that proved it.
 const Window = 3 * 24 * time.Hour
 
-// A JobAsk is what a proof is asked of: Machine's job history since Since, a
-// run that proves Tier of Tree, and of Command where it is set.
-type JobAsk struct {
-	Machine, Tier, Tree, Command string
-	Since                        time.Time
-}
-
-// JobProof is the latest of runs that proves a's tier of its tree
-// (spec.JobRun.Proof), of a's command where it is set, and false for none.
-func JobProof(runs []spec.JobRun, a JobAsk) (spec.JobRun, bool) {
-	for _, r := range slices.Backward(runs) {
-		if r.Proof(a.Tier, a.Tree) && (a.Command == "" || r.Command == a.Command) {
-			return r, true
-		}
-	}
-	return spec.JobRun{}, false
-}
-
 // ProvenRun is the latest run in the job history h that a asks for; false for
 // none, and the error of a history that could not be read, which is no proof
 // (R9).
-func ProvenRun(ctx context.Context, h spec.JobHistory, a JobAsk) (spec.JobRun, bool, error) {
+func ProvenRun(ctx context.Context, h spec.JobHistory, a spec.JobProofAsk) (spec.JobRun, bool, error) {
 	if h == nil {
 		return spec.JobRun{}, false, errors.New("this skein keeps no job history")
 	}
-	runs, err := h.JobRuns(ctx, spec.JobRunsAsk{Machine: a.Machine, Since: a.Since})
-	if err != nil {
-		return spec.JobRun{}, false, err
-	}
-	r, ok := JobProof(runs, a)
-	return r, ok, nil
+	return h.LastProof(ctx, a) //nolint:wrapcheck // each caller says what was not read
 }
 
 // By is who and when r proved its tree, as a line says it: "at
@@ -68,7 +44,7 @@ func By(r spec.JobRun) string {
 
 // jobs is skein proven --tier's one line for a's tree from the job history's
 // answer, and whether it is a proof.
-func jobs(a JobAsk, r spec.JobRun, ok bool, err error) (line string, proven bool) {
+func jobs(a spec.JobProofAsk, r spec.JobRun, ok bool, err error) (line string, proven bool) {
 	switch {
 	case err != nil:
 		return fmt.Sprintf("tree %s not shown proven: the job history unread: %v", a.Tree, err), false
@@ -80,7 +56,7 @@ func jobs(a JobAsk, r spec.JobRun, ok bool, err error) (line string, proven bool
 
 // Tier writes skein proven --tier's line for a to w, from the job history h,
 // and ends as Hosted does.
-func Tier(ctx context.Context, w io.Writer, h spec.JobHistory, a JobAsk) int {
+func Tier(ctx context.Context, w io.Writer, h spec.JobHistory, a spec.JobProofAsk) int {
 	r, ok, err := ProvenRun(ctx, h, a)
 	return write(w)(jobs(a, r, ok, err))
 }

@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
-	"slices"
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/roster"
@@ -25,8 +24,8 @@ const (
 	// whole need: a test run takes its memory over its first minutes, and
 	// until then the machine reads as free. A start's claim is as long.
 	memoryClaim = 2 * time.Minute
-	// memoryRuns is how many of a job's last runs say what it needs.
-	memoryRuns = 5
+	// MemoryRuns is how many of a job's last runs say what it needs.
+	MemoryRuns = 5
 	// MemoryQueue is the queue of one place where the runs that wait on
 	// memory wait, in turn: the one that holds it goes next, so small runs
 	// never keep a big one waiting.
@@ -34,16 +33,12 @@ const (
 )
 
 // MemoryNeeds is what a run of each job of all needs free, in bytes: its
-// memory in machine.toml, else the most its last runs in runs used. A job
-// with neither is not in it.
-func MemoryNeeds(all map[string]roster.Job, runs []kspec.JobRun) map[string]int64 {
-	needs, seen := map[string]int64{}, map[string]int{}
-	for _, r := range slices.Backward(runs) { // the history reads oldest first
-		if r.RSSPeak == nil || seen[r.Job] == memoryRuns {
-			continue
-		}
-		seen[r.Job]++
-		needs[r.Job] = max(needs[r.Job], *r.RSSPeak)
+// memory in machine.toml, else the most its last MemoryRuns runs used, as
+// peaks has it. A job with neither is not in it.
+func MemoryNeeds(all map[string]roster.Job, peaks []kspec.JobPeak) map[string]int64 {
+	needs := map[string]int64{}
+	for _, p := range peaks {
+		needs[p.Job] = p.RSSPeak
 	}
 	for name, j := range all {
 		if n, err := roster.ParseSize(j.Memory); j.Memory != "" && err == nil {

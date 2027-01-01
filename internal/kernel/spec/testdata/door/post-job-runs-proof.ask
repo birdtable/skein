@@ -1,0 +1,8 @@
+spec.EngineJobProofAsk
+contract int
+ask spec.JobProofAsk
+ask.machine string
+ask.tier string
+ask.tree string
+ask.command string omitempty
+ask.since time.Time

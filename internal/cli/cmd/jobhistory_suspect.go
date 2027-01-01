@@ -28,7 +28,7 @@ func loadSuspectRuns(ctx context.Context, d paths.Dirs, f *roster.Formation, fro
 	if EngineJobHistory == nil {
 		return nil
 	}
-	runs, err := EngineJobHistory(d.State).JobRuns(ctx, spec.JobRunsAsk{Machine: agentrows.Machine(), Since: now.Add(-watch.LoadSuspectWindow)})
+	runs, err := EngineJobHistory(d.State).JobRuns(ctx, spec.JobRunsAsk{Machine: agentrows.Machine(), Since: now.Add(-watch.LoadSuspectWindow), LoadSuspect: true})
 	if err != nil {
 		return nil
 	}
