@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: the Engine costs less in a large fleet. Each round looked up every session's process again for every agent, so a fleet of 44 made about 2,000 lookups; it now looks up each agent's own.
+time: 2027-01-01T00:10:00Z
