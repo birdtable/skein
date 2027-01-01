@@ -107,6 +107,36 @@ jobs:
         with:
           name: mem-${{ strategy.job-index }}
           path: /tmp/skein-probe/kept
+  pkg:
+    if: inputs.busy == 'pkg'
+    strategy:
+      fail-fast: false
+      matrix:
+        side: ${{ fromJSON(inputs.sides) }}
+        part: [1, 2]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: pkg
+        env:
+          SIDE: ${{ matrix.side }}
+        run: |
+          lscpu | grep 'Model name'; nproc
+          export GOPROXY=https://proxy.golang.org GOFLAGS=-mod=mod
+          git worktree add -f /tmp/side "$SIDE" >/dev/null 2>&1
+          cd /tmp/side; echo "######## $(git rev-parse HEAD)"
+          t() { echo "== $1"; shift; "$@" >/tmp/t.log 2>&1 && e=0 || e=$?; echo "exit $e"; grep -E "^(ok|FAIL|panic)|--- FAIL|wholeread_test.go|^--- PASS: TestNothingIsRefused" /tmp/t.log | cut -c1-300 || true; }
+          one='^TestNothingIsRefusedWhileBlocksAreGivenBack$'
+          t "the store package alone" go test -v -count=2 -shuffle=on -timeout 15m ./internal/database/store
+          t "the test alone, one processor" env GOMAXPROCS=1 go test -v -count=5 -run "$one" -timeout 10m ./internal/database/store
+          t "the engine's unit packages side by side" go test -v -count=1 -shuffle=on -timeout 15m ./cmd/skein-database ./cmd/skein-engine ./internal/database/answer ./internal/database/process ./internal/database/queries ./internal/database/socket ./internal/database/store ./internal/database/upkeep ./internal/engine/host/agentstate ./internal/engine/host/deliver ./internal/engine/host/door ./internal/engine/host/hookport ./internal/engine/host/hosting ./internal/engine/host/process ./internal/engine/host/worker ./internal/engine/orchestrator/anchoring ./internal/engine/orchestrator/loop
   upkeep:
     if: inputs.busy == 'upkeep'
     runs-on: ubuntu-latest
@@ -130,7 +160,7 @@ jobs:
           git worktree add -f /tmp/side "$SIDE" >/dev/null 2>&1
           bash .github/probe/upkeep.sh /tmp/side "$GITHUB_WORKSPACE/.github/probe" "$LIMITS" "$OPS"
   probe:
-    if: inputs.busy != 'prof' && inputs.busy != 'mem' && inputs.busy != 'upkeep'
+    if: inputs.busy != 'prof' && inputs.busy != 'mem' && inputs.busy != 'upkeep' && inputs.busy != 'pkg'
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
