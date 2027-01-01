@@ -17,8 +17,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [none, today, free]
+        case: [none, free]
         pass: [1, 2]
+        include:
+          - { case: today, pass: 1 }
+          - { case: free-always, pass: 1 }
     runs-on: macos-26
     timeout-minutes: 50
     env:
@@ -42,7 +45,7 @@ jobs:
           python3 -I .github/probe/starthook.py /tmp/go0
           export PATH=/tmp/go0/bin:$PATH GOTOOLCHAIN=local; unset GOROOT
           cd /tmp/side; go env GOROOT; go mod download
-          red=0
+          red=0; echo "$PROBE_CASE" > /tmp/probe-case
           go test ./internal/tooling/acceptance -run '^TestProbeEngineStarts$' -count=1 -v -timeout 40m >/tmp/log 2>&1 || { red=1; tail -60 /tmp/log; }
           sed -n '/PROBE/,$p' /tmp/log | cut -c1-300
           for f in /tmp/memprobe/*.txt; do [ "$(wc -l <"$f")" -lt 3 ] || { echo "== $f"; cat "$f"; }; done

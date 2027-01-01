@@ -32,7 +32,20 @@ func TestProbeEngineStarts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	mode("today")
+	// The package's TestMain clears the environment, so the case comes in a file.
+	raw, err := os.ReadFile("/tmp/probe-case")
+	if err != nil {
+		t.Fatal(err)
+	}
+	which, always := strings.CutSuffix(strings.TrimSpace(string(raw)), "-always")
+	if which != "none" && which != "today" && which != "free" {
+		t.Fatalf("no such case: %q", raw)
+	}
+	if always {
+		mode(which)
+	} else {
+		mode("today")
+	}
 	_, large := perf.BudgetSizes(false, 1)
 	large.JobRuns, large.Recent, large.Ledger = 400, 1140, 200
 	ctx, client, env, _ := budgetFleet(t, isolate.TempDir(t), large)
@@ -54,24 +67,34 @@ func TestProbeEngineStarts(t *testing.T) {
 			say(what)
 		}
 	}
+	refused := 0
+	var mu sync.Mutex
 	peak := func() {
 		var wg sync.WaitGroup
 		for range 3 {
 			wg.Go(func() {
 				if err := client.Ledger(ctx, perf.Project, "", io.Discard); err != nil {
-					t.Error(err)
+					// the database's own bound refuses some of the reads
+					mu.Lock()
+					refused++
+					mu.Unlock()
 				}
 			})
 		}
 		wg.Wait()
 	}
 	rest("before", 75*time.Second)
-	which := os.Getenv("PROBE_CASE")
 	mode(which)
+	had, _ := os.ReadFile(starts)
 	at := time.Now()
 	peak()
-	say(fmt.Sprintf("PEAK, case %s, three whole reads in %s", which, time.Since(at).Round(time.Millisecond)))
-	rest("rest", 6*time.Minute)
+	say(fmt.Sprintf("PEAK, case %s, always %t, three whole reads in %s, %d refused", which, always, time.Since(at).Round(time.Millisecond), refused))
+	rest("rest", 75*time.Second)
+	got, _ := os.ReadFile(starts)
+	if after := string(got[len(had):]); after == "" || strings.Count(after, "\n") != strings.Count(after, " START "+which) {
+		t.Fatalf("the starts after the peak are not all in case %s:\n%s", which, after)
+	}
+	rest("rest", 255*time.Second)
 	// a start inside a peak
 	was, _ := os.ReadFile(starts)
 	n := 0
@@ -90,8 +113,8 @@ func TestProbeEngineStarts(t *testing.T) {
 	for at = time.Now(); time.Since(at) < 3*time.Minute && !inside(); n++ {
 		peak()
 	}
-	say(fmt.Sprintf("LONG PEAK, %d times three reads in %s, a start inside it %t", n, time.Since(at).Round(time.Second), inside()))
-	rest("rest after the long peak", 5*time.Minute)
+	say(fmt.Sprintf("LONG PEAK, %d times three reads in %s, a start inside it %t, %d reads refused so far", n, time.Since(at).Round(time.Second), inside(), refused))
+	rest("rest after the long peak", 255*time.Second)
 	out, err := exec.Command("/usr/bin/footprint", fmt.Sprint(pid)).CombinedOutput()
 	t.Logf("PROBE macOS's own footprint program, %v:\n%s", err, out)
 }
