@@ -76,11 +76,15 @@ func TestEveryDatabaseRunsOnItsShare(t *testing.T) {
 			defer func() { _ = c.Close() }()
 			var threads, async int64
 			var memory string
-			if err := c.QueryRowContext(ctx, "SELECT current_setting('threads'), current_setting('async_threads'), current_setting('memory_limit')").Scan(&threads, &async, &memory); err != nil {
+			var givesBack bool
+			if err := c.QueryRowContext(ctx, "SELECT current_setting('threads'), current_setting('async_threads'), current_setting('memory_limit'), current_setting('allocator_background_threads')").Scan(&threads, &async, &memory, &givesBack); err != nil {
 				t.Fatalf("%s database: %v", name, err)
 			}
 			if async != 0 {
 				t.Errorf("%s database, connection %d: %d async threads, want none", name, i+1, async)
+			}
+			if !givesBack {
+				t.Errorf("%s database, connection %d: a quiet database keeps the memory it freed", name, i+1)
 			}
 			if threads != b.threads || memory != want {
 				t.Errorf("%s database, connection %d: threads %d and memory_limit %s, want %d and %s", name, i+1, threads, memory, b.threads, want)
