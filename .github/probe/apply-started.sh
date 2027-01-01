@@ -9,5 +9,5 @@ cp "$from/$t/acceptance/startedbudget_test.go" "$side/$t/acceptance/"
 if [ -d "$side/cmd/skein-database" ]; then
   cp "$from/$t/acceptance/silentbudget_test.go" "$side/$t/acceptance/"
 else
-  python3 -I "$from/.github/probe/old.py" "$side"
+  python3 -I "$from/.github/probe/old.py" "$side" "$from"
 fi

@@ -38,3 +38,26 @@ p=sys.argv[1]+'/internal/tooling/perf/started.go'
 s=open(p).read()
 s=s.replace('noTime','"the window took no time"')
 open(p,'w').write(s)
+
+# and the release's own start and hooks, as the newer trees' harness has them
+import re
+p=sys.argv[1]+'/internal/tooling/acceptance/startedbudget_test.go'
+s=open(p).read()
+r('map[*clitest.HookRun]*wait','map[*clitest.HookRun]*besideWait',0)
+r('type wait struct','type besideWait struct')
+r('&wait{','&besideWait{',0)
+open(p,'w').write(s)
+new=open(sys.argv[2]+'/internal/tooling/acceptance/silentbudget_test.go').read()
+started=re.search(r'\n// startedHooks is .*?\n}\n',new,re.S).group(0)
+p=sys.argv[1]+'/internal/tooling/acceptance/silentbudget_test.go'
+s=open(p).read()
+r('	hooks   []byte\n','	skein   string\n	hooks   []byte\n')
+r('	dir, env, run := unkeptFleetMachine(t)\n','	release := filepath.Dir(engineProgram)\n	testkit.Build("cmd/skein-hook").Install(t, release, "skein-hook")\n	skein := filepath.Join(release, "skein")\n	dir, env, run := unkeptFleetMachine(t)\n')
+r('if r := run("fleet", "start"); r.Code','if r := clitest.RunAt(t, skein, dir, env, "fleet", "start"); r.Code')
+s,n=re.subn(r'plugin, err := runtimeclaude\.HooksJSON\(.*?\n	}\n','plugin := startedHooks(t, env)\n',s,count=1,flags=re.S)
+assert n==1
+r('return quietMachine{dir: dir,','return quietMachine{skein: skein, dir: dir,')
+r('	runtimeclaude "github.com/birdtable/skein/internal/adapters/runtime/claude"\n','')
+r('	"github.com/birdtable/skein/internal/hook"\n','')
+if '\n	"slices"\n' not in s: r('	"strings"\n','	"slices"\n	"strings"\n')
+open(p,'w').write(s+started)
