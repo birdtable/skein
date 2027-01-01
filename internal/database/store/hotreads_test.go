@@ -131,3 +131,33 @@ func TestTheDecisionsStatementsArePreparedOnceAConnection(t *testing.T) {
 			prepared, reused, conns, perDecision*conns, (perDecision-2)*(rounds-1))
 	}
 }
+
+// What a hook call's messages write besides an event, the message's own row,
+// a binding and what an agent shows, runs from statements prepared once a
+// connection.
+//
+// What it costs when this fails: DuckDB plans the same few statements again
+// for each write of a busy fleet, which was a third of all it planned.
+func TestAMessagesStatementsArePreparedOnceAConnection(t *testing.T) {
+	t.Parallel()
+	w, at := fleetWriter(t), at0(t)
+	prepared0, reused0 := w.s.hot.prepared.Load(), w.s.hot.reused.Load()
+	const rounds = 20
+	for i := range rounds {
+		ctx := spec.WithSentWrite(t.Context(), spec.SentWrite{Run: "r-1", Number: uint64(i + 1)})
+		if err := w.PutBinding(ctx, spec.Binding{Schema: 2, Project: "acme", Agent: "builder-2", SessionID: "s-1", At: at.Add(time.Duration(i) * time.Second)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var n int
+	if err := w.s.db.QueryRowContext(t.Context(), `SELECT count(*) FROM sent_writes`).Scan(&n); err != nil || n != rounds {
+		t.Fatalf("%d messages kept, %v; want %d", n, err, rounds)
+	}
+	conns := int64(w.s.db.Stats().OpenConnections)
+	prepared, reused := w.s.hot.prepared.Load()-prepared0, w.s.hot.reused.Load()-reused0
+	const perMessage = 2 // the message's row, the binding's
+	if reused < perMessage*(rounds-conns) {
+		t.Errorf("the messages prepared %d times and reused %d times over %d connections, want at least %d reused",
+			prepared, reused, conns, perMessage*(rounds-conns))
+	}
+}

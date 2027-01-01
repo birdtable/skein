@@ -40,11 +40,16 @@ func (w *Writer) HoldStart(ctx context.Context, q spec.HostQueued) error {
 	})
 }
 
+// startsHeld is a fleet's held starts on a machine, read whole.
+//
+//nolint:gochecknoglobals // a statement's text, hot (hot.go)
+var startsHeld = hot(`SELECT agent, waits_for, reason, since FROM host_queue
+	WHERE project = ? AND machine = ? ORDER BY since, agent`)
+
 // HeldStarts is spec.HostQueue's, read from the database directly: what has
 // committed.
 func (w *Writer) HeldStarts(ctx context.Context, project, machine string) (out []spec.HostQueued, err error) {
-	rows, err := w.s.db.QueryContext(ctx, `SELECT agent, waits_for, reason, since FROM host_queue
-		WHERE project = ? AND machine = ? ORDER BY since, agent`, project, machine)
+	rows, err := w.s.db.QueryContext(ctx, startsHeld, project, machine)
 	if err != nil {
 		return nil, fmt.Errorf("read %s's held starts on %s: %w", project, machine, err)
 	}
