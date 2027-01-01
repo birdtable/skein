@@ -19,7 +19,7 @@ jobs:
       matrix:
         os: [macos-15, macos-26]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 50
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,39 +32,7 @@ jobs:
           uname -a; sysctl -n hw.memsize 2>/dev/null || grep MemTotal /proc/meminfo; go version
           bash .github/probe/lay.sh "$NEW" /tmp/side "$NEW"
           cd /tmp/side; sw_vers; go mod download
-          for n in 0 20; do
-            cp -R "$(go env GOROOT)" /tmp/go$n; chmod -R u+w /tmp/go$n
-            python3 -I "$GITHUB_WORKSPACE/.github/probe/patchgo.py" /tmp/go$n $n
-            GOROOT=/tmp/go$n GOTOOLCHAIN=local /tmp/go$n/bin/go build -buildvcs=false -tags madvcount -o /tmp/memshape$n ./cmd/memshape
-          done
-          for pass in 1 2; do for n in 0 20; do
-            echo "######## pass $pass, a refusal tried again up to $n times"; HOLD=20 /tmp/memshape$n quiet 3
-          done; done
-  engine:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26]
-        ref: [v0.8.1, 2623406c3]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
-    env:
-      REF: ${{ matrix.ref }}
-      SKEIN_TEST: all
-      SKEIN_BENCH: '1'
-      SKEIN_ACCEPT_TIMEOUT: 80m
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - run: |
-          bash .github/probe/lay.sh "$REF" /tmp/side "$NEW"
-          cd /tmp/side; red=0
-          go test ./internal/tooling/acceptance -run '^TestProbeMemoryAtRest$' -count=1 -v -timeout 80m >/tmp/log 2>&1 || { red=1; tail -60 /tmp/log; }
-          grep -E 'PROBE|appended|built|^(ok|FAIL|---)' /tmp/log | cut -c1-300
-          for f in /tmp/memprobe/*; do [ "$(wc -l <"$f")" -lt 3 ] || { echo "== $f"; cat "$f"; }; done
-          exit $red
+          cp -R "$(go env GOROOT)" /tmp/go0; chmod -R u+w /tmp/go0
+          python3 -I "$GITHUB_WORKSPACE/.github/probe/patchgo.py" /tmp/go0 0
+          GOROOT=/tmp/go0 GOTOOLCHAIN=local /tmp/go0/bin/go build -buildvcs=false -tags madvcount -o /tmp/memshape ./cmd/memshape
+          for pass in 1 2; do for mode in none one often; do echo "######## pass $pass"; /tmp/memshape $mode; done; done

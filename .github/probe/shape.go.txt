@@ -1,8 +1,9 @@
 package main
 
-// A heap of a fleet's shape, 60 MB live, a peak of 300 MB dropped again, and
-// 4.4 MB/s of garbage after it, with the machine pressed for memory while the
-// peak is held (press) or not. As "hog N" it is the press: N MB of random bytes.
+// A heap of a fleet's shape, 60 MB live, a peak of 300 MB dropped again and
+// 4.4 MB/s of garbage after it, which starts no child at all ("none"), one
+// at the peak ("one"), or one every 5 s all along ("often"). The footprint is
+// read by a library call, so measuring starts none either.
 
 import (
 	"fmt"
@@ -11,8 +12,6 @@ import (
 	"os/exec"
 	"runtime"
 	"runtime/debug"
-	"strconv"
-	"strings"
 	"time"
 )
 
@@ -32,80 +31,40 @@ func fill(n int) [][]byte {
 }
 
 func main() {
-	if os.Args[1] == "hog" {
-		n, _ := strconv.Atoi(os.Args[2])
-		all := fill(n * 128)
-		time.Sleep(time.Hour) // colder pages than these are the ones the system takes first
-		runtime.KeepAlive(all)
-		return
+	mode, children := os.Args[1], 0
+	child := func() {
+		if err := exec.Command("/usr/bin/true").Run(); err != nil {
+			panic(err)
+		}
+		children++
 	}
-	rest, _ := strconv.Atoi(os.Args[2])
 	before := memNow()
 	say := func(what string) {
 		m := memNow()
-		fmt.Println(time.Now().UTC().Format("15:04:05"), m.say(what, m.objects+m.unused, before)+extra())
+		fmt.Printf("%-5s children %2d %s%s\n", mode, children, m.say(what, m.objects+m.unused, before), extra())
 		before = m
-	}
-	system := func(what string) {
-		if runtime.GOOS != "darwin" {
-			b, _ := os.ReadFile("/proc/self/smaps_rollup")
-			for l := range strings.Lines(string(b)) {
-				if strings.HasPrefix(l, "Rss:") || strings.HasPrefix(l, "Swap:") || strings.HasPrefix(l, "LazyFree:") {
-					fmt.Printf("    %s: %s", what, l)
-				}
-			}
-			return
-		}
-		b, _ := exec.Command("/usr/bin/vmmap", "-summary", strconv.Itoa(os.Getpid())).CombinedOutput()
-		for l := range strings.Lines(string(b)) {
-			if strings.Contains(l, "footprint") || strings.HasPrefix(l, "Writable regions") || strings.HasPrefix(l, "VM_ALLOCATE") || strings.HasPrefix(l, "REGION TYPE") {
-				fmt.Printf("    %s: %s", what, l)
-			}
-		}
 	}
 	live := fill(60 * 128)
 	kept = fill(240 * 128)
 	runtime.GC()
-	say("peak held")
-	system("peak held")
-	var hog *exec.Cmd
-	if os.Args[1] == "press" {
-		hog = exec.Command(os.Args[0], "hog", os.Args[3])
-		if err := hog.Start(); err != nil {
-			panic(err)
-		}
+	say("peak")
+	if mode != "none" {
+		child()
 	}
-	hold, err := strconv.Atoi(os.Getenv("HOLD"))
-	if err != nil {
-		hold = 90
-	}
-	for range hold {
-		time.Sleep(time.Second)
-		if hog == nil { // a peak in use, not one gone cold
-			for _, b := range kept {
-				b[1]++
-			}
-		}
-	}
-	say("held")
-	system("held")
+	time.Sleep(5 * time.Second)
 	kept = nil
-	for i := range rest * 600 {
+	for i := range 900 {
 		sink = fill(56)
 		time.Sleep(100 * time.Millisecond)
-		if i%600 == 599 {
-			say(fmt.Sprintf("rest min %d", i/600+1))
+		if mode == "often" && i%50 == 49 {
+			child()
 		}
-		if i == 1800 && hog != nil {
-			_ = hog.Process.Kill()
-			_ = hog.Wait()
-			say("press ended")
+		if i%300 == 299 {
+			say(fmt.Sprintf("rest %d s", (i+1)/10))
 		}
 	}
-	system("at rest")
 	debug.FreeOSMemory()
-	time.Sleep(2 * time.Second)
+	time.Sleep(time.Second)
 	say("freed by ask")
-	system("freed by ask")
 	runtime.KeepAlive(live)
 }
