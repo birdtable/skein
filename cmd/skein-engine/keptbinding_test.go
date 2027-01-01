@@ -29,7 +29,7 @@ func TestABindingsWriteDropsOnlyWhatItMoves(t *testing.T) {
 	}{
 		{"a turn's binding", func() error {
 			return a.db.PutBinding(ctx, spec.Binding{Project: "acme", Agent: "builder-1", SessionID: "s-1", Step: 1, InTurn: true, At: at})
-		}, []string{"Bindings"}},
+		}, nil}, // the Engine puts its own row into the list it holds
 		{"a rename", func() error { return a.db.MoveBinding(ctx, "acme", "builder-2", "builder-3") }, []string{"Bindings"}},
 		{"a session's start", func() error {
 			over, err := a.db.Binding(ctx, "acme", "builder-1")
