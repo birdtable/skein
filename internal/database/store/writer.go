@@ -102,7 +102,8 @@ type job struct {
 	// transaction: a compaction's two ends (compact.go).
 	do    func(ctx context.Context) error
 	table string
-	what  string // who queued it (caller), for a slow write line
+	what  string         // who queued it (caller), for a slow write line
+	by    spec.SentWrite // the message that asked for it, none for a write of the database's own
 	err   chan error
 	// told, where set, is called once as the job ends, before err is given,
 	// whether its caller still waits or not.
@@ -320,7 +321,8 @@ func (w *Writer) queueIntake(ctx context.Context, wr write) error {
 
 // queueOn hands wr to the writer's queue q and waits for its transaction.
 func (w *Writer) queueOn(ctx context.Context, q chan job, l *lane, table string, wr write) error {
-	return w.send(ctx, q, l, job{w: w.once(ctx, wr), table: table, what: caller(), err: make(chan error, 1)})
+	sent, _ := spec.SentWriteOf(ctx)
+	return w.send(ctx, q, l, job{w: w.once(ctx, wr), table: table, by: sent, what: caller(), err: make(chan error, 1)})
 }
 
 // queueTold is queueTo for a write whose end told is called with once, also

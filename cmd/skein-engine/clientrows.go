@@ -61,6 +61,7 @@ func (d *database) asFleet() *fleetDatabase {
 	f := d.fleet
 	if f == nil {
 		f = &fleetDatabase{database: d}
+		f.kept.bindings.run = d.run
 		d.fleet = f
 	}
 	d.mu.Unlock()
