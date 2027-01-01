@@ -176,12 +176,7 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 	// what the setup and the worker's rounds kept of the clones is dropped, so
 	// the first command reads each with git, and those measured find what it kept
 	kept := filepath.Join(env[clitest.VarCache], "skein", "_machine", "git")
-	if files, err := os.ReadDir(kept); err != nil || len(files) == 0 {
-		t.Fatalf("no clone's facts are kept in %s: %d files, %v", kept, len(files), err)
-	}
-	if err := os.RemoveAll(kept); err != nil {
-		t.Fatal(err)
-	}
+	dropKept(ctx, t, kept)
 	if r := traced("fleet", "show"); r.Code > 1 {
 		t.Fatalf("status: exit %d:\n%s", r.Code, r.Out())
 	} else if n := perf.TraceCounts(r.Stderr)[perf.GitReads]; n == 0 {
@@ -213,6 +208,28 @@ func budgetRun(t *testing.T, cache string, s perf.FleetDB) perf.Run {
 	}
 	out.Costs = append([]perf.Cost{c}, out.Costs...)
 	return out
+}
+
+// dropKept removes dir once facts of a clone are kept in it: a round leaves
+// folders to be read beside it, so they may come after the round's end, and
+// one still being written holds the removal up.
+func dropKept(ctx context.Context, t *testing.T, dir string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	for {
+		files, err := os.ReadDir(dir)
+		if len(files) > 0 {
+			if err = os.RemoveAll(dir); err == nil {
+				return
+			}
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("a minute after a round, no clone's facts are kept in %s, or they can't be removed: %d files, %v", dir, len(files), err)
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
 }
 
 // budgetJob gives the machine at env the job whose start the run measures.
