@@ -1,0 +1,19 @@
+//go:build madvcount
+
+package main
+
+import (
+	"fmt"
+	"runtime"
+)
+
+func init() {
+	extra = func() string {
+		s := ""
+		for k, name := range []string{"reusable", "reuse"} {
+			c := runtime.ProbeMadvise[k]
+			s += fmt.Sprintf(" | %s: %d calls %d MB, refused %d calls %d MB errno %d, still refused %d MB", name, c[0], c[1]/mb, c[2], c[3]/mb, c[4], c[5]/mb)
+		}
+		return s
+	}
+}

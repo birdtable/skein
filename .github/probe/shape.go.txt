@@ -18,6 +18,8 @@ import (
 
 var kept, sink [][]byte
 
+var extra = func() string { return "" }
+
 func fill(n int) [][]byte {
 	out := make([][]byte, 0, n)
 	r := rand.NewChaCha8([32]byte{1})
@@ -41,7 +43,7 @@ func main() {
 	before := memNow()
 	say := func(what string) {
 		m := memNow()
-		fmt.Println(time.Now().UTC().Format("15:04:05"), m.say(what, m.objects+m.unused, before))
+		fmt.Println(time.Now().UTC().Format("15:04:05"), m.say(what, m.objects+m.unused, before)+extra())
 		before = m
 	}
 	system := func(what string) {
@@ -73,7 +75,11 @@ func main() {
 			panic(err)
 		}
 	}
-	for range 90 {
+	hold, err := strconv.Atoi(os.Getenv("HOLD"))
+	if err != nil {
+		hold = 90
+	}
+	for range hold {
 		time.Sleep(time.Second)
 		if hog == nil { // a peak in use, not one gone cold
 			for _, b := range kept {
@@ -81,8 +87,8 @@ func main() {
 			}
 		}
 	}
-	say("held 90 s")
-	system("held 90 s")
+	say("held")
+	system("held")
 	kept = nil
 	for i := range rest * 600 {
 		sink = fill(56)

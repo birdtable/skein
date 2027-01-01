@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26, ubuntu-latest]
+        os: [macos-15, macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 50
     steps:
@@ -31,17 +31,20 @@ jobs:
       - run: |
           uname -a; sysctl -n hw.memsize 2>/dev/null || grep MemTotal /proc/meminfo; go version
           bash .github/probe/lay.sh "$NEW" /tmp/side "$NEW"
-          cd /tmp/side && go build -buildvcs=false -o /tmp/memshape ./cmd/memshape
-          echo "######## quiet"; /tmp/memshape quiet 10
-          if [ "$RUNNER_OS" = macOS ]; then
-            echo "######## press"; /tmp/memshape press 10 5500 & p=$!
-            sleep 85; vm_stat | grep -iE 'compress|swap|free'; sysctl vm.swapusage; wait $p
-          fi
+          cd /tmp/side; sw_vers; go mod download
+          for n in 0 20; do
+            cp -R "$(go env GOROOT)" /tmp/go$n; chmod -R u+w /tmp/go$n
+            python3 -I "$GITHUB_WORKSPACE/.github/probe/patchgo.py" /tmp/go$n $n
+            GOROOT=/tmp/go$n GOTOOLCHAIN=local /tmp/go$n/bin/go build -buildvcs=false -tags madvcount -o /tmp/memshape$n ./cmd/memshape
+          done
+          for pass in 1 2; do for n in 0 20; do
+            echo "######## pass $pass, a refusal tried again up to $n times"; HOLD=20 /tmp/memshape$n quiet 3
+          done; done
   engine:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, ubuntu-latest]
+        os: [macos-26]
         ref: [v0.8.1, 2623406c3]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
