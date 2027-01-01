@@ -143,6 +143,8 @@ script it names must exist, and every asset it lists must be one the release bui
    - then the first fetch of the version through the public Go module proxy and its page on
      pkg.go.dev, which is what makes pkg.go.dev list it. The proxy and the checksum database keep
      what they first see of a version for good, so name only a tag meant to be public.
+7. **The next change adds the released version's row** to `databaseLayouts`
+   (`internal/kernel/spec/databaselayout.go`), read from the last step the tag ships.
 
 A **test tag**, `vX.Y.Z-ci-test`, goes through every job but `os` and is published only as a
 draft. A person deletes the draft. This is the control for a change to the workflow, and the
