@@ -208,11 +208,15 @@ func (w *Writer) seedHooks(ctx context.Context, project string, now time.Time) (
 	}
 	from := rowTime(now.Add(-hookReach))
 	w.kinds.eventReads.Add(1)
-	rows, err := w.s.db.QueryContext(ctx, `SELECT session_id, kind, id, "at", agent, fields::VARCHAR, named FROM (
-			SELECT *, row_number() OVER (PARTITION BY session_id, kind ORDER BY "at" DESC, id DESC) = 1 AS latest,
-				agent IS NOT NULL AND row_number() OVER (PARTITION BY session_id, kind, agent IS NULL ORDER BY "at" DESC, id DESC) = 1 AS named
-			FROM events WHERE project = ? AND src = 'hook' AND session_id <> '' AND "at" >= ? AND `+notCompaction+`)
-		WHERE latest OR named`, project, from)
+	// The rows are picked by their keys, then read: a window over the wide
+	// columns holds every row of the reach to pick them.
+	rows, err := w.s.db.QueryContext(ctx, `WITH picked AS (
+			SELECT arg_max(rowid, ("at", id)) AS latest, arg_max(rowid, ("at", id)) FILTER (agent IS NOT NULL) AS named
+			FROM events WHERE project = ? AND src = 'hook' AND session_id <> '' AND "at" >= ? AND `+notCompaction+`
+			GROUP BY session_id, kind),
+		named AS (SELECT named AS id FROM picked WHERE named IS NOT NULL)
+		SELECT session_id, kind, id, "at", agent, fields::VARCHAR, rowid IN (SELECT id FROM named) FROM events
+		WHERE rowid IN (SELECT latest FROM picked UNION SELECT id FROM named)`, project, from)
 	if err != nil {
 		return fmt.Errorf("read %s's hook events: %w", project, err)
 	}
