@@ -3,10 +3,10 @@
 # one window: Go's own CPU profile, perf by frame pointers (Go and the kernel) and perf by
 # DWARF (DuckDB).
 export PATH=/usr/local/sbin:/usr/sbin:/usr/bin:/sbin:/bin
-span=$1; shift; out=/tmp/skein-probe/out; mkdir -p $out
+hz=$(cat /tmp/skein-probe/hz 2>/dev/null || echo 397); span=$1; shift; out=/tmp/skein-probe/out; mkdir -p $out
 for w in "$@"; do kill -USR2 "${w#*:}"; n=${w%:*}
   sudo perf record -q -e cpu-clock -F 997 -g -p "${w#*:}" -o $out/$n.fp.perf -- sleep $span >/dev/null 2>$out/$n.fp.err &
-  sudo perf record -q -e cpu-clock -F 397 --call-graph dwarf,16384 -p "${w#*:}" -o $out/$n.dw.perf -- sleep $span >/dev/null 2>$out/$n.dw.err &
+  sudo perf record -q -e cpu-clock -F $hz --call-graph dwarf,16384 -p "${w#*:}" -o $out/$n.dw.perf -- sleep $span >/dev/null 2>$out/$n.dw.err &
 done
 wait; sleep 3
 for w in "$@"; do n=${w%:*}

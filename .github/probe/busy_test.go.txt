@@ -153,12 +153,34 @@ func probeWindow(t *testing.T, what string, d time.Duration) {
 	t.Logf("BUSY %-6s %-15s cpu %.3f %% of a core, its children %.3f %%, wake-ups %.1f/s, rss mean %.1f max %.1f MB, pss mean %.1f max %.1f MB, over %.0f s", what, "TOGETHER", cpu, kids, sw, rss, top, pss, topPSS, took)
 }
 
+// probeRestProfile profiles both programs of the filled fleet, each agent at
+// its prompt and nothing sent, once two minutes have passed since its start.
+func probeRestProfile(t *testing.T, window time.Duration) {
+	t.Helper()
+	time.Sleep(2 * time.Minute)
+	profiled := make(chan string, 1)
+	go func() {
+		args := []string{"/tmp/skein-probe/busyprof.sh", strconv.Itoa(int(window.Seconds()) - 5)}
+		for name, pid := range probePids() {
+			args = append(args, fmt.Sprintf("%s:%d", name, pid))
+		}
+		out, err := exec.Command("/bin/bash", args...).CombinedOutput()
+		profiled <- fmt.Sprintf("%v\n%s", err, out)
+	}()
+	probeWindow(t, "rest", window)
+	t.Logf("profiled: %s", <-profiled)
+}
+
 // probeBusy drives a busy fleet for a window: each agent a tool call every
 // period, its turns ended and begun, and a person's status every 10 s.
 func probeBusy(t *testing.T, dir string, env map[string]string) bool {
 	t.Helper()
 	window := time.Duration(probeInt("PROBE_WINDOW", 600)) * time.Second
 	period := time.Duration(probeInt("PROBE_PERIOD", 10)) * time.Second
+	if probeInt("PROBE_REST", 0) == 1 {
+		probeRestProfile(t, window)
+		return true
+	}
 	agents := make([]string, silentAgents)
 	hookEnv := map[string]map[string]string{}
 	sessions := map[string]string{}
