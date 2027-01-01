@@ -1,0 +1,6 @@
+spec.EngineJobPeaksAsk
+contract int
+ask spec.JobPeaksAsk
+ask.machine string
+ask.since time.Time
+ask.runs int

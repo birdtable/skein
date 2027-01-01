@@ -34,9 +34,13 @@ func TestTheClientKeepsTheJobHistoryContract(t *testing.T) {
 	down := AtSocket(testkit.ShortDir(t))
 	at := time.Date(2026, 12, 9, 3, 0, 0, 0, time.UTC)
 	_, read := down.JobRuns(t.Context(), spec.JobRunsAsk{Machine: "box"})
+	_, peaks := down.JobPeaks(t.Context(), spec.JobPeaksAsk{Machine: "box", Runs: 5})
+	_, _, proof := down.LastProof(t.Context(), spec.JobProofAsk{Machine: "box", Tier: "full", Tree: "d94de7d"})
 	for call, err := range map[string]error{
 		"KeepJobRun": down.KeepJobRun(t.Context(), spec.JobRun{Machine: "box", Job: "check", QueuedAt: at, StartedAt: at}, time.Time{}),
 		"JobRuns":    read,
+		"JobPeaks":   peaks,
+		"LastProof":  proof,
 	} {
 		if !errors.Is(err, spec.ErrEngineDown) {
 			t.Errorf("%s with nothing listening: %v, want ErrEngineDown", call, err)

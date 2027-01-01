@@ -37,9 +37,37 @@ func counts() []string {
 	return []string{LedgerAsks, LedgerLines, AllocBytes, CgoCalls, Processes, LauncherCalls, GitReads}
 }
 
-// A Cost is what one thing the Engine does spent, the mean over its Runs:
-// "round", a round of the worker, or a command it served ("status",
-// "send", "up"). A count not read is absent, never 0 (R5).
+// What the run measures, by the name its limits have in budget.json: a
+// round of the worker, and each command the Engine served. They are names
+// of their own, not the command line's words, so a command's rename leaves
+// its limits held.
+const (
+	CostRound  = "round"
+	CostStatus = "status" // skein fleet show
+	CostSend   = "send"
+	CostUp     = "up"  // skein fleet start that changes nothing
+	CostJob    = "job" // the start of a skein job
+	CostPark   = "park"
+)
+
+// Unheld is each limit of l on a thing r did not measure, which holds
+// nothing.
+func Unheld(r Run, l Limits) []string {
+	var out []string
+	for kind, by := range map[string]map[string]map[string]float64{"ratio": l.Ratio, "large": l.Large, "agents": l.Agents, "each": l.Each} {
+		for what := range by {
+			if !slices.ContainsFunc(r.Costs, func(c Cost) bool { return c.What == what }) {
+				out = append(out, fmt.Sprintf("%s limit for %q, which the run did not measure", kind, what))
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// A Cost is what one thing the Engine does spent, the mean over its Runs,
+// What one of the Cost names above. A count not read is absent, never 0
+// (R5).
 type Cost struct {
 	What   string
 	Runs   int
