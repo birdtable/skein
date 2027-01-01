@@ -55,7 +55,7 @@ type Writer struct {
 	// never sent to.
 	mu     sync.RWMutex
 	closed bool
-	// commits counts the transactions, for the tests.
+	// commits counts the transactions (Commits).
 	commits atomic.Int64
 	// reading, where set, wraps what Backup writes its file from: the tests
 	// stop the process inside it.
@@ -238,6 +238,9 @@ func (w *Writer) more(j job, in *chan job) []job {
 	}
 	return batch
 }
+
+// Commits is how many transactions of writes it has made since it was opened.
+func (w *Writer) Commits() int64 { return w.commits.Load() }
 
 // commitBatch commits batch in one transaction and tells each job its error.
 func (w *Writer) commitBatch(l *lane, batch []job) {

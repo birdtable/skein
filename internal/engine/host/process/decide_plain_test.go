@@ -57,11 +57,12 @@ func plainFleet(t *testing.T, db *bound, read func(context.Context, spec.Binding
 	fl := NewFleets(time.Now)
 	fl.open = func(string) (FleetDatabase, error) { return db, nil }
 	fl.has = func(string) (bool, error) { return true, nil }
-	fl.takeFleet = func(_ string, put func(spec.SpoolEvent, []byte) error) error {
+	fl.takeFleet = func(_ string, put func([]spec.EventPut) (int, error)) error {
 		if db.release != nil {
 			<-db.release
 		}
-		return put(spec.SpoolEvent{ID: "e1", Project: "acme"}, nil)
+		_, err := put([]spec.EventPut{{Event: spec.SpoolEvent{ID: "e1", Project: "acme"}}})
+		return err
 	}
 	fl.decide = func(ctx context.Context, _ spec.HookAsk, _ spec.Fleet, _ PutEvent, binds spec.BindingRows) (spec.HookAnswer, error) {
 		read(ctx, binds)

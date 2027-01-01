@@ -67,7 +67,7 @@ func TestAnUnsentEventTriedAgainFillsNoQueue(t *testing.T) {
 				take := func(tries int) error {
 					var err error
 					for range tries {
-						if err = fl.putUnsent(ctx, spec.SpoolEvent{ID: "e1", Project: "acme"}, nil, true); err == nil {
+						if _, err = fl.putUnsent(ctx, []spec.EventPut{{Event: spec.SpoolEvent{ID: "e1", Project: "acme"}}}, true); err == nil {
 							return nil
 						}
 						<-time.After(unsentAgain)

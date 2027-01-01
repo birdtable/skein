@@ -149,7 +149,7 @@ func (c Config) answers(all *databases, stream spec.EngineStream, eng *engine, k
 	since := time.Now().UTC()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+spec.DatabaseHealthPath, func(w http.ResponseWriter, _ *http.Request) {
-		out := spec.DatabaseHealth{PID: os.Getpid(), Build: c.Build, Program: c.Program, Since: since, Broken: all.broken()}
+		out := spec.DatabaseHealth{PID: os.Getpid(), Build: c.Build, Program: c.Program, Since: since, Broken: all.broken(), Commits: all.commits()}
 		if away := eng.awaySince(); !away.IsZero() {
 			out.EngineAwaySince = &away
 		}

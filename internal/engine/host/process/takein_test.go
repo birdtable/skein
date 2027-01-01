@@ -2,8 +2,9 @@ package process
 
 import (
 	"context"
+	"reflect"
 	"slices"
-	"sync/atomic"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -40,8 +41,8 @@ func TestATakeInACallWaitsOnIsNotWrittenOnTheIntake(t *testing.T) {
 	fl.open = func(string) (FleetDatabase, error) { return db, nil }
 	fl.has = func(string) (bool, error) { return true, nil }
 	var failed error
-	fl.takeFleet = func(fleet string, put func(spec.SpoolEvent, []byte) error) error {
-		failed = put(spec.SpoolEvent{ID: "e1", Project: fleet}, nil)
+	fl.takeFleet = func(fleet string, put func([]spec.EventPut) (int, error)) error {
+		_, failed = put([]spec.EventPut{{Event: spec.SpoolEvent{ID: "e1", Project: fleet}}})
 		return failed
 	}
 	fl.TakeIn(t.Context(), "acme")
@@ -50,45 +51,140 @@ func TestATakeInACallWaitsOnIsNotWrittenOnTheIntake(t *testing.T) {
 	}
 }
 
-// counting is a fleet's database that counts the events put into it, each
-// taking a while.
-type counting struct {
+// together is a fleet's database that takes several events in one write, and
+// says which writes it had and how many of them ran at once.
+type together struct {
 	decided
-	puts atomic.Int64
+	mu       sync.Mutex
+	writes   [][]string
+	now, top int
+	hold     chan struct{} // where set, a later write lasts until it is closed
 }
 
-func (c *counting) PutEventLater(context.Context, spec.SpoolEvent, []byte) error {
-	c.puts.Add(1)
-	<-time.After(time.Millisecond)
+func (*together) Together(puts []spec.EventPut) int { return len(puts) }
+
+func (d *together) PutEvents(_ context.Context, puts []spec.EventPut) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	var ids []string
+	for _, p := range puts {
+		ids = append(ids, p.Event.ID)
+	}
+	d.writes = append(d.writes, ids)
 	return nil
 }
 
-// An event two take-ins read at once, the one its file's notice starts and
-// the one the hook call that left it starts, is written once, and both know
-// how it went. One read again later is written again: its file is still there.
+func (d *together) PutEventsLater(ctx context.Context, puts []spec.EventPut) error {
+	d.mu.Lock()
+	d.now++
+	d.top = max(d.top, d.now)
+	d.mu.Unlock()
+	if d.hold != nil {
+		<-d.hold
+	}
+	d.mu.Lock()
+	d.now--
+	d.mu.Unlock()
+	return d.PutEvents(ctx, puts)
+}
+
+// takingTogether is Fleets over db with acme's unsent events in files, whose
+// names left answers.
+func takingTogether(db FleetDatabase, ids ...string) (fl *Fleets, left func() []string) {
+	fl = NewFleets(time.Now)
+	fl.open = func(string) (FleetDatabase, error) { return db, nil }
+	fl.has = func(string) (bool, error) { return true, nil }
+	var mu sync.Mutex
+	files := ids
+	left = func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(files)
+	}
+	fl.takeFleet = func(fleet string, put func([]spec.EventPut) (int, error)) error {
+		var puts []spec.EventPut
+		for _, id := range left() {
+			puts = append(puts, spec.EventPut{Event: spec.SpoolEvent{ID: id, Project: fleet}})
+		}
+		if len(puts) == 0 {
+			return nil
+		}
+		n, err := put(puts)
+		mu.Lock()
+		defer mu.Unlock()
+		files = slices.DeleteFunc(slices.Clone(files), func(id string) bool {
+			return slices.ContainsFunc(puts[:n], func(p spec.EventPut) bool { return p.Event.ID == id })
+		})
+		return err
+	}
+	return fl, left
+}
+
+// Two take-ins of a fleet that no call waits on take turns, so the second
+// finds the first's files gone and each event is written once, all in one
+// write; a take-in a call waits on takes no turn and is not held by one.
 //
-// What it costs when this fails: every tool call is stored twice, two messages
-// and two commits for each of its events.
-func TestAnEventTwoTakeInsReadAtOnceIsWrittenOnce(t *testing.T) {
+// What it costs when this fails: a notice of a file and the call that left it
+// write each event twice, or a binding's read waits out a slow take-in.
+func TestTakeInsNoCallWaitsOnTakeTurnsAndACallTakesNone(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		db := &counting{decided: acmeDB()}
-		fl := NewFleets(time.Now)
-		fl.open = func(string) (FleetDatabase, error) { return db, nil }
-		fl.has = func(string) (bool, error) { return true, nil }
-		for pass := range int64(2) {
-			took := make(chan error, 2)
-			for range 2 {
-				go func() { took <- fl.putUnsent(t.Context(), spec.SpoolEvent{ID: "e1", Project: "acme"}, nil, true) }()
-			}
-			for range 2 {
-				if err := <-took; err != nil {
+		db := &together{decided: acmeDB(), hold: make(chan struct{})}
+		fl, left := takingTogether(db, "e1", "e2")
+		var both sync.WaitGroup
+		for range 2 {
+			both.Go(func() {
+				if err := fl.takeLater(t.Context(), "acme"); err != nil {
 					t.Error(err)
 				}
-			}
-			if n := db.puts.Load(); n != pass+1 {
-				t.Errorf("pass %d: %d writes, want %d", pass+1, n, pass+1)
-			}
+			})
+		}
+		synctest.Wait() // one is in its write, the other waits for its turn
+		fl.TakeIn(t.Context(), "acme")
+		if want := [][]string{{"e1", "e2"}}; !reflect.DeepEqual(db.writes, want) || len(left()) != 0 {
+			t.Errorf("a call's take-in beside one that hangs wrote %q and left %q, want %q", db.writes, left(), want)
+		}
+		close(db.hold)
+		both.Wait()
+		if db.top != 1 || len(db.writes) != 2 {
+			t.Errorf("%d take-ins wrote at once, %q, want one at a time and the second to find nothing", db.top, db.writes)
 		}
 	})
+}
+
+// A look at the unsent events leaves a fleet's to a hook call under way that
+// is still keeping its own, which takes in all of them as it ends; a call that
+// hangs is not waited for longer than unsentAgain.
+//
+// What it costs when this fails: a tool call's two events are two transactions,
+// or a hook call that hangs keeps its fleet's events from the record.
+func TestALookLeavesAFleetsEventsToTheCallUnderWay(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		lasts time.Duration
+		after []string // what is left once the look has passed
+	}{
+		"it ends":  {0, []string{"e1", "e2"}},
+		"it hangs": {unsentAgain, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				db := &together{decided: acmeDB()}
+				fl, left := takingTogether(db, "e1", "e2")
+				ended := fl.answering(t.Context(), "acme")
+				<-time.After(c.lasts)
+				var r takeRound
+				r.run(t.Context(), Config{Unsent: func() ([]string, error) { return []string{"acme"}, nil }}, fl)
+				if got := left(); !slices.Equal(got, c.after) || r.left != (c.after != nil) {
+					t.Errorf("the look left %q, a call taking them in: %v, want %q", got, r.left, c.after)
+				}
+				ended()
+				synctest.Wait()
+				if want := [][]string{{"e1", "e2"}}; !reflect.DeepEqual(db.writes, want) || len(left()) != 0 || len(fl.plain) != 0 {
+					t.Errorf("wrote %q and left %q with %d calls under way, want %q", db.writes, left(), len(fl.plain), want)
+				}
+			})
+		})
+	}
 }

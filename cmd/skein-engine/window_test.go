@@ -169,7 +169,7 @@ func BenchmarkARoundsWindow(b *testing.B) {
 	now, n := time.Now().UTC().Truncate(time.Second), 0
 	land := func(count int, gap time.Duration) {
 		b.Helper()
-		puts := make([]store.EventPut, 0, count)
+		puts := make([]spec.EventPut, 0, count)
 		for range count {
 			now = now.Add(gap)
 			e := spec.SpoolEvent{
@@ -177,7 +177,7 @@ func BenchmarkARoundsWindow(b *testing.B) {
 				Kind: spec.SpoolToolAfter, Src: "hook", Native: "PostToolUse",
 				Data: map[string]any{"tool": "Bash", "call": fmt.Sprintf("toolu_%d", n), "target": "go test ./internal/watch -run TestEventsOf", "ms": json.Number("1200")},
 			}
-			puts = append(puts, store.EventPut{Event: e})
+			puts = append(puts, spec.EventPut{Event: e})
 			n++
 		}
 		if err := c.PutEvents(b.Context(), puts); err != nil {

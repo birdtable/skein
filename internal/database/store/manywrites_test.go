@@ -40,7 +40,7 @@ func TestAFleetsHistoryGoesInAsOneTransactionInOrderOrNotAtAll(t *testing.T) {
 	withContent.DataBlob, withContent.DataBytes = digestOf(payload), len(payload)
 
 	before := w.commits.Load()
-	if err := w.PutEvents(ctx, []EventPut{{Event: ev("e1", 1)}, {Event: withContent, Payload: payload}, {Event: ev("e3", 3)}}); err != nil {
+	if err := w.PutEvents(ctx, []spec.EventPut{{Event: ev("e1", 1)}, {Event: withContent, Payload: payload}, {Event: ev("e3", 3)}}); err != nil {
 		t.Fatal(err)
 	}
 	if n := w.commits.Load() - before; n != 1 {
@@ -64,7 +64,7 @@ func TestAFleetsHistoryGoesInAsOneTransactionInOrderOrNotAtAll(t *testing.T) {
 	}
 	bad := ev("e5", 5)
 	bad.Kind = ""
-	if err := w.PutEvents(ctx, []EventPut{{Event: ev("e4", 4)}, {Event: bad}}); !errors.Is(err, spec.ErrRefusedRow) {
+	if err := w.PutEvents(ctx, []spec.EventPut{{Event: ev("e4", 4)}, {Event: bad}}); !errors.Is(err, spec.ErrRefusedRow) {
 		t.Errorf("a batch with an event PutEvent refuses: %v", err)
 	}
 	var n int

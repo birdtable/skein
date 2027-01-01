@@ -49,12 +49,17 @@ func TestAnUnsentEventStaysUntilItsRowIsWritten(t *testing.T) {
 	var given []string
 	take := func(err error) error {
 		given = nil
-		return TakeIn(state, func(e spec.SpoolEvent, _ []byte) error {
-			given = append(given, e.ID)
-			if e.ID == "c" {
-				return spec.ErrRefusedRow
+		return TakeIn(state, "acme", func(puts []spec.EventPut) (int, error) {
+			for _, p := range puts {
+				given = append(given, p.Event.ID)
+				if p.Event.ID == "c" {
+					return 0, spec.ErrRefusedRow
+				}
 			}
-			return err
+			if err != nil {
+				return 0, err
+			}
+			return len(puts), nil
 		})
 	}
 	down := errors.New("no database")

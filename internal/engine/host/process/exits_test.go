@@ -178,7 +178,7 @@ func TestAnEndIsReadAfterWhatTheHooksKeptUnsent(t *testing.T) {
 	db.bind("hub", "s-hub", 11, "a") // ended while the engine was down
 	w.run(12, "b")
 	_, stop := watching(t, db, w, func(fl *Fleets) {
-		fl.takeFleet = func(string, func(spec.SpoolEvent, []byte) error) error {
+		fl.takeFleet = func(string, func([]spec.EventPut) (int, error)) error {
 			db.bind("hub", "s-hub", 12, "b") // the start its hook kept
 			return nil
 		}

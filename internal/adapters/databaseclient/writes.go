@@ -153,6 +153,16 @@ func (c *Client) PutEventLater(ctx context.Context, e spec.SpoolEvent, payload [
 	return c.write(ctx, "PutEventLater", e, payload)
 }
 
+// PutEvents is the message of its name.
+func (c *Client) PutEvents(ctx context.Context, puts []spec.EventPut) error {
+	return c.write(ctx, "PutEvents", puts)
+}
+
+// PutEventsLater is the message of its name.
+func (c *Client) PutEventsLater(ctx context.Context, puts []spec.EventPut) error {
+	return c.write(ctx, "PutEventsLater", puts)
+}
+
 // PutFacts is the message of its name.
 func (c *Client) PutFacts(ctx context.Context, project string, notes []spec.FactNote, sweeps []spec.FactSweep) (spec.FactRound, error) {
 	return one[spec.FactRound](ctx, c, "PutFacts", project, notes, sweeps)

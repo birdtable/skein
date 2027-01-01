@@ -68,6 +68,11 @@ type announcer interface {
 	Announce(tell func(moved []spec.Moved))
 }
 
+// A committer is a database that counts its transactions: the store's Writer.
+type committer interface {
+	Commits() int64
+}
+
 // projectOf is the fleet the database name is, "" for the machine's.
 func projectOf(name string) string {
 	fleet, _ := strings.CutPrefix(name, "fleet-")
@@ -206,6 +211,20 @@ func (d *databases) broken() []spec.BrokenDatabase {
 		}
 	}
 	slices.SortFunc(out, func(a, b spec.BrokenDatabase) int { return strings.Compare(a.Name, b.Name) })
+	return out
+}
+
+// commits is how many transactions of writes each open database has had since
+// it was opened, by name.
+func (d *databases) commits() map[string]int64 {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	out := map[string]int64{}
+	for name, one := range d.all {
+		if c, ok := one.db.(committer); ok {
+			out[name] = c.Commits()
+		}
+	}
 	return out
 }
 

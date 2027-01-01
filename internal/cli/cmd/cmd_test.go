@@ -346,12 +346,16 @@ func TestSessionStartBindsTheSessionToItsAgent(t *testing.T) {
 func takeIn(t *testing.T) {
 	t.Helper()
 	d := envDirs(t)
-	err := unsent.TakeIn(d.State, func(e spec.SpoolEvent, _ []byte) error {
-		old, err := bound.Read(t.Context(), d, e.Project, e.Agent)
-		if b, put, _ := hooks.BindAtStart(e, old, err, proc.Alive); put {
-			return bound.Write(t.Context(), d, b)
+	err := unsent.TakeIn(d.State, "acme", func(puts []spec.EventPut) (int, error) {
+		for i, p := range puts {
+			old, err := bound.Read(t.Context(), d, p.Event.Project, p.Event.Agent)
+			if b, put, _ := hooks.BindAtStart(p.Event, old, err, proc.Alive); put {
+				if err := bound.Write(t.Context(), d, b); err != nil {
+					return i, err
+				}
+			}
 		}
-		return nil
+		return len(puts), nil
 	})
 	if err != nil {
 		t.Fatal(err)

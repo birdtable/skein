@@ -69,8 +69,9 @@ func agentsRun(t *testing.T) int {
 }
 
 // quietFleet is an Engine of its own with acme's loop inside, n agents of it
-// up at their prompts and nothing going on, and a safety round every 10 s.
-func quietFleet(t *testing.T, n int) (context.Context, engineclient.Client) {
+// up at their prompts and nothing going on, and a safety round every 10 s;
+// state is its state folder.
+func quietFleet(t *testing.T, n int) (_ context.Context, _ engineclient.Client, state string) {
 	t.Helper()
 	b, home := builtForRounds(t)
 	conf := filepath.Join(foldersIn(t, envIn(t, home)).Config, "machine.toml")
@@ -113,7 +114,8 @@ func quietFleet(t *testing.T, n int) (context.Context, engineclient.Client) {
 	}
 	t.Cleanup(func() { cancel(); p.Wait() })
 	addr, _ := listened(t, p, bufio.NewScanner(p.Stderr()))
-	client := engineclient.AtSocket(stateIn(t, home))
+	state = stateIn(t, home)
+	client := engineclient.AtSocket(state)
 	if code := ownAcme(t, addr, file); code != http.StatusOK {
 		t.Fatalf("own acme: %d", code)
 	}
@@ -123,7 +125,7 @@ func quietFleet(t *testing.T, n int) (context.Context, engineclient.Client) {
 			t.Fatal(err)
 		}
 	}
-	return ctx, client
+	return ctx, client, state
 }
 
 // ranBeside is whether r ran while one of the questions asked was out, each a
@@ -189,7 +191,7 @@ func TestAQuietRoundAsksWhatItKnowsOfNoDatabase(t *testing.T) {
 	for _, n := range []int{2, 6} {
 		t.Run(strconv.Itoa(n), func(t *testing.T) {
 			t.Parallel()
-			ctx, client := quietFleet(t, n)
+			ctx, client, _ := quietFleet(t, n)
 			// This test's own question reads the databases too, and a round that
 			// ran beside it counts what it read: such a round is left out.
 			var asked []time.Time

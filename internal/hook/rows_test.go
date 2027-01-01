@@ -117,11 +117,8 @@ func TestAStartIsKeptOnceForTheEngine(t *testing.T) { //nolint:paralleltest // s
 		d.In = strings.NewReader(start)
 		Run(Runtime, EvSessionStart, guard, d)
 	}
-	var kept []spec.SpoolEvent
-	if err := unsent.TakeIn(d.Dirs.State, func(ev spec.SpoolEvent, _ []byte) error { kept = append(kept, ev); return nil }); err != nil {
-		t.Fatal(err)
-	}
-	if len(e.rows) != 0 || len(kept) != 1 || kept[0].Kind != spec.SpoolSessionStart || kept[0].Session != "s-1" {
+	kept := takenIn(t, d.Dirs.State)
+	if len(e.rows) != 0 || len(kept) != 1 || kept[0].Event.Kind != spec.SpoolSessionStart || kept[0].Event.Session != "s-1" {
 		t.Errorf("sent %+v and kept %+v, want no send and the start kept once", e.rows, kept)
 	}
 }
@@ -216,18 +213,11 @@ func TestALargeEventIsPutWithItsContent(t *testing.T) { //nolint:paralleltest //
 		if row.Data != nil || row.DataBytes != len(content) || row.DataBlob != digest(content) || !strings.Contains(string(content), big) {
 			t.Errorf("fails %v: put %+v with %d bytes, want the data as its content", fails, row, len(content))
 		}
-		var kept []spec.SpoolEvent
-		var given [][]byte
-		if err := unsent.TakeIn(x.d.Dirs.State, func(ev spec.SpoolEvent, payload []byte) error {
-			kept, given = append(kept, ev), append(given, payload)
-			return nil
-		}); err != nil {
-			t.Fatal(err)
-		}
+		kept := takenIn(t, x.d.Dirs.State)
 		if !fails && len(kept) != 0 {
 			t.Errorf("a written row kept %+v", kept)
 		}
-		if fails && (len(kept) != 1 || kept[0].ID != row.ID || kept[0].DataBlob != row.DataBlob || !bytes.Equal(given[0], content)) {
+		if fails && (len(kept) != 1 || kept[0].Event.ID != row.ID || kept[0].Event.DataBlob != row.DataBlob || !bytes.Equal(kept[0].Payload, content)) {
 			t.Errorf("a failed put kept %+v, want the row %+v and its content again", kept, row)
 		}
 	}
@@ -236,4 +226,19 @@ func TestALargeEventIsPutWithItsContent(t *testing.T) { //nolint:paralleltest //
 func digest(b []byte) string {
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
+}
+
+// takenIn is what acme's hooks kept for the Engine under state, taken in as
+// the Engine takes it in.
+func takenIn(t *testing.T, state string) []spec.EventPut {
+	t.Helper()
+	var kept []spec.EventPut
+	err := unsent.TakeIn(state, "acme", func(puts []spec.EventPut) (int, error) {
+		kept = append(kept, puts...)
+		return len(puts), nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return kept
 }

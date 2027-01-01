@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: a busy fleet costs less. The events a tool call leaves behind are stored in one go: a finished tool call wrote to the fleet's database twice, and now writes once. An event that can't be stored is set aside alone and holds back none of the others.
+time: 2027-01-01T00:00:00Z

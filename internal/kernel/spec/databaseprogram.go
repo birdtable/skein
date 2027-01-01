@@ -112,11 +112,14 @@ type DatabaseHold struct {
 // events the hooks left wait to be taken in, and WaitingUnread why that could
 // not be counted.
 type DatabaseHealth struct {
-	PID           int              `json:"pid"`
-	Build         string           `json:"build"`
-	Program       string           `json:"program,omitempty"` // the file it runs from, "" where it can't be read
-	Since         time.Time        `json:"since"`
-	Broken        []BrokenDatabase `json:"broken,omitempty"`
+	PID     int              `json:"pid"`
+	Build   string           `json:"build"`
+	Program string           `json:"program,omitempty"` // the file it runs from, "" where it can't be read
+	Since   time.Time        `json:"since"`
+	Broken  []BrokenDatabase `json:"broken,omitempty"`
+	// Commits is how many transactions of writes each open database has had
+	// since it was opened, by its name: what storing a hook call costs.
+	Commits       map[string]int64 `json:"commits,omitempty"`
 	Waiting       int              `json:"waiting"`
 	WaitingUnread string           `json:"waiting_unread,omitempty"`
 	// EngineAwaySince is nil while the Engine is connected.

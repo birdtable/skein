@@ -152,13 +152,13 @@ func TestWritesOfManyAgentsDoNotWaitOnEachOther(t *testing.T) {
 	w, at := fleetWriter(t), at0(t)
 	ctx, stop := context.WithTimeout(t.Context(), time.Minute)
 	defer stop()
-	start := func(agent, id string) EventPut {
-		return EventPut{Event: spec.SpoolEvent{ID: id + agent, TS: at, Project: "acme", Agent: agent, Session: "s-" + agent, Kind: spec.SpoolSessionStart, Src: spec.SrcHook}}
+	start := func(agent, id string) spec.EventPut {
+		return spec.EventPut{Event: spec.SpoolEvent{ID: id + agent, TS: at, Project: "acme", Agent: agent, Session: "s-" + agent, Kind: spec.SpoolSessionStart, Src: spec.SrcHook}}
 	}
 	var wg sync.WaitGroup
 	for i := range 20 {
 		id := at.Add(time.Duration(i) * time.Second).Format("150405")
-		puts := []EventPut{start("builder-1", id), start("builder-2", id)}
+		puts := []spec.EventPut{start("builder-1", id), start("builder-2", id)}
 		if i%2 == 1 {
 			puts[0], puts[1] = puts[1], puts[0]
 		}

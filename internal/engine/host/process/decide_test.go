@@ -259,11 +259,11 @@ func TestAHooksQuestionTakesInItsFleetsUnsentEventsWhereItsBindingIsUnread(t *te
 	fl.has = func(string) (bool, error) { return true, nil }
 	var tookMu sync.Mutex // the background take-in after the answer also calls takeFleet
 	var took []string
-	fl.takeFleet = func(fleet string, put func(spec.SpoolEvent, []byte) error) error {
+	fl.takeFleet = func(fleet string, put func([]spec.EventPut) (int, error)) error {
 		tookMu.Lock()
 		took = append(took, fleet)
 		tookMu.Unlock()
-		if err := put(spec.SpoolEvent{ID: "start-1", Project: fleet}, nil); err != nil {
+		if _, err := put([]spec.EventPut{{Event: spec.SpoolEvent{ID: "start-1", Project: fleet}}}); err != nil {
 			return err
 		}
 		return errors.New("a second file could not be read")

@@ -156,10 +156,10 @@ type Config struct {
 	State   string
 	Inbox   func(held spec.InboxRows) spec.Inbox
 	Timers  map[string]TimerHandler
-	// TakeIn, when not nil, gives put each event whose row was not written
-	// where it happened, with the content its row names, and forgets the
-	// ones put takes (unsent.go).
-	TakeIn func(put func(spec.SpoolEvent, []byte) error) error
+	// Unsent, when not nil, names the fleets that may have events whose rows
+	// were not written where they happened, for TakeInFleet to take in
+	// (unsent.go).
+	Unsent func() (fleets []string, err error)
 	// UnsentMoved, when not nil, has the folders unsent events are kept in
 	// watched, each of fleets' made where it is not there, and is told once
 	// one of them moved. It is called again before each look, so a folder
@@ -169,11 +169,13 @@ type Config struct {
 	// oldest was kept, for the line that says a delay is a delay
 	// (unsent.go).
 	Waiting func() (int, time.Time, error)
-	// TakeInFleet, when not nil, is TakeIn of one fleet's events alone,
-	// which a hook's question has taken in before it is answered: a
+	// TakeInFleet, when not nil, gives put one fleet's events whose rows were
+	// not written where they happened, several at a time, each with the
+	// content its row names, and forgets the ones put writes: it answers how
+	// many, from the first. A hook's question has it run before it is answered: a
 	// session's start, kept unsent since it never asks the Engine, binds its
 	// agent before the session's first prompt is counted (decide.go).
-	TakeInFleet func(fleet string, put func(spec.SpoolEvent, []byte) error) error
+	TakeInFleet func(fleet string, put func([]spec.EventPut) (int, error)) error
 	// Leads, when not nil, is the agents the roster at file has report to a
 	// person, each told once that its fleet is not kept, and Lines, when not
 	// nil, the run-log lines held too long, each told once to its writer

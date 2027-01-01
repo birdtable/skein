@@ -68,8 +68,13 @@ func TestTheEngineTakesInAnUnsentEvent(t *testing.T) {
 	dbs := taking{opened: &opened{}, put: make(chan put, 1)}
 	done := make(chan error, 1)
 	folder := filepath.Join(testkit.ShortDir(t), door.Folder)
-	takeIn := func(put func(spec.SpoolEvent, []byte) error) error { return unsent.TakeIn(state, put) }
-	go func() { done <- Run(ctx, Config{Folder: folder, Databases: dbs, TakeIn: takeIn}) }()
+	unsentOf := func() ([]string, error) { return unsent.Projects(state) }
+	takeIn := func(fleet string, put func([]spec.EventPut) (int, error)) error {
+		return unsent.TakeIn(state, fleet, put)
+	}
+	go func() {
+		done <- Run(ctx, Config{Folder: folder, Databases: dbs, Unsent: unsentOf, TakeInFleet: takeIn})
+	}()
 	select {
 	case p := <-dbs.put:
 		if p.e.ID != held.ID || p.e.Session != "s1" || p.e.Data != nil || p.e.DataBytes != len(p.content) || !strings.Contains(string(p.content), big) {
@@ -102,11 +107,11 @@ func TestADelayInTakingInIsSaidAsADelayWithNothingLost(t *testing.T) {
 	failing := true
 	c := Config{
 		Say: func(format string, a ...any) { said = append(said, fmt.Sprintf(format, a...)) },
-		TakeIn: func(func(spec.SpoolEvent, []byte) error) error {
+		Unsent: func() ([]string, error) {
 			if failing {
-				return context.DeadlineExceeded
+				return nil, context.DeadlineExceeded
 			}
-			return nil
+			return nil, nil
 		},
 		Waiting: func() (int, time.Time, error) { return 3, time.Now().Add(-42 * time.Second), nil },
 	}
@@ -148,14 +153,14 @@ func TestTheTakeInSleepsUntilAnEventIsKept(t *testing.T) {
 		var failing bool
 		start := time.Now()
 		c := Config{
-			TakeIn: func(func(spec.SpoolEvent, []byte) error) error {
+			Unsent: func() ([]string, error) {
 				mu.Lock()
 				defer mu.Unlock()
 				looks = append(looks, time.Since(start))
 				if failing {
-					return context.DeadlineExceeded
+					return nil, context.DeadlineExceeded
 				}
-				return nil
+				return nil, nil
 			},
 			UnsentMoved: func(fleets []string) <-chan struct{} { watched = fleets; return moved },
 		}
