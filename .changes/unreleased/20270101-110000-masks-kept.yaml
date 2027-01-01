@@ -1,0 +1,3 @@
+kind: Fixed
+body: "- The Engine no longer masks every queued job command again at each look at the job slots, or reads the roster's budgets again at each round while its files have not changed."
+time: 2027-01-01T11:00:00+01:00
