@@ -160,10 +160,16 @@ the processes that wait beside idle agents, the job starts, `skein fleet show`, 
 what each process took, read from the system as it ended; memory is the mean of twenty reads. A part
 that could not be read leaves the sum unread, never smaller.
 
-The hooks are the program and arguments `hooks.json` names, so the run starts what a session starts.
+The hooks are the program and arguments of the `hooks.json` in the plugin `skein fleet start` gave the
+sessions, so the run starts what a session starts, `skein-hook` included, and says which program each
+event runs.
 In the busy window each agent makes a tool call, or ends a turn, every ten seconds, its session
 writes on in its transcript, and eleven jobs start a minute. A hook that refuses or fails, an event
 with no row in the fleet's database afterwards, or a call begun over a second late fails the run.
+
+A process that waits beside an agent may start another to look, whose CPU no read of the live process
+shows. So at the end each idle agent is sent a note, and the run says what its wake-up cost: the CPU of
+the wait with all it started, and the time from the send to the wake.
 
 The fleet has a history like a real machine's: a ledger of 100,000 rows with one scheduled check that
 came due, 40,000 job runs, and transcripts of the size Claude writes. A cost that grows with any of
