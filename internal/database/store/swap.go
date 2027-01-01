@@ -3,7 +3,8 @@
 package store
 
 // The swap: a compaction's copy put in the database file's place under the
-// same *sql.DB, so nothing that holds the database is handed another. The
+// same *sql.DB, so nothing that holds the database is handed another, or the
+// same file closed and opened again (letGo, which puts nothing). The
 // connector stops handing out connections, waits a bounded time for the
 // ones in use to close, closes the file, puts the copy in its place and
 // opens the file again; a connection of the file put away is never handed
@@ -21,7 +22,7 @@ import (
 
 // errReopen is a connection asked for after a swap that could not open the
 // file again.
-var errReopen = errors.New("the database did not open again after its file was compacted")
+var errReopen = errors.New("the database did not open again after its file was closed")
 
 // idleConns is database/sql's own number of idle connections a pool keeps,
 // which a swap sets again after it closes them.
@@ -44,6 +45,9 @@ const swapPoll = time.Millisecond
 // puts nothing and opens nothing: the file may still be held, so every
 // connection asked for after it fails too.
 func (c *preparing) swap(db *sql.DB, by time.Time, put func() error) (swapped bool, err error) {
+	if c.path == "" {
+		return false, errors.New("a database in memory is not swapped: closing it loses it")
+	}
 	c.mu.Lock()
 	if c.swapping != nil {
 		c.mu.Unlock()
@@ -51,7 +55,7 @@ func (c *preparing) swap(db *sql.DB, by time.Time, put func() error) (swapped bo
 	}
 	done := make(chan struct{})
 	c.swapping = done
-	old, inner := c.gen, c.inner
+	inner := c.inner
 	c.gen++
 	c.mu.Unlock()
 	defer func() {
@@ -64,7 +68,12 @@ func (c *preparing) swap(db *sql.DB, by time.Time, put func() error) (swapped bo
 	db.SetMaxIdleConns(idleConns)
 	for {
 		c.mu.Lock()
-		n := c.open[old]
+		// of every generation: a swap that gave up raised it with the file
+		// still open, and a read from before that try may run yet
+		n := 0
+		for _, open := range c.open {
+			n += open
+		}
 		c.mu.Unlock()
 		if n == 0 {
 			break
