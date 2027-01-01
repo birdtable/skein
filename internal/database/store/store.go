@@ -27,7 +27,11 @@ import (
 // loaded (built in or not, by INSTALL, LOAD or on first use, community or
 // core), / between two integers an integer as SQLite and PostgreSQL read
 // it, which the record's views are written in, its share of the machine
-// (share: its threads, and its memory bound), and lock_configuration last,
+// (share: its threads, and its memory bound), freed memory given back to the
+// system by DuckDB's allocator as its decay times say, and not only as the
+// next statement allocates, which on a quiet database keeps tens of megabytes
+// (Linux alone: DuckDB's own allocator is in no other build, and the setting
+// does nothing there), and lock_configuration last,
 // which refuses every SET after, so no statement turns any of them back on. JSON and Parquet are built into the
 // driver's library, so they read and write inside the folders as before.
 func offline(folders []string, share spec.DatabaseShare) []string {
@@ -44,6 +48,7 @@ func offline(folders []string, share spec.DatabaseShare) []string {
 		"SET GLOBAL integer_division = true",
 		"SET threads = " + strconv.Itoa(share.Threads),
 		"SET memory_limit = '" + memoryLimit(share.Memory) + "'",
+		"SET allocator_background_threads = true",
 		"SET lock_configuration = true",
 	}
 }
