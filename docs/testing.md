@@ -151,6 +151,37 @@ measured plus its noise. A new figure comes with a judge and a planted regressio
 red on, in `internal/tooling/perf`'s tests, which the `silent-controls` member runs, and a row in
 the plant and in `silentPlants` where a program's own code can move it.
 
+## The started budget
+
+The silent budget reads the two programs that stay. This one counts everything skein runs, with 44
+agents: first at work, then idle at their prompts. Its figures are in
+`internal/tooling/perf/started.json`, a row each for the Engine, skein-database, the hook processes,
+the processes that wait beside idle agents, the job starts, `skein fleet show`, and their sum. CPU is
+what each process took, read from the system as it ended; memory is the mean of twenty reads. A part
+that could not be read leaves the sum unread, never smaller.
+
+The hooks are the program and arguments of the `hooks.json` in the plugin `skein fleet start` gave the
+sessions, so the run starts what a session starts, `skein-hook` included, and says which program each
+event runs.
+In the busy window each agent makes a tool call, or ends a turn, every ten seconds, its session
+writes on in its transcript, and eleven jobs start a minute. A hook that refuses or fails, an event
+with no row in the fleet's database afterwards, or a call begun over a second late fails the run.
+
+A process that waits beside an agent may start another to look, whose CPU no read of the live process
+shows. So at the end each idle agent is sent a note, and the run says what its wake-up cost: the CPU of
+the wait with all it started, and the time from the send to the wake.
+
+A limit is the highest hosted reading of the release that set it, and a quarter more. CPU has one for
+each model of runner it was read on, and a run on another model says the figure is not held. A limit
+only falls, and `TestTheStartedLimitsGoRedOnEachFaultOfV081` holds each under what the fault it is for
+measured.
+
+The fleet has a history like a real machine's: a ledger of 100,000 rows with one scheduled check that
+came due, 40,000 job runs, and transcripts of the size Claude writes. A cost that grows with any of
+them shows here, and not in the silent budget, whose fleet is new. `SKEIN_BENCH=1 go test
+./internal/tooling/acceptance -run '^TestTheStartedBudgetHoldsEveryProcess$' -v` runs a small form
+in about five minutes, which prints the table and holds no limit.
+
 ## Which packages a push tests
 
 `task select` prints them. gta lists the packages the change reaches from `origin/main`: each

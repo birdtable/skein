@@ -194,7 +194,7 @@ func CheckSilent(measured []Figure, limits SilentLimits) []string {
 // what names the run.
 func SilentTable(what string, measured []Figure, limits SilentLimits) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "silent budget: %s\n", what)
+	fmt.Fprintf(&b, "%s\n", what)
 	fmt.Fprintf(&b, "%-14s %-8s %12s %10s %10s  %s\n", "figure", "of", "measured", "limit", "target", "unit")
 	for _, f := range measured {
 		l := limits.held(f)

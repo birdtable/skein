@@ -33,6 +33,24 @@ func TestTheBudgetRunRunsTheSilentBudgetAndHoldsIt(t *testing.T) {
 	}
 }
 
+// The hosted budget run counts what skein starts, its hooks and the processes
+// that wait beside idle agents, at the size whose limits are held.
+//
+// What it costs when this fails: a hook that costs twice as much, or a history
+// read again at each round, passes every hosted run.
+func TestTheBudgetRunCountsWhatSkeinStarts(t *testing.T) {
+	t.Parallel()
+	b, err := os.ReadFile(filepath.Join(root(t), ".github", "workflows", "budget-run.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	said := strings.Join(strings.Fields(string(b)), " ")
+	want := "SKEIN_BUDGET_SCALE=1 go test ./internal/tooling/acceptance -run '^TestTheStartedBudgetHoldsEveryProcess$' -count=1 -v -timeout 60m 2>&1 || red=$?;"
+	if !strings.Contains(said, want) {
+		t.Errorf("budget-run.yml does not run %q", want)
+	}
+}
+
 // The hosted budget run measures the exit notice on its own Linux runner,
 // after the marker, so it prints in the same summary, and a red one fails.
 //

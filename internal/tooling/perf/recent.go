@@ -16,6 +16,9 @@ import (
 // toolKey is the field naming a tool call's tool.
 const toolKey = "tool"
 
+// hookSrc is what an event a hook told says it came from.
+const hookSrc = "hook"
+
 // recentKind is one kind of a live fleet's day of events: its share of
 // them, in thousandths, and the fields it carries, drawn from r.
 type recentKind struct {
@@ -98,8 +101,8 @@ func recentDay(r *rand.Rand, s FleetDB, a int, now time.Time) []spec.SpoolEvent 
 	out := make([]spec.SpoolEvent, 0, s.Recent)
 	for i := range s.Recent {
 		k := drawKind(r, kinds)
-		out = append(out, spec.SpoolEvent{V: 1, ID: fmt.Sprintf("rc-%03d-%06d", a, i), Project: Project, Machine: Machine,
-			Agent: agentName(a), Session: fmt.Sprintf("00000000-0000-4000-8000-%012d", a), Kind: k.kind, Src: "hook",
+		out = append(out, spec.SpoolEvent{V: 1, ID: fmt.Sprintf("rc-%03d-%06d", a, i), Project: s.fleet(), Machine: Machine,
+			Agent: s.name(a), Session: fmt.Sprintf("00000000-0000-4000-8000-%012d", a), Kind: k.kind, Src: hookSrc,
 			TS:   from.Add(time.Duration(i)*24*time.Hour/time.Duration(s.Recent) + time.Duration(r.IntN(1000))*time.Millisecond),
 			Data: k.data(r, a, i)})
 	}

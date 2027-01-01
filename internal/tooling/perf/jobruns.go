@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -20,8 +21,8 @@ const jobRunWriters = 256
 
 // AppendJobRuns writes s.JobRuns ended runs of skein job on machine to the
 // machine's database in d, spread over the week before now, as a busy
-// fleet's jobs leave them: six jobs, a command of a usual length, a peak of
-// memory and a tree each. No Engine may hold the database.
+// fleet's jobs leave them: six jobs, a command of about 400 characters, a
+// peak of memory and a tree each. No Engine may hold the database.
 func AppendJobRuns(ctx context.Context, d paths.Dirs, s FleetDB, machine string, now time.Time) error {
 	if s.JobRuns < 1 {
 		return nil
@@ -54,7 +55,7 @@ func madeJobRun(machine string, i int, at time.Time) spec.JobRun {
 	end, exit := at.Add(time.Minute), 0
 	return spec.JobRun{Machine: machine, Job: []string{"check", "tests", "lint", "build", "heavy-test", "push"}[i%6], Slot: i % 2,
 		QueuedAt: at.Add(-time.Second), StartedAt: at, EndedAt: &end, Exit: &exit, Project: Project, Agent: agentName(i % 40), Kind: "builder",
-		Priority: 1, Command: fmt.Sprintf("go test -count=1 -run TestCase%05d ./internal/app/observe ./internal/facts/ledger ./internal/database/store", i),
+		Priority: 1, Command: fmt.Sprintf("go test -count=1 -run '%sTestCase%05d' ./internal/app/observe ./internal/facts/ledger ./internal/database/store", strings.Repeat("TestACaseOfThisPart|", 14), i),
 		LoadStart: new(4.5), LoadEnd: new(6.25), PressureStart: "normal", PressureEnd: "normal", CPUS: new(float64(i % 300)),
 		RSSPeak: new(int64(200+i%800) << 20), LoadMax: new(9.5), LoadMean: new(5.5), Tree: fmt.Sprintf("%040x", i), Proves: "full"}
 }
