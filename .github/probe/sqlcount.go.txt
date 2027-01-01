@@ -1,0 +1,65 @@
+package store
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"strings"
+	"sync"
+	"time"
+)
+
+// The probe's: what each statement cost, by its text, since the program began.
+type sqlCost struct {
+	N          int     `json:"n"`
+	Ms, MB     float64 // wall, and what the process read from its files meanwhile
+	RSS, Most  float64 // what the process grew by meanwhile, and the most one call read
+	Path, Text string
+}
+
+var (
+	sqlMu    sync.Mutex
+	sqlCosts = map[string]*sqlCost{}
+	sqlOnce  sync.Once
+)
+
+func sqlRead() (mb, rss float64) {
+	var n, a, b int64
+	io, _ := os.ReadFile("/proc/self/io")
+	_, _ = fmt.Sscanf(string(io), "rchar: %d", &n)
+	sm, _ := os.ReadFile("/proc/self/statm")
+	_, _ = fmt.Sscanf(string(sm), "%d %d", &a, &b)
+	return float64(n) / (1 << 20), float64(b) * 4096 / (1 << 20)
+}
+
+func sqlCount(q string) func() {
+	sqlOnce.Do(func() { go sqlWrite() })
+	began := time.Now()
+	mb, rss := sqlRead()
+	return func() {
+		mb2, rss2 := sqlRead()
+		ms := float64(time.Since(began).Microseconds()) / 1000
+		sqlMu.Lock()
+		defer sqlMu.Unlock()
+		c := sqlCosts[q]
+		if c == nil {
+			c = &sqlCost{Text: strings.Join(strings.Fields(q), " ")}
+			sqlCosts[q] = c
+		}
+		c.N, c.Ms, c.MB, c.RSS, c.Most = c.N+1, c.Ms+ms, c.MB+mb2-mb, c.RSS+rss2-rss, max(c.Most, mb2-mb)
+	}
+}
+
+func sqlWrite() {
+	for {
+		time.Sleep(10 * time.Second)
+		sqlMu.Lock()
+		all := make([]sqlCost, 0, len(sqlCosts))
+		for _, c := range sqlCosts {
+			all = append(all, *c)
+		}
+		sqlMu.Unlock()
+		b, _ := json.Marshal(all)
+		_ = os.WriteFile(fmt.Sprintf("/tmp/skein-probe/out/sql-%d-%d.json", os.Getpid(), time.Now().Unix()), b, 0o600)
+	}
+}

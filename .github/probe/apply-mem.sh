@@ -38,4 +38,10 @@ if [ -n "$PROBE_NM" ]; then
   for p in cmd/skein-engine cmd/skein-database; do [ ! -d $p ] || { mkdir -p /tmp/skein-probe/nm && go build -o /tmp/skein-probe/nm/ ./$p && go tool nm -size -sort size /tmp/skein-probe/nm/${p#cmd/} >/tmp/skein-probe/out/nm-${p#cmd/}.txt; }; done
   rm -rf /tmp/skein-probe/nm
 fi
+# PROBE_SQLCOUNT=1 counts each statement: its calls, its time and what it read from the file
+if [ -n "$PROBE_SQLCOUNT" ]; then
+  cp "$2/sqlcount.go.txt" internal/database/store/zz_sqlcount.go
+  perl -pi -e 's/^(func \(c \*hotConn\) (?:exec|query)\(.*\{)$/$1\n\tdefer sqlCount(q)()/' internal/database/store/hot.go
+  [ "$(grep -c 'defer sqlCount' internal/database/store/hot.go)" = 2 ]
+fi
 go vet ./cmd/skein-engine ./internal/tooling/acceptance
