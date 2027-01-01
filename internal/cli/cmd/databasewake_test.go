@@ -45,13 +45,13 @@ func TestAPersonsBackupAndExportStartTheDatabaseAlone(t *testing.T) {
 		name, reads string
 		run         func(asked *int) int
 	}{
-		{"backup", "skein-database started to back the databases up (", func(asked *int) int {
+		{"backup", "Skein Database started to back the databases up (", func(asked *int) int {
 			databases := &fakeBackups{}
 			defer func() { *asked = len(databases.asked) }()
 			swap(t, &EngineBackups, func(string) spec.EngineBackups { return databases })
 			return Backup(t.Context(), d, BackupOptions{To: filepath.Join(root, "backups"), Keep: 1})
 		}},
-		{"export", "skein-database started to read the records (", func(asked *int) int {
+		{"export", "Skein Database started to read the records (", func(asked *int) int {
 			database := &fakeExports{}
 			defer func() { *asked = len(database.asked) }()
 			swap(t, &EngineExports, func(string) spec.EngineExports { return database })
@@ -96,5 +96,5 @@ func TestADatabaseThatCannotStartIsSaid(t *testing.T) { //nolint:paralleltest //
 	wake("skein-database is missing")
 	Runnable = func(string) bool { return true }
 	Database.Start = func(context.Context, string, string) error { return errors.New("its log can't be written") }
-	wake("skein-database could not be started: its log can't be written")
+	wake("Skein Database could not be started: its log can't be written")
 }

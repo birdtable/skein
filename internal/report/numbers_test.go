@@ -99,7 +99,7 @@ func TestTheNightInNumbersIsUnreadWithoutTheEvents(t *testing.T) {
 	} {
 		in := Inputs{Project: "acme", Since: since, Now: now, Agents: []Agent{{Name: "hub", State: contract.Idle}}, Events: read, Flags: func() (int, int) { return 1, 1 }}
 		if name == "not read" {
-			in.EventsErr = "skein-engine did not answer"
+			in.EventsErr = "Skein Engine did not answer"
 		}
 		r := Build(in)
 		for _, c := range []Counts{r.Numbers.Agents[0].Counts, r.Numbers.Fleet} {
@@ -257,7 +257,7 @@ func TestTheNightInNumbersShowsTheDatabasesAtItsStartAndEnd(t *testing.T) {
 // machine with no databases, or with databases that did not grow.
 func TestTheNightsDatabasesAreUnreadWithoutTheSizes(t *testing.T) {
 	t.Parallel()
-	r := Build(Inputs{Project: "acme", Since: since, Now: now, SizesErr: "no skein-engine is reached from here"})
+	r := Build(Inputs{Project: "acme", Since: since, Now: now, SizesErr: "no Skein Engine is reached from here"})
 	if r.Numbers.Sizes != nil {
 		t.Errorf("sizes read as %+v, want unread", r.Numbers.Sizes)
 	}

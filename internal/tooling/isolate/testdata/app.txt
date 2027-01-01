@@ -1,0 +1,3 @@
+skein          skein-app/Skein.app/Contents/MacOS/Skein
+skein-engine   skein-app/Skein.app/Contents/Helpers/Skein Engine.app/Contents/MacOS/Skein Engine
+skein-database skein-app/Skein.app/Contents/Helpers/Skein Database.app/Contents/MacOS/Skein Database

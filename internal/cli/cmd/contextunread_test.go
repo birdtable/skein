@@ -36,8 +36,8 @@ func TestAnUnreadContextReachesTheWatch(t *testing.T) {
 	if want := map[string]bool{"unread": true, "unknown": true, "unknown-but-low": true, "rise-unread": true}; !maps.Equal(g.contextUnread, want) {
 		t.Errorf("contexts unread: %v, want %v", g.contextUnread, want)
 	}
-	said := contextsUnread([]string{"the session list: unread", "the agents' contexts: skein-engine did not answer"})
-	if said != "the agents' contexts: skein-engine did not answer" {
+	said := contextsUnread([]string{"the session list: unread", "the agents' contexts: Skein Engine did not answer"})
+	if said != "the agents' contexts: Skein Engine did not answer" {
 		t.Errorf("what a round says of the contexts it did not read: %q", said)
 	}
 }

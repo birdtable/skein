@@ -53,7 +53,7 @@ func (l LastHooks) For(project string) observed.HookRows {
 }
 
 // engineSilent begins the reason when the Engine is why there are no rows.
-const engineSilent = "skein-engine did not answer"
+const engineSilent = spec.EngineTitle + " did not answer"
 
 // noRow is what the events with no row say can't be read: their sessions,
 // and each agent's latest one up to the moment asked about.

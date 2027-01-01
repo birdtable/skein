@@ -1,0 +1,7 @@
+d1a532150adaf90048260d76359261aa716abafc45c53c5dc18845029184334a  apple-codesign-0.29.0-aarch64-apple-darwin.tar.gz
+4af92c87ddf52f5f2d1258a3b4e56c7dcb8f1b2468df744976c5f139e031961f  apple-codesign-0.29.0-aarch64-unknown-linux-musl.tar.gz
+fd5aeb908f1d3be60f7e372003772f52a6ce4148106d3aaf22aec6861f5d8a5e  apple-codesign-0.29.0-i686-pc-windows-msvc.zip
+d98372d5524226ccf9dc0eda03d4e4f5826182dabb2fc3f2bd303ed9113a748d  apple-codesign-0.29.0-macos-universal.tar.gz
+14ef11bedd51a8d95eafd767939ae96d5900e5a61511bef75bb21db6e7c74140  apple-codesign-0.29.0-x86_64-apple-darwin.tar.gz
+54bb500e2da7a8de02fcae0f331d1cac6e6d7173b4281042ff9c528ba3159aaa  apple-codesign-0.29.0-x86_64-pc-windows-msvc.zip
+dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002  apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz

@@ -4,8 +4,10 @@ package hooks
 // [rules.redact] names and the Set its patterns make with skein's own.
 
 import (
+	"bytes"
 	"fmt"
 	"strings"
+	"sync"
 
 	"github.com/birdtable/skein/internal/domain/redact"
 	"github.com/birdtable/skein/internal/domain/roster"
@@ -28,8 +30,37 @@ type Redaction struct {
 // roster.DefaultRedact's tools where it is not there, with the project's
 // patterns beside skein's. A table that cannot be read whole, or a pattern
 // that does not compile, is an error, so the output passes as it was given.
+// The answer is shared with every caller and kept while the roster at f's path
+// reads the same, since the Engine asks it of every finished tool call.
 func RedactionOf(f *roster.Formation) (Redaction, error) {
-	t, finds, err := read.Redact(read.Project, f.Path(), f.Source())
+	return redactionOf(f.Path(), f.Source())
+}
+
+// redactionOf is RedactionOf the roster at path, whose bytes are source.
+func redactionOf(path string, source []byte) (Redaction, error) {
+	if k, ok := redactions.Load(path); ok {
+		if k, ok := k.(keptRedaction); ok && bytes.Equal(k.source, source) {
+			return k.r, k.err
+		}
+	}
+	r, err := readRedaction(path, source)
+	redactions.Store(path, keptRedaction{source: source, r: r, err: err})
+	return r, err
+}
+
+// redactions is what each roster's path last gave, a keptRedaction each.
+var redactions sync.Map //nolint:gochecknoglobals // the process's memory of what it read, guarded inside
+
+// keptRedaction is readRedaction's answer for a roster whose bytes are source.
+type keptRedaction struct {
+	source []byte
+	r      Redaction
+	err    error
+}
+
+// readRedaction is redactionOf, read and compiled anew.
+func readRedaction(path string, source []byte) (Redaction, error) {
+	t, finds, err := read.Redact(read.Project, path, source)
 	if err != nil {
 		return Redaction{}, err
 	}

@@ -39,8 +39,8 @@ func (fl *crew) hooksNote() []string {
 // withHooks is engine, what markEngine could not read, with the hook
 // events' line, which says the Engine did not answer for both: said once.
 func (r *StatusReport) withHooks(engine []string) []string {
-	if !strings.HasPrefix(r.hooksUnread, "skein-engine did not answer") {
+	if !strings.HasPrefix(r.hooksUnread, spec.EngineTitle+" did not answer") {
 		return append(slices.DeleteFunc([]string{r.hooksUnread}, func(l string) bool { return l == "" }), engine...)
 	}
-	return append([]string{r.hooksUnread}, slices.DeleteFunc(engine, func(l string) bool { return strings.HasPrefix(l, "skein-engine did not answer") })...)
+	return append([]string{r.hooksUnread}, slices.DeleteFunc(engine, func(l string) bool { return strings.HasPrefix(l, spec.EngineTitle+" did not answer") })...)
 }

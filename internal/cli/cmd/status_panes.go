@@ -59,7 +59,7 @@ func panesShown(ctx context.Context, d paths.Dirs, f *roster.Formation) func(age
 // shownRows is what the Engine holds of project's agents.
 func shownRows(ctx context.Context, d paths.Dirs, project string) ([]spec.AgentShown, error) {
 	if EngineShown == nil {
-		return nil, errors.New("no skein-engine is wired")
+		return nil, errors.New("no " + spec.EngineTitle + " is wired")
 	}
 	ctx, cancel := context.WithTimeout(ctx, readingPutWithin)
 	defer cancel()

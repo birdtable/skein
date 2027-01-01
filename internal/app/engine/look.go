@@ -15,7 +15,7 @@ import (
 )
 
 // DownLine is what skein engine prints, alone, where the Engine does not run.
-const DownLine = "The Engine isn't running. Start it: skein engine start"
+const DownLine = spec.EngineTitle + " isn't running. Start it: skein engine start"
 
 // FleetLook is one fleet in `skein engine --json`: its agents as
 // contract.Tally counts them, nil where they were not read, with why in
@@ -225,7 +225,7 @@ func IsDown(err error) bool { return errors.Is(err, spec.ErrEngineDown) }
 // Lines is the plain-words block: since when the Engine is up and how it was
 // started, what it does for itself, then each fleet and its settings.
 func (o Looked) Lines() []string {
-	ls := []string{fmt.Sprintf("Engine   up since %s · %s", o.run.StartedAt.Local().Format("15:04"), Stays(o.run)), ""}
+	ls := []string{fmt.Sprintf("%s   up since %s · %s", spec.EngineTitle, o.run.StartedAt.Local().Format("15:04"), Stays(o.run)), ""}
 	ls = append(append(ls, o.jobLines()...), "Fleets")
 	switch {
 	case o.kerr != nil:

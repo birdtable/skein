@@ -209,8 +209,9 @@ func factTables(t *testing.T) map[string]bool {
 // No statement in the tree's code changes or deletes a fact beyond the
 // baseline's rows, and no row outlives its statement. Planted ones are
 // found: a new constant, an insert's DO UPDATE in the string after it, a
-// delete whose table is put in as it runs; a claim's upsert, a tombstone's
-// insert and a live row's update are not.
+// delete whose table is put in as it runs, a newUpsert of a fact's table or
+// of one its call does not spell out; a claim's upsert, a tombstone's insert,
+// and a live row's update and newUpsert are not.
 //
 // What it costs when this fails: what an agent did is written over, and a
 // report of last week reads what the last write left.
@@ -245,7 +246,10 @@ func TestRule08Statements(t *testing.T) {
 		"func (w *Writer) drop(table string) string { return `delete from ` + table }\n" +
 		"const stClaim = `INSERT INTO claims (value) VALUES (?) ON CONFLICT DO UPDATE SET value = excluded.value`\n" +
 		"const stTomb = `INSERT INTO tombstones (id) VALUES (?)`\n" +
-		"const stLive = `UPDATE bindings SET agent = ?`\n")}, facts)
+		"const stLive = `UPDATE bindings SET agent = ?`\n" +
+		"var livePut = newUpsert(`UPDATE bindings SET`, `INSERT INTO bindings`, `agent`, `pid`)\n" +
+		"var factPut = newUpsert(`UPDATE events SET`, `INSERT INTO events`, `id`, `at`)\n" +
+		"var anyPut = newUpsert(`UPDATE `+table+` SET`, `INSERT INTO `+table, `id`, `at`)\n")}, facts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,6 +257,8 @@ func TestRule08Statements(t *testing.T) {
 		"api_calls UPDATE internal/database/store:stNew":    1,
 		"steps DO_UPDATE internal/database/store:stBatch":   1,
 		"* DELETE_FROM internal/database/store:Writer.drop": 1,
+		"events UPDATE internal/database/store:factPut":     1,
+		"* UPDATE internal/database/store:anyPut":           1,
 	}
 	if !maps.Equal(planted, want) {
 		t.Errorf("the planted statements:\n got %v\nwant %v", planted, want)

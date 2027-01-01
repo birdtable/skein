@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"errors"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -41,27 +42,37 @@ type cutConn struct {
 	cut string
 }
 
-func (c *cutConn) BeginTx(ctx context.Context, _ driver.TxOptions) (driver.Tx, error) {
-	if _, err := c.ExecContext(ctx, "BEGIN TRANSACTION", nil); err != nil {
-		return nil, err
+// PrepareContext prepares a BEGIN or a COMMIT, which run prepared.
+func (c *cutConn) PrepareContext(ctx context.Context, q string) (driver.Stmt, error) {
+	st, err := c.innerConn.PrepareContext(ctx, q)
+	if err != nil || !strings.HasPrefix(q, c.cut) {
+		return st, err
 	}
-	if c.cut == "BEGIN" {
-		return nil, errCut
-	}
-	return cutTx{c}, nil
+	return cutStmt{Stmt: st, runs: c.cut == "BEGIN"}, nil
 }
 
-type cutTx struct{ c *cutConn }
-
-func (t cutTx) Commit() error   { return t.end("COMMIT") }
-func (t cutTx) Rollback() error { return t.end("ROLLBACK") }
-
-func (t cutTx) end(q string) error {
-	if t.c.cut == q {
-		return errCut
+// ExecContext runs a ROLLBACK, which runs by its text.
+func (c *cutConn) ExecContext(ctx context.Context, q string, args []driver.NamedValue) (driver.Result, error) {
+	if strings.HasPrefix(q, c.cut) {
+		return nil, errCut
 	}
-	_, err := t.c.ExecContext(context.Background(), q, nil)
-	return err
+	return c.innerConn.ExecContext(ctx, q, args)
+}
+
+// cutStmt is a prepared statement that fails, once it has run where runs is
+// set: a BEGIN cut off as DuckDB has opened the transaction.
+type cutStmt struct {
+	driver.Stmt
+	runs bool
+}
+
+func (s cutStmt) ExecContext(ctx context.Context, args []driver.NamedValue) (driver.Result, error) {
+	if run, ok := s.Stmt.(driver.StmtExecContext); ok && s.runs {
+		if _, err := run.ExecContext(ctx, args); err != nil {
+			return nil, err
+		}
+	}
+	return nil, errCut
 }
 
 // A connection whose BEGIN, COMMIT or ROLLBACK failed goes back to no pool:
@@ -134,9 +145,9 @@ func (g *givesUp) Err() error {
 }
 
 // lastLook is the driver's last look at a caller's context before its BEGIN
-// runs. The interrupt then races the statement, and now and then lands once
+// runs, on a connection that has the BEGIN prepared. The interrupt then races the statement, and now and then lands once
 // DuckDB has opened the transaction: about once in 1,000 tries.
-const lastLook = 7
+const lastLook = 4
 
 // The same by the way it happens: callers that give up as their BEGIN runs,
 // whose interrupt the driver answers with an error and a connection it takes
@@ -151,6 +162,12 @@ func TestACallerThatGivesUpInItsBeginLeavesTheNextOneServed(t *testing.T) {
 	db.SetMaxOpenConns(1)
 	cut := 0
 	for i := range 2000 {
+		// one cut off leaves a new connection, which this has prepare its BEGIN
+		if tx, err := db.BeginTx(t.Context(), nil); err != nil {
+			t.Fatal(err)
+		} else if err := tx.Rollback(); err != nil {
+			t.Fatal(err)
+		}
 		ctx, cancel := context.WithCancel(t.Context())
 		g := &givesUp{Context: ctx, cancel: cancel}
 		g.left.Store(lastLook)

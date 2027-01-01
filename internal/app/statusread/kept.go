@@ -163,7 +163,7 @@ func (k *KeptEvents) first(project string, from, to time.Time) (kept, spec.Spool
 		err = fmt.Errorf("no answer within %s", wait)
 	}
 	if err != nil {
-		return w, spec.SpoolRead{Unread: []string{"skein-engine's event rows: " + err.Error()}}, nil
+		return w, spec.SpoolRead{Unread: []string{spec.EngineTitle + "'s event rows: " + err.Error()}}, nil
 	}
 	w.by, w.last = by, last
 	return w, spec.SpoolRead{}, nil
@@ -201,7 +201,7 @@ func (k *KeptEvents) after(project string, prev kept, from, to time.Time) (Split
 		err = fmt.Errorf("no answer within %s", wait)
 	}
 	if err != nil {
-		return Split{Unread: []string{"skein-engine's event rows: " + err.Error()}}, true
+		return Split{Unread: []string{spec.EngineTitle + "'s event rows: " + err.Error()}}, true
 	}
 	if !got.counted || got.n != held+prev.gone {
 		return Split{}, false
@@ -229,6 +229,13 @@ func (k *KeptEvents) extend(project string, prev kept, from, to time.Time, past 
 		}
 		w.by[agent] = rows
 	}
+	more := map[string]int{}
+	for _, e := range past {
+		more[e.Agent]++
+	}
+	for agent, n := range more {
+		w.by[agent] = roomFor(w.by[agent], n)
+	}
 	for _, e := range past {
 		w.by[e.Agent] = append(w.by[e.Agent], k.pare(e))
 	}
@@ -236,6 +243,18 @@ func (k *KeptEvents) extend(project string, prev kept, from, to time.Time, past 
 		w.last, w.counted, w.gone = cursorOf(past[n-1]), from, 0
 	}
 	return k.keep(project, w)
+}
+
+// roomFor is rows with room for n more, in the array they are in where it has
+// it and else in one of an eighth more than they need. append itself adds a
+// quarter and 192 rows to a slice this long, over 40 % of a day of 1,000 rows,
+// and the rows are most of what a busy fleet's Engine keeps.
+func roomFor(rows []spec.SpoolEvent, n int) []spec.SpoolEvent {
+	need := len(rows) + n
+	if need <= cap(rows) {
+		return rows
+	}
+	return append(make([]spec.SpoolEvent, 0, need+need/8), rows...)
 }
 
 // pare is e as k keeps it.

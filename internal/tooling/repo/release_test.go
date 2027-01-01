@@ -141,6 +141,9 @@ func TestTheReleaseWorkflowKeepsNoTokenInGit(t *testing.T) {
 func TestTheReleaseChecksItsArchivesBeforeItPublishes(t *testing.T) {
 	t.Parallel()
 	g := readRepoFile(t, ".goreleaser.yaml")
+	if desktop, times := strings.Index(g, " task release-desktop\n"), strings.Index(g, " task release-times\n"); desktop < 0 || times < desktop {
+		t.Error(".goreleaser.yaml does not write the Linux packages' desktop entries and icons before it sets their time (task release-desktop)")
+	}
 	if want := "    - env SKEIN_GATE_DIR=gate-goreleaser go tool -modfile=tools/task.mod task run IDS=licences\n"; !strings.Contains(g, want) {
 		t.Errorf(".goreleaser.yaml lacks %q", want)
 	}
@@ -150,6 +153,9 @@ func TestTheReleaseChecksItsArchivesBeforeItPublishes(t *testing.T) {
 	wf := readRepoFile(t, ".github/workflows/release.yml")
 	if build := callInput(wf, "build-command"); !strings.Contains(build, "release --clean --skip=publish") {
 		t.Errorf("GoReleaser may publish in the call's build-command, before the archives are checked:\n%s", build)
+	} else if _, after, ok := strings.Cut(build, "\n"); !ok || after != "go tool -modfile=tools/task.mod task release-pack" {
+		// build and rebuild both run it, so the packed bytes are the ones the two builds are held to
+		t.Errorf("the call's build-command does not pack the macOS archives once GoReleaser is done (task release-pack):\n%s", build)
 	}
 	check := callInput(wf, "check-command")
 	for _, want := range []string{`hatch release check --dist "$DIST"`, `--run "skein_${v}_linux_amd64.tar.gz=skein"`, "-- version"} {

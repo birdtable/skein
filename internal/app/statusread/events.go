@@ -37,7 +37,7 @@ func (s Events) Between(project string, from, to time.Time) (spec.SpoolRead, err
 // answer is in Unread, never no events (R5).
 func (s Events) OfKind(project, kind string, from, to time.Time) (spec.SpoolRead, error) {
 	if s.Reads == nil {
-		return spec.SpoolRead{}, errors.New("skein-engine's event rows: this build reads none")
+		return spec.SpoolRead{}, errors.New(spec.EngineTitle + "'s event rows: this build reads none") //nolint:staticcheck // ST1005: it opens with a name
 	}
 	wait := s.Deadline
 	switch {
@@ -59,7 +59,7 @@ func (s Events) OfKind(project, kind string, from, to time.Time) (spec.SpoolRead
 		err = fmt.Errorf("no answer within %s", wait)
 	}
 	if err != nil {
-		return spec.SpoolRead{Unread: []string{"skein-engine's event rows: " + err.Error()}}, nil
+		return spec.SpoolRead{Unread: []string{spec.EngineTitle + "'s event rows: " + err.Error()}}, nil
 	}
 	return spec.SpoolRead{Events: rows}, nil
 }

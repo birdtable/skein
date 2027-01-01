@@ -158,6 +158,8 @@ type AgentStatus struct {
 	// record for, and zero otherwise: markPanes reads from its row whether
 	// its pane still runs.
 	started time.Time
+	// began is when the process of its session record started, zero when unread.
+	began time.Time
 	// shown is statusread's Shown, and contextWhy why Context was not read,
 	// for the agent's stored row (agentshown.go).
 	shown      spec.ShownState

@@ -59,7 +59,7 @@ var EngineSizes func(state string) func(ctx context.Context, since time.Time) ([
 const sizesWait = 2 * time.Second
 
 // errNoEngineHere is a read with no skein-engine wired or no state folder.
-var errNoEngineHere = errors.New("no skein-engine is reached from here")
+var errNoEngineHere = errors.New("no " + spec.EngineTitle + " is reached from here")
 
 // readSizes is the last doctor.GrowthDays of this machine's sizes under d,
 // and the error that kept them unread.

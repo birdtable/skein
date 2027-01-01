@@ -38,19 +38,23 @@ func canGoBack(release string) int {
 }
 
 // sayDatabases is what a restart, or a stop on the way back to release, says
-// of the databases before it acts; a plain stop leaves them as they are.
-func sayDatabases(d paths.Dirs, again bool, release string) {
+// of the login item and the databases before it acts; a plain stop leaves them
+// as they are.
+func sayDatabases(ctx context.Context, d paths.Dirs, again bool, release string) {
 	switch {
 	case again:
+		sayItem(ctx, d, false)
+		dropOldUnit(ctx, oldView)
 		sayDatabaseSteps(d)
 	case release != "":
-		sayDatabasesBack(d, release)
+		sayDatabasesBack(ctx, d, release)
 	}
 }
 
 // sayDatabasesBack is what a stop on the way back to release says of the
-// databases before it acts, and in a dry run.
-func sayDatabasesBack(d paths.Dirs, release string) {
+// login item and the databases before it acts, and in a dry run.
+func sayDatabasesBack(ctx context.Context, d paths.Dirs, release string) {
+	sayItem(ctx, d, true)
 	todo, err := Database.OnDisk(d)
 	if err != nil {
 		con.Info("%s", con.Note(err.Error()))
@@ -79,6 +83,7 @@ func databasesBack(ctx context.Context, d paths.Dirs, release, stay string) int 
 		}
 		return ending.As(ending.Failed, ui.Die("the Engine is stopped, and every database that opens is set back to %s; not set back, as it does not open: %s; %s", release, strings.Join(why, "; "), again))
 	}
+	moveItem(ctx, d, true)
 	return ui.End(ui.Done(fmt.Sprintf("the Engine is stopped and the databases are at %s's layout: put %s's programs in place of this release's, then run %s %s%s",
 		release, release, names.Tool, names.EngineStart, stay)))
 }

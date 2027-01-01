@@ -49,6 +49,8 @@ func engineStart(ctx context.Context, d paths.Dirs, who string) int {
 		con.Change("start %s  the Engine", cmp.Or(label, engineLine()))
 	}
 	if !runs {
+		sayItem(ctx, d, false)
+		dropOldUnit(ctx, oldView)
 		sayDatabaseSteps(d)
 	}
 	if con.DryRun() {
@@ -58,8 +60,11 @@ func engineStart(ctx context.Context, d paths.Dirs, who string) int {
 	start := spec.Service.Start
 	if runs { // it has the databases open
 		start = nil
-	} else if code := stepDatabases(ctx, d); code != 0 {
-		return code
+	} else {
+		if code := stepDatabases(ctx, d); code != 0 {
+			return code
+		}
+		moveItem(ctx, d, false)
 	}
 	return startEngine(ctx, d, door, label, start, func() string {
 		return sayResumed(ctx, d, func(r fleetRuns) string { return r.resumed(nil) })

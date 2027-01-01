@@ -45,7 +45,7 @@ func TestTheViewReadsTheFailingNoticesOfAFleetOnTheList(t *testing.T) {
 	if f, err := (Notices{Reads: reads(openRows{})}).Failing(onList)(ctx, "acme"); f != nil || err != nil {
 		t.Errorf("none failing: %+v, %v; want nothing", f, err)
 	}
-	if _, err := (Notices{Reads: reads(openRows{err: errors.New("refused")})}).Failing(onList)(ctx, "acme"); err == nil || err.Error() != "skein-engine did not answer: refused" {
+	if _, err := (Notices{Reads: reads(openRows{err: errors.New("refused")})}).Failing(onList)(ctx, "acme"); err == nil || err.Error() != "Skein Engine did not answer: refused" {
 		t.Errorf("rows unread: %v", err)
 	}
 	unread := func(string) spec.FleetList { return unlisted{} }

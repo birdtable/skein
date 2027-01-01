@@ -14,6 +14,7 @@ import (
 
 	gp "github.com/birdtable/go-proc/proc"
 
+	"github.com/birdtable/skein/internal/kernel/programs"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -113,7 +114,7 @@ func programLine(argv []string, program string) ([]string, bool) {
 }
 
 // isImage is whether path, a program's as its command line has it, is
-// program's, in any case.
+// program's, in any case; one of skein's own is known by either of its names.
 func isImage(path, program string) bool {
-	return strings.EqualFold(gp.LocalProgramName(path), program)
+	return strings.EqualFold(programs.Plain(path), program)
 }

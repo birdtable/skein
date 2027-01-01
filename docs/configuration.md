@@ -672,11 +672,17 @@ and prints each database's limits as it read them, `unlimited` where one is off.
 While `skein-database` holds a database open, DuckDB is held to a share of the machine: `memory` for
 each fleet's database, `machine_memory` for the machine's, and `threads`, 1 when unset, for each.
 DuckDB's async threads, four a core in each open database by its own default, are off.
+On Linux, DuckDB's allocator gives freed memory back to the system by a thread of its own, so a fleet
+that went quiet does not keep it until the next statement.
 Unset, a bound fits the database's file as it opens: twice the file's size, never under
 96M for a fleet's or 128M for the machine's, and never over 1G, so a fleet with three weeks of
 history gets the room its reads need without a line in machine.toml. A bound that is set is held
 as set, whatever the file's size. DuckDB caches the file's blocks up to its bound and gives them
-back under it, so the bound is what an open database may hold, not what it takes. The Engine reads
+back under it, so the bound is what an open database may hold, not what it takes. After a read of most of the file
+(the history at a fleet's first round, a sweep, a backup, a compaction) `skein-database` closes the
+file and opens it again where that read left over 32M of blocks, which takes some tens of
+milliseconds and gives them all back. It does so only at a moment when no statement runs, and where
+there is none it tries again at the next round. The Engine reads
 these as it starts `skein-database`, the program that opens them, so a change takes effect at the next `skein engine restart`, which ends both programs and starts them again. `skein fleet check` refuses a bound under 64M, which a fleet's whole history
 did not fit in, and a thread count outside 1 to 64, naming the key.
 
@@ -685,8 +691,9 @@ the machine's database and in each fleet's. A
 fresh copy of the file takes its place once a quarter or more of its blocks are free, and only when
 the disk holds the copy twice over. The copy is made while the database goes on taking writes: the
 database writes what it holds to a folder beside its file, and a second DuckDB reads it into the copy
-with up to 1 GiB of memory of its own, only while the copy is made, so a primary key's index, which
-DuckDB builds in memory, never takes the database's own memory limit. A table with values over 4 KiB is
+with up to 256 MiB of memory of its own, only while the copy is made, so a primary key's index, which
+DuckDB builds in memory, never takes the database's own memory limit. Where the copy does not fit
+that, as one of millions of rows may not, it is begun again with up to 1 GiB. A table with values over 4 KiB is
 written to that folder about 8 MiB of its rows at a time, so it fits that limit too. A backup is made the same way, and
 one backup or compaction runs at a time, so together they never take more than that 1 GiB. Then,
 for at most 150 ms, writes and reads wait while what was written during the copy is added to it, the

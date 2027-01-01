@@ -43,6 +43,7 @@ const compactSuffix = ".compact-part"
 // before the swap leaves the file as it was. Close stops one under way.
 func (w *Writer) Compact(ctx context.Context, rule spec.CompactRule) (out spec.Compacted, err error) {
 	began := time.Now()
+	defer func() { err = errors.Join(err, w.letGo(ctx)) }()
 	defer func() { out.Took = time.Since(began) }()
 	step := func(what string) { w.compactions.step(began, what) }
 	if w.s.hot == nil {
@@ -153,6 +154,7 @@ func (c *compaction) begin(ctx context.Context) error {
 // the snapshot starts where it was made to, since one that has given
 // values while the copy was written out can't be set back to none.
 func (c *compaction) copyOut(ctx context.Context) error {
+	defer c.w.s.hot.whole()()
 	if err := exportDatabase(ctx, c.tx, c.part+exportSuffix); err != nil {
 		return err
 	}
@@ -170,7 +172,7 @@ func (c *compaction) copyOut(ctx context.Context) error {
 		return err
 	}
 	var err error
-	if c.fresh, err = importDatabase(ctx, c.part, c.part+exportSuffix); err != nil {
+	if c.fresh, err = importDatabase(ctx, c.part, c.part+exportSuffix, copyShares()); err != nil {
 		return err
 	}
 	if err := removeExport(c.part); err != nil {
@@ -181,8 +183,8 @@ func (c *compaction) copyOut(ctx context.Context) error {
 			return fmt.Errorf("set the copy's sequence %s: %w", seq, err)
 		}
 	}
-	// the import's rows are written into the copy's file here, so its close
-	// in the writer's hold writes only the replay
+	// the sequences are written into the copy's file here, as its rows are by
+	// now, so its close in the writer's hold writes only the replay
 	if _, err := c.fresh.ExecContext(ctx, `CHECKPOINT`); err != nil {
 		return fmt.Errorf("write the copy's file: %w", err)
 	}

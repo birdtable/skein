@@ -25,7 +25,7 @@ func TestTheEnginesRowsAreReadOnlyForAFleetOnItsList(t *testing.T) {
 	if got := ReadEngine(t.Context(), false, refuse); asked || got.Unread != "" || got.Of("hub") != nil {
 		t.Errorf("a fleet not on the list: asked %v, %+v", asked, got)
 	}
-	if got := ReadEngine(t.Context(), true, nil); !strings.Contains(got.Unread, "skein-engine did not answer") {
+	if got := ReadEngine(t.Context(), true, nil); !strings.Contains(got.Unread, "Skein Engine did not answer") {
 		t.Errorf("no reader: %+v", got)
 	}
 	if got := ReadEngine(t.Context(), true, refuse); !strings.Contains(got.Unread, spec.ErrEngineDown.Error()) {

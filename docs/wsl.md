@@ -15,7 +15,7 @@ Open the distro's shell, not PowerShell, and follow the README's
 `darwin_arm64`, or `linux_arm64` on an Arm machine. The archive holds three programs, `skein`,
 the Engine `skein-engine` and, from v0.8.0 on, `skein-database`, which keeps the
 databases. The hook is `skein` itself under another name, which the `.deb` and `.rpm` install as
-`skein-hook`. Put `skein` and each `skein-*` program in `~/.local/bin` and check it:
+`skein-hook`. The README's `tar` line puts the programs in `~/.local/bin`; check it:
 
 ```bash
 skein version
@@ -79,7 +79,7 @@ the line to paste.
 
 Windows has no tmux. psmux is a tmux work-alike for Windows that installs a `tmux.exe`,
 and skein's tmux launcher runs through it: with `tmux` on `PATH`, `launcher = "tmux"`
-starts, lists, types into and closes sessions as it does on a Mac. No release archive is built for Windows and no CI run tests it, so this is a build
+starts, lists, types into and closes sessions as it does on a Mac. The programs you build are not signed, so Windows may refuse to start them (Smart App Control). No release archive is built for Windows and no CI run tests it, so this is a build
 from source, checked by hand against psmux v3.4.0. We would rather say that here than
 have you find it out. Build all three programs, as the README's
 [Installation](../README.md#installation) does from source, into one folder.

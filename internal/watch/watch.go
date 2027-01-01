@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	formation "github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -109,8 +110,9 @@ type Agent struct {
 	// Session is the session id the binding or the list holds, "" when
 	// unread: the events read are that session's.
 	Session string
-	// Started is when skein last started the agent, zero when unread. With
-	// no Session it bounds the events read: an earlier session's are not
+	// Started is when skein last started the agent, or else when its session's
+	// process began, zero when unread. A first hook event has a start's time
+	// from it (hookDue). With no Session it bounds the events read: an earlier session's are not
 	// this start's, and a wait nothing has yet spoken of dates from it.
 	Started time.Time
 	// Inbox is how many of skein's notes wait for it, not yet delivered;
@@ -395,6 +397,9 @@ func assessState(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds
 		return nil // unread events are not silence (R5)
 	}
 	if mine.last() == nil {
+		if now.Before(hookDue(a)) {
+			return nil // a start or a resume has not had its time to report
+		}
 		return []Finding{{Agent: a.Name, Kind: HookSilent, Lead: lead, Operator: true,
 			Detail: "alive, and no hook event recorded: the session may sit at a trust dialog or run without skein's plugin"}}
 	}
@@ -518,6 +523,15 @@ func waitSince(a Agent, mine *own) *spec.SpoolEvent {
 // start: it has no session yet, or skein read the wait from its pane.
 func datedByStart(a Agent) bool {
 	return (a.Session == "" || a.Note == contract.AtDialog) && !a.Started.IsZero()
+}
+
+// hookDue is when a running agent with no hook event is told as HookSilent:
+// the time a start takes after it. A start skein does not know of has had it.
+func hookDue(a Agent) time.Time {
+	if a.Started.IsZero() {
+		return time.Time{}
+	}
+	return a.Started.Add(observed.BootGrace)
 }
 
 // waitDue is when a's wait on a person reaches the operator, th.WaitAfter

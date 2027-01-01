@@ -105,7 +105,7 @@ type EngineRefusal struct {
 
 // ErrEngineDown is skein-engine's socket that is not there or takes no
 // call: no engine is up to answer.
-var ErrEngineDown = errors.New("skein-engine does not answer on its socket")
+var ErrEngineDown = errors.New(EngineTitle + " does not answer on its socket") //nolint:staticcheck // ST1005: it opens with a name
 
 // ErrEngineNeverRan is the ErrEngineDown of a state folder in which no
 // engine has recorded a socket: nothing was ever written to its databases.
@@ -135,11 +135,11 @@ func EngineSpeaks(err error) (int, bool) {
 // ErrEngineNotAsked is a hook's question skein-engine is up for and says is
 // not its own, a runtime or an event it does not answer. The hook refuses a
 // tool call it asked about, as with no answer.
-var ErrEngineNotAsked = errors.New("skein-engine does not answer this question")
+var ErrEngineNotAsked = errors.New(EngineTitle + " does not answer this question") //nolint:staticcheck // ST1005: it opens with a name
 
 // ErrEngineSlow is a question skein-engine did not answer in time while it
 // was up: its lock was held when the wait ended. Nothing needs starting.
-var ErrEngineSlow = errors.New("skein-engine is up but gave no answer in time")
+var ErrEngineSlow = errors.New(EngineTitle + " is up but gave no answer in time") //nolint:staticcheck // ST1005: it opens with a name
 
 // ErrFleetNotSetUp is a hook's question for a fleet with no database on
 // this machine and never set up on it, which the engine keeps no rows for.
@@ -150,7 +150,7 @@ var ErrFleetNotSetUp = errors.New("was never set up on this machine")
 var ErrOrcaDown = errors.New("orca is not running")
 
 // ErrEngineNotOwned is a let-go of a fleet the engine does not own.
-var ErrEngineNotOwned = errors.New("skein-engine does not own that fleet")
+var ErrEngineNotOwned = errors.New(EngineTitle + " does not own that fleet") //nolint:staticcheck // ST1005: it opens with a name
 
 // An EngineDoor is a client of skein-engine's socket, as cmd/skein wires
 // it. Each call is one request: Up asks "are you up" and holds the answer

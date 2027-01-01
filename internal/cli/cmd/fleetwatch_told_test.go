@@ -16,7 +16,7 @@ func TestAWatchSaysAStandingOnceUntilItChanges(t *testing.T) {
 	fl := &crew{}
 	var lag toldRoster
 	var contexts toldContexts
-	const none = "the agents' contexts: skein-engine did not answer"
+	const none = "the agents' contexts: Skein Engine did not answer"
 	for i, c := range []struct {
 		say  func()
 		want string // "" for nothing said

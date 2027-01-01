@@ -134,7 +134,7 @@ func TestASendSaysWhatItsNoteWaitsOn(t *testing.T) { //nolint:paralleltest // se
 			}
 		}, "done", "waits in builder's inbox; builder is queued: disk below floor"},
 		{"it never ran", engineReads{}, nothing, "done", "waits in builder's inbox; builder does not run, and a round of the fleet wakes it with the note"},
-		{"the Engine's rows are unread", engineReads{err: spec.ErrEngineDown}, nothing, "done", "waits in builder's inbox; whether builder runs could not be read: skein-engine did not answer"},
+		{"the Engine's rows are unread", engineReads{err: spec.ErrEngineDown}, nothing, "done", "waits in builder's inbox; whether builder runs could not be read: Skein Engine did not answer"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p, door := loopedFleet(t, c.reads, "startup")

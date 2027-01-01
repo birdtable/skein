@@ -50,7 +50,7 @@ tree is clean and pushed, and says its lines are not recorded.
 
 `skein-engine` is one program per user. `skein fleet start` or `skein agent start` puts the fleet on
 its list, and `skein engine enable` has the login service start it at login: launchd on macOS
-(`dev.skein.engine`), a systemd user unit on Linux (`skein-engine.service`). The Engine runs each listed
+(`dev.skein.engine`), a systemd user unit on Linux (`skein-engine.service`, which systemd shows as "Skein Engine"). The Engine runs each listed
 fleet's rounds inside itself, a loop a fleet, with the PATH, HOME and config home of the
 shell that ran `skein fleet start`. A fault in one fleet's loop ends that loop alone, and a loop that ends runs
 again while its fleet is listed. No fleet has a process of its own: the loops run at the
@@ -103,7 +103,7 @@ login or `skein engine start`. Command by command:
 | Command | With the Engine not running |
 |---|---|
 | `skein fleet start`, `skein agent start`, `skein agent run`, `skein agent pause`, `skein agent send` | starts the Engine, then hands it the round; a dry run says it would start it |
-| `skein data`, `skein data backup`, `skein data export`, `skein data restore` | need no Engine: `skein-database` keeps the databases, and a person's starts it where it isn't running and says so in one line on stderr, `skein-database started to read the data (0.4 s)`, which `--json` leaves out for all but a backup and an export. Where it can't be started they exit 4. An agent's `skein data` starts nothing, says the data is unread and exits 4 |
+| `skein data`, `skein data backup`, `skein data export`, `skein data restore` | need no Engine: `skein-database` keeps the databases, and a person's starts it where it isn't running and says so in one line on stderr, `Skein Database started to read the data (0.4 s)`, which `--json` leaves out for all but a backup and an export. Where it can't be started they exit 4. An agent's `skein data` starts nothing, says the data is unread and exits 4 |
 | `skein fleet report`, `skein fleet usage`, `job history` | a person's starts the Engine, which answers for the past, and says so in one line on stderr, which `--json` leaves out: `Engine started to read usage (0.8 s)`. Where it can't be started, `skein fleet report` and `skein fleet usage` say why on stderr, print the rest with the Engine's part unread and exit 0; `job history` has nothing else to print and exits 4 |
 | `skein agent stop` | starts no Engine: it asks for the stand-down itself, ends the session once the tree is clean and pushed, and says its lines are not recorded |
 | `skein fleet stop` | as `skein agent stop`, for every agent; the fleet stays on the Engine's list, and it says to run it again once the Engine is up |

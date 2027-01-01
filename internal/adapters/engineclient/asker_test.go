@@ -27,6 +27,7 @@ func TestAnAskerIsNamedByItsCommandsWordsAlone(t *testing.T) {
 		{[]string{proc.LocalFileName("skein"), "fleet", "start", "-n"}, "skein fleet start"},
 		{[]string{"skein", "agent", "builder-2"}, "skein agent"},
 		{[]string{"skein", "park", "builder-2"}, "skein park"},
+		{[]string{"/box/Skein", "agent"}, "skein agent"},
 		{nil, ""},
 	} {
 		if got := askerName(c.args); got != c.want {

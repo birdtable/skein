@@ -69,7 +69,7 @@ func (s UpkeepSettings) Check() error {
 
 // ErrNoUpkeepSettings is a database whose settings no Engine has written
 // yet: it is left as it is, never swept under a default.
-var ErrNoUpkeepSettings = errors.New("skein-engine has written no upkeep settings for it yet")
+var ErrNoUpkeepSettings = errors.New(EngineTitle + " has written no upkeep settings for it yet") //nolint:staticcheck // ST1005: it opens with a name
 
 // ErrSettingsUnread is a database whose settings files can't be read now: it
 // is left as it is, whatever its last settings were.

@@ -61,8 +61,8 @@ func TestTheViewSaysTheNoticesToYouAreNotGettingThrough(t *testing.T) { //nolint
 		t.Fatalf("failing: the notices items are %+v; want one, %q", got, want)
 	}
 
-	s = snap(nil, errors.New("skein-engine did not answer: refused"))
-	if len(kinds(s)) != 0 || len(whys(s)) != 1 || whys(s)[0] != "skein-engine did not answer: refused" {
+	s = snap(nil, errors.New("Skein Engine did not answer: refused"))
+	if len(kinds(s)) != 0 || len(whys(s)) != 1 || whys(s)[0] != "Skein Engine did not answer: refused" {
 		t.Errorf("unread: items %+v, unread %q; want no item and the reason once", kinds(s), whys(s))
 	}
 

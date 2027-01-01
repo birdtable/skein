@@ -178,7 +178,7 @@ func looseEngine(ctx context.Context, d paths.Dirs) []string {
 	if EngineDoor == nil || d.State == "" || EngineDoor(d.State).Up(ctx) != nil || keptAtLogin(ctx) {
 		return nil
 	}
-	return []string{engine.Program + " runs, started by a command, and start at login is off: " + enableLine() + " turns it on"}
+	return []string{spec.EngineTitle + " runs, started by a command, and start at login is off: " + enableLine() + " turns it on"}
 }
 
 // stoppedEngine is doctor's finding while the Engine is down: what doctor

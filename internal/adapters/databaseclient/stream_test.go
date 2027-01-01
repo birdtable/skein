@@ -54,6 +54,16 @@ func answering(t *testing.T, answers ...string) (p *databaseclient.Program, aske
 func serving(t *testing.T, answer http.HandlerFunc) *databaseclient.Program {
 	t.Helper()
 	state := isolate.TempDir(t)
+	serveIn(t, state, answer)
+	p := databaseclient.At(state)
+	t.Cleanup(p.Close)
+	return p
+}
+
+// serveIn starts a program that answers each call with answer, and records its
+// socket in state; end ends it.
+func serveIn(t *testing.T, state string, answer http.HandlerFunc) (end func()) {
+	t.Helper()
 	addr, err := listen.Local(testkit.ShortDir(t), "s")
 	if err != nil {
 		t.Fatal(err)
@@ -69,6 +79,13 @@ func serving(t *testing.T, answer http.HandlerFunc) *databaseclient.Program {
 	server.Listener = l
 	server.Start()
 	t.Cleanup(server.Close)
+	recordIn(t, state, addr)
+	return server.Close
+}
+
+// recordIn has the socket record of state hold addr.
+func recordIn(t *testing.T, state, addr string) {
+	t.Helper()
 	dir, err := trust.MkdirPrivate(filepath.Join(state, spec.DatabaseSocketFolder), trust.Who{})
 	if err != nil {
 		t.Fatal(err)
@@ -77,9 +94,6 @@ func serving(t *testing.T, answer http.HandlerFunc) *databaseclient.Program {
 	if err := errors.Join(dir.Close(), write.File(record, []byte(addr+"\n"), write.Mode(0o600))); err != nil {
 		t.Fatal(err)
 	}
-	p := databaseclient.At(state)
-	t.Cleanup(p.Close)
-	return p
 }
 
 // A reader asks a stopping program again, goes on after a break from the last

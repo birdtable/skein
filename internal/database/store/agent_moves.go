@@ -269,6 +269,15 @@ func (w *Writer) changeState(ctx context.Context, project, agent string, m agent
 	})
 }
 
+// stateColumns are an agent_state row's but its key, in the order
+// putStateRow writes them and heldRow reads them.
+const stateColumns = `machine, state, session_id, launcher, since, seen_at, wake_at`
+
+// stateRead reads the state of one agent, at each of its moves.
+//
+//nolint:gochecknoglobals // a statement's text, hot (hot.go)
+var stateRead = hot(`SELECT ` + stateColumns + ` FROM agent_state WHERE project = ? AND agent = ?`)
+
 // heldRow is agent of project's agent_state row as q reads it, nil when it
 // has none.
 func heldRow(ctx context.Context, q interface {
@@ -278,8 +287,7 @@ func heldRow(ctx context.Context, q interface {
 	a := spec.AgentState{Project: project, Agent: agent}
 	var session sql.NullString
 	var wake sql.NullTime
-	err := q.QueryRowContext(ctx, `SELECT machine, state, session_id, launcher, since, seen_at, wake_at
-		FROM agent_state WHERE project = ? AND agent = ?`, project, agent).
+	err := q.QueryRowContext(ctx, stateRead, project, agent).
 		Scan(&a.Machine, &a.State, &session, &a.Launcher, &a.Since, &a.Seen, &wake)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):

@@ -10,11 +10,13 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/birdtable/skein/internal/kernel/programs"
 	kernelspec "github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -27,7 +29,8 @@ func joined() []string {
 
 // carries holds what GoReleaser made in dist to carrying the joined programs:
 // each of the four archives holds skein and each of them at its top, each .deb
-// and .rpm puts each in /usr/bin, and each one in a Linux archive is statically
+// and .rpm puts each in /usr/bin and holds the desktop entry and the icon of
+// every program a person is shown, and each one in a Linux archive is statically
 // linked, so the packages depend on no glibc or libstdc++. It reads every file
 // itself and starts nothing.
 func carries(dist string, o, e *lines) int {
@@ -90,8 +93,16 @@ func archiveFaults(a string) []string {
 	return faults
 }
 
+// shown is the files a package holds of the program p so that a desktop shows
+// its name and its icon, by their own names: go-nameplate's linux command says
+// the folder of each, and TestDebContents holds the package to those folders.
+func shown(p programs.Part) []string {
+	return []string{p.Identifier + ".desktop", p.Identifier + ".svg"}
+}
+
 // packageFaults is each joined program the package at path p does not put in
-// /usr/bin, from the files it holds, or that they could not be read.
+// /usr/bin, and each desktop entry and icon it lacks, from the files it holds,
+// or that they could not be read.
 func packageFaults(p string, files []string, err error) []string {
 	if err != nil {
 		return []string{fmt.Sprintf("%s: %v", p, err)}
@@ -100,6 +111,13 @@ func packageFaults(p string, files []string, err error) []string {
 	for _, program := range joined() {
 		if !slices.Contains(files, "/usr/bin/"+program) {
 			faults = append(faults, p+" puts no /usr/bin/"+program)
+		}
+	}
+	for _, part := range programs.All() {
+		for _, file := range shown(part) {
+			if !slices.ContainsFunc(files, func(f string) bool { return path.Base(f) == file }) {
+				faults = append(faults, p+" holds no "+file)
+			}
 		}
 	}
 	return faults

@@ -74,7 +74,7 @@ func TestStatusReadsTheRowsTheEngineHolds(t *testing.T) {
 		t.Errorf("a row the engine does not hold: %+v", got)
 	}
 	other := statusread.ReadEngine(t.Context(), true, func(ctx context.Context) ([]spec.AgentState, error) { return c.AgentStates(ctx, "tidy") })
-	if !strings.Contains(other.Unread, "skein-engine did not answer") || !strings.Contains(other.Unread, "not owned") {
+	if !strings.Contains(other.Unread, "Skein Engine did not answer") || !strings.Contains(other.Unread, "not owned") {
 		t.Errorf("a fleet the engine does not own: %+v", other)
 	}
 }

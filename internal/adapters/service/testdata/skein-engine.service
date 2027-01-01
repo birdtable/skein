@@ -1,4 +1,7 @@
 # Written by skein: skein edits and removes no unit without this line.
+[Unit]
+Description=Skein Engine
+
 [Service]
 ExecStart="/box/my tools/skein-engine"
 WorkingDirectory=/s/skein/engine

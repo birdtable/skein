@@ -19,13 +19,13 @@ import (
 )
 
 // databaseDry is what a --dry-run that needs skein-database says with none running.
-const databaseDry = "unread: skein-database isn't running, and --dry-run starts nothing"
+const databaseDry = "unread: " + spec.DatabaseTitle + " isn't running, and --dry-run starts nothing"
 
 // databaseUnread is what an agent's read says with none running.
-const databaseUnread = "unread: skein-database isn't running; a person's command starts it"
+const databaseUnread = "unread: " + spec.DatabaseTitle + " isn't running; a person's command starts it"
 
 // errNoDatabaseHere is a read with no skein-database wired or no state folder.
-var errNoDatabaseHere = errors.New("no skein-database is reached from here")
+var errNoDatabaseHere = errors.New("no " + spec.DatabaseTitle + " is reached from here")
 
 // wakeDatabase finds skein-database up, or starts it for a person's command,
 // saying why in reads ("to read the data"), which quiet leaves out, as --json
@@ -52,10 +52,10 @@ func wakeDatabase(ctx context.Context, d paths.Dirs, reads string, quiet bool) i
 	}
 	began := time.Now()
 	if err := Database.Start(ctx, d.State, program); err != nil {
-		return because(reasons.CauseDatabaseDown, ending.As(ending.NotReady, ui.Die("%s could not be started: %v", spec.DatabaseProgram, err)))
+		return because(reasons.CauseDatabaseDown, ending.As(ending.NotReady, ui.Die("%s could not be started: %v", spec.DatabaseTitle, err)))
 	}
 	if !quiet && !ui.Run.Quiet {
-		ui.Aside(spec.DatabaseProgram + " started " + reads + " (" + seconds(time.Since(began)) + ")")
+		ui.Aside(spec.DatabaseTitle + " started " + reads + " (" + seconds(time.Since(began)) + ")")
 	}
 	return 0
 }

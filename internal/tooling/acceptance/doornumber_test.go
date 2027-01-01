@@ -92,7 +92,7 @@ func TestTwoBuildsOfAnotherDoorNumberRefuseEachOther(t *testing.T) {
 			defer cancel()
 			p, _ := engineAnswering(ctx, t, engine, dir, env, spec.ErrDoorMismatch)
 			sentence := reasons.DoorMismatch(strconv.Itoa(c.engine), strconv.Itoa(c.skein))
-			if !strings.Contains(sentence, "skein-engine") || !strings.Contains(sentence, reasons.RestartEngine()) {
+			if !strings.Contains(sentence, spec.EngineTitle) || !strings.Contains(sentence, reasons.RestartEngine()) {
 				t.Fatalf("the door's sentence names neither the Engine nor the line to type: %s", sentence)
 			}
 

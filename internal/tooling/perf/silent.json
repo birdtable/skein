@@ -3,26 +3,32 @@
     "engine": {
       "limit_by_cpu": {
         "AMD EPYC 7763 64-Core Processor": 0.59,
-        "AMD EPYC 9V45 96-Core Processor": 0.34,
+        "AMD EPYC 9V45 96-Core Processor": 0.11,
         "AMD EPYC 9V74 80-Core Processor": 0.46,
+        "INTEL(R) XEON(R) PLATINUM 8573C": 0.12,
         "Intel(R) Xeon(R) 6975P-C": 0.43
       },
       "target": 0.1
     },
     "database": {
       "limit_by_cpu": {
-        "AMD EPYC 9V45 96-Core Processor": 0.27,
-        "AMD EPYC 9V74 80-Core Processor": 0.3
+        "AMD EPYC 9V45 96-Core Processor": 0.17,
+        "AMD EPYC 9V74 80-Core Processor": 0.3,
+        "INTEL(R) XEON(R) PLATINUM 8573C": 0.14
       }
     }
   },
   "wakeups_per_s": {
-    "engine": {"limit": 55},
-    "database": {"limit": 37}
+    "engine": {"limit": 30},
+    "database": {"limit": 15}
   },
   "memory_mb": {
-    "engine": {"limit": 400, "target": 400},
-    "database": {"limit": 142}
+    "engine": {"limit": 59, "target": 400},
+    "database": {"limit": 134}
+  },
+  "memory_idle_mb": {
+    "engine": {"limit": 58},
+    "database": {"limit": 120}
   },
   "calls_pre": {
     "Bash": {"limit": 1, "target": 1},
@@ -35,7 +41,7 @@
   "rows_per_hour": {
     "ledger": {"limit": 66},
     "content": {"limit": 66},
-    "sent_writes": {"limit": 215},
+    "sent_writes": {"limit": 150},
     "agent_shown": {"limit": 0, "target": 0},
     "*": {"limit": 0}
   }

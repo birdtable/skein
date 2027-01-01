@@ -72,7 +72,7 @@ func TestDataSaysTheRecordsHealth(t *testing.T) {
 		t.Errorf("an agent's data started skein-database %d times", *starts)
 	}
 	t.Setenv("SKEIN_AGENT", "")
-	data("a person's, skein-database down", 0, "skein-database started to read the data (", "2 databases")
+	data("a person's, skein-database down", 0, "Skein Database started to read the data (", "2 databases")
 	if *starts != 1 {
 		t.Errorf("a person's data started skein-database %d times, want once", *starts)
 	}

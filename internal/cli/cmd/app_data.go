@@ -26,7 +26,7 @@ const engineOff = "the Engine isn't running"
 
 // databaseOff is why a row only skein-database can read is unread while it is
 // down.
-const databaseOff = "skein-database isn't running"
+const databaseOff = spec.DatabaseTitle + " isn't running"
 
 // dataRow is how much skein's databases take together and how old their
 // backup is, the oldest of each one's newest; and its page, a line each. With

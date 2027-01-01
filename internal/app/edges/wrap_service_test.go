@@ -27,6 +27,11 @@ func (s stubService) Install(_ context.Context, u spec.ServiceUnit) error {
 	return s.err
 }
 
+func (s stubService) Move(_ context.Context, u spec.ServiceUnit) (bool, error) {
+	*s.asked = append(*s.asked, "move "+u.Label+" "+u.Skein)
+	return s.err == nil, s.err
+}
+
 func (s stubService) Remove(_ context.Context, label string) error {
 	*s.asked = append(*s.asked, "remove "+label)
 	return s.err
@@ -103,6 +108,10 @@ func TestWrapService(t *testing.T) { //nolint:paralleltest // serial: freshLinks
 			if err, werr := bare.Install(ctx, unit), w.Install(ctx, unit); !errors.Is(werr, err) {
 				t.Errorf("install: %v, want %v", werr, err)
 			}
+			moved, err := bare.Move(ctx, unit)
+			if wmoved, werr := w.Move(ctx, unit); wmoved != moved || !errors.Is(werr, err) {
+				t.Errorf("move: %t %v, want %t %v", wmoved, werr, moved, err)
+			}
 			if err, werr := bare.Remove(ctx, label), w.Remove(ctx, label); !errors.Is(werr, err) {
 				t.Errorf("remove: %v, want %v", werr, err)
 			}
@@ -138,7 +147,7 @@ func TestWrapService(t *testing.T) { //nolint:paralleltest // serial: freshLinks
 			if p, err := w.UnitProgram("/box/x"); p != "/box/bin/skein" || err != nil {
 				t.Errorf("unit program: %q %v", p, err)
 			}
-			ops := []string{"install", "remove", "restart", "start", "enable", "disable", "state"}
+			ops := []string{"install", "move", "remove", "restart", "start", "enable", "disable", "state"}
 			if len(got) != len(ops) {
 				t.Fatalf("%d events, want %d", len(got), len(ops))
 			}

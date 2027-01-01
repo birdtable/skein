@@ -165,6 +165,8 @@ func (h host) Restart(_ context.Context, label string) error { return h.run(labe
 
 func (h host) Start(_ context.Context, label string) error { return h.run(label) }
 
+func (h host) Move(context.Context, spec.ServiceUnit) (bool, error) { return false, nil }
+
 // run is nil for a label the host took.
 func (h host) run(label string) error {
 	if _, ok := h.jobs[label]; !ok {

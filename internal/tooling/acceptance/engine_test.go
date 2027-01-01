@@ -66,7 +66,7 @@ func engineAnswering(ctx context.Context, t *testing.T, engine, dir string, env 
 		if strings.Contains(out, door.ErrNotHere.Error()) || strings.Contains(out, "built without cgo") {
 			t.Skipf("skein-engine can't start on this system, and said why: %s", out) //nolint:forbidigo // tests.admission.5: a system without a Unix socket or cgo refuses the start, and its line is what this holds
 		}
-		t.Fatalf("skein-engine did not answer: %v\n%s", err, out)
+		t.Fatalf("Skein Engine did not answer: %v\n%s", err, out)
 	}
 	return p, client
 }

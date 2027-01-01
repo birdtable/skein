@@ -37,11 +37,11 @@ func Called(d paths.Dirs, since, now time.Time) ([]spec.EventSum, []string) {
 // A nil sums reads nothing and says so.
 func CalledFrom(ctx context.Context, sums spec.MachineEventSums, since, now time.Time) ([]spec.EventSum, []string) {
 	if sums == nil {
-		return nil, []string{"skein-engine's record of the outside calls: no read of it is wired"}
+		return nil, []string{spec.EngineTitle + "'s record of the outside calls: no read of it is wired"}
 	}
 	got, err := sums.MachineEventSums(ctx, spec.EdgeKindPrefix, since, now)
 	if err != nil {
-		return nil, []string{"skein-engine's record of the outside calls: " + err.Error()}
+		return nil, []string{spec.EngineTitle + "'s record of the outside calls: " + err.Error()}
 	}
 	out := make([]spec.EventSum, 0, len(got))
 	odd := 0
@@ -53,7 +53,7 @@ func CalledFrom(ctx context.Context, sums spec.MachineEventSums, since, now time
 		out = append(out, g)
 	}
 	if odd > 0 {
-		return out, []string{fmt.Sprintf("skein-engine's record: %d events are not an edge", odd)}
+		return out, []string{fmt.Sprintf("%s's record: %d events are not an edge", spec.EngineTitle, odd)}
 	}
 	return out, nil
 }

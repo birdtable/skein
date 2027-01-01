@@ -1,4 +1,4 @@
-Engine   up since 12:05 · started by hand; it stays up for this: acme's hub runs
+Skein Engine   up since 12:05 · started by hand; it stays up for this: acme's hub runs
 
   this computer
     Saves changes      idle

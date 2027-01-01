@@ -50,7 +50,7 @@ func TestTheDoorMismatchNamesARealCommand(t *testing.T) { //nolint:paralleltest 
 	if err != nil || len(rest) != 0 || c.CommandPath() != reasons.RestartEngine() || c.RunE == nil && c.Run == nil {
 		t.Fatalf("%q finds %q (args %v, %v), not a command that runs", reasons.RestartEngine(), c.CommandPath(), rest, err)
 	}
-	if line := reasons.DoorMismatch("3", "2"); !strings.HasSuffix(line, reasons.RestartEngine()) || !strings.Contains(line, "skein-engine") {
+	if line := reasons.DoorMismatch("3", "2"); !strings.HasSuffix(line, reasons.RestartEngine()) || !strings.Contains(line, "Skein Engine") {
 		t.Errorf("%q does not name the Engine and end with the command that restarts it", line)
 	}
 }

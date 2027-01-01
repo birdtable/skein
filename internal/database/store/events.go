@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -125,23 +126,45 @@ func putEventRow(ctx context.Context, tx *sql.Tx, e spec.SpoolEvent, fields sql.
 	return nil
 }
 
+// A piece of content is kept once, by its digest: contentHeld asks whether it
+// is, and contentRow puts a ledger line's payload that is not, both hot, as
+// every decision a hook records puts one.
+var (
+	contentHeld = hot(`SELECT count(*) FROM content WHERE digest = ?`)     //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+	contentRow  = hot(`INSERT INTO content (digest, bytes) VALUES (?, ?)`) //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+)
+
+// eventContentRow is contentRow for an event's data. It is not hot: a
+// prepared statement keeps the values it last ran with, and an event's
+// payload may be maxPayload bytes.
+const eventContentRow = `INSERT INTO content (bytes, digest) VALUES (?, ?)`
+
 // putContent keeps payload, an event's data, by its digest. One already held
-// is left as it is. It is not hot: a prepared statement keeps the values it
-// last ran with, and an event's payload may be maxPayload bytes.
+// is left as it is.
 func putContent(ctx context.Context, tx *sql.Tx, digest string, payload []byte) error {
-	_, err := tx.ExecContext(ctx, `INSERT INTO content (digest, bytes) VALUES (?, ?)
-		ON CONFLICT (digest) DO NOTHING`, digest, payload)
+	held, err := holdsContent(ctx, tx, digest)
+	if err != nil || held {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, eventContentRow, payload, digest)
 	return err
 }
 
-// contentRow is a ledger line's payload as a row of content: hot, as every
-// decision a hook records puts one.
-var contentRow = hot(`INSERT INTO content (digest, bytes) VALUES (?, ?) ON CONFLICT DO NOTHING`) //nolint:gochecknoglobals // a statement's text, hot (hot.go)
-
 // putLineContent is putContent for a ledger line's payload.
 func putLineContent(ctx context.Context, tx *sql.Tx, digest string, payload []byte) error {
-	_, err := tx.ExecContext(ctx, contentRow, digest, payload)
+	held, err := holdsContent(ctx, tx, digest)
+	if err != nil || held {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, contentRow, digest, payload)
 	return err
+}
+
+// holdsContent is whether content holds digest's piece, as tx sees it.
+func holdsContent(ctx context.Context, tx *sql.Tx, digest string) (bool, error) {
+	var n int
+	err := tx.QueryRowContext(ctx, contentHeld, digest).Scan(&n)
+	return n > 0, err
 }
 
 // dropContent deletes at most contentChunk rows c of content that cond, a
@@ -199,14 +222,23 @@ const (
 		VALUES `
 	eventTail  = ` ON CONFLICT (id) DO NOTHING`
 	eventWidth = 22
+	eventData  = 10 // where among them its data is, fields
 )
 
 // eventRow is one event's row, and eventAgain the same leaving a held one as
 // it is: hot, as every hook puts some.
 var (
-	eventRow   = hot(eventHead + "(" + strings.TrimSuffix(strings.Repeat("?, ", eventWidth), ", ") + ")") //nolint:gochecknoglobals // a statement's text, hot (hot.go)
-	eventAgain = hot(eventRow + eventTail)                                                                //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+	eventRow   = hot(eventHead + eventTuple()) //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+	eventAgain = hot(eventRow + eventTail)     //nolint:gochecknoglobals // a statement's text, hot (hot.go)
 )
+
+// eventTuple is an event's values, its data given as text: a value for a JSON
+// column has the statement planned again each time (hot.go).
+func eventTuple() string {
+	vals := slices.Repeat([]string{"?"}, eventWidth)
+	vals[eventData] = "CAST(? AS VARCHAR)"
+	return "(" + strings.Join(vals, ", ") + ")"
+}
 
 // insertEvent puts e's row in tx, its data fields. A row with e's id is
 // left as it is.

@@ -34,6 +34,7 @@ func paneRounds(t *testing.T, d paths.Dirs, file string) func() {
 		fl.turns = newBegunTurns(d.State, fl.Roster.Project)
 		fl.read(t.Context())
 		fl.showRound(t.Context(), from)
+		fl.turns.readWaiting(t.Context())
 		if err := worker.Finished(d.State, fl.Roster.Project, time.Now()); err != nil {
 			t.Fatal(err)
 		}
