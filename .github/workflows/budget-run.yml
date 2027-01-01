@@ -1,5 +1,5 @@
-# A throwaway probe on a branch that never lands: what Go holds idle, what it returned and what the
-# system counts, each minute, after a heap's peak and after a working fleet comes to rest.
+# A throwaway probe on a branch that never lands: what the real Engine of v0.8.2 holds just before
+# each program it starts after one heap peak, and what macOS 26 counts it after, in three cases.
 name: budget-run
 on:
   workflow_dispatch:
@@ -10,16 +10,22 @@ concurrency:
   cancel-in-progress: false
 env:
   GOPROXY: https://proxy.golang.org
-  GOFLAGS: -mod=mod
-  NEW: 2623406c3
+  REF: b6bb45bfb
 jobs:
-  shape:
+  engine:
+    name: engine, starts ${{ matrix.case }}, pass ${{ matrix.pass }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+        case: [none, today, free]
+        pass: [1, 2]
+    runs-on: macos-26
+    timeout-minutes: 50
+    env:
+      PROBE_CASE: ${{ matrix.case }}
+      SKEIN_TEST: all
+      SKEIN_BENCH: '1'
+      SKEIN_ACCEPT_TIMEOUT: 40m
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,10 +35,15 @@ jobs:
         with:
           go-version-file: go.mod
       - run: |
-          uname -a; sysctl -n hw.memsize 2>/dev/null || grep MemTotal /proc/meminfo; go version
-          bash .github/probe/lay.sh "$NEW" /tmp/side "$NEW"
-          cd /tmp/side; sw_vers; go mod download
+          sw_vers; sysctl -n hw.memsize hw.ncpu; go version
+          git worktree add -f /tmp/side "$REF"; git -C /tmp/side describe --tags
+          bash .github/probe/lay_engine.sh /tmp/side
           cp -R "$(go env GOROOT)" /tmp/go0; chmod -R u+w /tmp/go0
-          python3 -I "$GITHUB_WORKSPACE/.github/probe/patchgo.py" /tmp/go0 0
-          GOROOT=/tmp/go0 GOTOOLCHAIN=local /tmp/go0/bin/go build -buildvcs=false -tags madvcount -o /tmp/memshape ./cmd/memshape
-          for pass in 1 2; do for mode in none one often; do echo "######## pass $pass"; /tmp/memshape $mode; done; done
+          python3 -I .github/probe/starthook.py /tmp/go0
+          export PATH=/tmp/go0/bin:$PATH GOTOOLCHAIN=local; unset GOROOT
+          cd /tmp/side; go env GOROOT; go mod download
+          red=0
+          go test ./internal/tooling/acceptance -run '^TestProbeEngineStarts$' -count=1 -v -timeout 40m >/tmp/log 2>&1 || { red=1; tail -60 /tmp/log; }
+          sed -n '/PROBE/,$p' /tmp/log | cut -c1-300
+          for f in /tmp/memprobe/*.txt; do [ "$(wc -l <"$f")" -lt 3 ] || { echo "== $f"; cat "$f"; }; done
+          exit $red

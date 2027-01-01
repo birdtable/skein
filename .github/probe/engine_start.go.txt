@@ -1,0 +1,65 @@
+package main
+
+// A throwaway probe: what the Engine holds just before each program it starts.
+// The file /tmp/memprobe/mode says what is done there: "today" starts as the
+// Engine does, "none" refuses the start, "free" has Go give back all it can first.
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"runtime/debug"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+)
+
+var errProbe = errors.New("the probe starts no program")
+
+func cpuNow() time.Duration {
+	var r syscall.Rusage
+	if syscall.Getrusage(syscall.RUSAGE_SELF, &r) != nil {
+		return 0
+	}
+	return time.Duration(r.Utime.Nano() + r.Stime.Nano())
+}
+
+func heapSay(m *runtime.MemStats) string {
+	return fmt.Sprintf("HeapInuse %4d HeapReleased %4d HeapIdle %4d HeapAlloc %4d resident_heap %4d last_gc_s %4.0f", m.HeapInuse/mb, m.HeapReleased/mb, m.HeapIdle/mb, m.HeapAlloc/mb,
+		(m.HeapSys-m.HeapReleased)/mb, time.Since(time.Unix(0, int64(m.LastGC))).Seconds())
+}
+
+func init() {
+	if len(os.Args) > 1 && os.Args[1] == "--version" {
+		return
+	}
+	var mu sync.Mutex
+	os.ProbeStart = func(name string, argv []string) error {
+		b, _ := os.ReadFile("/tmp/memprobe/mode")
+		mode := strings.TrimSpace(string(b))
+		var m runtime.MemStats
+		runtime.ReadMemStats(&m)
+		say := fmt.Sprintf("%s START %-5s %s", time.Now().UTC().Format("15:04:05.000"), mode, heapSay(&m))
+		if mode == "free" {
+			at, cpu := time.Now(), cpuNow()
+			debug.FreeOSMemory()
+			took, spent := time.Since(at), cpuNow()-cpu
+			runtime.ReadMemStats(&m)
+			say += fmt.Sprintf(" | FREED took_ms %.1f cpu_ms %.1f | %s", float64(took.Microseconds())/1000, float64(spent.Microseconds())/1000, heapSay(&m))
+		}
+		say += fmt.Sprintf(" | %s %s", filepath.Base(name), strings.Join(argv[min(1, len(argv)):min(3, len(argv))], " "))
+		mu.Lock()
+		if f, err := os.OpenFile(fmt.Sprintf("/tmp/memprobe/starts-%d.txt", os.Getpid()), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
+			_, _ = fmt.Fprintln(f, say)
+			_ = f.Close()
+		}
+		mu.Unlock()
+		if mode == "none" {
+			return errProbe
+		}
+		return nil
+	}
+}

@@ -1,0 +1,97 @@
+//go:build cgo
+
+package acceptance
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+	"github.com/birdtable/skein/internal/tooling/perf"
+)
+
+// TestProbeEngineStarts gives a real Engine with a fleet of 40 one heap peak,
+// three reads of a ledger of skein's own size at once, and leaves it at rest,
+// with the starts after the peak as PROBE_CASE says. Then it keeps the peak up
+// until a start falls into it, and rests again. The footprint is read here,
+// outside the Engine.
+func TestProbeEngineStarts(t *testing.T) {
+	mode := func(m string) {
+		if err := os.MkdirAll("/tmp/memprobe", 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile("/tmp/memprobe/mode", []byte(m), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mode("today")
+	_, large := perf.BudgetSizes(false, 1)
+	large.JobRuns, large.Recent, large.Ledger = 400, 1140, 200
+	ctx, client, env, _ := budgetFleet(t, isolate.TempDir(t), large)
+	workerRounds(ctx, t, client, time.Time{})
+	pid := enginetest.Running(t, env)
+	starts := fmt.Sprintf("/tmp/memprobe/starts-%d.txt", pid)
+	began := time.Now()
+	say := func(what string) {
+		b, err := proc.Footprint(pid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines, _ := os.ReadFile(starts)
+		t.Logf("PROBE %s +%4.0f s  outside footprint %4d MB  starts so far %3d  %s", time.Now().UTC().Format("15:04:05"), time.Since(began).Seconds(), b>>20, strings.Count(string(lines), "\n"), what)
+	}
+	rest := func(what string, d time.Duration) {
+		for end := time.Now().Add(d); time.Now().Before(end); {
+			time.Sleep(15 * time.Second)
+			say(what)
+		}
+	}
+	peak := func() {
+		var wg sync.WaitGroup
+		for range 3 {
+			wg.Go(func() {
+				if err := client.Ledger(ctx, perf.Project, "", io.Discard); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		wg.Wait()
+	}
+	rest("before", 75*time.Second)
+	which := os.Getenv("PROBE_CASE")
+	mode(which)
+	at := time.Now()
+	peak()
+	say(fmt.Sprintf("PEAK, case %s, three whole reads in %s", which, time.Since(at).Round(time.Millisecond)))
+	rest("rest", 6*time.Minute)
+	// a start inside a peak
+	was, _ := os.ReadFile(starts)
+	n := 0
+	inside := func() bool {
+		now, _ := os.ReadFile(starts)
+		for l := range strings.Lines(string(now[len(was):])) {
+			var used int
+			if _, after, ok := strings.Cut(l, "HeapInuse"); ok {
+				if _, err := fmt.Sscan(after, &used); err == nil && used > 150 {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	for at = time.Now(); time.Since(at) < 3*time.Minute && !inside(); n++ {
+		peak()
+	}
+	say(fmt.Sprintf("LONG PEAK, %d times three reads in %s, a start inside it %t", n, time.Since(at).Round(time.Second), inside()))
+	rest("rest after the long peak", 5*time.Minute)
+	out, err := exec.Command("/usr/bin/footprint", fmt.Sprint(pid)).CombinedOutput()
+	t.Logf("PROBE macOS's own footprint program, %v:\n%s", err, out)
+}
