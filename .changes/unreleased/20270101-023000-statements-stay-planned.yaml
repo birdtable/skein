@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: `skein-database` takes less CPU for each event, decision and agent's state it stores. It had DuckDB read and plan many of the same statements again each time.
+time: 2027-01-01T01:13:47Z

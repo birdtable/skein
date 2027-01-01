@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"reflect"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -26,7 +27,24 @@ import (
 // each time it is run by its text, and for these that was most of what
 // they cost. A connection prepares each hot statement once, the first time
 // it runs, and runs it again from there; every other statement is planned
-// each time, as before.
+// each time, as before. A transaction's BEGIN and COMMIT are hot too.
+//
+// What being prepared saves is the reading of the text, and the planning
+// where DuckDB keeps the plan. It keeps none, and plans again on each run:
+//   - where a parameter is in a WHERE, which it puts into the table's scan;
+//   - for an ON CONFLICT;
+//   - where a value is not of the type it was planned for.
+//
+// So a plain INSERT alone is planned once, and only where:
+//   - a NULL, which has no type, is written in its text: it is prepared once
+//     for each set of its values that are NULL (nullShape);
+//   - a value for a JSON column is CAST(? AS VARCHAR) in the text, and a
+//     uint64, which database/sql hands on as an int64, CAST(? AS BIGINT).
+//
+// A row that may be held is put by one: it is asked for first, or put plain
+// (putNew). A row put in place of another is an UPDATE, then an INSERT where
+// no row was there (upsert), which one writer makes safe: the UPDATE is
+// planned on each run too, and an agent's state takes a third of the time.
 //
 // The prepared statements are the connection's own: database/sql hands a
 // connection to one goroutine at a time, so none is shared across the
@@ -34,15 +52,89 @@ import (
 // writer's transactions run on whichever connection the pool gives, so each
 // connection the pool opens prepares its own.
 
-// hotTexts is the statements marked hot. hot writes it while the package's
-// variables are made, before any connection opens, and nothing writes it
-// after.
-var hotTexts = map[string]bool{} //nolint:gochecknoglobals // filled once as the package starts, read only after
+// hotTexts is the statements marked hot, and for a plain INSERT how many
+// values it takes, 0 for any other: what shaped writes NULLs for. hot writes
+// it while the package's variables are made, before any connection opens, and
+// nothing writes it after.
+var hotTexts = map[string]int{} //nolint:gochecknoglobals // filled once as the package starts, read only after
 
 // hot marks q a hot statement and is q.
 func hot(q string) string {
-	hotTexts[q] = true
+	hotTexts[q] = 0
+	if strings.HasPrefix(q, "INSERT") && !strings.Contains(q, "ON CONFLICT") {
+		hotTexts[q] = strings.Count(q, "?")
+	}
 	return q
+}
+
+// isHot is whether q is marked hot.
+func isHot(q string) bool {
+	_, ok := hotTexts[q]
+	return ok
+}
+
+// A transaction's two ends. A ROLLBACK is rare, and runs by its text.
+var (
+	txBegin  = hot(`BEGIN TRANSACTION`)  //nolint:gochecknoglobals // a statement's text, hot
+	txCommit = hot(`COMMIT TRANSACTION`) //nolint:gochecknoglobals // a statement's text, hot
+)
+
+// maxShapes is how many shapes of one hot statement a connection keeps
+// prepared, each some memory of DuckDB's. A run of one more binds its NULLs,
+// and is planned again.
+const maxShapes = 16
+
+// maxValues is how many values a shape has a bit for. A statement of more
+// binds its NULLs.
+const maxValues = 64
+
+// A nullShape is a hot statement with the same of its values NULL, as it is
+// prepared: the statement, and a bit for each value that is NULL.
+type nullShape struct {
+	q     string
+	nulls uint64
+}
+
+// text is the shape's statement, each of its NULLs in place of its "?".
+func (s nullShape) text() string {
+	if s.nulls == 0 {
+		return s.q
+	}
+	var b strings.Builder
+	for i, part := range strings.Split(s.q, "?") {
+		switch {
+		case i == 0:
+		case s.nulls&(1<<(i-1)) != 0:
+			b.WriteString("NULL")
+		default:
+			b.WriteString("?")
+		}
+		b.WriteString(part)
+	}
+	return b.String()
+}
+
+// shaped is the shape of the hot statement q run with args, and the values
+// left to bind. Any but a plain INSERT has one shape, its NULLs bound: it is
+// planned on every run all the same.
+func (c *hotConn) shaped(q string, args []driver.NamedValue) (nullShape, []driver.NamedValue) {
+	s := nullShape{q: q}
+	if hotTexts[q] != len(args) || len(args) > maxValues {
+		return s, args
+	}
+	var bound []driver.NamedValue
+	for i, a := range args {
+		if a.Value == nil {
+			s.nulls |= 1 << i
+			continue
+		}
+		a.Ordinal = len(bound) + 1
+		bound = append(bound, a)
+	}
+	if _, ok := c.stmts[s]; !ok && c.shapes[q] >= maxShapes {
+		return nullShape{q: q}, args
+	}
+	return s, bound
 }
 
 // preparing is a connector whose connections prepare the hot statements once
@@ -128,7 +220,7 @@ func (c *preparing) Connect(ctx context.Context) (driver.Conn, error) {
 	if !ok {
 		return &plainConn{Conn: conn, by: c, gen: gen}, nil
 	}
-	return &hotConn{innerConn: in, by: c, gen: gen, stmts: map[string]driver.Stmt{}, open: map[string]bool{}}, nil
+	return &hotConn{innerConn: in, by: c, gen: gen, stmts: map[nullShape]driver.Stmt{}, shapes: map[string]int{}, open: map[nullShape]bool{}}, nil
 }
 
 // closed counts a connection of gen closed.
@@ -196,12 +288,14 @@ type hotConn struct {
 	innerConn
 	by    *preparing
 	gen   uint64
-	stmts map[string]driver.Stmt
+	stmts map[nullShape]driver.Stmt
+	// shapes counts each hot statement's in stmts.
+	shapes map[string]int
 	// open is the hot reads whose prepared statement has rows not yet
 	// closed: the driver refuses to run a statement again, or close it,
-	// before then, so a second read of the same text meanwhile is planned
+	// before then, so a second read of the same shape meanwhile is planned
 	// as any other statement is.
-	open map[string]bool
+	open map[nullShape]bool
 	// unended is that a BEGIN, a COMMIT or a ROLLBACK failed on it, so
 	// DuckDB's transaction may still be open, though the driver takes the
 	// connection for a free one: a BEGIN whose caller gives up as it runs is
@@ -209,28 +303,53 @@ type hotConn struct {
 	unended bool
 }
 
-// BeginTx is the driver's, a failure marking the connection unended.
+// errTxOptions is a transaction asked for in a way DuckDB has none of.
+var errTxOptions = errors.New("a transaction here is neither read-only nor of a named isolation level")
+
+// BeginTx begins a transaction as the driver does, from a prepared BEGIN, a
+// failure marking the connection unended.
 func (c *hotConn) BeginTx(ctx context.Context, opts driver.TxOptions) (driver.Tx, error) {
-	tx, err := c.innerConn.BeginTx(ctx, opts)
-	if err != nil {
-		c.unended = true
+	if opts != (driver.TxOptions{}) {
+		return nil, errTxOptions
+	}
+	if err := c.ended(c.runHot(ctx, txBegin)); err != nil {
 		return nil, err
 	}
-	return hotTx{tx, c}, nil
+	ctx = context.WithoutCancel(ctx)
+	return hotTx{
+		commit: func() error { return c.ended(c.runHot(ctx, txCommit)) },
+		rollback: func() error {
+			_, err := c.innerConn.ExecContext(ctx, `ROLLBACK`, nil)
+			return c.ended(err)
+		},
+	}, nil
 }
 
-// hotTx is the driver's transaction, an end that fails marking its
-// connection unended.
-type hotTx struct {
-	driver.Tx
-	on *hotConn
+// runHot runs q, a hot statement of no values, from its prepared statement.
+func (c *hotConn) runHot(ctx context.Context, q string) error {
+	st, err := c.stmt(ctx, nullShape{q: q})
+	if err != nil {
+		return err
+	}
+	run, ok := st.(driver.StmtExecContext)
+	if !ok {
+		_, err = c.innerConn.ExecContext(ctx, q, nil)
+		return err
+	}
+	_, err = run.ExecContext(ctx, nil)
+	return err
 }
 
-// Commit is the driver's.
-func (t hotTx) Commit() error { return t.on.ended(t.Tx.Commit()) }
+// hotTx is a connection's transaction, an end that fails marking the
+// connection unended. A caller that gives up stops neither end.
+type hotTx struct{ commit, rollback func() error }
 
-// Rollback is the driver's.
-func (t hotTx) Rollback() error { return t.on.ended(t.Tx.Rollback()) }
+// Commit commits it, from a prepared COMMIT.
+func (t hotTx) Commit() error { return t.commit() }
+
+// Rollback rolls it back, by the statement's text: one prepared would be
+// planned in the transaction, which a failure may have aborted.
+func (t hotTx) Rollback() error { return t.rollback() }
 
 // ended is err, how a transaction's end went.
 func (c *hotConn) ended(err error) error {
@@ -240,18 +359,19 @@ func (c *hotConn) ended(err error) error {
 	return err
 }
 
-// stmt is the connection's prepared statement of the hot statement q,
-// prepared the first time q runs.
-func (c *hotConn) stmt(ctx context.Context, q string) (driver.Stmt, error) {
-	if st, ok := c.stmts[q]; ok {
+// stmt is the connection's prepared statement of the shape s, prepared the
+// first time it runs.
+func (c *hotConn) stmt(ctx context.Context, s nullShape) (driver.Stmt, error) {
+	if st, ok := c.stmts[s]; ok {
 		c.by.reused.Add(1)
 		return st, nil
 	}
-	st, err := c.PrepareContext(ctx, q)
+	st, err := c.PrepareContext(ctx, s.text())
 	if err != nil {
 		return nil, err
 	}
-	c.stmts[q] = st
+	c.stmts[s] = st
+	c.shapes[s.q]++
 	c.by.prepared.Add(1)
 	return st, nil
 }
@@ -285,10 +405,11 @@ func (c *hotConn) ExecContext(ctx context.Context, q string, args []driver.Named
 func (c *hotConn) exec(ctx context.Context, q string, args []driver.NamedValue) (driver.Result, error) {
 	recordStmt(ctx, q, args, false)
 	c.by.ran.Add(1)
-	if !hotTexts[q] {
+	if !isHot(q) {
 		return c.innerConn.ExecContext(ctx, q, args)
 	}
-	st, err := c.stmt(ctx, q)
+	s, bound := c.shaped(q, args)
+	st, err := c.stmt(ctx, s)
 	if err != nil {
 		return nil, err
 	}
@@ -296,7 +417,7 @@ func (c *hotConn) exec(ctx context.Context, q string, args []driver.NamedValue) 
 	if !ok {
 		return c.innerConn.ExecContext(ctx, q, args)
 	}
-	return run.ExecContext(ctx, args)
+	return run.ExecContext(ctx, bound)
 }
 
 // QueryContext runs the read q, from its prepared statement where q is hot
@@ -315,11 +436,16 @@ func (c *hotConn) QueryContext(ctx context.Context, q string, args []driver.Name
 // where it ran from one, else nil.
 func (c *hotConn) query(ctx context.Context, q string, args []driver.NamedValue) (driver.Rows, func(), error) {
 	recordStmt(ctx, q, args, true)
-	if !hotTexts[q] || c.open[q] {
+	if !isHot(q) {
 		rows, err := c.innerConn.QueryContext(ctx, q, args)
 		return rows, nil, err
 	}
-	st, err := c.stmt(ctx, q)
+	s, bound := c.shaped(q, args)
+	if c.open[s] {
+		rows, err := c.innerConn.QueryContext(ctx, q, args)
+		return rows, nil, err
+	}
+	st, err := c.stmt(ctx, s)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -328,12 +454,12 @@ func (c *hotConn) query(ctx context.Context, q string, args []driver.NamedValue)
 		rows, err := c.innerConn.QueryContext(ctx, q, args)
 		return rows, nil, err
 	}
-	rows, err := run.QueryContext(ctx, args)
+	rows, err := run.QueryContext(ctx, bound)
 	if err != nil {
 		return nil, nil, err
 	}
-	c.open[q] = true
-	return rows, func() { delete(c.open, q) }, nil
+	c.open[s] = true
+	return rows, func() { delete(c.open, s) }, nil
 }
 
 // hotRows is a read's rows as the connection hands them on: a refusal for
@@ -381,9 +507,9 @@ func (r *hotRows) ColumnTypeDatabaseTypeName(i int) string {
 func (c *hotConn) Close() error {
 	defer c.by.closed(c.gen)
 	var errs []error
-	for q, st := range c.stmts {
+	for s, st := range c.stmts {
 		errs = append(errs, st.Close())
-		delete(c.stmts, q)
+		delete(c.stmts, s)
 	}
 	return errors.Join(append(errs, c.innerConn.Close())...)
 }

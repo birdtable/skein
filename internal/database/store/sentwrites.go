@@ -31,9 +31,9 @@ const (
 
 // What each write a message asks for runs besides its own, hot (hot.go).
 var (
-	sentKeep   = hot(`INSERT INTO sent_writes (run, number, stored_at) VALUES (?, ?, ?)`) //nolint:gochecknoglobals // a statement's text, hot (hot.go)
-	sentAgain  = hot(sentKeep + ` ON CONFLICT DO NOTHING`)                                //nolint:gochecknoglobals // a statement's text, hot (hot.go)
-	sentAnswer = hot(`UPDATE sent_writes SET answer = ? WHERE run = ? AND number = ?`)    //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+	sentKeep   = hot(`INSERT INTO sent_writes (run, number, stored_at) VALUES (?, CAST(? AS BIGINT), ?)`) //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+	sentAgain  = hot(sentKeep + ` ON CONFLICT DO NOTHING`)                                                //nolint:gochecknoglobals // a statement's text, hot (hot.go)
+	sentAnswer = hot(`UPDATE sent_writes SET answer = ? WHERE run = ? AND number = ?`)                    //nolint:gochecknoglobals // a statement's text, hot (hot.go)
 )
 
 // once is wr, made only where the message that asked for it has not had its

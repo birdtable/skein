@@ -106,7 +106,7 @@ func TestTheHotReadsArePreparedOnceAConnection(t *testing.T) {
 // prepared once a connection, and writes the same rows.
 //
 // What it costs when this fails: every tool call of every agent has DuckDB
-// parse, bind and plan the decision's six statements again.
+// parse, bind and plan the decision's statements again.
 func TestTheDecisionsStatementsArePreparedOnceAConnection(t *testing.T) {
 	t.Parallel()
 	w, ctx, at := fleetWriter(t), t.Context(), at0(t)
@@ -125,7 +125,7 @@ func TestTheDecisionsStatementsArePreparedOnceAConnection(t *testing.T) {
 	}
 	conns := int64(w.s.db.Stats().OpenConnections)
 	prepared, reused := w.s.hot.prepared.Load()-prepared0, w.s.hot.reused.Load()-reused0
-	const perDecision = 6 // seen, source, row, head, content, ledger row
+	const perDecision = 9 // begin, seen, source, row, head, content held, content, ledger row, commit
 	if prepared > perDecision*conns || reused < (perDecision-2)*(rounds-1) {
 		t.Errorf("the decisions prepared %d times and reused %d times over %d connections, want at most %d prepared and %d reused",
 			prepared, reused, conns, perDecision*conns, (perDecision-2)*(rounds-1))

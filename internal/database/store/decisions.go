@@ -40,10 +40,11 @@ func sourcesTable() (string, error) {
 
 // The statements a hook's decision runs, hot (hot.go): each is prepared once
 // a connection and not planned on every call.
+//
+// decisionInsert puts a decision decisionSeen has just said is not held.
 const decisionInsert = `INSERT INTO decisions
 	(id, run_id, kind, "by", rule_key, hook_name, outcome, asked_at, decided_at, source_id)
-	VALUES (?, ?, 'guard', 'skein', ?, ?, ?, ?, ?, ?)
-	ON CONFLICT (id) DO NOTHING`
+	VALUES (?, ?, 'guard', 'skein', ?, ?, ?, ?, ?, ?)`
 
 var (
 	decisionSeen   = hot(`SELECT count(*) FROM decisions WHERE id = ?`)           //nolint:gochecknoglobals // a statement's text, hot (hot.go)
