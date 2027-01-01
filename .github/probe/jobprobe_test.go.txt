@@ -19,33 +19,40 @@ import (
 // probed is a process's CPU in ms and the bytes it read and wrote so far.
 type probed struct{ cpu, read, wrote float64 }
 
+// probeOf adds up every process of name, with the children each has reaped.
 func probeOf(t *testing.T, name string) probed {
 	t.Helper()
 	out, err := exec.Command("/usr/bin/pgrep", "-x", name[:min(len(name), 15)]).Output()
 	pids := strings.Fields(string(out))
-	if err != nil || len(pids) != 1 {
-		t.Fatalf("%s: %q %v, want one process", name, out, err)
+	if err != nil || len(pids) == 0 {
+		t.Fatalf("%s: %q %v, want a process", name, out, err)
 	}
-	stat, err := os.ReadFile("/proc/" + pids[0] + "/stat")
-	if err != nil {
-		t.Fatal(err)
-	}
-	f := strings.Fields(string(stat[strings.LastIndexByte(string(stat), ')')+1:]))
-	u, _ := strconv.ParseFloat(f[11], 64)
-	s, _ := strconv.ParseFloat(f[12], 64)
-	p := probed{cpu: (u + s) * 10}
-	io, err := os.ReadFile("/proc/" + pids[0] + "/io")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for line := range strings.Lines(string(io)) {
-		k, v, _ := strings.Cut(strings.TrimSpace(line), ": ")
-		n, _ := strconv.ParseFloat(v, 64)
-		switch k {
-		case "rchar":
-			p.read = n
-		case "wchar":
-			p.wrote = n
+	var p probed
+	for _, pid := range pids {
+		stat, err := os.ReadFile("/proc/" + pid + "/stat")
+		if err != nil {
+			t.Fatal(err)
+		}
+		f := strings.Fields(string(stat[strings.LastIndexByte(string(stat), ')')+1:]))
+		for _, ticks := range f[11:15] {
+			n, _ := strconv.ParseFloat(ticks, 64)
+			p.cpu += n * 10
+		}
+		args, _ := os.ReadFile("/proc/" + pid + "/cmdline")
+		t.Logf("PROCESS %s %s: %q, its parent %s, ticks %v", name, pid, args, f[1], f[11:15])
+		io, err := os.ReadFile("/proc/" + pid + "/io")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for line := range strings.Lines(string(io)) {
+			k, v, _ := strings.Cut(strings.TrimSpace(line), ": ")
+			n, _ := strconv.ParseFloat(v, 64)
+			switch k {
+			case "rchar":
+				p.read += n
+			case "wchar":
+				p.wrote += n
+			}
 		}
 	}
 	return p

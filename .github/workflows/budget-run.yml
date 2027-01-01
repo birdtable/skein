@@ -46,6 +46,6 @@ jobs:
           for side in base head head base; do
             echo "######## $side $(git -C "/tmp/$side" rev-parse --short HEAD)"
             ( cd "/tmp/$side" && go test ./internal/tooling/acceptance -run '^TestProbeAJobsStart$' -count=1 -v -timeout 40m ) >"/tmp/$side.log" 2>&1 || { red=1; tail -40 "/tmp/$side.log"; }
-            grep -E 'PROBE|job runs appended|^(ok|FAIL|---)' "/tmp/$side.log" | cut -c1-300
+            grep -E 'PROBE|PROCESS|job runs appended|^(ok|FAIL|---)' "/tmp/$side.log" | cut -c1-300
           done
           exit $red
