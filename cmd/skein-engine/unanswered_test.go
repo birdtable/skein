@@ -139,7 +139,10 @@ func (w *watched) silence(ctx context.Context, client engineclient.Client, since
 		"step, the databases' footprints": func(ctx context.Context) error { _, err := db.Footprints(ctx); return err },
 		"step, the process table":         func(context.Context) error { _, err := proc.ReadTable(); return err },
 		"step, this process's footprint":  func(context.Context) error { _, err := proc.Footprint(os.Getpid()); return err },
-		"step, the Engine's processes()":  func(context.Context) error { processes(); return nil },
+		"step, the Engine's processes()": func(context.Context) error {
+			(&processReader{read: proc.ReadTable, wait: tableWait}).processes()
+			return nil
+		},
 	}
 	var all sync.WaitGroup
 	for who, ask := range steps { // each on its own, five times, so one that hangs is named

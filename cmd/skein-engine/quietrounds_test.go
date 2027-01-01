@@ -201,7 +201,7 @@ func TestAQuietRoundAsksWhatItKnowsOfNoDatabase(t *testing.T) {
 				case <-ctx.Done():
 					w.tell("NO THREE QUIET ROUNDS")
 					t.Fatalf("no three quiet rounds of %d agents: %v", n, ctx.Err())
-				case <-time.After(25 * time.Second):
+				case <-time.After(2 * time.Second):
 				}
 				from := time.Now()
 				own, err := w.ownRun(ctx, client)
