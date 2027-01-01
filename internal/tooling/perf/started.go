@@ -26,6 +26,29 @@ const (
 	StartedTogether = "together"
 )
 
+// StartedLate is the figure of the calls a busy window began late. One that
+// starts late costs less than it should, so the window's other figures say
+// nothing where the runner did not keep up.
+const StartedLate = "calls_late"
+
+// lateAfter is how far behind its time a call may begin.
+const lateAfter = time.Second
+
+// LateFigure is how many calls began late, of how long after its time each
+// one did; a run that timed none has it unread.
+func LateFigure(behind []time.Duration) Figure {
+	if len(behind) == 0 {
+		return Figure{Name: StartedLate, Of: StartedHooks, Unread: "no call was timed"}
+	}
+	n := 0
+	for _, d := range behind {
+		if d > lateAfter {
+			n++
+		}
+	}
+	return Figure{Name: StartedLate, Of: StartedHooks, Value: float64(n), Read: true}
+}
+
 // A HookEntry is one process a session starts for an event, as hooks.json
 // names it: the program, its arguments, and whether the session goes on
 // without waiting for it (asyncRewake).

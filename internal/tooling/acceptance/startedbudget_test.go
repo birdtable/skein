@@ -20,6 +20,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/perf"
 )
@@ -62,7 +63,7 @@ func startedRunOf(scale bool) startedRun {
 // figure, nor is the memory of a hook that ends at once.
 //
 // No hook may be refused or fail, none may be lost from the fleet's database,
-// and the run may not fall behind its own clock.
+// and at the full size the run may not fall behind its own clock.
 //
 // It runs only with SKEIN_BENCH=1, and holds its limits only with
 // SKEIN_BUDGET_SCALE=1.
@@ -107,6 +108,7 @@ func TestTheStartedBudgetHoldsEveryProcess(t *testing.T) {
 	pause(ctx, t, run.warm)
 
 	busy := s.window(ctx, t, run.busy, func() { s.work(ctx, run) })
+	busy = append(busy, perf.LateFigure(s.behind))
 	t.Log("started budget   " + s.said(run.busy))
 
 	s.each(func(a string) { s.tells(a, "Stop", "", `"stop_hook_active": false`) })
@@ -185,7 +187,7 @@ func declareJob(t *testing.T, env map[string]string) {
 		t.Fatal(err)
 	}
 	if err := errors.Join(os.MkdirAll(filepath.Dir(p), 0o700),
-		os.WriteFile(p, append(was, "\n[jobs.tests]\nslots = 16\ncommands = [\"Bash(go test *)\"]\n"...), 0o600)); err != nil {
+		os.WriteFile(p, enginetest.Machine(strings.TrimPrefix(string(was), enginetest.DiskOff+"\n")+"\n[jobs.tests]\nslots = 16\ncommands = [\"Bash(go test *)\"]\n"), 0o600)); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -203,18 +205,18 @@ type sessions struct {
 	skein  string                // the release's, whose hooks.json it is
 
 	mu     sync.Mutex
-	waits  map[*clitest.HookRun]*wait // the ones that run
-	over   sync.WaitGroup             // the ones that ran
-	cpu    map[string]time.Duration   // what the ended ones took, by whose they are
-	took   map[string][]time.Duration // how long each took, by whose
-	told   int                        // the events told, one row each in the fleet's database
-	failed []string                   // the hooks that refused or failed
-	late   int                        // the calls begun over a second behind their time
+	waits  map[*clitest.HookRun]*atPrompt // the ones that run
+	over   sync.WaitGroup                 // the ones that ran
+	cpu    map[string]time.Duration       // what the ended ones took, by whose they are
+	took   map[string][]time.Duration     // how long each took, by whose
+	told   int                            // the events told, one row each in the fleet's database
+	failed []string                       // the hooks that refused or failed
+	behind []time.Duration                // how long after its time each call began
 }
 
-// A wait is one process beside an agent at its prompt; code and cpu, all it
+// An atPrompt is the wait beside an agent at its prompt; code and cpu, all it
 // took with the children it waited for, are there once done is closed.
-type wait struct {
+type atPrompt struct {
 	agent string
 	done  chan struct{}
 	code  int
@@ -224,7 +226,7 @@ type wait struct {
 func newSessions(t *testing.T, m quietMachine, run startedRun) *sessions {
 	t.Helper()
 	s := &sessions{t: t, m: m, agents: builders(run.agents), folder: map[string]string{}, id: map[string]string{}, env: map[string]map[string]string{}, talk: map[string]*perf.Talk{},
-		waits: map[*clitest.HookRun]*wait{}, cpu: map[string]time.Duration{}, took: map[string][]time.Duration{}}
+		waits: map[*clitest.HookRun]*atPrompt{}, cpu: map[string]time.Duration{}, took: map[string][]time.Duration{}}
 	for i, a := range s.agents {
 		// the session's own process is this test's: a wait watches its parent where no pid is named
 		env := map[string]string{"CLAUDE_PID": ""}
@@ -300,7 +302,7 @@ func (s *sessions) ended(h *clitest.HookRun, of string) clitest.Result {
 // beside leaves h running beside a's session, as one of the waits.
 func (s *sessions) beside(a string, h *clitest.HookRun) {
 	s.mu.Lock()
-	s.waits[h] = &wait{agent: a, done: make(chan struct{})}
+	s.waits[h] = &atPrompt{agent: a, done: make(chan struct{})}
 	s.mu.Unlock()
 	s.over.Go(func() { s.ended(h, perf.StartedWaits) })
 }
@@ -397,22 +399,20 @@ func (s *sessions) runs() string {
 func (s *sessions) work(ctx context.Context, run startedRun) {
 	began := time.Now()
 	s.mu.Lock()
-	s.took, s.late = map[string][]time.Duration{}, 0
+	s.took, s.behind = map[string][]time.Duration{}, nil
 	s.mu.Unlock()
 	var all sync.WaitGroup
 	for i, a := range s.agents {
 		all.Go(func() {
 			first := began.Add(time.Duration(i) * run.every / time.Duration(len(s.agents)))
-			for k := 0; ctx.Err() == nil; k++ {
-				at := first.Add(time.Duration(k) * run.every)
-				if at.Sub(began) >= run.busy {
+			for k := range int(run.busy / run.every) {
+				if ctx.Err() != nil {
 					return
 				}
-				if time.Since(at) > time.Second {
-					s.mu.Lock()
-					s.late++
-					s.mu.Unlock()
-				}
+				at := first.Add(time.Duration(k) * run.every)
+				s.mu.Lock()
+				s.behind = append(s.behind, time.Since(at))
+				s.mu.Unlock()
 				time.Sleep(time.Until(at)) //nolint:forbidigo // the run keeps its own clock: a session does nothing until then
 				s.step(a, i, k)            //nolint:contextcheck // a hook is started as its session starts it, and ended by the session's end
 			}
@@ -420,8 +420,11 @@ func (s *sessions) work(ctx context.Context, run startedRun) {
 	}
 	// beside them: a person looks at the fleet, and agents start job runs
 	now := func(of string, every time.Duration, most int, args ...string) {
-		for at := began.Add(every / 2); at.Sub(began) < run.busy && ctx.Err() == nil; at = at.Add(every) {
-			time.Sleep(time.Until(at))                                          //nolint:forbidigo // the run keeps its own clock: a session does nothing until then
+		for k := range int(run.busy / every) {
+			if ctx.Err() != nil {
+				return
+			}
+			time.Sleep(time.Until(began.Add(every/2 + time.Duration(k)*every))) //nolint:forbidigo // the run keeps its own clock: a session does nothing until then
 			h := clitest.StartHook(s.t, s.skein, s.m.dir, s.m.env, "", args...) //nolint:contextcheck // a hook is started as its session starts it, and ended by the session's end
 			if h == nil {
 				return
@@ -469,16 +472,13 @@ func (s *sessions) writesOn(a string) {
 	}
 }
 
-// said is the hooks of the busy window in one line; one that failed, or a
-// call begun late, fails the test.
+// said is the hooks of the busy window in one line; one that failed fails the
+// test.
 func (s *sessions) said(window time.Duration) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(s.failed) > 0 {
 		s.t.Errorf("%d hooks failed or refused, the first %s", len(s.failed), s.failed[0])
-	}
-	if s.late > 0 {
-		s.t.Errorf("%d calls began over a second late: the machine did not keep up with the run", s.late)
 	}
 	line := ""
 	for _, of := range []string{perf.StartedHooks, perf.StartedJobs, perf.StartedShows} {
@@ -490,7 +490,7 @@ func (s *sessions) said(window time.Duration) string {
 		at := func(q float64) time.Duration { return took[int(q*float64(len(took)-1))].Round(time.Millisecond) }
 		line += fmt.Sprintf("%s: %d in %s, p50 %s p95 %s p99 %s most %s; ", of, len(took), window, at(0.5), at(0.95), at(0.99), at(1))
 	}
-	return line + fmt.Sprintf("%d late, %d failed", s.late, len(s.failed))
+	return line + fmt.Sprintf("%d failed", len(s.failed))
 }
 
 // window is what everything skein runs costs over d, while during runs: the
@@ -504,8 +504,12 @@ func (s *sessions) window(ctx context.Context, t *testing.T, d time.Duration, du
 	}
 	var reads [][]perf.Figure
 	all.Go(func() {
-		for began := time.Now(); time.Since(began) < d && ctx.Err() == nil; time.Sleep(d / 20) { //nolint:forbidigo // a read each twentieth of the window
+		for range 20 {
+			if ctx.Err() != nil {
+				return
+			}
 			reads = append(reads, s.memory())
+			time.Sleep(d / 20) //nolint:forbidigo // a read each twentieth of the window
 		}
 	})
 	figs, err := perf.SampleQuiet(ctx, s.m.watched, d, perf.ReadProcess)

@@ -85,6 +85,35 @@ func TestASumWithAPartUnreadIsUnread(t *testing.T) {
 	}
 }
 
+// A call over a second behind its time is late, one is over the limit, and a
+// window that timed none has the figure unread.
+//
+// What it costs when this fails: a runner that did not keep up starts fewer
+// hooks than a fleet does, and its low figures pass.
+func TestALateCallIsOverTheLimit(t *testing.T) {
+	t.Parallel()
+	limits, err := ReadStartedLimits()
+	if err != nil {
+		t.Fatal(err)
+	}
+	late := SilentLimits{StartedLate: limits.Busy[StartedLate]}
+	for _, c := range []struct {
+		behind []time.Duration
+		broken int
+	}{
+		{[]time.Duration{-time.Second, 0, time.Second}, 0},
+		{[]time.Duration{0, 1100 * time.Millisecond}, 1},
+		{nil, 1},
+	} {
+		if got := CheckSilent([]Figure{LateFigure(c.behind)}, late); len(got) != c.broken {
+			t.Errorf("calls %v behind break %q, want %d", c.behind, got, c.broken)
+		}
+	}
+	if got := CheckSilent(nil, late); len(got) != 1 {
+		t.Errorf("a run with no such figure breaks %q, want its limit", got)
+	}
+}
+
 // A window's memory is the mean of its reads, and one read that failed
 // leaves the figure unread, whichever read it was.
 //
@@ -162,6 +191,9 @@ func TestTheStartedLimitsHoldEachPart(t *testing.T) {
 		cpu    []string
 	}{{"busy", limits.Busy, slices.Concat(stays, started)}, {"rest", limits.Rest, slices.DeleteFunc(slices.Clone(stays), isWaits)}} {
 		want := map[string][]string{SilentCPU: w.cpu, SilentWakeups: silentPrograms(), SilentMemory: stays}
+		if w.name == "busy" {
+			want[StartedLate] = []string{StartedHooks}
+		}
 		for figure, parts := range want {
 			for _, of := range parts {
 				if l := w.limits[figure][of]; l.Limit == nil && len(l.ByCPU) == 0 {
@@ -174,8 +206,8 @@ func TestTheStartedLimitsHoldEachPart(t *testing.T) {
 				if !slices.Contains(want[figure], of) {
 					t.Errorf("started.json holds %s of %q, %s, which the run does not read", figure, of, w.name)
 				}
-				if l.Limit != nil && *l.Limit <= 0 || (figure == SilentCPU) != (l.Limit == nil) {
-					t.Errorf("started.json holds %s of %s, %s, to %+v: CPU is by the runner's model, anything else one number over 0", figure, of, w.name, l)
+				if l.Limit != nil && (*l.Limit <= 0) != (figure == StartedLate) || (figure == SilentCPU) != (l.Limit == nil) {
+					t.Errorf("started.json holds %s of %s, %s, to %+v: CPU is by the runner's model, late calls 0, anything else one number over 0", figure, of, w.name, l)
 				}
 				for cpu, most := range l.ByCPU {
 					if cpu != strings.TrimSpace(cpu) || cpu == "" || most <= 0 {

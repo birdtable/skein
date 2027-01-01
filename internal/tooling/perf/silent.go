@@ -46,6 +46,9 @@ const (
 
 // unitOf is figure's unit, and whether the run measures it.
 func unitOf(figure string) (string, bool) {
+	if figure == StartedLate { // the started budget's alone
+		return "calls", true
+	}
 	for _, u := range silentUnits {
 		if u.figure == figure {
 			return u.unit, true
@@ -179,13 +182,17 @@ func CheckSilent(measured []Figure, limits SilentLimits) []string {
 			out = append(out, fmt.Sprintf("%s %s: %s %s, over its limit of %s", f.Of, f.Name, figureNum(f.Value), unit, figureNum(*most)))
 		}
 	}
-	for _, u := range silentUnits {
-		for of, l := range limits[u.figure] {
-			if l.Limit != nil && of != anyTable && !seen[[2]string{u.figure, of}] {
-				out = append(out, fmt.Sprintf("%s %s: a limit of %s, and the run measured no such figure", of, u.figure, figureNum(*l.Limit)))
+	missed := func(figure string) {
+		for of, l := range limits[figure] {
+			if l.Limit != nil && of != anyTable && !seen[[2]string{figure, of}] {
+				out = append(out, fmt.Sprintf("%s %s: a limit of %s, and the run measured no such figure", of, figure, figureNum(*l.Limit)))
 			}
 		}
 	}
+	for _, u := range silentUnits {
+		missed(u.figure)
+	}
+	missed(StartedLate)
 	return out
 }
 

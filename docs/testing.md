@@ -164,8 +164,10 @@ The hooks are the program and arguments of the `hooks.json` in the plugin `skein
 sessions, so the run starts what a session starts, `skein-hook` included, and says which program each
 event runs.
 In the busy window each agent makes a tool call, or ends a turn, every ten seconds, its session
-writes on in its transcript, and eleven jobs start a minute. A hook that refuses or fails, an event
-with no row in the fleet's database afterwards, or a call begun over a second late fails the run.
+writes on in its transcript, and eleven jobs start a minute. A hook that refuses or fails, or an event
+with no row in the fleet's database afterwards, fails the run. `calls_late` counts the calls begun over
+a second late; its limit is 0, held at the full size alone, since a runner that falls behind costs less
+than a fleet does.
 
 A process that waits beside an agent may start another to look, whose CPU no read of the live process
 shows. So at the end each idle agent is sent a note, and the run says what its wake-up cost: the CPU of

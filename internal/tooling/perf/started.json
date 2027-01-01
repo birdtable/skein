@@ -18,6 +18,9 @@
       "database": {"limit": 280},
       "waits": {"limit": 110},
       "together": {"limit": 520}
+    },
+    "calls_late": {
+      "hooks": {"limit": 0}
     }
   },
   "rest": {
