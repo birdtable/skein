@@ -3,6 +3,7 @@
 package perf
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -44,6 +45,22 @@ type FleetDB struct {
 	// them out.
 	Recent int
 	Seed   uint64 // one seed, one database
+	// Fleet is the fleet whose rows they are, Project where it is "", and
+	// Agent its agents' names, a format that takes each one's number from 1,
+	// agentName's where it is "". Key leaves both out: the cache holds
+	// Project's alone.
+	Fleet, Agent string
+}
+
+// fleet is the name of the fleet the rows are of.
+func (s FleetDB) fleet() string { return cmp.Or(s.Fleet, Project) }
+
+// name is agent a's, counted from 0.
+func (s FleetDB) name(a int) string {
+	if s.Agent == "" {
+		return agentName(a)
+	}
+	return fmt.Sprintf(s.Agent, a+1)
 }
 
 // ScaleFleetDB is the epic's fleet: 40 agents over three weeks, with
@@ -166,8 +183,8 @@ func (g *gen) events(day, a int) []store.EventPut {
 	run := fmt.Sprintf("run-%03d-%03d", day, a)
 	puts := make([]store.EventPut, 0, g.s.Events)
 	for i := range g.s.Events {
-		e := spec.SpoolEvent{V: 1, ID: fmt.Sprintf("ev-%03d-%03d-%05d", day, a, i), Project: Project, Machine: Machine,
-			Agent: agentName(a), Session: session, RunID: run, Kind: pick(g.r, events()), Src: "hook",
+		e := spec.SpoolEvent{V: 1, ID: fmt.Sprintf("ev-%03d-%03d-%05d", day, a, i), Project: g.s.fleet(), Machine: Machine,
+			Agent: g.s.name(a), Session: session, RunID: run, Kind: pick(g.r, events()), Src: hookSrc,
 			TS:   start.Add(time.Duration(i*86400/g.s.Events+g.r.IntN(60)) * time.Second),
 			Data: map[string]any{toolKey: pick(g.r, tools()), "n": g.r.IntN(1000)}}
 		var payload []byte
@@ -189,7 +206,7 @@ func (g *gen) ledger(day, a int) ([][]byte, error) {
 	lines := make([][]byte, 0, g.s.Ledger)
 	for i := range g.s.Ledger {
 		g.c.Ledger++
-		l, err := ledger.Seal(g.prev, ledger.Line{Schema: 1, Machine: g.machine, Seq: int64(g.c.Ledger), Project: Project, Agent: agentName(a),
+		l, err := ledger.Seal(g.prev, ledger.Line{Schema: 1, Machine: g.machine, Seq: int64(g.c.Ledger), Project: g.s.fleet(), Agent: g.s.name(a),
 			At:     start.Add(time.Duration(i*86400/g.s.Ledger+g.r.IntN(60)) * time.Second),
 			Action: pick(g.r, actions()), Reason: fmt.Sprintf("round %d of day %d", i, day), By: "skein"})
 		if err != nil {
@@ -204,7 +221,7 @@ func (g *gen) ledger(day, a int) ([][]byte, error) {
 	return lines, nil
 }
 
-func tools() []string   { return []string{"Bash", "Read", "Edit", "Grep", "Write"} }
+func tools() []string   { return []string{bashTool, "Read", "Edit", "Grep", "Write"} }
 func actions() []string { return []string{"start", "stop", "watch", "queued", "park"} }
 
 // text is n bytes of made-up tool output from r: printable, and as hard to
