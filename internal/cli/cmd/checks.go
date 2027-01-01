@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/domain/roster"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -115,18 +115,9 @@ func sendChecks(ctx context.Context, f *roster.Formation, d paths.Dirs, due []du
 }
 
 // settled is whether nothing of c's session running at its time is still to
-// come: its time is settleAfter past, and no event of its agent or session
-// waits for a row. A list that can't be read is not settled (R5).
+// come: its time is settleAfter past, and no event of it waits for a row.
 func (c dueCheck) settled(d paths.Dirs, project string, now time.Time) bool {
-	if now.Sub(c.check.At) < settleAfter {
-		return false
-	}
-	agents, err := unsent.Agents(d.State, project, now)
-	if _, waits := agents[c.agent]; err != nil || waits {
-		return false
-	}
-	sessions, err := unsent.Sessions(d.State, project)
-	return err == nil && !sessions[c.check.Session]
+	return now.Sub(c.check.At) >= settleAfter && statusread.NoEventWaits(d.State, project, c.agent, c.check.Session, now)
 }
 
 // since reads the ledger's lines of c's agent since its check was set: done
