@@ -13,10 +13,7 @@ import (
 
 // An EventPut is one event of PutEvents and the payload it brings, as
 // PutEvent takes them.
-type EventPut struct {
-	Event   spec.SpoolEvent
-	Payload []byte
-}
+type EventPut = spec.EventPut
 
 // PutEvents writes puts as PutEvent writes each, in their order and in one
 // transaction, so all of them are written or none: a history written

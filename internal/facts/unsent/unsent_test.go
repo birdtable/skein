@@ -4,6 +4,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -66,5 +67,33 @@ func TestAnUnsentEventStaysUntilItsRowIsWritten(t *testing.T) {
 	}
 	if err := take(nil); err != nil || len(given) != 0 || !reflect.DeepEqual(marked(), []string{"s2"}) {
 		t.Errorf("a refused event: given %q again, %v, marked %q", given, err, marked())
+	}
+}
+
+// An event whose data went as content is whole again for its file, and as its
+// row once more brings the same content.
+//
+// What it costs when this fails: a large command whose row was not written is
+// kept as a file the database refuses, and is gone from the history.
+func TestAnEventTakenApartForItsRowIsWholeAgain(t *testing.T) {
+	t.Parallel()
+	for name, data := range map[string]map[string]any{
+		"large": {"command": strings.Repeat("x", MaxFields+1)}, "small": {"command": "ls"}, "none": nil,
+	} {
+		e := spec.SpoolEvent{ID: "a", Project: "acme", Kind: "PreToolUse", Data: data}
+		row, payload, err := Content(e)
+		if err != nil {
+			t.Fatal(err)
+		}
+		whole, err := Whole(row, payload)
+		if err != nil || !reflect.DeepEqual(whole, e) {
+			t.Errorf("%s: whole again is not the event (%v)", name, err)
+		}
+		if again, p, err := Content(whole); err != nil || !reflect.DeepEqual(again, row) || !slices.Equal(p, payload) {
+			t.Errorf("%s: its row again is not the row it was (%v)", name, err)
+		}
+	}
+	if _, err := Whole(spec.SpoolEvent{ID: "a", DataBlob: "d"}, []byte("{")); err == nil {
+		t.Error("data that can't be read made an event")
 	}
 }

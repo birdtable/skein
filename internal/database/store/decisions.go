@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/birdtable/skein/internal/kernel/agentmarks"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/schema/ddl"
 	"github.com/birdtable/skein/schema/record"
@@ -54,10 +55,14 @@ var (
 
 // PutDecision writes d as one row of the fleet's decisions, found by its id:
 // the same question put again changes nothing. The row, its line on its
-// machine's chain and, the first time, the machine's source it points at
-// are written in one transaction. A decision with no id, project, machine
-// or outcome is refused before it.
-func (w *Writer) PutDecision(ctx context.Context, d spec.Decision) error {
+// machine's chain, the events recorded in giving it, each as PutEvent writes
+// one, and, the first time, the machine's source it points at are written in
+// one transaction, so a guarded call waits for one commit and none of them is
+// there without the others. Refused before it, as spec.ErrRefusedRow: a
+// decision with no id, project, machine or outcome, an event PutEvent would
+// refuse, and one that moves its agent's state, which PutEvent alone moves
+// with it.
+func (w *Writer) PutDecision(ctx context.Context, d spec.Decision, events []spec.EventPut) error {
 	switch {
 	case d.Project == "":
 		return errNoProject
@@ -66,7 +71,23 @@ func (w *Writer) PutDecision(ctx context.Context, d spec.Decision) error {
 	case d.Asked.IsZero():
 		return fmt.Errorf("%w: the decision %s has no time it was asked", spec.ErrRefusedRow, d.ID)
 	}
-	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
+	writes := make([]write, 0, len(events)+1)
+	for _, p := range events {
+		if _, moves := agentmarks.OfEvent(p.Event); moves {
+			return fmt.Errorf("%w: the event %s moves its agent's state, and comes with the decision %s", spec.ErrRefusedRow, p.Event.ID, d.ID)
+		}
+		wr, err := eventWrite(p.Event, p.Payload)
+		if err != nil {
+			return err
+		}
+		writes = append(writes, w.keepingHooks(wr, p.Event))
+	}
+	return w.queue(ctx, inOrder(append(writes, decisionWrite(d))))
+}
+
+// decisionWrite is the write of d's row, its source and its line.
+func decisionWrite(d spec.Decision) write {
+	return func(ctx context.Context, tx *sql.Tx) error {
 		var put int
 		if err := tx.QueryRowContext(ctx, decisionSeen, d.ID).Scan(&put); err != nil || put > 0 {
 			return err
@@ -82,7 +103,7 @@ func (w *Writer) PutDecision(ctx context.Context, d spec.Decision) error {
 		}
 		return chainWrite(ctx, tx, d.Project, spec.LedgerEntry{Machine: d.Machine, At: cmp.Or(d.Decided, d.Asked),
 			Action: spec.LedgerDecision, Reason: d.Outcome + " " + d.ID, Agent: d.Agent})
-	})
+	}
 }
 
 // AnswerID is the id of the decisions row that answers ask: one per ask,

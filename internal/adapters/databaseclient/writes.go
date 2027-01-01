@@ -139,8 +139,8 @@ func (c *Client) PutConfig(ctx context.Context, row spec.ConfigRow) error {
 }
 
 // PutDecision is the message of its name.
-func (c *Client) PutDecision(ctx context.Context, d spec.Decision) error {
-	return c.write(ctx, "PutDecision", d)
+func (c *Client) PutDecision(ctx context.Context, d spec.Decision, events []spec.EventPut) error {
+	return c.write(ctx, "PutDecision", d, events)
 }
 
 // PutEvent is the message of its name.

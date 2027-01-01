@@ -27,7 +27,7 @@ func TestADecisionPutTwiceIsOneRow(t *testing.T) {
 	again.Outcome = spec.DecisionAllow
 	waiting := spec.Decision{ID: "q2", Project: "acme", Machine: "box", Outcome: spec.DecisionUnread, Asked: at0(t)}
 	for _, d := range []spec.Decision{deny, again, waiting} {
-		if err := w.PutDecision(ctx, d); err != nil {
+		if err := w.PutDecision(ctx, d, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -49,6 +49,58 @@ func TestADecisionPutTwiceIsOneRow(t *testing.T) {
 	}
 }
 
+// The events that come with a decision go in with it, in one transaction, and
+// put again they change nothing. One the store refuses, before the
+// transaction or in it, or that moves its agent's state, refuses the decision
+// too, and nothing of it is written.
+//
+// What it costs when this fails: a guarded call waits for a commit more than
+// it needs, or history holds a decision and lacks the call it was about.
+func TestADecisionAndItsEventsAreOneWriteOrNone(t *testing.T) {
+	t.Parallel()
+	w := fleetWriter(t)
+	ctx := t.Context()
+	d := spec.Decision{ID: "q1", Project: "acme", Machine: "box", Agent: "builder-2", Outcome: spec.DecisionAllow, Asked: at0(t)}
+	ev := func(id, kind string) spec.SpoolEvent {
+		return spec.SpoolEvent{ID: id, TS: at0(t), Project: "acme", Agent: "builder-2", Session: "s-1", Kind: kind, Src: spec.SrcHook}
+	}
+	payload := []byte("a command too large for its row")
+	large := ev("e2", "PreToolUse")
+	large.DataBlob, large.DataBytes = digestOf(payload), len(payload)
+	count := func() (events, decisions int) {
+		t.Helper()
+		if err := w.s.db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM events), (SELECT count(*) FROM decisions)`).Scan(&events, &decisions); err != nil {
+			t.Fatal(err)
+		}
+		return events, decisions
+	}
+	for name, bad := range map[string]spec.SpoolEvent{"no kind": ev("e3", ""), "a start": ev("e3", spec.SpoolSessionStart)} {
+		if err := w.PutDecision(ctx, d, []spec.EventPut{{Event: ev("e1", "PreToolUse")}, {Event: bad}}); !errors.Is(err, spec.ErrRefusedRow) {
+			t.Errorf("with an event of %s: %v, want a refused row", name, err)
+		}
+	}
+	odd := d
+	odd.Outcome = "maybe" // the record's own check, in the transaction
+	if err := w.PutDecision(ctx, odd, []spec.EventPut{{Event: ev("e1", "PreToolUse")}}); !errors.Is(err, spec.ErrRefusedRow) {
+		t.Errorf("an odd outcome: %v, want a refused row", err)
+	}
+	if e, n := count(); e != 0 || n != 0 {
+		t.Errorf("the refusals left %d events and %d decisions, want none", e, n)
+	}
+	for range 2 {
+		before := w.commits.Load()
+		if err := w.PutDecision(ctx, d, []spec.EventPut{{Event: ev("e1", "PreToolUse")}, {Event: large, Payload: payload}}); err != nil {
+			t.Fatal(err)
+		}
+		if n := w.commits.Load() - before; n != 1 {
+			t.Errorf("a decision and its events took %d transactions, want 1", n)
+		}
+		if e, n := count(); e != 2 || n != 1 {
+			t.Errorf("%d events and %d decisions, want 2 and 1", e, n)
+		}
+	}
+}
+
 // An allow that was too late for its hook becomes a deny; any other row,
 // and an id with none, is left as it is.
 //
@@ -58,7 +110,7 @@ func TestALateAllowIsDenied(t *testing.T) {
 	w := fleetWriter(t)
 	ctx := t.Context()
 	for id, outcome := range map[string]string{"q1": spec.DecisionAllow, "q2": spec.DecisionUnread} {
-		if err := w.PutDecision(ctx, spec.Decision{ID: id, Project: "acme", Machine: "box", Outcome: outcome, Asked: at0(t)}); err != nil {
+		if err := w.PutDecision(ctx, spec.Decision{ID: id, Project: "acme", Machine: "box", Outcome: outcome, Asked: at0(t)}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -87,7 +139,7 @@ func TestALateDenyIsALineAfterItsAllow(t *testing.T) {
 		Outcome: spec.DecisionAllow, Asked: at, Decided: at.Add(time.Second)}
 	waits := spec.Decision{ID: "q2", Project: "acme", Machine: "box", Outcome: spec.DecisionUnread, Asked: at.Add(time.Minute)}
 	for _, d := range []spec.Decision{allow, waits} {
-		if err := w.PutDecision(t.Context(), d); err != nil {
+		if err := w.PutDecision(t.Context(), d, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -132,7 +184,7 @@ func TestADecisionThatIsNotARowIsRefused(t *testing.T) {
 	} {
 		d := whole
 		spoil(&d)
-		if err := w.PutDecision(ctx, d); !errors.Is(err, spec.ErrRefusedRow) {
+		if err := w.PutDecision(ctx, d, nil); !errors.Is(err, spec.ErrRefusedRow) {
 			t.Errorf("%s: %v, want a refused row", name, err)
 		}
 	}
@@ -158,7 +210,7 @@ func TestADecisionIsOneLineOnItsChain(t *testing.T) {
 		Outcome: spec.DecisionDeny, Asked: at, Decided: at.Add(time.Second)}
 	waits := spec.Decision{ID: "q2", Project: "acme", Machine: "box", Outcome: spec.DecisionUnread, Asked: at.Add(time.Minute)}
 	for _, d := range []spec.Decision{deny, deny, waits} {
-		if err := w.PutDecision(t.Context(), d); err != nil {
+		if err := w.PutDecision(t.Context(), d, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

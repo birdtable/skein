@@ -15,6 +15,13 @@ const (
 	DecisionAnswered = "answered"
 )
 
+// An EventPut is one event to write and the payload it brings, nil where its
+// data fits its row.
+type EventPut struct {
+	Event   SpoolEvent
+	Payload []byte
+}
+
 // A Decision is one guard's answer to a hook's question: one row of the
 // record's decisions. A "" Run, Rule, Hook or Agent is none, and the zero Asked or
 // Decided is a time nobody read.

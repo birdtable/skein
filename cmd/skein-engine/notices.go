@@ -14,6 +14,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/filenotice"
 	"github.com/birdtable/skein/internal/facts/unsent"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 const (
@@ -47,6 +48,17 @@ func watching(ctx context.Context, say func(format string, a ...any), what strin
 		return noNotices{}
 	}
 	return n
+}
+
+// keepUnsent is process.Config's KeepUnsent: a file under state of the event
+// as it was before its data was taken out for its row.
+func keepUnsent(state string, p spec.EventPut) error {
+	whole, err := unsent.Whole(p.Event, p.Payload)
+	if err != nil {
+		return err
+	}
+	_, err = unsent.Hold(state, whole)
+	return err
 }
 
 // unsentMoved is process.Config's UnsentMoved: the folders unsent events are
