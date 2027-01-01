@@ -42,6 +42,9 @@ type Env struct {
 	// Asked is EnvAsked, the ask the small hook program handed on, "" for
 	// none: no part of who the session is, and never sent to the Engine.
 	Asked string
+	// Look is whether EnvLook is set: the small hook program waits, and the
+	// wait at a stop looks once. Never sent to the Engine either.
+	Look bool
 }
 
 // Skein is whether the session is one skein started: a session without
@@ -68,7 +71,7 @@ func (e Env) Caller() spec.HookCaller {
 // EnvFrom reads Env through get, os.Getenv in the binary.
 func EnvFrom(get func(string) string) Env {
 	return Env{Carried: number(get(spec.EnvCarried)), Project: get("SKEIN_FLEET"), Agent: get("SKEIN_AGENT"), StartID: get("SKEIN_START_ID"), Roster: get("SKEIN_ROSTER"),
-		InstanceOf: get("SKEIN_INSTANCE_OF"), Config: get(EnvConfig), Home: get("SKEIN_HOME"), Account: get("SKEIN_ACCOUNT"), AccountBy: get("SKEIN_ACCOUNT_BY"), Contract: get(EnvContract), Run: get(EnvRun), PID: number(get("CLAUDE_PID")), Asked: get(EnvAsked)}
+		InstanceOf: get("SKEIN_INSTANCE_OF"), Config: get(EnvConfig), Home: get("SKEIN_HOME"), Account: get("SKEIN_ACCOUNT"), AccountBy: get("SKEIN_ACCOUNT_BY"), Contract: get(EnvContract), Run: get(EnvRun), PID: number(get("CLAUDE_PID")), Asked: get(EnvAsked), Look: get(EnvLook) != ""}
 }
 
 // number is s as a count, 0 where it is no number or below 0: an unset or

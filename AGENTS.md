@@ -430,8 +430,10 @@ funny. The CLI can't.
     cmd/skein/             main
     cmd/internal/wire/     the adapters handed to the commands and to a fleet's loop, a file each
     cmd/skein-hook/        the small hook program: reads the session's environment and the event,
-                           asks skein-engine and writes its answer out; anything else, and an ask
-                           the Engine did not answer, it hands to skein beside it (app/hookask)
+                           asks skein-engine and writes its answer out; waits at a stop on one
+                           read the Engine holds, and has skein look when it is answered; anything
+                           else, and an ask the Engine did not answer, it hands to skein beside it
+                           (app/hookask)
     cmd/skein-engine/      a second program, one per user by its lock (engine.lock in skein's
                            state folder): has skein-database run, the one beside it,
                            ending one of another release or folder, starting it

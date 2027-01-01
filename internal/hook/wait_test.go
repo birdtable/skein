@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/hookask"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -101,5 +102,37 @@ func TestTheStopWaitStartsNothingInPrintMode(t *testing.T) {
 	}
 	if n, _ := inbox.Pending(x.d.Dirs, "acme", "builder-2"); n != 1 {
 		t.Errorf("%d note(s) held for the Stop, want 1", n)
+	}
+}
+
+// The small hook program waits itself and starts skein to look: the same
+// line with EnvLook set says what is held and takes it, or says nothing, at
+// once either way, with the agent's wait left the small program's.
+//
+// What it costs when this fails: a look waits beside the wait that started
+// it and takes its place, or a note wakes the small program and no one else.
+func TestALookSaysWhatIsHeldAndWaitsForNothing(t *testing.T) { //nolint:paralleltest // its fixture sets the environment
+	x := newFixture(t, "builder-2", "building")
+	x.d.Watchers = watchers(x.d.Dirs, x.d.Says, func(spec.Event, map[string]any) {})
+	x.d.Wait.Sleep = func(time.Duration) { t.Fatal("a look waited") }
+	env := hookask.EnvFrom(func(k string) string { return map[string]string{hookask.EnvLook: "1"}[k] })
+	x.d.Env.Look = env.Look
+	if err := claimWait(x.d, "the small program"); err != nil {
+		t.Fatal(err)
+	}
+	if code := x.run(EvStop, WaitAtStop, `{"session_id": "s-1"}`); code != 0 || x.err.Len() != 0 {
+		t.Errorf("nothing held: exit %d, %q", code, x.err.String())
+	}
+	if err := inbox.Post(t.Context(), x.d.Dirs, "acme", "builder-2", inbox.Note{ID: "send-1", At: at, From: "hub", Text: "take #12"}); err != nil {
+		t.Fatal(err)
+	}
+	if code := x.run(EvStop, WaitAtStop, `{"session_id": "s-1"}`); code != 2 || !strings.Contains(x.err.String(), "take #12") {
+		t.Errorf("a note held: exit %d, %q", code, x.err.String())
+	}
+	if n, err := inbox.Pending(x.d.Dirs, "acme", "builder-2"); n != 0 || err != nil {
+		t.Errorf("%d note(s) still held after the look said them, %v", n, err)
+	}
+	if !inbox.WaitHeld(x.d.Dirs, "acme", "builder-2", "the small program") {
+		t.Error("the look took the agent's wait from the small program")
 	}
 }

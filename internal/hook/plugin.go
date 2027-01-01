@@ -88,7 +88,7 @@ func Skills() map[string]string {
 // entries that wake an idle session by their second entry and FileChanged
 // by its own, the closed guards and the skills, for this build's contract.
 func Plugin(program string) spec.PluginSpec {
-	return spec.PluginSpec{Program: program, Own: hookask.Own, Events: Events, Budget: budgetOf,
+	return spec.PluginSpec{Program: program, Own: func(event, _ string) bool { return hookask.SkeinRuns(event) }, Events: Events, Budget: budgetOf,
 		Rewake: map[string]string{EvSessionStart: WakeAtBind, EvStop: WaitAtStop, EvFileChanged: ""},
 		Closed: Closed, Skills: Skills(), Contract: spec.ContractVersion}
 }

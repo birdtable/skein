@@ -15,6 +15,13 @@ import (
 // (internal/hook's askEngine). Only the hook reads it.
 const EnvAsked = "SKEIN_HOOK_ASKED"
 
+// EnvLook is the variable the small hook program sets for the skein it has
+// look: it waits at a stop itself, and skein asks the watchers once and
+// waits for nothing. It is a name of its own, and no cause in EnvAsked, for
+// a skein of before it put back beside a newer session's hooks: that one
+// does not know it, and waits itself as it always did.
+const EnvLook = "SKEIN_HOOK_LOOK"
+
 // The causes an ask that got no answer is handed on with, each the sentinel
 // Err rebuilds.
 const (
