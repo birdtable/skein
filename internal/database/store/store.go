@@ -28,7 +28,9 @@ import (
 // core), / between two integers an integer as SQLite and PostgreSQL read
 // it, which the record's views are written in, its share of the machine
 // (share: its threads, and its memory bound), and lock_configuration last,
-// which refuses every SET after, so no statement turns any of them back on. JSON and Parquet are built into the
+// which refuses every SET after but one of memory_limit, which the store
+// lowers and puts back to give memory back (wholeread.go), so no statement
+// turns any other of them back on. JSON and Parquet are built into the
 // driver's library, so they read and write inside the folders as before.
 func offline(folders []string, share spec.DatabaseShare) []string {
 	quoted := make([]string, len(folders))
@@ -43,10 +45,14 @@ func offline(folders []string, share spec.DatabaseShare) []string {
 		"SET allow_community_extensions = false",
 		"SET GLOBAL integer_division = true",
 		"SET threads = " + strconv.Itoa(share.Threads),
-		"SET memory_limit = '" + memoryLimit(share.Memory) + "'",
+		setMemory(share.Memory),
+		"SET allowed_configs = ['memory_limit']",
 		"SET lock_configuration = true",
 	}
 }
+
+// setMemory is the statement that holds a database to bytes of memory.
+func setMemory(bytes int64) string { return "SET memory_limit = '" + memoryLimit(bytes) + "'" }
 
 // memoryLimit is bytes as DuckDB's memory_limit takes it, in whole KiB,
 // rounded up.
@@ -210,7 +216,7 @@ func connectHot(ctx context.Context, path string, share spec.DatabaseShare, opti
 	if err != nil {
 		return nil, nil, fmt.Errorf("open the database at %q: %w", path, err)
 	}
-	hot := &preparing{path: path, inner: c, remake: remake, open: map[uint64]int{}, bound: share.Memory}
+	hot := &preparing{path: path, inner: c, remake: remake, open: map[uint64]int{}, bound: share.Memory, least: afterWhole}
 	return sql.OpenDB(hot), hot, nil
 }
 

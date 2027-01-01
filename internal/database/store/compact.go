@@ -89,7 +89,8 @@ func (w *Writer) Compact(ctx context.Context, rule spec.CompactRule) (out spec.C
 		w.begun()
 	}
 	step("copy the file")
-	if err := c.copyOut(ctx); err != nil {
+	end := w.s.hot.whole(w.s.db)
+	if err := errors.Join(c.copyOut(ctx), end(ctx)); err != nil {
 		return out, fmt.Errorf("copy the database: %w", err)
 	}
 	if w.copied != nil {

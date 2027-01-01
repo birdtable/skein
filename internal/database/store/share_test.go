@@ -85,7 +85,7 @@ func TestEveryDatabaseRunsOnItsShare(t *testing.T) {
 			if threads != b.threads || memory != want {
 				t.Errorf("%s database, connection %d: threads %d and memory_limit %s, want %d and %s", name, i+1, threads, memory, b.threads, want)
 			}
-			for _, set := range []string{"SET threads = 8", "SET async_threads = 8", "SET memory_limit = '8GB'"} {
+			for _, set := range []string{"SET threads = 8", "SET async_threads = 8", "SET allowed_configs = ['threads']"} {
 				if _, err := c.ExecContext(ctx, set); err == nil {
 					t.Errorf("%s database took %q: its share is not locked", name, set)
 				}

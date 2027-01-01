@@ -130,7 +130,9 @@ const (
 // request waits behind a table's delete. A table is swept in the order
 // sweeps() gives, so a stop between two chunks leaves what the next sweep
 // finishes.
-func (w *Writer) Sweep(ctx context.Context, cutoff time.Time) ([]spec.Swept, error) {
+func (w *Writer) Sweep(ctx context.Context, cutoff time.Time) (_ []spec.Swept, err error) {
+	end := w.s.hot.whole(w.s.db)
+	defer func() { err = errors.Join(err, end(ctx)) }()
 	cutoff = cutoff.UTC()
 	var held map[string]bool
 	if err := w.queueIntake(ctx, func(ctx context.Context, tx *sql.Tx) (err error) {
