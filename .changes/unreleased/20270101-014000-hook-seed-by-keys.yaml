@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: the first status read after skein-database starts no longer holds eight days of a fleet's events in memory to pick each session's latest; it now picks them first and reads only those.
+time: 2027-01-01T00:40:00Z
