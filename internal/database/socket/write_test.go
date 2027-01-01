@@ -2,6 +2,7 @@ package socket_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -73,5 +74,37 @@ func TestAWriteOutOfTimeIsSentAgain(t *testing.T) {
 	h.ServeHTTP(w, httptest.NewRequestWithContext(ctx, http.MethodPost, spec.DatabaseWritePath+"fleet-acme", strings.NewReader(body)))
 	if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), "send it again") {
 		t.Errorf("it is answered %d, %s, want that it is sent again", w.Code, w.Body)
+	}
+}
+
+// notOpen is a database that fails as it says.
+type notOpen struct{ err error }
+
+func (d notOpen) DoneQueued(context.Context, string, string) error { return d.err }
+
+// A write that met a database whose file is not open is one to send again,
+// not one refused.
+//
+// What it costs when this fails: the Engine drops the write as refused, and a
+// row is lost for an opening that failed once.
+func TestAWriteThatMetAFileNotOpenIsSentAgain(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		err  error
+		code int
+	}{
+		{fmt.Errorf("queue: %w: the disk does not answer", spec.ErrNotReopened), http.StatusServiceUnavailable},
+		{fmt.Errorf("queue: %w", spec.ErrNotClosed), http.StatusServiceUnavailable},
+		{spec.ErrRefusedRow, http.StatusOK},
+	} {
+		h := socket.Writes(
+			func(http.ResponseWriter, *http.Request, string) (any, bool) { return notOpen{c.err}, true },
+			func(context.Context, string, any, int) error { return nil })
+		body := `{"name":"DoneQueued","version":` + strconv.Itoa(spec.DatabaseMessagesVersion) + `,"args":["acme","builder-2"],"run":"a run","number":1}`
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequestWithContext(socket.WithPeer(t.Context(), 77), http.MethodPost, spec.DatabaseWritePath+"fleet-acme", strings.NewReader(body)))
+		if w.Code != c.code || !strings.Contains(w.Body.String(), c.err.Error()) {
+			t.Errorf("%v: it is answered %d, %s, want %d and why", c.err, w.Code, w.Body, c.code)
+		}
 	}
 }

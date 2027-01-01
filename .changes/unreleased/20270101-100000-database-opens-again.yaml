@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: a database whose file did not open again after `skein-database` closed it, to give memory back or after a compaction, is tried again at the next request, at most once a second. Before, it answered nothing until skein was restarted. `skein doctor` and `skein-database`'s log name it and the reason, and what the Engine had to write is kept and sent again. Where a close never ends, `skein-database` ends, with the reason in its log, and the Engine starts it again.
+time: 2027-01-01T10:00:00Z
