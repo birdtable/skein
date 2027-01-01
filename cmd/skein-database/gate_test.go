@@ -108,11 +108,11 @@ func (s stepping) Close() error {
 	return s.Writer.Close()
 }
 
-func (s stepping) PutDecision(ctx context.Context, d spec.Decision) error {
+func (s stepping) PutDecision(ctx context.Context, d spec.Decision, events []spec.EventPut) error {
 	if err := s.receives("PutDecision"); err != nil {
 		return err
 	}
-	err := s.Writer.PutDecision(ctx, d)
+	err := s.Writer.PutDecision(ctx, d, events)
 	s.at(stored + "PutDecision")
 	return err
 }
@@ -332,13 +332,13 @@ func writesThrough(t *testing.T, killed bool, step string) {
 	at := theDecision().Asked
 	count := spec.SendCount{Project: "acme", Agent: "builder-2", To: "hub", At: at, Window: time.Hour, Limit: 10}
 	if !killed && step == process.StepLocked {
-		if err := c.PutDecision(t.Context(), theDecision()); err == nil || !strings.Contains(err.Error(), "names no process to end") {
+		if err := c.PutDecision(t.Context(), theDecision(), nil); err == nil || !strings.Contains(err.Error(), "names no process to end") {
 			t.Fatalf("with a lock that names nobody, the decision came to %v, want that nothing names who to end", err)
 		}
 		end()
 		<-first.Ended
 	}
-	if err := c.PutDecision(t.Context(), theDecision()); err != nil {
+	if err := c.PutDecision(t.Context(), theDecision(), nil); err != nil {
 		t.Fatalf("the decision: %v", err)
 	}
 	if n, err := sends.CountSend(t.Context(), count); err != nil || n != 0 {
@@ -432,7 +432,7 @@ func guard(ctx context.Context, state, step string) error {
 		return a, err
 	}, 1)
 	go q.Run(ctx)
-	if err := databaseclient.New(q.Send, "the first Engine's").PutDecision(ctx, theDecision()); err != nil {
+	if err := databaseclient.New(q.Send, "the first Engine's").PutDecision(ctx, theDecision(), nil); err != nil {
 		return err
 	}
 	at(engineAllowed)
@@ -492,7 +492,7 @@ func TestAnEngineEndedAtAnyStepOfAGuardedCallLeavesNoneUnrecorded(t *testing.T) 
 				fault = "the Engine never came to the step"
 			}
 			direct := databaseclient.New(p.To(acme), "another's")
-			if err := direct.PutDecision(t.Context(), theDecision()); fault == "" && (err == nil || !strings.Contains(err.Error(), spec.ErrNotWriter.Error())) {
+			if err := direct.PutDecision(t.Context(), theDecision(), nil); fault == "" && (err == nil || !strings.Contains(err.Error(), spec.ErrNotWriter.Error())) {
 				fault = fmt.Sprintf("while the Engine hangs, another process's write came to %v, want it refused", err)
 			}
 			_ = c.Process.Kill() // it may have ended
@@ -518,7 +518,7 @@ func TestAnEngineEndedAtAnyStepOfAGuardedCallLeavesNoneUnrecorded(t *testing.T) 
 			defer stop()
 			go q.Run(ctx)
 			next := databaseclient.New(q.Send, "the next Engine's")
-			if err := next.PutDecision(t.Context(), theDecision()); err != nil {
+			if err := next.PutDecision(t.Context(), theDecision(), nil); err != nil {
 				t.Fatal(err)
 			}
 			if _, calls := actions(t, next); calls != 1 {

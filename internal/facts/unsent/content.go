@@ -72,6 +72,19 @@ func Content(e spec.SpoolEvent) (spec.SpoolEvent, []byte, error) {
 	return e, payload, nil
 }
 
+// Whole is e with the data payload holds back in it, as Content took it out:
+// the event a file keeps. e itself where it brings no payload.
+func Whole(e spec.SpoolEvent, payload []byte) (spec.SpoolEvent, error) {
+	if len(payload) == 0 {
+		return e, nil
+	}
+	e.Data, e.DataBlob, e.DataBytes = nil, "", 0
+	if err := json.Unmarshal(payload, &e.Data); err != nil {
+		return spec.SpoolEvent{}, fmt.Errorf("the data of the event %s: %w", e.ID, err)
+	}
+	return e, nil
+}
+
 // NewID is a new event id: a ULID of t, which sorts by time, t before
 // 1970 taken as 1970.
 func NewID(t time.Time) string {

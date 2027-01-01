@@ -25,7 +25,9 @@ func TestADecisionLeavesWhatIsHeldOfTheAgents(t *testing.T) {
 	a.sent()
 	ctx, at := t.Context(), time.Date(2026, 1, 3, 3, 4, 5, 0, time.UTC)
 	d := spec.Decision{ID: "d-1", Project: "acme", Machine: "box", Agent: "builder-1", Outcome: spec.DecisionAllow, Asked: at, Decided: at}
-	for _, put := range []func(context.Context, spec.Decision) error{a.db.PutDecision, a.db.DenyDecision} {
+	for _, put := range []func(context.Context, spec.Decision) error{
+		func(ctx context.Context, d spec.Decision) error { return a.db.PutDecision(ctx, d, nil) }, a.db.DenyDecision,
+	} {
 		if err := put(ctx, d); err != nil {
 			t.Fatal(err)
 		}

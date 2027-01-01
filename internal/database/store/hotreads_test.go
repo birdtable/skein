@@ -115,7 +115,7 @@ func TestTheDecisionsStatementsArePreparedOnceAConnection(t *testing.T) {
 	for i := range rounds {
 		d := spec.Decision{ID: "q" + string(rune('a'+i)), Project: "acme", Machine: "box", Agent: "builder-2", Rule: "gate",
 			Hook: "PreToolUse", Outcome: spec.DecisionAllow, Asked: at, Decided: at}
-		if err := w.PutDecision(ctx, d); err != nil {
+		if err := w.PutDecision(ctx, d, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
