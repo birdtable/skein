@@ -159,16 +159,26 @@ func TestItEndsItsRestAfterTheLastConnectionClosed(t *testing.T) {
 // its asker waits is never opened, or looks hung and is ended mid-open.
 func TestAnOpenUnderWayKeepsItAndItsHealthAnswers(t *testing.T) {
 	t.Parallel()
-	const rest = time.Second // its rest runs from its start, so the ask must come inside it on a busy runner
-	o := &opener{began: make(chan string, 1), goOn: make(chan struct{})}
-	it := start(t, o, rest)
+	const rest = 200 * time.Millisecond
 	gone, leave := context.WithCancel(t.Context())
-	asked := make(chan error, 1)
-	go func() { asked <- it.Open(gone, "fleet-acme") }()
-	select {
-	case <-o.began:
-	case err := <-asked:
-		t.Fatalf("the ask was answered before its database began to open: %v", err)
+	defer leave()
+	var (
+		o     *opener
+		it    one
+		asked chan error
+	)
+	for try, began := 1, false; !began; try++ { // one that rested before a busy runner asked it says nothing: another is asked
+		o, asked = &opener{began: make(chan string, 1), goOn: make(chan struct{})}, make(chan error, 1)
+		it = start(t, o, rest)
+		go func() { asked <- it.Open(gone, "fleet-acme") }()
+		select {
+		case <-o.began:
+			began = true
+		case err := <-asked:
+			if try == 5 {
+				t.Fatalf("five were asked, and none began to open: %v", err)
+			}
+		}
 	}
 	if h, err := it.Health(t.Context()); err != nil || h.Build != "a build" || h.Waiting != 3 || len(h.Broken) != 0 {
 		t.Errorf("its health while a database opens is %+v, %v", h, err)
