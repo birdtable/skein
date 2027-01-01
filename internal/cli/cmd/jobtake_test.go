@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/contract"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -133,5 +135,31 @@ func TestAJobWhoseCommandCannotBeReadRunsNothing(t *testing.T) { //nolint:parall
 	out, code := capture(t, func() int { return Job(d, JobOptions{Name: "lint", Argv: []string{"sh", file}}) })
 	if _, err := os.Stat(ran); code != 0 || err != nil {
 		t.Errorf("the script in a file: exit %d, %v:\n%s", code, err, out)
+	}
+}
+
+// A run that could not read what the jobs' last runs used says so once, and
+// runs.
+//
+// What it costs when this fails: jobs stop waiting for memory and nobody is
+// told why, or a job does not start because the Engine is slow.
+func TestAJobSaysOnceThatItsMemoryWasNotRead(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineJobHistory
+	jobHome(t, "[jobs.check]\nslots = 1\ncommands = [\"Bash(make check*)\"]\n")
+	d := envDirs(t)
+	run := func(kept *contract.Kept) string {
+		t.Helper()
+		swap(t, &EngineJobHistory, func(string) spec.JobHistory { return kept })
+		out, code := capture(t, func() int { return Job(d, JobOptions{Name: "check", Argv: []string{"true"}}) })
+		if code != 0 {
+			t.Fatalf("exit %d:\n%s", code, out)
+		}
+		return out
+	}
+	const said = "skein: what the last runs used was not read"
+	if out := run(&contract.Kept{Down: errors.New("skein is not up")}); strings.Count(out, said) != 1 || !strings.Contains(out, "machine.toml's sizes: skein is not up") {
+		t.Errorf("an unread history was not said once:\n%s", out)
+	}
+	if out := run(&contract.Kept{}); strings.Contains(out, said) {
+		t.Errorf("a history with no runs was said unread:\n%s", out)
 	}
 }

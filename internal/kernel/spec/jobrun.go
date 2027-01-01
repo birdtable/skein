@@ -95,16 +95,18 @@ func (r JobRun) Ran() (time.Duration, bool) {
 }
 
 // A JobRunsAsk narrows a read of the job history: runs of Machine started
-// at or after Since (zero: every run kept), and of Agent where it is set,
-// after After where it is set, and at most Limit of them where it is above
+// at or after Since (zero: every run kept), and of Agent where it is set, the
+// load-suspect ones alone where LoadSuspect is, after After where it is set, and at most Limit of them where it is above
 // 0. After and Limit read the history a page at a time: a key, not a count
 // of rows, so a run dropped as the oldest between two pages moves no other.
 type JobRunsAsk struct {
-	Machine string     `json:"machine"`
-	Since   time.Time  `json:"since"`
-	Agent   string     `json:"agent,omitempty"`
-	After   *JobRunKey `json:"after,omitempty"`
-	Limit   int        `json:"limit,omitempty"`
+	Machine string    `json:"machine"`
+	Since   time.Time `json:"since"`
+	Agent   string    `json:"agent,omitempty"`
+	// LoadSuspect leaves out every run not marked JobRun.LoadSuspect.
+	LoadSuspect bool       `json:"load_suspect,omitempty"`
+	After       *JobRunKey `json:"after,omitempty"`
+	Limit       int        `json:"limit,omitempty"`
 }
 
 // A JobRunKey is what tells a machine's runs apart, in the order the job
@@ -132,6 +134,7 @@ func (k JobRunKey) Compare(o JobRunKey) int {
 // Asks is whether ask reads r, Limit aside.
 func (ask JobRunsAsk) Asks(r JobRun) bool {
 	return r.Machine == ask.Machine && !r.StartedAt.Before(ask.Since) && (ask.Agent == "" || r.Agent == ask.Agent) &&
+		(!ask.LoadSuspect || r.LoadSuspect) &&
 		(ask.After == nil || r.Key().Compare(*ask.After) > 0)
 }
 
@@ -139,10 +142,14 @@ func (ask JobRunsAsk) Asks(r JobRun) bool {
 // KeepJobRun writes the row of r's machine, job, slot and start, over one
 // kept already, and drops every run of r's machine that started before
 // before (zero drops none); JobRuns is the runs ask names, in JobRunKey's
-// order.
+// order. JobPeaks is a row a job, by its name, none for a job with no peak
+// read, and LastProof the last in JobRunKey's order of the runs ask may be
+// answered with, false for none.
 type JobHistory interface { //nolint:iface // port: the store implements it and skein job calls it, outside this package
 	KeepJobRun(ctx context.Context, r JobRun, before time.Time) error
 	JobRuns(ctx context.Context, ask JobRunsAsk) ([]JobRun, error)
+	JobPeaks(ctx context.Context, ask JobPeaksAsk) ([]JobPeak, error)
+	LastProof(ctx context.Context, ask JobProofAsk) (JobRun, bool, error)
 }
 
 // The socket's calls on the job history.
