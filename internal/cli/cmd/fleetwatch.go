@@ -51,7 +51,7 @@ func watchMeasured(ctx context.Context, fl *crew, cost *engine.Rounds) int {
 	clocks := newClocks(ctx, fl)
 	// what the agents' transcripts say, put in the fleet's record for the spend an item's budget reads
 	feed := newCapture(ctx, fl)
-	triggers := []plan.Trigger{ledgerTrigger(ctx, fl, book, onRoom.Load, feedHeard(feed, clocks.heard)), clocks.timers.Trigger, clocks.turns.Trigger, plan.Moves(watchPoll(), printed.Load)}
+	triggers := []plan.Trigger{ledgerTrigger(ctx, fl, book, onRoom.Load, feedHeard(feed, clocks.heard)), clocks.timers.Trigger, clocks.turns.Trigger, clocks.turns.Folders, plan.Moves(watchPoll(), printed.Load)}
 	if m := machineOf(fl.Tree.Machine).Memory; m != nil && m.Available != "" {
 		if floor, err := roster.ParseSize(m.Available); err == nil {
 			triggers = append(triggers, plan.Freed(10*time.Second, MachineInfo, fl.Dirs.State, floor, onMemory.Load))

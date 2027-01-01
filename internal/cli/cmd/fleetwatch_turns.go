@@ -43,19 +43,29 @@ type begunTurns struct {
 	// whether each agent's unsaved work was read since its last turn's end,
 	// with none for an agent not seen at rest yet (workDue). down is how
 	// often the folder of each agent that is down was read since it went
-	// down (downDue), and anew is how many folders this round read.
+	// down (downDue), and anew is how many folders this round read or left to
+	// be read beside it. waiting are those left, in turn, late the agents
+	// whose work is still to be sent from them (Folders), and unsent the rows
+	// that go with it; due holds one word that some wait, and refused is why
+	// the Engine did not take the last of them.
 	rows  *agentrows.Shown
 	open  map[string]time.Time
 	saved map[string]bool
 	down  map[string]int
 	anew  int
 	said  ui.Told
+
+	waiting []workFolder
+	late    map[string]bool
+	unsent  []spec.AgentShown
+	due     chan struct{}
+	refused error
 }
 
 // newBegunTurns are project's, with no reading yet. They outlive the crew
 // that opened with them (reread), so they hold none.
 func newBegunTurns(state, project string) *begunTurns {
-	b := &begunTurns{told: make(chan struct{}, 1), began: map[string]time.Time{}, open: map[string]time.Time{}, saved: map[string]bool{}, down: map[string]int{},
+	b := &begunTurns{told: make(chan struct{}, 1), began: map[string]time.Time{}, open: map[string]time.Time{}, saved: map[string]bool{}, down: map[string]int{}, late: map[string]bool{}, due: make(chan struct{}, 1),
 		put: func(ctx context.Context, m spec.EngineReadingPut) { putReading(ctx, state, project, m) }}
 	if EngineShown != nil {
 		b.rows = &agentrows.Shown{Rows: EngineShown(state), Project: project}
@@ -132,6 +142,7 @@ func (b *begunTurns) downDue(agent string) (due, now bool) {
 	b.anew++
 	b.down[agent]++
 	b.saved[agent] = true
+	delete(b.late, agent) // the round reads it now, so what was read before is not sent over that
 	return true, true
 }
 
@@ -154,6 +165,78 @@ func (b *begunTurns) workOf(ctx context.Context, read map[string]*spec.ShownWork
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), readingPutWithin)
 	defer cancel()
 	return b.rows.Work(ctx)
+}
+
+// Folders reads the folders the rounds leave, one after another, and sends
+// what each holds unsaved, until ctx ends. It is run as the worker's triggers
+// are, so it ends with the worker, and wakes no round: what it had not read
+// then is due again with the next worker, and the rows that waited on it go.
+func (b *begunTurns) Folders(ctx context.Context, _ chan<- plan.Event) {
+	for {
+		select {
+		case <-ctx.Done():
+			b.readWaiting(ctx)
+			return
+		case <-b.due:
+			b.readWaiting(ctx)
+		}
+	}
+}
+
+// readWaiting reads the folders waiting and sends their work and the rows that
+// wait on it, in one message. The work of an agent that went down meanwhile is
+// the round's that read it since (downDue), and one the roster dropped is
+// nobody's. Why the Engine did not take them, a later round says.
+func (b *begunTurns) readWaiting(ctx context.Context) {
+	b.mu.Lock()
+	folders := b.waiting
+	b.waiting = nil
+	b.mu.Unlock()
+	read := make(map[string]*spec.ShownWork, len(folders))
+	for _, f := range folders {
+		w := f.work(ctx)
+		if ctx.Err() != nil {
+			break // git was stopped, which says nothing of the folder
+		}
+		read[f.agent] = w
+	}
+	b.putting.Lock()
+	defer b.putting.Unlock()
+	b.mu.Lock()
+	maps.DeleteFunc(read, func(a string, _ *spec.ShownWork) bool { return !b.late[a] })
+	for _, f := range folders {
+		if !slices.ContainsFunc(b.waiting, func(w workFolder) bool { return w.agent == f.agent }) {
+			delete(b.late, f.agent)
+		}
+	}
+	told := b.withUnsent(nil)
+	b.unsent = nil
+	b.mu.Unlock()
+	if len(read)+len(told) == 0 {
+		return
+	}
+	b.rows.Owe(read)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), readingPutWithin)
+	defer cancel()
+	err := b.rows.Send(ctx, time.Now(), told)
+	b.mu.Lock()
+	b.refused = err
+	b.mu.Unlock()
+}
+
+// withUnsent is told and, of each agent told does not name, the row an earlier
+// round left unsent, shown working where a turn began since; b.mu is held.
+func (b *begunTurns) withUnsent(told []spec.AgentShown) []spec.AgentShown {
+	for _, t := range b.unsent {
+		if slices.ContainsFunc(told, func(n spec.AgentShown) bool { return n.Agent == t.Agent }) {
+			continue
+		}
+		if at, ok := b.open[t.Agent]; ok {
+			t, _ = agentrows.Working(t, at)
+		}
+		told = append(told, t)
+	}
+	return told
 }
 
 // Trigger puts the last reading again for each turn begun, until ctx ends.
@@ -197,6 +280,8 @@ func (b *begunTurns) keep(ctx context.Context, roster []string) error {
 		b.mu.Lock()
 		maps.DeleteFunc(b.saved, func(a string, _ bool) bool { return !slices.Contains(roster, a) })
 		maps.DeleteFunc(b.down, func(a string, _ int) bool { return !slices.Contains(roster, a) })
+		maps.DeleteFunc(b.late, func(a string, _ bool) bool { return !slices.Contains(roster, a) })
+		b.unsent = slices.DeleteFunc(b.unsent, func(s spec.AgentShown) bool { return !slices.Contains(roster, s.Agent) })
 		b.mu.Unlock()
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), readingPutWithin)
@@ -206,8 +291,11 @@ func (b *begunTurns) keep(ctx context.Context, roster []string) error {
 
 // show sends told, what a round begun at from read of its agents, and ends
 // that round's count of folders. A turn begun after from may be in none of
-// told, so its agent is shown working.
-func (b *begunTurns) show(ctx context.Context, told []spec.AgentShown, from time.Time) error {
+// told, so its agent is shown working. Where the round leaves folders to be
+// read, told goes with their work in one message, once git has answered
+// (Folders), and the round waits on neither: what is returned then is why the
+// Engine did not take the last that went so.
+func (b *begunTurns) show(ctx context.Context, told []spec.AgentShown, folders []workFolder, from time.Time) error {
 	b.putting.Lock()
 	defer b.putting.Unlock()
 	b.mu.Lock()
@@ -222,6 +310,20 @@ func (b *begunTurns) show(ctx context.Context, told []spec.AgentShown, from time
 			told[i], _ = agentrows.Working(t, at)
 		}
 	}
+	told, b.unsent = b.withUnsent(told), nil
+	if len(folders) > 0 {
+		defer b.mu.Unlock()
+		b.unsent, b.waiting = told, append(b.waiting, folders...)
+		for _, f := range folders {
+			b.late[f.agent] = true
+		}
+		select {
+		case b.due <- struct{}{}:
+		default:
+		}
+		return b.refused
+	}
+	b.refused = nil
 	b.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), readingPutWithin)
 	defer cancel()

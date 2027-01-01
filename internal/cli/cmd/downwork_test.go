@@ -198,7 +198,7 @@ func TestADownAgentsWorkIsWhatItsLastTurnLeft(t *testing.T) { //nolint:parallelt
 	}
 	ends := func() {
 		t.Helper()
-		if err := fl.turns.show(t.Context(), nil, time.Now()); err != nil {
+		if err := fl.turns.show(t.Context(), nil, nil, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}
