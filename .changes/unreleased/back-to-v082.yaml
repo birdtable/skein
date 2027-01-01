@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - Fixed: `skein engine stop --back-to v0.8.2` now sets the databases back to v0.8.2's layout.
+time: 2027-01-01T14:54:29Z
