@@ -9,6 +9,7 @@ import (
 	"time"
 
 	nfake "github.com/birdtable/skein/internal/adapters/notify/fake"
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -576,5 +577,32 @@ func TestARestartHoldIsToldToTheLeadOnce(t *testing.T) {
 	}
 	if got := HoldFinding("builder-2", "shop-lead", "x", nil); got.Kind != Outside {
 		t.Errorf("a hold with no last start is the outside hold, and: %+v", got)
+	}
+}
+
+// A start, a resume or a wake has not reported a hook event yet: the watch
+// gives it the time a start takes, asks to be run when that ends, and then
+// tells a hook that never fired.
+//
+// What it costs when this fails: a lead is told a seat's hook is not firing
+// while the seat is only starting.
+func TestAHookHasAStartsTimeToFire(t *testing.T) {
+	t.Parallel()
+	w := builder
+	w.State = contract.Working
+	w.Session, w.Started = "s1", t0
+	due := t0.Add(observed.BootGrace)
+	if f := Assess(w, nil, due.Add(-time.Second), Defaults); len(f) != 0 {
+		t.Errorf("just started: %+v, want no finding", f)
+	}
+	if c := Clocks(w, nil, t0, Defaults); !slices.ContainsFunc(c, func(c spec.Clocked) bool { return c.Ref == "hook" && c.At.Equal(due) }) {
+		t.Errorf("no round asked for when the time ends: %+v", c)
+	}
+	if f := Assess(w, nil, due, Defaults); len(f) != 1 || f[0].Kind != HookSilent {
+		t.Errorf("a hook that never fired: %+v, want HookSilent", f)
+	}
+	first := []spec.SpoolEvent{ev(0, spec.SpoolSessionStart, nil)}
+	if c := Clocks(w, first, t0, Defaults); slices.ContainsFunc(c, func(c spec.Clocked) bool { return c.Ref == "hook" }) {
+		t.Errorf("a round asked for though its hook fired: %+v", c)
 	}
 }

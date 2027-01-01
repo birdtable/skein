@@ -3,8 +3,12 @@ package statusread
 import (
 	"errors"
 	"testing"
+	"time"
 
+	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A seat is busy where any record of it says so, unless that record's process
@@ -41,5 +45,23 @@ func TestASeatIsBusyWhereARecordSaysSo(t *testing.T) {
 		if got := r.saysBusy(c.records); got != c.want {
 			t.Errorf("%s: %t, want %t", name, got, c.want)
 		}
+	}
+}
+
+// An agent with a session record is read with when its process began.
+//
+// What it costs when this fails: a session just resumed or woken is told as
+// "hook not firing" before its first hook event.
+func TestARecordSaysWhenItsProcessBegan(t *testing.T) {
+	t.Parallel()
+	began := time.Date(2027, 1, 1, 2, 41, 8, 0, time.UTC)
+	in := Input{Members: []Member{{Name: "builder"}}, Ledger: &ledger.Taken{}}
+	reads := []spec.SessionRead{{Source: spec.SourceList,
+		Record: spec.Session{SessionID: "s-builder", PID: 7, Status: spec.StatusIdle, StartedAt: began.UnixMilli()}}}
+	alive := func(int, string) spec.Tri { return spec.Yes }
+	in.Gathered = gathered(t, in, reads, nil)
+	got := Reader{Dirs: paths.Dirs{State: isolate.TempDir(t)}, Project: "acme", Alive: alive, Holder: alive, Now: time.Now}.Report(t.Context(), in)
+	if len(got.Agents) != 1 || !got.Agents[0].Began.Equal(began) {
+		t.Errorf("read %+v, want it began at %s", got.Agents, began)
 	}
 }
