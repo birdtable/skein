@@ -1,1 +1,40 @@
-{"busy": {}, "rest": {}}
+{
+  "busy": {
+    "cpu_core_pct": {
+      "engine": {"limit_by_cpu": {"AMD EPYC 9V45 96-Core Processor": 6.9, "AMD EPYC 9V74 80-Core Processor": 6.9}},
+      "database": {"limit_by_cpu": {"AMD EPYC 9V45 96-Core Processor": 13, "AMD EPYC 9V74 80-Core Processor": 14}},
+      "hooks": {"limit_by_cpu": {"AMD EPYC 9V45 96-Core Processor": 5.4, "AMD EPYC 9V74 80-Core Processor": 6.2}},
+      "waits": {"limit_by_cpu": {"AMD EPYC 9V45 96-Core Processor": 0.46, "AMD EPYC 9V74 80-Core Processor": 0.54}},
+      "jobs": {"limit_by_cpu": {"AMD EPYC 9V45 96-Core Processor": 1.7, "AMD EPYC 9V74 80-Core Processor": 2}},
+      "shows": {"limit_by_cpu": {"AMD EPYC 9V45 96-Core Processor": 1.3, "AMD EPYC 9V74 80-Core Processor": 1.5}},
+      "together": {"limit_by_cpu": {"AMD EPYC 9V45 96-Core Processor": 29, "AMD EPYC 9V74 80-Core Processor": 31}}
+    },
+    "wakeups_per_s": {
+      "engine": {"limit": 990},
+      "database": {"limit": 1600}
+    },
+    "memory_mb": {
+      "engine": {"limit": 140},
+      "database": {"limit": 280},
+      "waits": {"limit": 110},
+      "together": {"limit": 520}
+    }
+  },
+  "rest": {
+    "cpu_core_pct": {
+      "engine": {"limit_by_cpu": {"AMD EPYC 9V45 96-Core Processor": 0.42, "AMD EPYC 9V74 80-Core Processor": 0.49}},
+      "database": {"limit_by_cpu": {"AMD EPYC 9V45 96-Core Processor": 0.72, "AMD EPYC 9V74 80-Core Processor": 0.62}},
+      "together": {"limit_by_cpu": {"AMD EPYC 9V45 96-Core Processor": 1.2, "AMD EPYC 9V74 80-Core Processor": 1.1}}
+    },
+    "wakeups_per_s": {
+      "engine": {"limit": 37},
+      "database": {"limit": 58}
+    },
+    "memory_mb": {
+      "engine": {"limit": 140},
+      "database": {"limit": 270},
+      "waits": {"limit": 120},
+      "together": {"limit": 530}
+    }
+  }
+}

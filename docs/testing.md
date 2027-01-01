@@ -171,6 +171,11 @@ A process that waits beside an agent may start another to look, whose CPU no rea
 shows. So at the end each idle agent is sent a note, and the run says what its wake-up cost: the CPU of
 the wait with all it started, and the time from the send to the wake.
 
+A limit is the highest hosted reading of the release that set it, and a quarter more. CPU has one for
+each model of runner it was read on, and a run on another model says the figure is not held. A limit
+only falls, and `TestTheStartedLimitsGoRedOnEachFaultOfV081` holds each under what the fault it is for
+measured.
+
 The fleet has a history like a real machine's: a ledger of 100,000 rows with one scheduled check that
 came due, 40,000 job runs, and transcripts of the size Claude writes. A cost that grows with any of
 them shows here, and not in the silent budget, whose fleet is new. `SKEIN_BENCH=1 go test
